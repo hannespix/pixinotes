@@ -64,7 +64,8 @@ export function dokumentTexteLaden(): Promise<void> {
         });
         schluessel.forEach((k, i) => {
           const v = werte[i];
-          if (typeof k === 'string' && v && Array.isArray(v.seiten)) DOK.texte.set(k, v);
+          // Nur, was die Gestalt hat, die hier geschrieben wird — die Suche arbeitet mit jedem Eintrag als Text
+          if (typeof k === 'string' && v && typeof v.fp === 'string' && Array.isArray(v.seiten) && v.seiten.every((s) => typeof s === 'string')) DOK.texte.set(k, v);
         });
       } catch { /* ohne Ablage (privates Fenster): es wird eben neu ausgelesen */ }
       DOK.geladen = true;

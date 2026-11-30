@@ -1661,7 +1661,7 @@ export function Settings() {
             <input type="checkbox" checked={dokSucheAn} onChange={(e) => setDokumentSucheAn(e.target.checked)} data-taste="dokument-suche-an" />
           </label>
           <p className="modal-hint">
-            Die Suche (Strg+K) findet auch Wörter im Inhalt von PDFs, Word-Dokumenten, Excel-Mappen und Text-Dateien auf deinen Karten – mit Seitenzahl; ein Klick öffnet das Dokument auf dieser Seite. PixiNotes liest den Text, wenn der Rechner ruhig ist, und legt ihn nur auf diesem Gerät ab; er reist nicht mit. Gescannte PDFs ohne Textebene nennt die Suche. Aus: Es wird nichts mehr ausgelesen, und der abgelegte Text wird gelöscht.
+            Strg+K findet auch Wörter in PDFs, Word-, Excel- und Text-Dateien deiner Karten, mit Seitenzahl – gelesen, wenn der Rechner ruhig ist, und nur auf diesem Gerät abgelegt. Aus löscht den abgelegten Text.
           </p>
         </section>
 
