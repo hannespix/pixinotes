@@ -31,6 +31,7 @@ import {
 import { AnbieterAusFehler, sbAnbieterAn, sbLinkSenden, sbOAuthStarten, sbPasswortAnmelden, sbRegistrieren, supabaseKonfig, supabaseKonfigSpeichern, supabaseKonfiguriert, type SbSitzung } from '../lib/kontoSupabase';
 import { browserErkenntHandschrift } from '../lib/handschrift';
 import { setBildTextAn, useBildTextAn } from '../lib/textInBildern';
+import { setDokumentSucheAn, useDokumentSucheAn } from '../lib/dokumentSucheStand';
 import { aiReady } from '../lib/ai';
 import { eingangSammeln, setEingangSammeln } from '../lib/eingang';
 import { rechtschreibungAn, setRechtschreibung } from '../lib/rechtschreibung';
@@ -250,6 +251,7 @@ export function Settings() {
   const setZiehBewegung = useBoard((s) => s.setZiehBewegung);
   const konfetti = useBoard((s) => s.konfetti);
   const bildTextAn = useBildTextAn();   // M452
+  const dokSucheAn = useDokumentSucheAn();   // M549
   const setKonfetti = useBoard((s) => s.setKonfetti);
   const pfeilSchatten = useBoard((s) => s.pfeilSchatten);
   const setPfeilSchatten = useBoard((s) => s.setPfeilSchatten);
@@ -1648,6 +1650,18 @@ export function Settings() {
             {import.meta.env.MODE === 'single'
               ? 'Screenshots und Bilder werden durchsuchbar: PixiNotes liest den Text darin (Deutsch und Englisch), wenn der Rechner ruhig ist. Die Bilder bleiben auf dem Gerät. Die portable Datei holt die Erkennung (rund 8 MB) beim ersten Mal von der Web-Adresse der App – ohne Netz bleibt sie aus.'
               : 'Screenshots und Bilder werden durchsuchbar: PixiNotes liest den Text darin (Deutsch und Englisch), wenn der Rechner ruhig ist – ganz auf diesem Gerät. Die Suche (Strg+K) findet ihn, die KI liest ihn mit, und über ⋯ lässt er sich kopieren.'}
+          </p>
+        </section>
+
+        {/* ---- M549: Inhalte von Dokumenten in der Suche ---- */}
+        <section className="modal-section">
+          <h3>Inhalte von Dokumenten</h3>
+          <label className="modal-row modal-row-check">
+            <span>Inhalte von Dokumenten durchsuchen</span>
+            <input type="checkbox" checked={dokSucheAn} onChange={(e) => setDokumentSucheAn(e.target.checked)} data-taste="dokument-suche-an" />
+          </label>
+          <p className="modal-hint">
+            Strg+K findet auch Wörter in PDFs, Word-, Excel- und Text-Dateien deiner Karten, mit Seitenzahl – gelesen, wenn der Rechner ruhig ist, und nur auf diesem Gerät abgelegt. Aus löscht den abgelegten Text.
           </p>
         </section>
 

@@ -3952,4 +3952,15 @@
 "Der gespeicherte Stand vom":"The stored state from",
 "war nicht lesbar. PixiNotes hat ihn aufgehoben, bevor es neu gespeichert hat.":"could not be read. PixiNotes kept it before saving again.",
 "Rettungskopie endgültig verwerfen?":"Discard the rescue copy for good?",
-"Gespeicherter Stand nicht lesbar – PixiNotes startet leer. Rettungskopie: Einstellungen → Daten.":"Stored state unreadable – PixiNotes starts empty. Rescue copy: Settings → Data."}
+"Gespeicherter Stand nicht lesbar – PixiNotes startet leer. Rettungskopie: Einstellungen → Daten.":"Stored state unreadable – PixiNotes starts empty. Rescue copy: Settings → Data.",
+"Seite {0}":"Page {0}",
+"Im Dokument":"In document",
+"Diese PDF hat keine Textebene (vermutlich gescannt) – ihr Inhalt ist nicht durchsuchbar":"This PDF has no text layer (probably scanned) – its content cannot be searched",
+"gescannt, kein Text":"scanned, no text",
+"{n} gescannte PDF":"{n} scanned PDF",
+"{n} gescannte PDFs":"{n} scanned PDFs",
+"ohne Textebene – ihr Inhalt wird nicht durchsucht:":"without a text layer – their content is not searched:",
+"· auch im Inhalt von PDFs und Dokumenten":"· also inside PDFs and documents",
+"Inhalte von Dokumenten":"Document contents",
+"Inhalte von Dokumenten durchsuchen":"Search document contents",
+"Strg+K findet auch Wörter in PDFs, Word-, Excel- und Text-Dateien deiner Karten, mit Seitenzahl – gelesen, wenn der Rechner ruhig ist, und nur auf diesem Gerät abgelegt. Aus löscht den abgelegten Text.":"Ctrl+K also finds words in the PDFs, Word, Excel and text files on your cards, with the page number – read while your computer is idle and kept on this device only. Turning it off deletes the stored text."}

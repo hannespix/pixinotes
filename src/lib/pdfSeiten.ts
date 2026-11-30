@@ -35,7 +35,9 @@ export const SEITEN_EREIGNIS = 'pixinotes:pdf-seite';
  * Kommentar-Modus selbst.
  */
 export const DOKUMENT_BEFEHL = 'pixinotes:dokument-befehl';
-export type DokumentBefehl = { id?: string; was: 'vor' | 'zurueck' | 'gehe' | 'pin' | 'zeige' | 'zuklappen'; zu?: number };
+export type DokumentBefehl = { id?: string; was: 'vor' | 'zurueck' | 'gehe' | 'pin' | 'zeige' | 'zuklappen' | 'aufschlagen'; zu?: number };
+// M549: 'aufschlagen' = aufklappen (am Gerät gemerkt, wie ein Klick auf „Aufklappen") und zu Seite `zu` gehen — ein
+// Treffer der Suche im Inhalt eines Dokuments öffnet es so auf seiner Seite.
 // M387: 'zeige' = aufklappen und zu Seite `zu` gehen, 'zuklappen' = wieder schließen — so stellt ein Gerät nach,
 // was der Vorführende an einer Dokument-Karte zeigt. Beides gilt nur für den Moment (nicht am Gerät gemerkt).
 
