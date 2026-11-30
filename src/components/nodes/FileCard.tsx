@@ -133,10 +133,11 @@ export function FileCard({ id, data, selected }: NodeProps<FileNode>) {
       const d = (e as CustomEvent<DokumentBefehl>).detail;
       if (d?.id !== id) return;
       if (d.was === 'zeige') setGezeigt(true); else if (d.was === 'zuklappen') setGezeigt(false);
+      else if (d.was === 'aufschlagen') aufklappen(true);   // M549: Treffer der Suche im Inhalt
     };
     window.addEventListener(DOKUMENT_BEFEHL, onBefehl);
     return () => window.removeEventListener(DOKUMENT_BEFEHL, onBefehl);
-  }, [id]);
+  }, [id, aufklappen]);
   const offen = auf || imFokus || gezeigt;
   const [bildOffen, setBildOffen] = useState(false);
   const [bildKaputt, setBildKaputt] = useState(false);
@@ -510,6 +511,9 @@ function useBlaetterTasten(id: string, barRef: React.RefObject<HTMLDivElement | 
       if (d.was === 'vor' && seite < seiten) blaettern(seite + 1);
       else if (d.was === 'zurueck' && seite > 1) blaettern(seite - 1);
       else if ((d.was === 'gehe' || d.was === 'zeige') && d.zu) blaettern(d.zu);
+      // M549: Die Seite ist vorher am Gerät gemerkt — eine eben erst aufgeklappte Seite kennt ihre Seitenzahl noch nicht
+      // (blättern begrenzte sonst auf Seite 1); dann gilt die gemerkte Seite
+      else if (d.was === 'aufschlagen' && d.zu && d.zu <= seiten && d.zu !== seite) blaettern(d.zu);
     };
     window.addEventListener('keydown', onKey, true);
     window.addEventListener(DOKUMENT_BEFEHL, onBefehl);

@@ -5,7 +5,8 @@ import { wurzelZoom } from './anzeige';
 
 let pdfjsPromise: Promise<typeof import('pdfjs-dist')> | null = null;
 
-function getPdfjs() {
+/** M549: auch fürs Auslesen der Textebene (dokumentTextLesen.ts) — ein Worker für alles */
+export function getPdfjs() {
   if (!pdfjsPromise) {
     pdfjsPromise = Promise.all([
       import('pdfjs-dist'),

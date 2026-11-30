@@ -346,6 +346,17 @@ export default function App() {
     return () => { weg = true; window.clearTimeout(t); stopp?.(); };
   }, []);
 
+  // M549: Inhalte von Dokumenten (PDF, Word, Text) für die Suche auslesen — wie der Bildtext erst nach dem Start, und nur
+  // wenn ein Dokument ohne Text wartet, lädt der Leser (pdf.js) nach
+  useEffect(() => {
+    let stopp: (() => void) | null = null;
+    let weg = false;
+    const t = window.setTimeout(() => ausserhalbZug(() => {
+      if (!weg) void import('./lib/dokumentSuche').then((m) => { if (!weg) stopp = m.dokumentSucheStarten(0); }).catch(() => {});
+    }), BILDTEXT_NACH_MS + 500);
+    return () => { weg = true; window.clearTimeout(t); stopp?.(); };
+  }, []);
+
   // M294: Der Gesten-Spickzettel beim Sitzungsstart ist weg — die Begrüßung
   // beim ersten Start und der Hinweis auf der leeren Fläche sagen dasselbe,
   // und der Toast lag acht Sekunden über den Dock-Menüs.

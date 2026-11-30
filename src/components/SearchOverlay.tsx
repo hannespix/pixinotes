@@ -34,6 +34,8 @@ import { EINGANG_ID, eingangOeffnen, marke, ohneEingang } from '../lib/eingang';
 import { nurBoardSetzen } from '../lib/nurBoard';
 import { fensterDarueber } from '../lib/overlay';
 import { falte, falteMitStellen, fundstellen } from '../lib/suchFalten';
+import { DOK, dokumentSucheAn, dokumentText, useDokumentSucheAn, useDokumentTexteStand, type DokumentText } from '../lib/dokumentSucheStand';
+import { DOKUMENT_BEFEHL, pdfAufklappen, seiteMerken } from '../lib/pdfSeiten';
 interface Hit {
   boardId: string;
   boardName: string;
@@ -46,6 +48,11 @@ interface Hit {
   zeit?: number;
   /** M534: Karte oder Board ist archiviert */
   archiviert?: boolean;
+  /** M549: Der Treffer steht im Inhalt des Dokuments (PDF, Word, Text-Datei) — auf dieser Seite (fehlt = ohne Seiten) */
+  imDokument?: boolean;
+  seite?: number;
+  /** M549: PDF ohne Textebene — ihr Inhalt ist nicht durchsuchbar */
+  gescannt?: boolean;
 }
 
 /** M534: Fundstellen der Suchwörter markieren — auch gefaltet („ubersicht" markiert „Übersicht") */
@@ -72,6 +79,40 @@ function suchIn(heu: string[], q: string): number[] {
     else if (idxs) idx = [...idxs];
   }
   return idx.length ? idx : heu.map((h, k) => (h.includes(fq) ? k : -1)).filter((k) => k >= 0);
+}
+
+/** M549: gefalteter Gesamttext eines Dokuments — einmal je Text, nicht je Öffnen der Suche */
+function dokFalt(id: string, d: DokumentText): string {
+  let f = DOK.falt.get(id);
+  if (f === undefined) { f = falte(d.seiten.join('\n')); DOK.falt.set(id, f); }
+  return f;
+}
+const seitenFaltMerker = new WeakMap<DokumentText, string[]>();
+
+/**
+ * M549: Wo im Dokument steht der Treffer? Erst die Seite, auf der alle Wörter stehen (wie die Suche selbst: Folge
+ * egal, ein Tippfehler je Wort), sonst die erste mit einem der Wörter; darin die erste Fundstelle — gefaltet gesucht,
+ * im Original angesetzt (für den Ausschnitt).
+ */
+function dokFund(d: DokumentText, q: string, worte: string[]): { k: number; at: number } {
+  let falt = seitenFaltMerker.get(d);
+  if (!falt) { falt = d.seiten.map(falte); seitenFaltMerker.set(d, falt); }
+  let k = suchIn(falt, q)[0] ?? -1;
+  if (k < 0) k = falt.findIndex((f) => worte.some((w) => f.includes(w)));
+  for (let i = 0; k < 0 && i < worte.length; i++) k = suchIn(falt, worte[i])[0] ?? -1;
+  if (k < 0) k = 0;
+  const g = falteMitStellen(d.seiten[k] ?? '');
+  let pos = -1;
+  for (const w of worte) { pos = g.t.indexOf(w); if (pos >= 0) break; }
+  if (pos < 0) {
+    // Tippfehler: die Stelle, die uFuzzy erkannt hat
+    for (const nadel of [falte(q), ...worte]) {
+      const r = uf.search([g.t], nadel, 1, 1000);
+      const ab = r?.[1]?.ranges?.[0]?.[0];
+      if (typeof ab === 'number') { pos = ab; break; }
+    }
+  }
+  return { k, at: pos > 0 ? g.stelle[pos] : 0 };
 }
 
 /** Spotlight-Suche (Strg/Cmd+K) über alle Boards — Treffer anklicken fliegt zur Karte. */
@@ -171,6 +212,12 @@ export function SearchOverlay() {
   // M453: Treffer nach „zuletzt geändert" ordnen statt nach Relevanz; ohne Eingabe: die zuletzt geänderten Karten
   const [nachZeit, setNachZeit] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  // M549: Inhalte von Dokumenten — liegen nach dem ersten Öffnen im Arbeitsspeicher; neue Texte ziehen sofort nach
+  const dokAn = useDokumentSucheAn();
+  const dokStand = useDokumentTexteStand();
+  useEffect(() => {
+    if (open && dokAn && !DOK.geladen) void import('../lib/dokumentSuche').then((m) => m.dokumentTexteLaden()).catch(() => {});
+  }, [open, dokAn]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -203,19 +250,25 @@ export function SearchOverlay() {
   // Nur bei geöffneter Suche bauen — sonst liefe das bei jedem Tastendruck
   // in irgendeiner Karte über alle Boards (Audit PERF-1).
   const entries = useMemo(() => {
-    const list: { boardId: string; boardName: string; node: AppNode; text: string; ocr: string; falt: string; archiviert: boolean }[] = [];
+    const list: { boardId: string; boardName: string; node: AppNode; text: string; ocr: string; falt: string; archiviert: boolean; dok?: DokumentText }[] = [];
     if (!open) return list;
     for (const b of boards) {
       for (const n of b.nodes) {
         // M452: Bild-Karten tragen den Text, den die Erkennung im Bild gefunden hat — er zählt mit
         const ocr = bildText(n);
         const text = ocr ? `${nodeToText(n)}\n${ocr}` : nodeToText(n);
+        // M549: … Datei-Karten den Inhalt ihres Dokuments (PDF-Textebene, Word, Text) — eigener Teil, damit der
+        // Treffer sagen kann, dass er aus dem Inhalt kommt und von welcher Seite
+        const dok = n.type === 'file' ? dokumentText(n) : undefined;
+        const inhalt = dok?.seiten.length ? ` ${dokFalt(n.id, dok)}` : '';
         // M534: gefaltet durchsucht (Umlaute, ß) — einmal je Öffnen, nicht je Tastendruck
-        if (text.trim()) list.push({ boardId: b.id, boardName: b.name, node: n, text, ocr, falt: falte(`${text} ${b.name}`), archiviert: !!(b.archived || n.archived) });
+        if (text.trim()) list.push({ boardId: b.id, boardName: b.name, node: n, text, ocr, falt: falte(`${text} ${b.name}`) + inhalt, archiviert: !!(b.archived || n.archived), dok });
       }
     }
     return list;
-  }, [boards, open]);
+    // dokStand: ein Dokument ist fertig ausgelesen (oder die Einstellung umgeschaltet) — Index neu
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boards, open, dokStand, dokAn]);
 
   const hits = useMemo<Hit[]>(() => {
     const q = query.trim();
@@ -249,6 +302,24 @@ export function SearchOverlay() {
       // der Ausschnitt die Stelle im erkannten Text und die Zeile sagt es dazu
       const basis = falte(`${e.ocr ? e.text.slice(0, e.text.length - e.ocr.length) : e.text} ${e.boardName}`);
       const imBild = !!e.ocr && !worte.some((w) => basis.includes(w));
+      // M549: … ebenso aus dem Inhalt des Dokuments: Ausschnitt von der Seite, auf der es steht
+      const imDokument = !!e.dok?.seiten.length && !worte.some((w) => basis.includes(w) || (!!e.ocr && falte(e.ocr).includes(w)));
+      if (imDokument && e.dok) {
+        const { k, at } = dokFund(e.dok, q, worte);
+        const seite = e.dok.seiten[k] ?? '';
+        const start = Math.max(0, at - 30);
+        return {
+          boardId: e.boardId,
+          boardName: e.boardName,
+          node: e.node,
+          title: firstLine.slice(0, 70),
+          snippet: (start > 0 ? '…' : '') + seite.slice(start, at + 70).replace(/\s+/g, ' '),
+          imDokument: true,
+          seite: e.dok.nummern ? k + 1 : undefined,
+          zeit: zeitVon(e.node),
+          archiviert: e.archiviert,
+        };
+      }
       const quelle = imBild ? e.ocr : e.text;
       // M534: Ausschnitt um die erste Fundstelle — gefaltet gesucht, im Original angesetzt
       const gefaltet = falteMitStellen(quelle);
@@ -264,15 +335,29 @@ export function SearchOverlay() {
         imBild,
         zeit: zeitVon(e.node),
         archiviert: e.archiviert,
+        gescannt: !!e.dok?.gescannt,
       };
     });
   }, [query, entries, nachZeit]);
+
+  // M549: Gescannte PDFs ohne Textebene — ihr Inhalt ist nicht durchsuchbar; das sagt die Suche, statt still nichts zu finden
+  const gescannte = useMemo(() => (dokumentSucheAn() ? entries.filter((e) => e.dok?.gescannt) : []), [entries]);
 
   const jump = (hit: Hit) => {
     setOpen(false);
     // M478: Eine Karte im Eingang liegt auf keinem Board — die Eingangs-Liste öffnet sich bei ihrem Eintrag
     if (hit.boardId === EINGANG_ID) { eingangOeffnen(marke(hit.node)?.gruppe ?? hit.node.id); return; }
-    focusNode(hit.boardId, hit.node.id);
+    // M549: Treffer im Inhalt eines PDF- oder Word-Dokuments — die Karte aufgeklappt auf dieser Seite öffnen. Seite und
+    // „aufgeklappt" sind Geräte-Ansicht (wie ein Klick auf „Aufklappen"); eine schon offene Karte blättert dorthin.
+    const seite = hit.seite;
+    const id = hit.node.id;
+    if (seite) { pdfAufklappen(id, true); seiteMerken(id, seite); }
+    focusNode(hit.boardId, id);
+    if (seite) {
+      const befehl = () => window.dispatchEvent(new CustomEvent(DOKUMENT_BEFEHL, { detail: { id, was: 'aufschlagen', zu: seite } }));
+      window.setTimeout(befehl, 60);
+      window.setTimeout(befehl, 700);
+    }
   };
 
   // M204: Suche nach BEDEUTUNG — läuft entprellt neben der Fuzzy-Suche her,
@@ -474,6 +559,8 @@ export function SearchOverlay() {
                   <span className="hit-snippet">
                     {h.archiviert && <span className="hit-archiviert">archiviert</span>}
                     {h.imBild && <span className="hit-im-bild">Treffer im Bild</span>}
+                    {h.imDokument && <span className="hit-im-bild" data-taste="treffer-im-dokument">{h.seite ? `Seite ${h.seite}` : 'Im Dokument'}</span>}
+                    {h.gescannt && <span className="hit-archiviert" title="Diese PDF hat keine Textebene (vermutlich gescannt) – ihr Inhalt ist nicht durchsuchbar">gescannt, kein Text</span>}
                     <span translate="no"><Markiert text={h.snippet} worte={queryWorte} /></span>
                   </span>
                 </span>
@@ -481,6 +568,12 @@ export function SearchOverlay() {
                 <span className="hit-board" translate="no">{h.boardName}</span>
               </button>
             ))}
+          </div>
+        )}
+        {gescannte.length > 0 && query.trim() && query.trim() !== '#' && (
+          <div className="search-dok-hinweis" data-taste="gescannte-pdfs" title={gescannte.map((e) => e.text.split('\n')[0]).join('\n')}>
+            <span>{zahlWort(gescannte.length, 'gescannte PDF', 'gescannte PDFs')}</span> ohne Textebene – ihr Inhalt wird nicht durchsucht:{' '}
+            <span translate="no">{gescannte.slice(0, 3).map((e) => (e.node.type === 'file' ? (e.node.data.titel?.trim() || e.node.data.name) : '')).join(', ')}{gescannte.length > 3 ? ' …' : ''}</span>
           </div>
         )}
         {semOnly.length > 0 && query.trim() && query.trim() !== '#' && (
@@ -502,7 +595,7 @@ export function SearchOverlay() {
             ))}
           </div>
         )}
-        <div className="search-footer">↑↓ navigieren · Enter springt zur Karte · # zeigt alle Tags · Esc schließt · sucht in allen Boards, tippfehlertolerant, auch ohne Umlaute{brainOn ? ' · findet auch nach Bedeutung' : ''}</div>
+        <div className="search-footer">↑↓ navigieren · Enter springt zur Karte · # zeigt alle Tags · Esc schließt · sucht in allen Boards, tippfehlertolerant, auch ohne Umlaute{dokAn ? ' · auch im Inhalt von PDFs und Dokumenten' : ''}{brainOn ? ' · findet auch nach Bedeutung' : ''}</div>
       </div>
     </div>
   );
