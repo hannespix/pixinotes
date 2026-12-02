@@ -13,7 +13,7 @@ import type { BlockArt, ZeileMitArt } from '../lib/handschriftStruktur';
 type Struktur = typeof import('../lib/handschriftStruktur');
 let struktur: Struktur | null = null;
 const strukturLaden = (): Promise<Struktur> => import('../lib/handschriftStruktur').then((m) => (struktur = m));
-import { bboxVon, istKritzel, istSchleife, istWaagerechteLinie, punktInPolygon, ueberdeckung, type Box } from '../lib/stiftGesten';
+import { bboxVon, imLasso, istKritzel, istWaagerechteLinie, lassoPolygon, punktImLasso, ueberdeckung, type Box } from '../lib/stiftGesten';
 import { inhaltMitEinfuegung, inhaltOhneBereiche, offsetUnterPunkt, woerterImBlock, woerterMarkieren, type BlockInhalt, type Wort } from '../lib/stiftText';
 import { aiReady } from '../lib/ai';
 import { noteTitle } from '../lib/notiz';
@@ -300,7 +300,10 @@ export function DrawingLayer() {
   const formEinrasten = () => {
     const d = drawing.current;
     if (!d || d.points.length < 8) return;
-    // M324: Eine Schleife um Karten ist ein Lasso, keine Kreis-Form
+    // M324: Eine Schleife um Karten ist ein Lasso, keine Kreis-Form.
+    // M562: Das Lasso wirkt erst beim Absetzen — ein Innehalten mitten im Kreisen markierte vorher schon die halbe
+    // Schleife und warf den Rest des Zugs weg (mit der großzügigeren Schleifen-Regel käme das noch früher).
+    if (d.tool === 'pen' && lassoTreffer(d.points).length > 0) return;
     if (gesteAusfuehren(d)) { drawing.current = null; force((n) => n + 1); return; }
     const formen = recognizeShapes(d.points);
     if (formen) {
@@ -830,6 +833,24 @@ export function DrawingLayer() {
   };
 
   /**
+   * M562: Welche Karten umschließt ein Stift-Zug? Leer, wenn er keine Schleife ist. Schwellen auf dem Bildschirm
+   * (Zoom), Treffer: Mitte in der Schleife oder mindestens die Hälfte der Fläche; Rahmen ab 60 % ihrer Fläche (seit
+   * M542 lassen sie sich wie Karten ausrichten — und ziehen ihre Karten beim Verschieben mit).
+   */
+  const lassoTreffer = (pts: Pt[]): AppNode[] => {
+    const poly = lassoPolygon(pts, 2500, 160, zoom);
+    if (!poly) return [];
+    const pb = bboxVon(poly);
+    return (getNodes() as AppNode[]).filter((n) => {
+      if (n.hidden || n.archived) return false;
+      const w = n.measured?.width ?? (typeof n.width === 'number' ? n.width : 200);
+      const h = n.measured?.height ?? (typeof n.height === 'number' ? n.height : 100);
+      const box: Box = { minX: n.position.x, minY: n.position.y, maxX: n.position.x + w, maxY: n.position.y + h, w, h };
+      return imLasso(box, poly, pb, n.type === 'frame');
+    });
+  };
+
+  /**
    * Umkreisen markiert, Durchstreichen löscht. Läuft VOR dem Speichern eines
    * Strichs; liefert true, wenn der Strich eine Geste war (und nicht gespeichert wird).
    */
@@ -838,21 +859,15 @@ export function DrawingLayer() {
     const pts = d.points;
     // M325: Getippten Text bearbeiten — Kritzel/Durchstreichen löscht Wörter, kleine Schleife markiert
     if (textGesteAusfuehren(pts)) return true;
-    // Lasso: eine geschlossene Schleife, in deren Mitte Karten liegen
-    if (istSchleife(pts)) {
+    // Lasso: eine Schleife um Karten (M562: auch überschießend oder knapp offen, Rahmen und große Karten zählen)
+    const treffer = lassoTreffer(pts);
+    if (treffer.length > 0) {
       const alle = getNodes() as AppNode[];
-      const treffer = alle.filter((n) => !n.hidden && !n.archived && n.type !== 'frame').filter((n) => {
-        const w = n.measured?.width ?? (typeof n.width === 'number' ? n.width : 200);
-        const h = n.measured?.height ?? (typeof n.height === 'number' ? n.height : 100);
-        return punktInPolygon([n.position.x + w / 2, n.position.y + h / 2], pts);
-      });
-      if (treffer.length > 0) {
-        const ids = new Set(treffer.map((n) => n.id));
-        onNodesChange(alle.map((n) => ({ id: n.id, type: 'select' as const, selected: ids.has(n.id) })));
-        setTool('select');
-        showToast(treffer.length === 1 ? '◯ 1 Karte markiert' : `◯ ${treffer.length} Karten markiert`);
-        return true;
-      }
+      const ids = new Set(treffer.map((n) => n.id));
+      onNodesChange(alle.map((n) => ({ id: n.id, type: 'select' as const, selected: ids.has(n.id) })));
+      setTool('select');
+      showToast(treffer.length === 1 ? '◯ 1 Karte markiert' : `◯ ${treffer.length} Karten markiert`);
+      return true;
     }
     // Durchstreichen: ein Kritzel, der andere Striche überdeckt
     if (istKritzel(pts)) {
@@ -943,10 +958,14 @@ export function DrawingLayer() {
       }
     }
     // Kleine Schleife um Wörter → markieren (eine Schleife um die ganze Karte ist ein Karten-Lasso, M324)
+    // M562: „klein" heißt: die Schleife liegt (fast) ganz in der Notiz. Vorher reichte es, dass ihre Mitte über
+    // einer Notiz mit Text lag — ein großes Lasso um Karten markierte dann Wörter statt Karten.
     const kr = noteEl.getBoundingClientRect();
-    const umKarte = punktInPolygon(zumFlow(kr.left + kr.width / 2, kr.top + kr.height / 2), pts);
-    if (!umKarte && istSchleife(pts, 600, 90)) {
-      const drin = woerter.filter((w) => punktInPolygon(zumFlow(w.rect.left + w.rect.width / 2, w.rect.top + w.rect.height / 2), pts));
+    const notizBox: Box = { minX: kr.left, minY: kr.top, maxX: kr.right, maxY: kr.bottom, w: kr.width, h: kr.height };
+    const wortSchleife = ueberdeckung(notizBox, schirmBox) >= 0.85 ? lassoPolygon(pts, 600, 90, zoom) : null;
+    const umKarte = !!wortSchleife && punktImLasso(zumFlow(kr.left + kr.width / 2, kr.top + kr.height / 2), wortSchleife);
+    if (wortSchleife && !umKarte) {
+      const drin = woerter.filter((w) => punktImLasso(zumFlow(w.rect.left + w.rect.width / 2, w.rect.top + w.rect.height / 2), wortSchleife));
       if (drin.length > 0 && drin.every((w) => w.blockId === drin[0].blockId)) {
         const von = drin[0], bis = drin[drin.length - 1];
         const meldung = drin.length === 1 ? `◯ „${von.text}" markiert` : `◯ ${drin.length} Wörter markiert`;
