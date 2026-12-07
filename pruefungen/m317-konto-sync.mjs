@@ -16,6 +16,7 @@
  */
 // Läuft aus dem Repository: `node pruefungen/m317-konto-sync.mjs`
 import { fileURLToPath } from 'node:url';
+import { einstBereich, syncWeg } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const SD = path.join(__repo, 'pruefungen', 'ablage');
@@ -175,9 +176,9 @@ async function warteBis(P, fn, ms = 16000) {
 }
 async function kontoPanel(P) {
   await P.locator('[data-taste="einstellungen"]').click();
-  await P.waitForSelector('.modal-tabs'); await P.waitForTimeout(300);
-  await P.locator('.modal-tabs button', { hasText: 'Daten' }).click(); await P.waitForTimeout(300);
-  await P.locator('.seg-weg button', { hasText: 'Konto' }).click(); await P.waitForTimeout(300);
+  await P.waitForSelector('.einst'); await P.waitForTimeout(300);
+  await einstBereich(P, 'Daten'); await P.waitForTimeout(300);
+  await syncWeg(P, 'Konto'); await P.waitForTimeout(300);
 }
 async function schliessen(P) { await P.keyboard.press('Escape'); await P.waitForTimeout(500); }
 async function boardWechseln(P, name) { await P.locator('.tabs.spalte .side-board', { hasText: name }).first().click(); await P.waitForTimeout(700); }
@@ -212,8 +213,8 @@ pruefe('A3 App-Ordner: umgebung.json + je Board eine Datei', driveNamen().join()
 const u = JSON.parse(driveText('umgebung.json') || '{}');
 pruefe('A4 Umgebung trägt Bereiche, Reihenfolge und Stempel je Board', u.app === 'pixinotes' && u.reihe?.join() === 'bx,by' && Object.keys(u.boards ?? {}).length === 2 && u.spaces?.[0]?.name === 'Arbeit', JSON.stringify({ reihe: u.reihe, boards: u.boards }));
 pruefe('A5 Stempel gesetzt, kein Dirty-Rest', (await A.P.evaluate(() => localStorage.getItem('pixinotes:konto-stamp'))) === u.savedAt && !(await A.P.evaluate(() => localStorage.getItem('pixinotes:konto-dirty'))));
-const anzeige = await A.P.locator('.modal-note', { hasText: 'Angemeldet bei' }).textContent().catch(() => '');
-pruefe('A6 Anzeige: Angemeldet bei Google Drive als test@example.org', /Angemeldet bei Google Drive als „test@example.org"/.test(anzeige), anzeige.slice(0, 120));
+const anzeige = await A.P.locator('[data-taste="konto-stand"]').innerText().catch(() => '');
+pruefe('A6 Anzeige: Google Drive · Angemeldet als test@example.org', /Google Drive[\s\S]*Angemeldet als „test@example.org"/.test(anzeige), anzeige.slice(0, 120));
 await A.P.screenshot({ path: `${SD}/m317-a-konto.png` });
 await schliessen(A.P);
 const chip = await A.P.locator('.sync-status').getAttribute('data-tip').catch(() => null);
@@ -316,8 +317,8 @@ const sC = await sitzung(C.P);
 pruefe('G1 Microsoft-Sitzung mit Refresh-Token und Name', sC?.anbieter === 'ms' && !!sC?.refreshToken && sC?.name === 'test@contoso.com', JSON.stringify(sC));
 await warteBis(C.P, () => graph.items.has('umgebung.json'), 8000);
 pruefe('G2 approot trägt umgebung.json und board-bc.json', graph.items.has('umgebung.json') && graph.items.has('board-bc.json'), [...graph.items.keys()].join());
-const anzeigeC = await C.P.locator('.modal-note', { hasText: 'Angemeldet bei' }).textContent().catch(() => '');
-pruefe('G3 Anzeige: Angemeldet bei OneDrive', /Angemeldet bei OneDrive/.test(anzeigeC), anzeigeC.slice(0, 100));
+const anzeigeC = await C.P.locator('[data-taste="konto-stand"]').innerText().catch(() => '');
+pruefe('G3 Anzeige: OneDrive · Angemeldet', /OneDrive[\s\S]*Angemeldet/.test(anzeigeC), anzeigeC.slice(0, 100));
 {
   // Fremder Stand mit If-Match: Jemand schreibt die Umgebung dazwischen → C arbeitet ein und schreibt erneut
   const alt = graph.items.get('umgebung.json');

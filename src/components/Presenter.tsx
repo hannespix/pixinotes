@@ -363,8 +363,7 @@ export function Presenter() {
   const waehleRef = useRef(waehle); waehleRef.current = waehle;
   useEffect(() => { if (!open) { setWerkzeug(null); setKommOffen(false); setFaden(null); } }, [open]);
   // M396: Zwei-Finger-Tipp = Rückgängig, Drei-Finger-Tipp = Wiederholen — auch in der Präsentation (nicht in Textfeldern und auf Leisten)
-  const fingerGesten = useBoard((st) => st.fingerGesten);
-  useTippGesten(open && fingerGesten, (ziel) => !!ziel?.closest('.presenter-slide, .folien-stift')
+  useTippGesten(open, (ziel) => !!ziel?.closest('.presenter-slide, .folien-stift')
     && !ziel.closest('input, textarea, select, button, a, [contenteditable="true"], .folie-dok-leiste, .folien-palette, .folien-kommentare'));
   useEffect(() => { if (!open) setLaser(false); }, [open]);
   const selbstRef = useRef<() => void>(() => {});

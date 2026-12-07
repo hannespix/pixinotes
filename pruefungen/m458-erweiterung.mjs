@@ -94,7 +94,8 @@ const ctx = await chromium.launchPersistentContext(profil, {
 await ctx.addInitScript(([port]) => {
   if (location.port !== String(port) || sessionStorage.getItem('m458-gesaet')) return;
   sessionStorage.setItem('m458-gesaet', '1');
-  // M478: Diese Reihe prüft den Empfangs-Dialog — mit dem Eingang (Vorgabe an) käme alles ohne Dialog dorthin (m478)
+  // M563: Die alte Einstellung „nicht sammeln" bleibt hier gesetzt – sie darf nichts mehr bewirken: Was die
+  // Erweiterung ohne „direkt" schickt, wartet immer im Eingang (vorher prüfte diese Reihe den Empfangs-Dialog)
   localStorage.setItem('pixinotes-eingang-sammeln', '0');
   if (localStorage.getItem('pixinotes-board')) return;
   localStorage.setItem('pixinotes-onboarded', '1');
@@ -134,31 +135,30 @@ pruefe('die App meldet ihren Eingang bereit', await P.evaluate(() => document.do
 const Q = await ctx.newPage();
 await Q.goto(`${SEITE}/artikel.html`, { waitUntil: 'load' });
 
-// ══ A: Seite senden → Dialog → gewähltes Board ══════════════════════════
+// ══ A: Seite senden → Eingang ═══════════════════════════════════════════
+const eingangKarten = async (S) => (await stand(S)).boards.find((x) => x.id === 'pixinotes-eingang')?.nodes ?? [];
+const bisEingang = async (S, n, ms = 12000) => { const ende = Date.now() + ms; while (Date.now() < ende) { if ((await eingangKarten(S)).length >= n) return true; await S.waitForTimeout(200); } return false; };
 console.log('════ A: Seite senden ════');
 {
   await Q.bringToFront();
+  const aktivVorher = (await stand(P)).activeId;
   const r = await sende('seite', '/artikel.html');
   pruefe('A1 der Hintergrund sendet ohne Fehler', r === 'ok', r);
-  await P.waitForSelector('.geteilt-modal', { timeout: 10000 }).catch(() => {});
+  await bisEingang(P, 1);
   const vorne = await P.evaluate(() => document.visibilityState);
   pruefe('A2 der PixiNotes-Tab ist nach vorn geholt', vorne === 'visible', vorne);
-  pruefe('A3 der Empfangs-Dialog fragt nach dem Ziel', await P.locator('.geteilt-modal').count() === 1);
-  const kopf = await P.locator('.geteilt-modal .modal-head b').textContent().catch(() => '');
-  pruefe('A4 und sagt, dass es aus dem Browser kommt', /Browser/.test(kopf), kopf);
-  const vorschau = await P.locator('.geteilt-text').first().textContent().catch(() => '');
-  pruefe('A5 die Vorschau zeigt Titel, Auszug und Adresse',
-    /Fährplan Amrum/.test(vorschau) && /Abfahrten der Fähre/.test(vorschau) && vorschau.includes(`${SEITE}/artikel.html`), vorschau);
-  await P.screenshot({ path: `${SD}/m458-dialog.png` });
-  await P.locator('.geteilt-modal select').first().selectOption({ label: 'Recherche' });
-  await P.locator('.geteilt-ok').click();
-  await P.waitForTimeout(1800);
-  const k = await karten(P, 'b1');
+  const k = await eingangKarten(P);
+  pruefe('A3 kein Empfangs-Dialog mitten in der Arbeit – die Sendung wartet im Eingang', await P.locator('.geteilt-modal').count() === 0 && k.length >= 1, String(k.length));
   const notiz = k.find((n) => n.type === 'note');
-  pruefe('A6 eine Notiz liegt auf dem gewählten Board', !!notiz, JSON.stringify(k.map((n) => n.type)));
+  pruefe('A4 der Eintrag weiß, dass er aus dem Browser kommt', notiz?.data?.eingang?.herkunft === 'erweiterung', JSON.stringify(notiz?.data?.eingang));
+  const text = alsText(notiz ?? { data: { blocks: [] } });
+  pruefe('A5 Titel, Auszug und Adresse sind angekommen',
+    /Fährplan Amrum/.test(text) && /Abfahrten der Fähre/.test(text) && text.includes(`${SEITE}/artikel.html`), text.slice(0, 200));
+  await P.screenshot({ path: `${SD}/m458-eingang.png` });
+  pruefe('A6 eine Notiz liegt im Eingang', !!notiz, JSON.stringify(k.map((n) => n.type)));
   const verweis = notiz?.data.blocks.flatMap((b) => b.content ?? []).find((c) => c.type === 'link');
   pruefe('A7 die Adresse ist ein echter Verweis auf die Seite', verweis?.href === `${SEITE}/artikel.html`, JSON.stringify(verweis));
-  pruefe('A8 man steht danach auf diesem Board', (await stand(P)).activeId === 'b1');
+  pruefe('A8 man bleibt auf dem eigenen Board', (await stand(P)).activeId === aktivVorher);
 }
 
 // ══ B: Auswahl, ohne Rückfrage ══════════════════════════════════════════
@@ -170,12 +170,12 @@ console.log('\n════ B: Auswahl ohne Rückfrage ════');
     const r = document.createRange(); r.selectNodeContents(document.getElementById('absatz'));
     getSelection().removeAllRanges(); getSelection().addRange(r);
   });
-  const vorher = (await karten(P, 'b1')).length;
+  const vorher = (await karten(P)).length;
   const r = await sende('auswahl', '/artikel.html', 'Ersatztext aus dem Menü');
   pruefe('B1 gesendet', r === 'ok', r);
   await P.waitForTimeout(1800);
   pruefe('B2 kein Dialog — gleich aufs Board', await P.locator('.geteilt-modal').count() === 0);
-  const k = await karten(P, 'b1');
+  const k = await karten(P);
   pruefe('B3 eine Karte mehr auf dem geöffneten Board', k.length === vorher + 1, `${vorher} → ${k.length}`);
   pruefe('B4 mit dem markierten Text', /stündlich ab Dagebüll/.test(alsText(k.at(-1))), alsText(k.at(-1)).slice(0, 200));
   const meldung = await P.evaluate(() => document.body.innerText);
@@ -186,11 +186,11 @@ console.log('\n════ B: Auswahl ohne Rückfrage ════');
 console.log('\n════ C: Bild ════');
 {
   await Q.bringToFront();
-  const vorher = (await karten(P, 'b1')).length;
+  const vorher = (await karten(P)).length;
   const r = await sende('bild', '/artikel.html', `${SEITE}/bild.png`);
   pruefe('C1 gesendet', r === 'ok', r);
   await P.waitForTimeout(2200);
-  const k = await karten(P, 'b1');
+  const k = await karten(P);
   const bild = k.slice(vorher).find((n) => n.type === 'image');
   pruefe('C2 eine Bild-Karte ist entstanden', !!bild, JSON.stringify(k.slice(vorher).map((n) => n.type)));
   pruefe('C3 und zwar NUR das Bild (keine Notiz daneben)', k.length === vorher + 1, `${vorher} → ${k.length}`);
@@ -224,21 +224,21 @@ console.log('\n════ D: Knopf und Bildschirmfoto ════');
   const ziele = (await browserBefehl('Target.getTargets', { filter: [{ type: 'tab' }] })).result?.targetInfos ?? [];
   const zielId = ziele.find((z) => z.type === 'tab' && z.url.startsWith(`${SEITE}/artikel.html`))?.targetId;
   const erwId = new URL(sw.url()).host;
-  const vorK = (await karten(P, 'b1')).length;
+  const vorK = (await karten(P)).length;
   const klick = await browserBefehl('Extensions.triggerAction', { id: erwId, targetId: zielId });
   pruefe('D1 Klick auf den Knopf der Erweiterung', !klick.error, JSON.stringify(klick.error));
   await P.waitForTimeout(2500);
-  const kk = await karten(P, 'b1');
+  const kk = await karten(P);
   pruefe('D2 der Knopf sendet die Seite (direkt: Notiz mit Verweis)',
     kk.length === vorK + 1 && alsText(kk.at(-1)).includes(`${SEITE}/artikel.html`), alsText(kk.at(-1) ?? { data: {} }).slice(0, 200));
   // Der Klick hat „activeTab" für die Ausgangsseite erteilt — damit darf die Erweiterung den Bereich aufnehmen
   await Q.bringToFront();
   await Q.waitForTimeout(400);
-  const vorher = (await karten(P, 'b1')).length;
+  const vorher = (await karten(P)).length;
   const r = await sende('bildschirm', '/artikel.html');
   pruefe('D3 sichtbaren Bereich gesendet', r === 'ok', r);
   await P.waitForTimeout(2500);
-  const k = await karten(P, 'b1');
+  const k = await karten(P);
   const bild = k.slice(vorher).find((n) => n.type === 'image');
   pruefe('D4 eine Bild-Karte mit dem Bildschirmfoto', !!bild, JSON.stringify(k.slice(vorher).map((n) => n.type)));
   // Das Foto zeigt die grüne Seite, nicht PixiNotes
@@ -267,9 +267,8 @@ console.log('\n════ E: Tab wird geöffnet ════');
   const N = await neu.catch(() => null);
   pruefe('E2 die Erweiterung hat PixiNotes geöffnet', !!N && N.url().startsWith(APP), N?.url());
   if (N) {
-    await N.waitForSelector('.geteilt-modal', { timeout: 15000 }).catch(() => {});
-    pruefe('E3 und die Sendung kommt an, sobald die App bereit ist', await N.locator('.geteilt-modal').count() === 1);
-    await N.locator('.geteilt-verwerfen').click().catch(() => {});
+    const vorE = (await eingangKarten(N).catch(() => [])).length;
+    pruefe('E3 und die Sendung kommt an, sobald die App bereit ist (im Eingang)', await bisEingang(N, vorE + 1, 15000) || (await eingangKarten(N)).length > 1, String((await eingangKarten(N)).length));
   }
 }
 const pixi = () => ctx.pages().find((p) => p.url().startsWith(APP));
@@ -337,13 +336,23 @@ console.log('\n════ G: Fragment ════');
   // In einem frischen Tab — so, wie ein Link ankommt (der alte Tab trägt noch die Rahmen aus F)
   const L = await ctx.newPage();
   await L.goto(`${APP}#pixinotes-senden=${b64({ v: 1, art: 'seite', titel: 'Über das Fragment', text: 'Grüße', adresse: 'https://example.org/', direkt: true, bild: { daten, name: 'b' } })}`, { waitUntil: 'load' });
-  await L.waitForSelector('.geteilt-modal', { timeout: 8000 }).catch(() => {});
-  pruefe('G1 der Dialog fragt (auch wenn „direkt" im Link steht)', await L.locator('.geteilt-modal').count() === 1);
+  /* M563: Der frische Tab ist neben dem ersten nur Mitleser (Single-Writer, M81) – er schreibt nichts in den
+     localStorage. Gemessen wird deshalb, was man in ihm sieht: die Liste des Eingangs. */
+  const eintraege = L.locator('[data-taste="eingang-liste"] .eingang-eintrag');
+  const ende = Date.now() + 10000;
+  while (Date.now() < ende && !(await L.locator('.tabs.spalte [data-taste="eingang"]').count())) await L.waitForTimeout(200);
+  await L.waitForTimeout(1200);
+  await L.locator('.tabs.spalte [data-taste="eingang"]').click(); await L.waitForTimeout(600);
+  const texte = await eintraege.allInnerTexts();
+  const neu = texte.filter((t) => /Über das Fragment/.test(t));
+  const aufBoard = await L.locator('.react-flow__node', { hasText: 'Über das Fragment' }).count();
+  // M563: Auch über das Fragment landet nichts ungefragt auf dem Board – es wartet im Eingang („direkt" im Link zählt nicht)
+  pruefe('G1 nichts landet ungefragt auf dem Board (auch wenn „direkt" im Link steht) – es wartet im Eingang',
+    neu.length === 1 && await L.locator('.geteilt-modal').count() === 0 && aufBoard === 0, `${neu.length} im Eingang, ${aufBoard} auf dem Board`);
   pruefe('G2 das Fragment ist aus der Adresse verschwunden', !(await L.evaluate(() => location.hash.includes('pixinotes-senden'))));
-  pruefe('G3 kein Bild über das Fragment', await L.locator('.geteilt-vorschau img').count() === 0);
-  const t = await L.locator('.geteilt-text').first().textContent().catch(() => '');
+  pruefe('G3 kein Bild über das Fragment', await eintraege.filter({ hasText: 'Über das Fragment' }).locator('img').count() === 0);
+  const t = neu[0] ?? '';
   pruefe('G4 der Text ist da (Umlaute heil)', /Über das Fragment/.test(t) && /Grüße/.test(t), t);
-  await L.locator('.geteilt-verwerfen').click().catch(() => {});
   await L.close();
 }
 
@@ -359,8 +368,10 @@ console.log('\n════ H: ohne Berechtigung ════');
   const N = await neu.catch(() => null);
   pruefe('H1 Text: neuer Tab über das Fragment', r === 'ok' && !!N, `${r} ${N?.url()}`);
   if (N) {
-    await N.waitForSelector('.geteilt-modal', { timeout: 15000 }).catch(() => {});
-    pruefe('H2 dort fragt der Dialog', await N.locator('.geteilt-modal').count() === 1);
+    const da = async () => N.evaluate(() => (JSON.parse(localStorage.getItem('pixinotes-board') ?? '{}').state?.boards ?? []).find((x) => x.id === 'pixinotes-eingang')?.nodes.length ?? 0).catch(() => 0);
+    const bis = Date.now() + 15000;
+    while (Date.now() < bis && !(await da())) await N.waitForTimeout(250);
+    pruefe('H2 dort wartet die Sendung im Eingang (kein Dialog)', (await da()) >= 1 && await N.locator('.geteilt-modal').count() === 0, String(await da()));
     await N.close();
   }
   const seitenVorher = ctx.pages().length;

@@ -81,9 +81,10 @@ console.log('\n════ A: Farben ════');
   });
   pruefe('A2 --accent-fill trägt Weiß in allen fünf Akzentfarben (≥ 4,5:1)', Object.values(akzente).every((v) => v.fuell >= 4.5), JSON.stringify(akzente));
   pruefe('A3 hell: Akzent als Schrift (--accent-strong) auf Flächen ≥ 4,5:1', Object.values(akzente).every((v) => v.schrift >= 4.5), JSON.stringify(akzente));
-  await P.keyboard.press('Alt+e'); await P.waitForSelector('.modal-tabs');
-  const reiter = await P.evaluate(() => { const b = document.querySelector('.modal-tabs button.on'); const cs = getComputedStyle(b); return window.__kontrast(cs.color, cs.backgroundColor); });
-  pruefe('A4 der aktive Reiter der Einstellungen ist lesbar (≥ 4,5:1)', reiter >= 4.5, reiter.toFixed(2));
+  await P.keyboard.press('Alt+e'); await P.waitForSelector('.einst');
+  // M563: keine Reiter mehr – gemessen wird die gewählte Stufe eines Umschalters (dieselbe Regel .seg button.on)
+  const reiter = await P.evaluate(() => { const b = document.querySelector('.einst .seg button.on'); const cs = getComputedStyle(b); return window.__kontrast(cs.color, getComputedStyle(b.closest('.modal')).backgroundColor); });
+  pruefe('A4 die gewählte Stufe eines Umschalters in den Einstellungen ist lesbar (≥ 4,5:1)', reiter >= 4.5, reiter.toFixed(2));
   await P.keyboard.press('Escape');
   await ctx.close();
   const d = await neu({ viewport: { width: 1440, height: 900 } }, 'dark');
@@ -110,7 +111,7 @@ console.log('\n════ B: Fenster, Namen, Leisten ════');
   const { ctx, P } = await neu({ viewport: { width: 1440, height: 900 } });
   await insBoard(P, 'Schreibtisch');
   const zahnrad = P.locator('[data-taste="einstellungen"]').first();
-  await zahnrad.focus(); await P.keyboard.press('Enter'); await P.waitForSelector('.modal-tabs'); await P.waitForTimeout(250);
+  await zahnrad.focus(); await P.keyboard.press('Enter'); await P.waitForSelector('.einst'); await P.waitForTimeout(250);
   pruefe('B1 Fenster geöffnet: Der Fokus liegt im Fenster (nicht mehr auf dem Knopf dahinter)', await P.evaluate(() => !!document.activeElement?.closest('.modal-backdrop')), await P.evaluate(() => document.activeElement?.className ?? ''));
   let drin = true; const stationen = new Set();
   for (let i = 0; i < 45; i++) { await P.keyboard.press('Tab'); const s = await P.evaluate(() => [!!document.activeElement?.closest('.modal-backdrop'), (document.activeElement?.textContent ?? '').slice(0, 20) + '|' + (document.activeElement?.getAttribute('aria-label') ?? '')]); if (!s[0]) drin = false; stationen.add(s[1]); }
@@ -118,7 +119,7 @@ console.log('\n════ B: Fenster, Namen, Leisten ════');
   for (let i = 0; i < 3; i++) await P.keyboard.press('Shift+Tab');
   pruefe('B3 … rückwärts ebenso', await P.evaluate(() => !!document.activeElement?.closest('.modal-backdrop')));
   await P.keyboard.press('Escape'); await P.waitForTimeout(350);
-  pruefe('B4 Esc schließt, und der Fokus kehrt auf den Knopf zurück, der das Fenster geöffnet hat', (await P.locator('.modal-tabs').count()) === 0 && await P.evaluate(() => document.activeElement?.getAttribute('data-taste') === 'einstellungen'), await P.evaluate(() => document.activeElement?.outerHTML.slice(0, 80) ?? ''));
+  pruefe('B4 Esc schließt, und der Fokus kehrt auf den Knopf zurück, der das Fenster geöffnet hat', (await P.locator('.einst').count()) === 0 && await P.evaluate(() => document.activeElement?.getAttribute('data-taste') === 'einstellungen'), await P.evaluate(() => document.activeElement?.outerHTML.slice(0, 80) ?? ''));
   // Suche hat ihr eigenes Feld — das bleibt angewählt
   await P.keyboard.press('Control+k'); await P.waitForSelector('.search-box'); await P.waitForTimeout(250);
   pruefe('B5 die Suche behält ihr Eingabefeld (eigener Fokus geht vor)', await P.evaluate(() => document.activeElement?.tagName === 'INPUT' && !!document.activeElement.closest('.search-backdrop')));

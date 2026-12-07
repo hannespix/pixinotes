@@ -19,6 +19,7 @@
  * Aufruf: `node pruefungen/m529-konto-speicher.mjs [Abschnitt …]`. `PN_DIST=<alter Build>` zeigt den Stand davor (rot).
  */
 import { fileURLToPath } from 'node:url';
+import { einstBereich, syncWeg } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 import { readFileSync, existsSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -384,9 +385,9 @@ async function warteBis(P, fn, ms = 16000) {
 }
 async function kontoPanel(P) {
   await P.locator('[data-taste="einstellungen"]').click();
-  await P.waitForSelector('.modal-tabs'); await P.waitForTimeout(300);
-  await P.locator('.modal-tabs button', { hasText: 'Daten' }).click(); await P.waitForTimeout(300);
-  await P.locator('.seg-weg button', { hasText: 'Konto' }).click(); await P.waitForTimeout(300);
+  await P.waitForSelector('.einst'); await P.waitForTimeout(300);
+  await einstBereich(P, 'Daten'); await P.waitForTimeout(300);
+  await syncWeg(P, 'Konto'); await P.waitForTimeout(300);
 }
 async function anmelden(P, email, pass, neu) {
   await kontoPanel(P);
@@ -726,8 +727,8 @@ if (will('O')) {
   const ueberschrieben = await warteBis(P, () => P.evaluate(() => { try { JSON.parse(localStorage.getItem('pixinotes-board')); return true; } catch { return false; } }), 10000);
   pruefe('O2.2 erst danach wird neu gespeichert (die App läuft weiter)', ueberschrieben && fehler.length === 0, fehler.join(' | '));
   await P.locator('[data-taste="einstellungen"]').click();
-  await P.waitForSelector('.modal-tabs'); await P.waitForTimeout(300);
-  await P.locator('.modal-tabs button', { hasText: 'Daten' }).click(); await P.waitForTimeout(400);
+  await P.waitForSelector('.einst'); await P.waitForTimeout(300);
+  await einstBereich(P, 'Daten'); await P.waitForTimeout(400);
   const knopf = P.locator('[data-taste="rettung-laden"]');
   pruefe('O2.3 unter Einstellungen → Daten steht die Rettungskopie', (await knopf.count()) === 1);
   if (await knopf.count()) {

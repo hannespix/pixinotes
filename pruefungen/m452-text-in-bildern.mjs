@@ -16,6 +16,7 @@
  */
 // Läuft aus dem Repository: `node pruefungen/m452-text-in-bildern.mjs`
 import { fileURLToPath } from 'node:url';
+import { einstBereich } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 import { readFileSync, existsSync } from 'node:fs';
 import http from 'node:http';
@@ -150,9 +151,9 @@ console.log('════ B–E: erkennen, suchen, neu laden, kopieren ═══
   // F: über die Einstellungen abschalten
   await P.keyboard.press('Escape'); await P.waitForTimeout(200);
   await P.locator('button[title^="Einstellungen"]').first().click(); await P.waitForTimeout(600);
-  await P.locator('.modal-tabs button, .settings-tabs button, button', { hasText: /^Dienste$/ }).first().click(); await P.waitForTimeout(400);
+  await einstBereich(P, 'suche'); await P.waitForTimeout(400);   // M563: der Schalter steht im Bereich „Suche"
   const schalter = P.locator('[data-taste="bild-text-an"]');
-  pruefe('F1 Einstellungen → Dienste hat den Schalter „Text in Bildern erkennen" (an)', (await schalter.count()) === 1 && await schalter.isChecked());
+  pruefe('F1 Einstellungen → Suche hat den Schalter „Text in Bildern" (an)', (await schalter.count()) === 1 && await schalter.isChecked());
   if (await schalter.count()) await schalter.uncheck();
   const wert = await P.evaluate(() => localStorage.getItem('pixinotes-bildtext'));
   pruefe('F2 … ausgeschaltet bleibt er gespeichert', wert === 'aus', wert);

@@ -52,11 +52,11 @@ try {
     await seite.waitForFunction(() => ['.modal-backdrop', '.modal'].every((sel) =>
       getComputedStyle(document.querySelector(sel)).opacity === '1'));
 
-    const hinweise = () => kontrastScan(seite, '.modal-section', { alle: true });
+    const hinweise = () => kontrastScan(seite, '.einst', { alle: true });   // M563: Bereiche statt Abschnitte
     const werte = async () => {
       const texte = await hinweise();
       const finde = (text) => texte.find((t) => t.text.startsWith(text))?.v ?? 0;
-      return { titel: finde('Aussehen'), hinweis: finde('„System" folgt'), segment: finde('Klassisch') };
+      return { titel: finde('Aussehen'), hinweis: finde('Vergrößert Schrift'), segment: finde('Klassisch') };
     };
     const normal = await werte();
     const aktiv = seite.getByRole('button', { name: 'Agency', exact: true });

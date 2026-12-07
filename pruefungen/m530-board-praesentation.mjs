@@ -21,6 +21,7 @@
  */
 // Läuft aus dem Repository: `node pruefungen/m530-board-praesentation.mjs [A B …]` (gegen einen anderen Build: PN_DIST=…)
 import { fileURLToPath } from 'node:url';
+import { einstBereich, syncWeg } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 import { readFileSync, existsSync } from 'node:fs';
 import http from 'node:http';
@@ -558,9 +559,9 @@ if (will('K')) {
   };
   const anmelden = async (P, neu) => {
     await P.locator('[data-taste="einstellungen"]').click();
-    await P.waitForSelector('.modal-tabs'); await P.waitForTimeout(300);
-    await P.locator('.modal-tabs button', { hasText: 'Daten' }).click(); await P.waitForTimeout(300);
-    await P.locator('.seg-weg button', { hasText: 'Konto' }).click(); await P.waitForTimeout(300);
+    await P.waitForSelector('.einst'); await P.waitForTimeout(300);
+    await einstBereich(P, 'Daten'); await P.waitForTimeout(300);
+    await syncWeg(P, 'Konto'); await P.waitForTimeout(300);
     await P.locator('[data-taste="konto-email"]').fill('anna@example.de');
     if ((await P.locator('[data-taste="konto-mail"] details[open]').count()) === 0) { await P.locator('[data-taste="konto-mail"] details summary').click(); await P.waitForTimeout(150); }
     await P.locator('[data-taste="konto-pass"]').fill('geheim123');

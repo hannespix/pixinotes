@@ -99,7 +99,6 @@ html[data-design='agency'] .seg button.on {
   box-shadow: inset 0 0 0 1px var(--agency-fokus), 0 1px 4px rgba(27, 34, 18, 0.1);
 }
 /* Reiter der Einstellungen: violette Schrift, dünner Strich */
-html[data-design='agency'] .modal-tabs button.on { font-weight: 500; background: none; }
 
 /* ---------- Fenster (vave.log .dialog) ---------- */
 html[data-design='agency'] .modal-backdrop { background: var(--agency-abdunkler); backdrop-filter: blur(3px); }
@@ -121,6 +120,8 @@ html[data-design='agency'] .modal-buttons button:hover:not(:disabled) { backgrou
 /* ---------- Bedienung ---------- */
 /* Fokusring wie in vave.log: 3 px Violett */
 html[data-design='agency'] :is(button, [role='button'], a, input, select, textarea):focus-visible { outline: 3px solid var(--agency-fokus); }
+/* M563: auch die kleinen Aufklapper der Einstellungen (summary steht nicht in der Liste oben) */
+html[data-design='agency'] .einst-mehr > summary:focus-visible { outline: 3px solid var(--agency-fokus); }
 /* Hinweise (Toast) warm-schwarz wie die Schrift in vave.log, „Rückgängig" in Lime */
 html[data-design='agency'] :is(.toast, .tipbox) { background: var(--agency-hinweis); border-color: transparent; border-radius: 8px; }
 html[data-design='agency'] .toast-undo { color: var(--agency-lime); }

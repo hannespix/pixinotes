@@ -5,7 +5,7 @@
  *      einzeilige Notiz bleibt normal.
  *   B  Farbe: Farbpunkt öffnet eine Palette (5 Farben + eigene); ⋯ zeigt
  *      „Farbe" für Notizen und färbt mehrere auf einmal.
- *   C  Checklisten-Fortschritt „1/3 erledigt" → „3/3", Konfetti beim letzten Haken.
+ *   C  Checklisten-Fortschritt „1/3 erledigt" → „3/3" (M563: ohne Konfetti).
  *   D  Termine: „12.11." und „am 3.12. um 10 Uhr" werden erkannt, „12.11" ist
  *      keine Telefonnummer; echte Rufnummer bleibt Chip.
  *   E  Auto-Größe: das „/"-Menü bläht die Karte nicht auf; nach dem Löschen
@@ -134,7 +134,7 @@ console.log('\n════ C: Checkliste ════');
   await boxen.nth(2).click(); await warte(P, 700);
   pruefe('C4 der letzte Haken → „3/3", fertig-Zustand', /3\/3 erledigt/.test(await fort.textContent()) && (await fort.evaluate((e) => e.classList.contains('fertig'))));
   const canvasNachher = await P.evaluate(() => document.querySelectorAll('canvas').length);
-  pruefe('C5 Konfetti beim letzten Haken (Konfetti eingeschaltet)', canvasNachher > canvasVorher, `${canvasVorher} → ${canvasNachher}`);
+  pruefe('C5 kein Konfetti beim letzten Haken – auch mit alter Vorliebe „an" (M563: Konfetti gibt es nicht mehr)', canvasNachher === canvasVorher, `${canvasVorher} → ${canvasNachher}`);
   await ctx.close();
 }
 

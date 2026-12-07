@@ -1361,7 +1361,7 @@ export async function kontoWrite(): Promise<string> {
  */
 function speicherFehlerText(): string {
   const art = letzterFehler;
-  if (art === 'voll') return t('Konto-Stand nicht gespeichert: Browser-Speicher voll. Bitte unter Einstellungen → Daten „Alles sichern“.');
+  if (art === 'voll') return t('Konto-Stand nicht gespeichert: Browser-Speicher voll. Bitte unter Einstellungen → Sichern & Export „Alles sichern“.');
   if (art === 'anderer') return t('Konto-Stand nicht gespeichert: Der Browser lässt gerade nicht in seinen Speicher schreiben.');
   return t('Konto-Stand konnte nicht eingearbeitet werden – der Abgleich versucht es gleich noch einmal.');
 }
@@ -1376,7 +1376,7 @@ async function kontoWriteRoh(nochmal: boolean, nachMerge = false): Promise<strin
     if (r) {
       const erg = await einarbeiten(r.payload);
       if (erg === 'spaeter') throw new SpaeterFehler();
-      if (erg === 'konflikt') { emitSyncStatus('konto', 'conflict'); throw new Error(`${kontoLabel()} und lokaler Stand weichen ab, nichts überschrieben. Unter Einstellungen → Daten → Synchronisation wählen.`); }
+      if (erg === 'konflikt') { emitSyncStatus('konto', 'conflict'); throw new Error(`${kontoLabel()} und lokaler Stand weichen ab, nichts überschrieben. Unter Einstellungen → Synchronisation wählen.`); }
       if (erg === 'fehler') throw new Error(speicherFehlerText());
       // zusammengeführt/geschrieben: die Zusammenführung hat selbst geschrieben; gleich/übernommen: jetzt der eigene Anteil
       if (erg === 'zusammengefuehrt' || erg === 'geschrieben') return kontoStamp() ?? new Date().toISOString();
@@ -1587,7 +1587,7 @@ async function kontoWriteRoh(nochmal: boolean, nachMerge = false): Promise<strin
       if (r && r.payload.savedAt !== kontoStamp()) {
         const erg = await einarbeiten(r.payload);
         if (erg === 'spaeter') throw new SpaeterFehler();
-        if (erg === 'konflikt') { emitSyncStatus('konto', 'conflict'); throw new Error(`${kontoLabel()} und lokaler Stand weichen ab, nichts überschrieben. Unter Einstellungen → Daten → Synchronisation wählen.`); }
+        if (erg === 'konflikt') { emitSyncStatus('konto', 'conflict'); throw new Error(`${kontoLabel()} und lokaler Stand weichen ab, nichts überschrieben. Unter Einstellungen → Synchronisation wählen.`); }
         if (erg === 'fehler') throw new Error(speicherFehlerText());
         return kontoStamp() ?? payload.savedAt;
       }
@@ -1739,7 +1739,7 @@ export async function checkKontoRemote(erzwingen = false, nurWennNeu = false): P
       emitSyncStatus('konto', 'conflict');
       if (!staleHintShown) {
         staleHintShown = true;
-        useBoard.getState().showToast(`${kontoLabel()} und lokaler Stand weichen ab, nichts überschrieben. Unter Einstellungen → Daten → Synchronisation wählen.`);
+        useBoard.getState().showToast(`${kontoLabel()} und lokaler Stand weichen ab, nichts überschrieben. Unter Einstellungen → Synchronisation wählen.`);
       }
     } else if (e === 'fehler') {
       emitSyncStatus('konto', 'error');
@@ -1846,7 +1846,7 @@ export function initKontoSync(): void {
         const r = await kontoVerbinden();
         const wo = s.name ? `als „${s.name}"` : 'mit dem PixiNotes-Konto';
         useBoard.getState().showToast(r === 'konflikt'
-          ? `Angemeldet ${wo}. Im Konto liegt schon ein Stand und hier Eigenes – unter Einstellungen → Daten → Synchronisation wählen.`
+          ? `Angemeldet ${wo}. Im Konto liegt schon ein Stand und hier Eigenes – unter Einstellungen → Synchronisation wählen.`
           : `Angemeldet ${wo} – Änderungen gleichen sich ab jetzt automatisch ab.`, false, 7000);
         window.dispatchEvent(new CustomEvent('pixinotes:konto'));
         });

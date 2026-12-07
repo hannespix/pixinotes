@@ -12,6 +12,7 @@
 // Chromium — Pfad über die Umgebungsvariable PW_CHROMIUM, sonst der
 // Standardpfad der Claude-Umgebung.
 import { fileURLToPath } from 'node:url';
+import { einstBereich, syncWeg } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const SD = path.join(__repo, 'pruefungen', 'ablage');
@@ -294,9 +295,9 @@ console.log('\n════════════ T9: Umschalten bei offenem B
   // Einstellungen öffnen und 130 % wählen
   await P.locator('button[title^="Einstellungen"]').click();
   await P.waitForTimeout(700);
-  await P.locator('.modal button', { hasText: 'Darstellung' }).first().click();   // Reiter „Design"
+  await einstBereich(P, 'Darstellung');   // Reiter „Design"
   await P.waitForTimeout(600);
-  await P.locator('.modal button', { hasText: '130 %' }).first().click();
+  await P.locator('select[data-taste="anzeige"]').selectOption({ label: '130 %' });   // M563: Auswahlfeld statt fünf Knöpfe
   await P.waitForTimeout(900);
   await P.keyboard.press('Escape');
   await P.waitForTimeout(900);

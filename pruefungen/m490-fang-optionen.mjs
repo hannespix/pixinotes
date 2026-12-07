@@ -14,6 +14,7 @@
  */
 // Läuft aus dem Repository: `node pruefungen/m490-fang-optionen.mjs`
 import { fileURLToPath } from 'node:url';
+import { einstBereich, syncWeg } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
@@ -81,13 +82,13 @@ async function ziehN2(P, dy = -36, dx = 2) {
   return { linien, p: await lage(P, 'n2') };
 }
 const oeffne = async (P) => {
-  await P.locator('[data-taste="einstellungen"]').click(); await P.waitForSelector('.modal-tabs');
-  await P.locator('.modal-tabs button', { hasText: 'Darstellung' }).click(); await P.waitForTimeout(300);
+  await P.locator('[data-taste="einstellungen"]').click(); await P.waitForSelector('.einst');
+  await einstBereich(P, 'Darstellung'); await P.waitForTimeout(300);
 };
 const schliesse = async (P) => { await P.keyboard.press('Escape'); await P.waitForTimeout(400); };
 const modus = (P) => P.evaluate(() => document.querySelector('[data-taste="einrasten"] button.on')?.dataset.einrasten ?? null);
 const waehle = async (P, v) => { await P.locator(`[data-taste="einrasten"] [data-einrasten="${v}"]`).click(); await P.waitForTimeout(300); };
-const zeilen = (P) => P.evaluate(() => [...document.querySelectorAll('.modal-section .modal-row > span:first-child')].map((s) => s.textContent.trim()));
+const zeilen = (P) => P.evaluate(() => [...document.querySelectorAll('#einst-inhalt-board .einst-name')].map((s) => s.textContent.trim()));   // M563: Bereich „Board"
 const amRaster = (p) => p.x % 20 === 0 && p.y % 20 === 0;
 
 console.log('\n════ A: Standard „Fanglinien" ════');
@@ -100,9 +101,9 @@ console.log('\n════ A: Standard „Fanglinien" ════');
   console.log('\n════ B: Einstellungen → Darstellung ════');
   await oeffne(P);
   const z = await zeilen(P);
-  pruefe('B1 „Einrasten" steht im Abschnitt Bedienung, Fanglinien sind gewählt', z.includes('Einrasten') && (await modus(P)) === 'fang', JSON.stringify({ z, m: await modus(P) }));
-  pruefe('B2 „Lebendige Fläche" ist weg, „Konfetti beim Erledigen" steht als eigener Schalter da',
-    !z.includes('Lebendige Fläche') && (await P.locator('.modal-row-check', { hasText: 'Konfetti beim Erledigen' }).locator('input[type=checkbox]').count()) === 1, JSON.stringify(z));
+  pruefe('B1 „Einrasten" steht im Bereich Board, Fanglinien sind gewählt', z.includes('Einrasten') && (await modus(P)) === 'fang', JSON.stringify({ z, m: await modus(P) }));
+  pruefe('B2 „Lebendige Fläche" ist weg; auch „Konfetti beim Erledigen" gibt es nicht mehr (M563)',
+    !z.includes('Lebendige Fläche') && (await P.locator('.einst-zeile', { hasText: 'Konfetti' }).count()) === 0, JSON.stringify(z));
   pruefe('B3 die drei Wahlmöglichkeiten heißen Aus · Fanglinien · Raster',
     JSON.stringify(await P.locator('[data-taste="einrasten"] button').allTextContents()) === JSON.stringify(['Aus', 'Fanglinien', 'Raster']));
   await P.locator('.modal').screenshot({ path: `${SD}/m490-b-einstellungen.png` });
@@ -172,7 +173,7 @@ console.log('\n════ G: Migration gridSnap → Raster ════');
   await ctx.close();
 }
 
-console.log('\n════ H: Konfetti beim Erledigen ════');
+console.log('\n════ H: Kein Konfetti mehr (M563) ════');
 async function haken(P) {
   await P.evaluate(() => {
     window.__konfetti = 0;
@@ -187,18 +188,14 @@ async function haken(P) {
 {
   const { ctx, P } = await seite();
   const r = await haken(P);
-  pruefe('H1 Standard (aus): der letzte Haken wirft kein Konfetti', r.gesetzt === true && r.konfetti === 0, JSON.stringify(r));
+  pruefe('H1 der letzte Haken wirft kein Konfetti', r.gesetzt === true && r.konfetti === 0, JSON.stringify(r));
   await ctx.close();
 }
 {
-  const { ctx, P } = await seite();
-  await oeffne(P);
-  await P.locator('.modal-row-check', { hasText: 'Konfetti beim Erledigen' }).locator('input[type=checkbox]').check();
-  await P.waitForTimeout(300);
-  pruefe('H2 der Schalter speichert konfetti = an', (await vorlieben(P)).konfetti === true);
-  await schliesse(P);
+  // M563: Konfetti gibt es nicht mehr – auch eine alte Vorliebe „an" wirft nichts
+  const { ctx, P } = await seite({ vorlieben: { konfetti: true }, extra: { konfetti: true } });
   const r = await haken(P);
-  pruefe('H3 eingeschaltet wirft der letzte Haken Konfetti', r.gesetzt === true && r.konfetti > 0, JSON.stringify(r));
+  pruefe('H2 auch mit der alten Vorliebe „Konfetti an" wirft der letzte Haken nichts', r.gesetzt === true && r.konfetti === 0, JSON.stringify(r));
   await ctx.close();
 }
 

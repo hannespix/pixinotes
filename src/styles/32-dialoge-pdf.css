@@ -93,15 +93,7 @@
 .seg[data-taste='board-muster'] { flex-wrap: wrap; max-width: 100%; }
 .seg[data-taste='board-muster'] button { flex: 1 0 auto; }
 .modal-section h4 { font-size: 13px; margin: 14px 0 6px; }
-.psync-neu select { flex: 1 1 auto; min-width: 0; }
-.psync-neu button {
-  flex: none; border: 1px solid var(--border); background: var(--surface); color: var(--ink);
-  font-family: inherit; font-size: 12.5px; padding: 6px 12px; border-radius: var(--r); cursor: pointer;
-}
-.psync-neu button:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); }
-.psync-neu button:disabled { opacity: .5; cursor: default; }
 .bild-export { width: min(460px, calc(94vw / var(--pn-anz, 1))); }
-.on-konto .link-btn { font-size: inherit; }
 
 @media (pointer: coarse) {
   /* Form-Anschlüsse NICHT dauerhaft einblenden — wie überall gilt seit

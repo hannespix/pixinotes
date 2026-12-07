@@ -334,7 +334,7 @@ async function refreshMicrosoft(acc: MsAccount): Promise<MsAccount> {
 export async function msAccessToken(needNotes = false): Promise<string> {
   const acc = loadCalAccounts().ms;
   if (!acc || (!acc.token && !acc.refreshToken)) {
-    throw new Error('Kein Microsoft-Konto verbunden – in den Einstellungen unter „Kalender" verbinden.');
+    throw new Error('Kein Microsoft-Konto verbunden – in den Einstellungen unter „Konten & Kalender" verbinden.');
   }
   if (needNotes && !msHasNotes(acc)) {
     throw new Error('Die Verbindung hat noch keinen Zugriff auf OneNote – in den Einstellungen einmal „Mit OneNote verbinden" wählen.');

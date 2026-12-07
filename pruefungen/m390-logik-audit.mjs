@@ -15,6 +15,7 @@
  */
 // Läuft aus dem Repository: `node pruefungen/m390-logik-audit.mjs`
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { einstBereich, syncWeg } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 import { readFileSync, existsSync, writeFileSync, mkdirSync } from 'node:fs';
 import http from 'node:http';
@@ -200,9 +201,9 @@ console.log('\n════ D: Tasten und Schritte ════');
   const h = await profil(st);
   const lage = async () => { const b = await h.board(); return { n: b.nodes.length, e: b.edges.length, x: b.nodes.find((n) => n.id === 'a1')?.position.x }; };
   await h.knoten('a1').click({ position: { x: 8, y: 8 } }); await h.P.waitForTimeout(300);
-  await h.P.keyboard.press('Alt+e'); await h.P.waitForSelector('.modal-tabs');
+  await h.P.keyboard.press('Alt+e'); await h.P.waitForSelector('.einst');
   await h.P.keyboard.press('Delete'); await h.P.keyboard.press('Backspace'); await h.P.waitForTimeout(500);
-  pruefe('D1 Entf bei offenen Einstellungen löscht die Karte dahinter nicht', (await lage()).n === 2 && await h.P.locator('.modal-tabs').count() === 1, await lage());
+  pruefe('D1 Entf bei offenen Einstellungen löscht die Karte dahinter nicht', (await lage()).n === 2 && await h.P.locator('.einst').count() === 1, await lage());
   await h.P.keyboard.press('Escape'); await h.P.waitForTimeout(400);
   // Pfeiltasten: drei Schritte, EIN Rückgängig
   await h.knoten('a1').click({ position: { x: 8, y: 8 } }); await h.P.waitForTimeout(200);
@@ -276,8 +277,8 @@ console.log('\n════ F: Sicherung ════');
   const vorlage = { id: 'v1', name: 'Besprechung', node: note('vn', [para('vp', 'Vorlagen-Text')], 0, 0) };
   const st = standMit([brett('b1', 'Planung', [note('n1', [para('p1', 'Inhalt eins')], 60, 80)])], { templates: [vorlage] });
   const h = await profil(st);
-  await h.P.keyboard.press('Alt+e'); await h.P.waitForSelector('.modal-tabs');
-  await h.P.locator('.modal-tabs button', { hasText: 'Daten' }).click(); await h.P.waitForTimeout(300);
+  await h.P.keyboard.press('Alt+e'); await h.P.waitForSelector('.einst');
+  await einstBereich(h.P, 'Daten'); await h.P.waitForTimeout(300);
   // M476: „Datei exportieren" heißt jetzt „Alles sichern" und liefert EINE .pixinotes-Datei (ZIP, JSON darin ungepackt)
   const [dl] = await Promise.all([h.P.waitForEvent('download'), h.P.locator('.modal button', { hasText: 'Alles sichern' }).click()]);
   const pfad = path.join(SD, 'm390-sicherung.pixinotes'); await dl.saveAs(pfad);
@@ -286,8 +287,8 @@ console.log('\n════ F: Sicherung ════');
   await h.ctx.close();
   // Auf einem frischen Gerät laden
   const h2 = await profil(standMit([brett('bx', 'Leer', [])]));
-  await h2.P.keyboard.press('Alt+e'); await h2.P.waitForSelector('.modal-tabs');
-  await h2.P.locator('.modal-tabs button', { hasText: 'Daten' }).click(); await h2.P.waitForTimeout(300);
+  await h2.P.keyboard.press('Alt+e'); await h2.P.waitForSelector('.einst');
+  await einstBereich(h2.P, 'Daten'); await h2.P.waitForTimeout(300);
   await h2.P.locator('.modal input[type="file"][accept*="json"]').first().setInputFiles(pfad);
   // M476: Erst die Vorschau, dann einspielen (Standard: als Kopie — nichts Vorhandenes geht verloren)
   await h2.P.waitForSelector('[data-taste="sicherung-einspielen"]', { timeout: 8000 });
@@ -318,10 +319,10 @@ console.log('\n════ G: Finger und Anzeige ════');
 }
 {
   const h = await profil(standMit([brett('b1', 'Planung', [note('n1', [para('p1', 'Text')], 60, 80)])]), { ctx: { viewport: { width: 1280, height: 720 } } });
-  await h.P.keyboard.press('Alt+e'); await h.P.waitForSelector('.modal-tabs');
-  await h.P.locator('.modal .seg button', { hasText: '150' }).click(); await h.P.waitForTimeout(500);
+  await h.P.keyboard.press('Alt+e'); await h.P.waitForSelector('.einst');
+  await h.P.locator('select[data-taste="anzeige"]').selectOption({ label: '150 %' }); await h.P.waitForTimeout(500);   // M563: Auswahlfeld
   await h.P.keyboard.press('Escape'); await h.P.waitForTimeout(300);
-  await h.P.keyboard.press('Alt+e'); await h.P.waitForSelector('.modal-tabs'); await h.P.waitForTimeout(400);
+  await h.P.keyboard.press('Alt+e'); await h.P.waitForSelector('.einst'); await h.P.waitForTimeout(400);
   const m = await h.P.evaluate(() => { const r = document.querySelector('.modal').getBoundingClientRect(); return { zoom: document.documentElement.style.zoom, oben: Math.round(r.top), unten: Math.round(r.bottom), hoch: window.innerHeight }; });
   pruefe('G2 Anzeige 150 % auf 1280×720: Das Einstellungs-Fenster passt ganz ins Bild', Number(m.zoom) === 1.5 && m.oben >= 0 && m.unten <= 720 + 1, m);
   await h.P.keyboard.press('Escape'); await h.P.keyboard.press('Alt+h'); await h.P.waitForTimeout(600);

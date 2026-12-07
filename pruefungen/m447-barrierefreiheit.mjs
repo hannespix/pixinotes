@@ -20,6 +20,7 @@
  */
 // Läuft aus dem Repository: `node pruefungen/m447-barrierefreiheit.mjs`
 import { fileURLToPath } from 'node:url';
+import { BEREICHE, einstBereich } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import http from 'node:http';
@@ -228,15 +229,13 @@ for (const thema of ['light', 'dark']) {
     if (await P.locator(wurzel).count()) { await P.keyboard.press(taste); await P.waitForTimeout(300); }
   }
   // Einstellungen: alle Reiter
-  await P.keyboard.press('Alt+e'); await P.waitForSelector('.modal-tabs');
-  const reiter = await P.locator('.modal-tabs button').count();
-  for (let i = 1; i < reiter; i++) {
-    await P.locator('.modal-tabs button').nth(i).click(); await P.waitForTimeout(300);
-    // auch was hinter „Mehr …"-Aufklappern steht
-    await P.evaluate(() => document.querySelectorAll('.modal-backdrop details:not([open])').forEach((d) => { d.open = true; })); await P.waitForTimeout(200);
-    const r = await P.locator('.modal-tabs button').nth(i).innerText();
-    await oberflaeche(P, `Einstellungen › ${r.trim()}`, '.modal-backdrop', T);
-  }
+  await P.keyboard.press('Alt+e'); await P.waitForSelector('.einst');
+  // M563: Bereiche statt Reiter – alle aufklappen, dazu die Formulare und jeden kleinen Aufklapper
+  await einstBereich(P, ...BEREICHE);
+  await P.locator('[data-taste="sync-verbinden"]').click();
+  await P.locator('[data-taste="ki-einrichten"]').click();
+  await P.evaluate(() => document.querySelectorAll('.modal-backdrop details:not([open])').forEach((d) => { d.open = true; })); await P.waitForTimeout(300);
+  await oberflaeche(P, 'Einstellungen › alle Bereiche', '.modal-backdrop', T);
   await P.keyboard.press('Escape'); await P.waitForTimeout(400);
 
   // Karten-Fokus
@@ -287,7 +286,7 @@ console.log('\n════ Tastatur: Fokus sichtbar, Fenster ════');
   await aufklapp('[data-taste="auswahl-mehr"]', 'Auswahl-Leiste „Mehr"');
   await P.keyboard.press('Escape'); await P.waitForTimeout(250);
 
-  await fensterPruefen(P, 'Einstellungen', () => P.locator('[data-taste="einstellungen"]').first().focus().then(() => P.keyboard.press('Enter')), '.modal-tabs', 'einstellungen');
+  await fensterPruefen(P, 'Einstellungen', () => P.locator('[data-taste="einstellungen"]').first().focus().then(() => P.keyboard.press('Enter')), '.einst', 'einstellungen');
   await fensterPruefen(P, 'Hilfe', () => P.locator('[data-taste="hilfe"]').first().focus().then(() => P.keyboard.press('Enter')), '.help-modal', 'hilfe');
   await fensterPruefen(P, 'Suche', () => P.keyboard.press('Control+k'), '.search-box', null);
   // Aufgaben-Zentrale (eigene Ansicht über dem Board): Fokus hinein, Esc, Fokus zurück

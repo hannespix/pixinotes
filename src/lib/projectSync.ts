@@ -227,7 +227,7 @@ async function autoSaveProject(projectId: string): Promise<void> {
   if (remote && remote.savedAt !== projectStamp(projectId)) {
     if (!conflictWarned.has(projectId)) {
       conflictWarned.add(projectId);
-      useBoard.getState().showToast(`Im Team-Ordner liegt ein neuerer Stand von „${built.name}". Unter Einstellungen → Daten → Synchronisation entscheiden.`);
+      useBoard.getState().showToast(`Im Team-Ordner liegt ein neuerer Stand von „${built.name}". Unter Einstellungen → Synchronisation entscheiden.`);
     }
     return;
   }
@@ -253,7 +253,7 @@ export async function checkProjectRemotes(): Promise<void> {
       conflictWarned.delete(projectId);
     } else if (!conflictWarned.has(projectId)) {
       conflictWarned.add(projectId);
-      useBoard.getState().showToast(`Team-Projekt „${remote.project.name}": Die Stände weichen ab. Unter Einstellungen → Daten → Synchronisation entscheiden.`);
+      useBoard.getState().showToast(`Team-Projekt „${remote.project.name}": Die Stände weichen ab. Unter Einstellungen → Synchronisation entscheiden.`);
     }
   }
 }

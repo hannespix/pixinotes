@@ -14,6 +14,7 @@
  */
 // Läuft aus dem Repository: `node pruefungen/m320-handschrift.mjs`
 import { fileURLToPath } from 'node:url';
+import { einstBereich, syncWeg } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const SD = path.join(__repo, 'pruefungen', 'ablage');
@@ -168,7 +169,7 @@ console.log('\n════ B: Kein Weg offen → Hinweis, nichts geht außer Ha
   await knopf.click();
   await warte(P, 1000);
   const t = await toast(P);
-  pruefe('B3 Klartext-Hinweis nennt den Schalter Einstellungen → Dienste → Handschrift', /erkennt Handschrift nicht selbst/.test(t) && /Dienste/.test(t) && /Handschrift/.test(t), t);
+  pruefe('B3 Klartext-Hinweis nennt den Schalter unter Einstellungen → Schreiben & Stift', /erkennt Handschrift nicht selbst/.test(t) && /Schreiben & Stift/.test(t) && /Online-Erkennung/.test(t), t);
   pruefe('B4 kein Aufruf nach außen ohne Opt-in', online === 0, String(online));
   pruefe('B5 die Striche bleiben erhalten', (await striche(P)).length === 3);
   pruefe('B6 keine Notiz entstanden', (await knoten(P)).length === 1);
@@ -180,18 +181,19 @@ console.log('\n════ C: Schalter in den Diensten, Online-Weg ════
 {
   const { ctx, P } = await seite();
   await P.locator('[data-taste="einstellungen"]').click(); await warte(P, 300);
-  await P.locator('.modal-tabs button', { hasText: 'Dienste' }).click(); await warte(P, 300);
+  await einstBereich(P, 'Dienste'); await warte(P, 300);
   const schalter = P.locator('[data-taste="handschrift-online"]');
-  pruefe('C1 Dienste zeigen den Abschnitt Handschrift mit Schalter, standardmäßig aus', (await schalter.count()) === 1 && !(await schalter.isChecked()) && (await P.locator('.modal h3', { hasText: 'Handschrift' }).count()) === 1);
-  const erkl = await P.locator('.modal h3', { hasText: 'Handschrift' }).locator('xpath=..').textContent();
-  pruefe('C2 der Text sagt ehrlich, dass Striche dann außer Haus gehen und nennt Scribble am iPad', /außer Haus/.test(erkl) && /Scribble/.test(erkl), erkl.slice(0, 160));
+  pruefe('C1 „Schreiben & Stift" zeigt „Handschrift online erkennen" als Schalter, standardmäßig aus', (await schalter.count()) === 1 && !(await schalter.isChecked()) && (await schalter.getAttribute('role')) === 'switch');
+  const erkl = await P.locator('#einst-inhalt-schreiben .einst-zeile', { hasText: 'Handschrift online erkennen' }).textContent();
+  // M563: ein Satz statt eines Absatzes – er sagt weiter ehrlich, wohin die Striche gehen (Scribble steht in der Hilfe)
+  pruefe('C2 der Satz sagt ehrlich, dass die Striche dann an Google gehen', /Striche (gehen )?(dann )?an Google|gehen die Striche an Google/.test(erkl), erkl.slice(0, 160));
   await schalter.check(); await warte(P, 300);
   const gespeichert = await P.evaluate(() => JSON.parse(localStorage.getItem('pixinotes-einstellungen')).handschriftOnline);
   pruefe('C3 der Schalter landet in den Geräte-Einstellungen', gespeichert === true, String(gespeichert));
   await P.locator('.modal').screenshot({ path: path.join(SD, 'm320-dienste.png') });
   await P.reload({ waitUntil: 'networkidle' }); await warte(P, 1200);
   await P.locator('[data-taste="einstellungen"]').click(); await warte(P, 300);
-  await P.locator('.modal-tabs button', { hasText: 'Dienste' }).click(); await warte(P, 300);
+  await einstBereich(P, 'Dienste'); await warte(P, 300);
   pruefe('C4 nach dem Neuladen ist der Schalter noch an', await P.locator('[data-taste="handschrift-online"]').isChecked());
   await P.keyboard.press('Escape'); await warte(P, 300);
   await ctx.close();

@@ -82,7 +82,7 @@ async function friendly(e: unknown, cfg: WebdavConfig): Promise<Error> {
       return new Error(
         `Der Server ist erreichbar, blockiert aber Browser-Zugriffe (fehlende CORS-Freigabe). Das liegt am Server, nicht am Gerät – ${apple() ? 'auf dem iPad ist es genauso wie auf jedem anderen Browser' : 'jeder Browser verhält sich hier gleich'}. `
         + 'Nötig ist eine einmalige Freigabe durch die IT (bei Nextcloud z. B. die App „WebAppPassword" mit dieser PixiNotes-Adresse als erlaubte Herkunft). '
-        + 'In Einstellungen → Daten → Synchronisation steht ein fertiger Text für die IT zum Kopieren. '
+        + 'In Einstellungen → Synchronisation steht ein fertiger Text für die IT zum Kopieren. '
         + `Ohne Freigabe funktioniert ${apple() ? 'auf dem iPad die Synchronisation über die Dateien-App' : 'der Sync-Ordner oder der Datei-Export'}.`,
       );
     } catch {
@@ -249,7 +249,7 @@ export async function checkWebdavRemote(): Promise<void> {
     emitSyncStatus('webdav', 'conflict');
     if (!staleHintShown) {
       staleHintShown = true;
-      useBoard.getState().showToast('Server und lokaler Stand weichen ab, nichts überschrieben. Wählen: Einstellungen → Daten.');
+      useBoard.getState().showToast('Server und lokaler Stand weichen ab, nichts überschrieben. Wählen: Einstellungen → Synchronisation.');
     }
   } else if (r === 'fehler') {
     emitSyncStatus('webdav', 'error');
@@ -273,7 +273,7 @@ async function autoPush(versuch = 0): Promise<void> {
         emitSyncStatus('webdav', 'conflict');
         if (!conflictWarned) {
           conflictWarned = true;
-          useBoard.getState().showToast('Der WebDAV-Server hat einen anderen Stand. Laden oder überschreiben: Einstellungen → Daten.');
+          useBoard.getState().showToast('Der WebDAV-Server hat einen anderen Stand. Laden oder überschreiben: Einstellungen → Synchronisation.');
         }
         return;
       }

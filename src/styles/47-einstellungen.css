@@ -1,0 +1,175 @@
+/* ================= M563: Einstellungen — ein Blatt aus aufklappbaren Bereichen =================
+ * Aufbau: Kopfleiste (Titel, Suche, Schließen) · Liste der Bereiche (.einst-bereich: Kopf-Knopf + Inhalt).
+ * Im Inhalt gibt es EIN Zeilenmuster (.einst-zeile: links Name + ein Satz, rechts das Bedienelement) und drei
+ * Bedienelemente: Schalter (.einst-schalter), Segment (.seg) und Auswahlfeld (.einst-auswahl). Formulare
+ * (.einst-formular) erscheinen erst nach dem Klick auf den Knopf ihrer Statuszeile; Seltenes steckt im kleinen
+ * Aufklapper (.einst-mehr). Maße stehen als Variablen an .einst, damit jede Zeile dieselben nimmt.
+ * Einfache Klassen-Selektoren (.einst …): die Telefon-Regel „Fenster als Vollbild-Blatt" (50-…) gewinnt weiter. */
+.einst {
+  --einst-rand: 22px;          /* linke und rechte Kante aller Zeilen */
+  --einst-zeile: 46px;         /* Mindesthöhe jeder Zeile */
+  width: min(620px, calc(96vw / var(--pn-anz, 1)));
+  /* feste Höhe: Auf- und Zuklappen ändert die Fenstergröße nicht — nichts springt */
+  height: calc(84vh / var(--pn-anz, 1));
+}
+.einst-kopfleiste { gap: 12px; }
+.einst-kopfleiste h2 { margin-right: auto; }
+.einst-suche { position: relative; display: block; width: min(210px, 44%); color: var(--muted); }
+.einst-suche svg { position: absolute; left: 9px; top: 50%; translate: 0 -50%; pointer-events: none; }
+.einst-suche input {
+  width: 100%; box-sizing: border-box; height: 30px; padding: 0 8px 0 28px;
+  border: 1px solid var(--feld-rand); border-radius: var(--r); background: var(--surface); color: var(--ink);
+  font: inherit; font-size: 12.5px;
+}
+.einst-suche input::placeholder { color: var(--muted); opacity: 1; }
+.einst-liste { padding-bottom: 10px; }
+.einst-leer { margin: 28px var(--einst-rand); color: var(--muted); font-size: 13px; text-align: center; }
+
+/* ---- Bereich: Kopfzeile (Knopf) + Inhalt ---- */
+.einst-bereich { border-bottom: 1px solid var(--border-soft); }
+.einst-bereich:last-child { border-bottom: none; }
+.einst-kopf-h { margin: 0; font: inherit; }
+.einst-kopf {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; box-sizing: border-box;
+  padding: 0 var(--einst-rand); border: none; background: none; color: var(--ink);
+  font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+}
+.einst-kopf:hover { background: var(--surface-2); }
+.einst-kopf:focus-visible { outline-offset: -3px; }
+.einst-pfeil { flex: none; color: var(--muted); transition: rotate .15s ease; }
+.einst-bereich[data-offen] > .einst-kopf-h .einst-pfeil { rotate: 90deg; }
+.einst-kopf-titel { font-weight: 620; white-space: nowrap; }
+.einst-kopf-stand {
+  margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 12.5px; color: var(--muted);
+}
+.einst-inhalt { padding: 0 var(--einst-rand) 16px calc(var(--einst-rand) + 24px); }   /* bündig mit dem Titel (hinter dem Pfeil) */
+.einst-inhalt[hidden] { display: none; }
+/* Das eine Gefährliche steht abgesetzt am Ende */
+.einst-bereich[data-gefahr] { margin-top: 18px; border-top: 1px solid var(--border-soft); }
+.einst-bereich[data-gefahr] .einst-kopf-titel { color: var(--warn-text); }
+
+/* ---- Die eine Zeile ---- */
+.einst-zeile {
+  display: flex; align-items: center; justify-content: space-between; gap: 18px;
+  min-height: var(--einst-zeile); box-sizing: border-box; padding: 6px 0;
+}
+label.einst-zeile { cursor: pointer; }
+.einst-zeile-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.einst-name { font-size: 13.5px; color: var(--ink); line-height: 1.35; overflow-wrap: anywhere; }
+.einst-hinweis { font-size: 12px; color: var(--muted); line-height: 1.45; overflow-wrap: anywhere; }
+.einst-wert { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.einst-zeile[data-zeile='feld'] .einst-wert { flex: 0 1 300px; flex-wrap: nowrap; }
+/* Knöpfe behalten ihre Breite (zwei stehen nebeneinander, statt sich zu stapeln); der Text links bricht um */
+.einst-zeile[data-zeile='knopf'] .einst-wert { flex: none; max-width: 66%; }
+.einst-zeile[data-treffer] .einst-name { background: var(--accent-soft); box-shadow: 0 0 0 3px var(--accent-soft); border-radius: var(--r-sm); }
+.einst-zeile[data-gefahr] .einst-name { color: var(--warn-text); }
+.einst-fest { font-size: 12.5px; color: var(--muted); }
+
+/* ---- Bedienelement 1: Schalter ---- */
+.einst-schalter {
+  appearance: none; -webkit-appearance: none; flex: none; position: relative; margin: 0;
+  width: 38px; height: 22px; border-radius: 11px; border: 1px solid var(--feld-rand); background: var(--surface-2);
+  cursor: pointer; transition: background .15s ease, border-color .15s ease;
+}
+.einst-schalter::before {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--feld-rand); transition: translate .15s ease, background .15s ease;
+}
+/* an: Füllung im Akzent; der Rand nimmt --accent-strong (≥ 4,5:1 auf jeder Fläche) — die Füllung allein bliebe in den
+   dunklen Designs unter 3:1 zum Grund (WCAG 1.4.11, gemessen in m563 I) */
+.einst-schalter:checked { background: var(--accent-fill); border-color: var(--accent-strong); }
+.einst-schalter:checked::before { translate: 16px 0; background: #fff; }
+.einst-schalter:disabled { opacity: .5; cursor: default; }
+
+/* ---- Bedienelement 2: Segment (.seg, 32-dialoge) — in den Einstellungen gleich hoch wie Feld und Knopf ---- */
+.einst .seg button { min-height: 30px; padding: 0 11px; font-size: 12.5px; }
+.einst .seg { max-width: 100%; flex-wrap: wrap; }
+.einst .accent-swatches { gap: 10px; flex-wrap: wrap; }
+.einst .accent-swatch { width: 24px; height: 24px; }
+
+/* ---- Bedienelement 3: Auswahlfeld — und das Textfeld der Formulare ---- */
+.einst-auswahl, .einst-feld {
+  box-sizing: border-box; min-height: 30px; max-width: 100%; padding: 4px 9px;
+  border: 1px solid var(--feld-rand); border-radius: var(--r); background: var(--surface); color: var(--ink);
+  font: inherit; font-size: 13px;
+}
+.einst-feld { flex: 1 1 auto; min-width: 0; width: 100%; }
+.einst-auswahl { max-width: 260px; }
+
+/* ---- Knöpfe: einer für alles; „haupt" = die eine wichtige Aktion, „gefahr" = löscht ---- */
+.einst-knopf {
+  flex: none; min-height: 30px; padding: 0 12px; border: 1px solid var(--feld-rand); border-radius: var(--r);
+  background: var(--surface); color: var(--ink); font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer;
+}
+.einst-knopf:hover:not(:disabled) { background: var(--surface-2); }
+.einst-knopf:disabled { opacity: .5; cursor: default; }
+.einst-knopf.haupt { background: var(--accent-fill); border-color: var(--accent-fill); color: #fff; font-weight: 600; }
+.einst-knopf.haupt:hover:not(:disabled) { background: var(--accent-fill); filter: brightness(1.08); }
+.einst-knopf.gefahr { color: var(--warn-text); border-color: var(--warn-text); }
+.einst-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0 8px; }
+
+/* ---- Formular (nach dem Klick), Hinweis, kleiner Aufklapper ---- */
+.einst-formular {
+  margin: 4px 0 10px; padding: 6px 14px 8px; border-radius: var(--r-lg);
+  background: var(--surface-2); border: 1px solid var(--border-soft);
+}
+.einst-notiz { margin: 4px 0 8px; font-size: 12px; color: var(--muted); line-height: 1.5; overflow-wrap: anywhere; }
+.einst-notiz.warn { color: var(--warn-text); }
+.einst-notiz code, .einst-hinweis code { font-size: .95em; word-break: break-all; }
+.einst-notiz pre { margin: 6px 0 0; white-space: pre-wrap; word-break: break-all; }
+.einst .modal-error { margin: 4px 0 10px; }
+.einst-gruppe { margin: 12px 0 2px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); }   /* wie .modal-section h3 (M416) */
+.einst-mehr { margin: 2px 0; }
+.einst-mehr > summary {
+  display: flex; align-items: center; gap: 8px; min-height: 34px; list-style: none; cursor: pointer;
+  font-size: 12.5px; color: var(--muted);
+}
+.einst-mehr > summary::-webkit-details-marker { display: none; }
+.einst-mehr > summary::before {
+  content: ''; flex: none; width: 5px; height: 5px; margin: 0 4px 0 3px;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; rotate: -45deg; transition: rotate .15s ease;
+}
+.einst-mehr[open] > summary::before { rotate: 45deg; }
+.einst-mehr > summary:hover { color: var(--ink); }
+.einst-mehr > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.einst-mehr-inhalt { padding: 0 0 6px 18px; }
+.einst .modell-liste { margin: 2px 0 8px; }
+.einst .modell-zeile:first-child { border-top: none; }
+.einst .modell-tipp .einst-knopf { margin-left: auto; }
+.einst .on-tree { margin: 4px 0 6px; }
+
+/* ---- Schmal (Telefon): Segmente und Felder rutschen unter ihren Namen, die linke Kante bleibt ---- */
+@media (max-width: 560px) {
+  .einst { --einst-rand: 16px; }
+  .einst-kopfleiste h2 { margin-right: 0; }
+  /* Wird es eng (große Anzeigegröße), rutscht das Suchfeld unter den Titel, statt zum Symbol zu schrumpfen */
+  .einst-kopfleiste { flex-wrap: wrap; }
+  .einst-suche { flex: 1 1 110px; width: auto; min-width: 0; }
+  .einst-inhalt { padding-left: var(--einst-rand); }
+  .einst-zeile:is([data-zeile='segment'], [data-zeile='feld'], [data-zeile='auswahl']) { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 0; }
+  .einst-zeile:is([data-zeile='segment'], [data-zeile='feld'], [data-zeile='auswahl']) .einst-wert { justify-content: flex-start; flex: none; }
+  /* Zwei Knöpfe in einer Zeile: auch sie rutschen unter den Namen (sonst bleibt dem Text nur ein schmaler Streifen) */
+  .einst-zeile[data-zeile='knopf']:has(.einst-knopf + .einst-knopf) { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 0; }
+  .einst-zeile[data-zeile='knopf']:has(.einst-knopf + .einst-knopf) .einst-wert { justify-content: flex-start; max-width: 100%; }
+  .einst-auswahl { max-width: 100%; width: 100%; }
+  .einst-kopf-stand { max-width: 46%; }
+  .einst-mehr-inhalt { padding-left: 10px; }
+}
+/* Am Finger: Ziele mindestens 36 Punkte, Schrift der Felder 16 (sonst zoomt iOS beim Antippen hinein) */
+@media (pointer: coarse) {
+  .einst { --einst-zeile: 52px; }
+  .einst-knopf, .einst .seg button, .einst-auswahl, .einst-feld, .einst-suche input { min-height: 36px; }
+  .einst-auswahl, .einst-feld, .einst-suche input { font-size: max(16px, 1em); }
+  .einst-schalter { width: 46px; height: 26px; border-radius: 13px; }
+  .einst-schalter::before { width: 20px; height: 20px; }
+  .einst-schalter:checked::before { translate: 20px 0; }
+  .einst-mehr > summary { min-height: 44px; }
+  .einst .accent-swatch { width: 32px; height: 32px; }
+  .einst-hinweis, .einst-notiz { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .einst-pfeil, .einst-schalter, .einst-schalter::before, .einst-mehr > summary::before { transition: none; }
+}
+/* Besser lesbar (hoher Kontrast): kräftigere Trennlinien */
+html[data-kontrast='hoch'] .einst-bereich { border-bottom-color: var(--border); }

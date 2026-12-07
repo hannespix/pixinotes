@@ -1,5 +1,6 @@
 /** M552: Globales Board-Muster, bisherige Voreinstellung, Raster-Fang und mobile Auswahl. */
 import assert from 'node:assert/strict';
+import { einstBereich } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
@@ -73,6 +74,7 @@ const knopfePassen = (P) => gruppe(P).evaluate((e) => {
 });
 async function oeffne(P) {
   await P.locator('[data-taste="einstellungen"]').first().click();
+  await einstBereich(P, 'board');   // M563: der Hintergrund steht im Bereich „Board"
   await gruppe(P).waitFor({ timeout: 4300 });
 }
 async function schliesse(P) {
@@ -104,15 +106,16 @@ try {
   pruefe('A Alter Stand ohne Raster-Fang zeigt wie bisher Punkte', await form(P, 'dots'));
   await oeffne(P);
   const anordnung = await gruppe(P).evaluate((e) => {
-    const zeile = e.closest('.modal-row');
+    const zeile = e.closest('.einst-zeile');
     return {
-      titel: zeile?.querySelector('span')?.textContent.trim(),
-      nachDesign: !!zeile?.previousElementSibling?.querySelector('[data-taste="design"]'),
-      abschnitt: zeile?.closest('section')?.querySelector('h3')?.textContent.trim(),
+      titel: zeile?.querySelector('.einst-name')?.textContent.trim(),
+      zuerst: !zeile?.previousElementSibling,
+      abschnitt: zeile?.closest('section')?.querySelector('.einst-kopf-titel')?.textContent.trim(),
     };
   });
-  pruefe('B Darstellung → Aussehen zeigt Board-Hintergrund direkt nach Design',
-    anordnung.titel === 'Board-Hintergrund' && anordnung.nachDesign && anordnung.abschnitt === 'Aussehen');
+  // M563: Der Hintergrund gehört zum Board – er steht dort als erste Zeile (vorher: Darstellung → Aussehen, nach Design)
+  pruefe('B Einstellungen → Board zeigt „Hintergrund" als erste Zeile',
+    anordnung.titel === 'Hintergrund' && anordnung.zuerst && anordnung.abschnitt === 'Board');
   pruefe('B Die vier beschrifteten Wahlen zeigen Dots als aktuelle Wahl',
     (await gruppe(P).locator('button').allTextContents()).map((s) => s.trim()).join('/') === 'Clean/Dots/Linien/Kreuze'
     && await gewaehlt(P) === 'dots');
@@ -150,7 +153,9 @@ try {
     await form(mobil, 'dots') && await gewaehlt(mobil) === 'dots' && (await vorlieben(mobil)).gridSnap === true
     && (await vorlieben(mobil)).boardMuster === 'dots');
 
-  await mobil.getByRole('group', { name: 'Anzeigegröße' }).getByRole('button', { name: '175 %', exact: true }).tap();
+  // M563: die Anzeigegröße ist ein Auswahlfeld im Bereich „Aussehen"; „Board" bleibt daneben offen
+  await einstBereich(mobil, 'aussehen');
+  await mobil.locator('[data-taste="anzeige"]').selectOption({ label: '175 %' });
   await mobil.waitForFunction(() => getComputedStyle(document.documentElement).zoom === '1.75');
   await gruppe(mobil).scrollIntoViewIfNeeded();
   pruefe('F Mobil passen bei 175 % alle vier Wahlen unbeschnitten in die Gruppe', await knopfePassen(mobil));

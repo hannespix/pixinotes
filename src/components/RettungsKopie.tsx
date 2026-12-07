@@ -1,5 +1,6 @@
 // M529 (M522 O2): Rettungskopie eines unlesbaren gespeicherten Stands — nur sichtbar, wenn es eine gibt
 import { useEffect, useState } from 'react';
+import { Knopf, Zeile } from './einstellungen/bausteine';
 import { RETTUNG_EREIGNIS, rettungen, rettungHerunterladen, rettungVerwerfen, type Rettung } from '../lib/rettung';
 
 export default function RettungsKopie() {
@@ -13,15 +14,11 @@ export default function RettungsKopie() {
   const r = liste.at(-1);
   if (!r) return null;
   return (
-    <section className="modal-section" data-taste="rettungskopie">
-      <h3>Rettungskopie</h3>
-      <p className="modal-hint">
-        Der gespeicherte Stand vom {new Date(r.am).toLocaleString('de-DE')} war nicht lesbar. PixiNotes hat ihn aufgehoben, bevor es neu gespeichert hat.
-      </p>
-      <div className="modal-buttons">
-        <button onClick={() => void rettungHerunterladen()} data-taste="rettung-laden">Herunterladen</button>
-        <button onClick={() => { if (window.confirm('Rettungskopie endgültig verwerfen?')) void rettungVerwerfen(); }}>Verwerfen</button>
-      </div>
-    </section>
+    <div data-taste="rettungskopie">
+      <Zeile name="Rettungskopie" hinweis={`Der gespeicherte Stand vom ${new Date(r.am).toLocaleString('de-DE')} war nicht lesbar und wurde aufgehoben.`}>
+        <Knopf onClick={() => void rettungHerunterladen()} taste="rettung-laden">Herunterladen</Knopf>
+        <Knopf onClick={() => { if (window.confirm('Rettungskopie endgültig verwerfen?')) void rettungVerwerfen(); }} taste="rettung-verwerfen">Verwerfen</Knopf>
+      </Zeile>
+    </div>
   );
 }

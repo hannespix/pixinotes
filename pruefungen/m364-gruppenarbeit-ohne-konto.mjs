@@ -20,6 +20,7 @@
  */
 // Läuft aus dem Repository: `node pruefungen/m364-gruppenarbeit-ohne-konto.mjs`
 import { fileURLToPath } from 'node:url';
+import { einstBereich, syncWeg } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const SD = path.join(__repo, 'pruefungen', 'ablage');
@@ -370,9 +371,9 @@ async function warteBis(P, fn, ms = 16000) {
 }
 async function kontoPanel(P) {
   await P.locator('[data-taste="einstellungen"]').click();
-  await P.waitForSelector('.modal-tabs'); await P.waitForTimeout(300);
-  await P.locator('.modal-tabs button', { hasText: 'Daten' }).click(); await P.waitForTimeout(300);
-  await P.locator('.seg-weg button', { hasText: 'Konto' }).click(); await P.waitForTimeout(300);
+  await P.waitForSelector('.einst'); await P.waitForTimeout(300);
+  await einstBereich(P, 'Daten'); await P.waitForTimeout(300);
+  await syncWeg(P, 'Konto'); await P.waitForTimeout(300);
 }
 async function schliessen(P) { await P.keyboard.press('Escape'); await P.waitForTimeout(500); }
 async function anmelden(P, email, pass, neu) {
@@ -497,7 +498,7 @@ const G = await geraet('G', standB, `#e=${token}`);
 await warteBis(G.P, async () => !!(await boardVon(G.P, 'bx')), 12000);
 const bxG = await boardVon(G.P, 'bx');
 pruefe('B1 „Planung" ist da – als Board per Link (Token gemerkt), ohne Konto', bxG?.gastLink === token && bxG?.geteiltVon === uidA && !bxG?.geteiltRolle && (await G.P.evaluate(() => !localStorage.getItem('pixinotes-konto'))), JSON.stringify({ l: bxG?.gastLink, v: bxG?.geteiltVon }));
-pruefe('B2 keine Anmeldung verlangt (Einstellungen bleiben zu), das Board ist offen', (await G.P.locator('.modal-tabs').count()) === 0 && (await zustand(G.P)).activeId === 'bx' && /Planung Notiz/.test(await texteVon(G.P)));
+pruefe('B2 keine Anmeldung verlangt (Einstellungen bleiben zu), das Board ist offen', (await G.P.locator('.einst').count()) === 0 && (await zustand(G.P)).activeId === 'bx' && /Planung Notiz/.test(await texteVon(G.P)));
 pruefe('B3 es fragt nach dem Namen', (await G.P.locator('[data-taste="gast-name"]').count()) === 1);
 await G.P.screenshot({ path: path.join(SD, 'm364-name.png') });
 await G.P.locator('[data-taste="gast-name"]').fill('Gerd');

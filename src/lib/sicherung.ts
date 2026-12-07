@@ -229,7 +229,7 @@ const merkeSicherung = (): void => {
   try { localStorage.setItem(LETZTE_SICHERUNG_KEY, new Date().toISOString()); } catch { /* ohne Speicher keine Erinnerung */ }
 };
 
-/** Einstellungen → Daten „Alles sichern" (und Strg+K, und der Knopf in der Erinnerung) */
+/** Einstellungen → Sichern & Export „Alles sichern" (und Strg+K, und der Knopf in der Erinnerung) */
 export async function allesSichern(): Promise<boolean> {
   const g = await sicherungBauen('alles');
   if (!g) return false;

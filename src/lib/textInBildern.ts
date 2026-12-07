@@ -14,7 +14,7 @@
  *   · Die Erkennung selbst läuft im Web Worker von tesseract.js, nicht im Haupt-Thread.
  *   · Der erkannte Text ist abgeleitet (jederzeit neu zu gewinnen): Er wird mit runDerived +
  *     mutedHistory geschrieben — kein Undo-Schritt, kein „lokal bearbeitet" für den Sync-Abgleich.
- *   · Abschaltbar unter Einstellungen → Dienste → „Text in Bildern" (eigener localStorage-Schlüssel,
+ *   · Abschaltbar unter Einstellungen → Suche → „Text in Bildern" (eigener localStorage-Schlüssel,
  *     wie eine Vorliebe — kein Board-Inhalt).
  */
 import { useSyncExternalStore } from 'react';

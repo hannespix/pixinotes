@@ -360,19 +360,3 @@ html[data-alles-zeigen] .frame-head { scale: none; max-width: calc(100% - 16px);
 }
 .comment-send:disabled { opacity: .45; cursor: default; }
 
-/* ---------- Team-Sync: Projekt-Liste (M145) ---------- */
-.psync-list { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 4px; }
-.psync-row {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
-  border: 1px solid var(--border-soft); border-radius: var(--r); padding: 7px 10px;
-  background: var(--surface-dim);
-}
-.psync-name { font-size: 12.5px; min-width: 140px; flex: 1 1 auto; }
-.psync-status { font-size: 11px; color: var(--muted); flex: 1 1 100%; }
-.psync-actions { display: flex; flex-wrap: wrap; gap: 5px; }
-.psync-actions button {
-  border: 1px solid var(--border-soft); background: var(--surface); color: var(--ink);
-  border-radius: var(--r-sm); cursor: pointer; font-family: inherit; font-size: 11.5px; padding: 4px 9px;
-}
-.psync-actions button:hover { background: var(--surface-2); }
-.psync-actions button:disabled { opacity: .5; cursor: default; }

@@ -130,7 +130,7 @@ export function gruppierenNachVektoren(vek: Array<{ id: string; vec: number[] }>
 }
 
 /** M451: Meldung, wenn der Bereich des Boards vom Gehirn ausgeschlossen ist */
-export const GEHIRN_AUSGESCHLOSSEN = 'Dieser Bereich ist vom Gehirn ausgeschlossen – ohne Chat-KI lassen sich seine Karten nicht nach Themen ordnen. Einschalten unter Einstellungen → Gehirn → Bereiche.';
+export const GEHIRN_AUSGESCHLOSSEN = 'Dieser Bereich ist vom Gehirn ausgeschlossen – ohne Chat-KI lassen sich seine Karten nicht nach Themen ordnen. Einschalten unter Einstellungen → Suche → Gehirn.';
 
 async function perGehirn(boardId: string, karten: AppNode[]): Promise<{ gruppen: ThemenGruppe[]; hinweis: string }> {
   const { brainBoardIds, kartenVektoren } = await import('./brain');
@@ -265,8 +265,8 @@ export async function themenOrdnenStarten(auswahl?: AppNode[]): Promise<void> {
     return;
   }
   if (!aiReady(st.ai) && !st.brain.on) {
-    st.showToast('Ordnen nach Themen braucht eine KI oder das Gehirn – beides in den Einstellungen unter KI.', false, 7000);
-    st.setSettingsOpen(true);
+    st.showToast('Ordnen nach Themen braucht eine KI oder das Gehirn – beides in den Einstellungen (KI, Suche).', false, 7000);
+    st.setSettingsOpen(true, 'ki');
     return;
   }
   st.setAiBusy(true);

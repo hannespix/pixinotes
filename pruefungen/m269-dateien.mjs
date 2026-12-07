@@ -16,6 +16,7 @@
 // Chromium — Pfad über die Umgebungsvariable PW_CHROMIUM, sonst der
 // Standardpfad der Claude-Umgebung.
 import { fileURLToPath } from 'node:url';
+import { einstBereich, syncWeg } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const SD = path.join(__repo, 'pruefungen', 'ablage');
@@ -208,7 +209,7 @@ console.log('\n════ T3: Dateien reisen im Sync-Stand mit ════');
   const dl = P.waitForEvent('download', { timeout: 20000 }).catch(() => null);
   await P.locator('button[title^="Einstellungen"]').click();
   await P.waitForTimeout(700);
-  await P.locator('.modal button', { hasText: 'Daten' }).first().click();
+  await einstBereich(P, 'Daten');
   await P.waitForTimeout(600);
   const budget = await P.evaluate(() => {
     // M300: Im Reiter stehen jetzt zwei Seg-Schalter (Sync-Weg, Obergrenze) — gezielt den zweiten lesen
@@ -220,6 +221,7 @@ console.log('\n════ T3: Dateien reisen im Sync-Stand mit ════');
   // M314: Die Obergrenze ist keine Einstellung mehr (fest 25 MB) — der Schalter ist weg
   pruefe('T3b keine Obergrenze mehr einstellbar (fest 25 MB)', budget.knoepfe.length === 0 && budget.an === undefined, JSON.stringify(budget));
 
+  await syncWeg(P, 'Datei');   // M563: Weg und Knopf erscheinen nach „Verbinden"
   const gespeichert = await P.evaluate(() => {
     const b = [...document.querySelectorAll('.modal button')]
       .find((x) => x.textContent.trim().startsWith('Stand sichern'));
@@ -263,7 +265,8 @@ console.log('\n════ T3: Dateien reisen im Sync-Stand mit ════');
     await Z.waitForTimeout(1800);
     await Z.locator('button[title^="Einstellungen"]').click();
     await Z.waitForTimeout(700);
-    await Z.locator('.modal button', { hasText: 'Daten' }).first().click();
+    await einstBereich(Z, 'Daten');
+    await syncWeg(Z, 'Datei');
     await Z.waitForTimeout(600);
     // Das Eingabefeld für „Stand laden" füttern
     const felder = Z.locator('.modal input[type="file"]');

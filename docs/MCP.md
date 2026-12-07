@@ -7,7 +7,7 @@ Protokoll, Zeiterfassung, Ideen-Bubbles, Diagramm (Mermaid), Kontakt (seit M454)
 
 ## Einrichten
 
-1. `pixinotes-mcp.mjs` laden: in der App unter **Einstellungen → Dienste → KI-Assistent → KI-Programme von außen (MCP)**
+1. `pixinotes-mcp.mjs` laden: in der App unter **Einstellungen → KI → KI-Programme von außen (MCP)**
    oder direkt von <https://hannespix.github.io/pixinotes/pixinotes-mcp.mjs>. Eine Datei, keine Installation;
    gebraucht wird nur Node.js 18 oder neuer.
 2. Im KI-Programm als MCP-Server eintragen (Claude Desktop: `claude_desktop_config.json`, Cursor: `mcp.json`):
@@ -29,7 +29,7 @@ Protokoll, Zeiterfassung, Ideen-Bubbles, Diagramm (Mermaid), Kontakt (seit M454)
 
 | Weg | Aufruf | Wie die App es bekommt |
 | --- | --- | --- |
-| Sync-Ordner (empfohlen) | `--ordner <Ordner>` oder `PIXINOTES_ORDNER` | Die Datei `pixinotes-daten.json`, die PixiNotes im Sync-Ordner führt (Einstellungen → Daten → Synchronisation → Ordner). Die App bemerkt die Änderung von allein und führt sie per Drei-Wege-Abgleich mit dem zusammen, was du inzwischen getippt hast. Über Nextcloud, Dropbox oder OneDrive kommt sie auch auf die anderen Geräte. |
+| Sync-Ordner (empfohlen) | `--ordner <Ordner>` oder `PIXINOTES_ORDNER` | Die Datei `pixinotes-daten.json`, die PixiNotes im Sync-Ordner führt (Einstellungen → Synchronisation → Verbinden → Ordner). Die App bemerkt die Änderung von allein und führt sie per Drei-Wege-Abgleich mit dem zusammen, was du inzwischen getippt hast. Über Nextcloud, Dropbox oder OneDrive kommt sie auch auf die anderen Geräte. |
 | Einzelne Datei | `--datei <pixinotes-daten.json>` | Wie oben, für eine Sicherung, die du später per „Stand laden…" öffnest. |
 | PixiNotes-Konto | `--konto` mit `PIXINOTES_EMAIL` und `PIXINOTES_PASSWORT` in `env` | Dieselbe Ablage wie die App; geöffnete Apps laden das geänderte Board nach. Braucht ein Konto mit Passwort. |
 

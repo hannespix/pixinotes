@@ -857,8 +857,8 @@ export function CalendarBody({ id, data: daten }: { id: string; data: CalendarDa
               </>
             ) : (
               <button
-                title="Google oder Microsoft 365 verbinden (Einstellungen → Dienste)"
-                onClick={() => useBoard.getState().setSettingsOpen(true, 'dienste')}
+                title="Google oder Microsoft 365 verbinden (Einstellungen → Konten & Kalender)"
+                onClick={() => useBoard.getState().setSettingsOpen(true, 'kalender')}
               >
                 Konto verbinden… (Einstellungen)
               </button>

@@ -4,6 +4,7 @@ import { fetchNotebooks, runOneNoteImport, type OnNotebook } from '../lib/onenot
 import { useBoard } from '../store';
 
 import { IBuch } from './Icons';
+import { FeldZeile, Formular, Knoepfe, Knopf, SchalterZeile, Zeile } from './einstellungen/bausteine';
 import { zahlWort } from '../lib/sprache';
 /**
  * M184: OneNote-Import — Notizbuch wird Bereich, Abschnitt wird Board,
@@ -11,9 +12,9 @@ import { zahlWort } from '../lib/sprache';
  * mehrere Stufen (verbinden → Notizbücher laden → auswählen → holen) und
  * würde die ohnehin große Einstellungs-Datei sonst unübersichtlich machen.
  */
-/** M300: Das Microsoft-Konto wird unter ⚙ → Dienste verbunden — hier gibt es
- *  kein zweites Formular dafür mehr, nur den Sprung dorthin. */
-export function OneNoteImport({ onClose, onDienste }: { onClose: () => void; onDienste: () => void }) {
+/** M300/M563: Das Microsoft-Konto wird unter ⚙ → Konten & Kalender verbunden — hier gibt es
+ *  kein zweites Formular dafür, nur den Sprung dorthin. */
+export function OneNoteImport({ onClose, onKonten }: { onClose: () => void; onKonten: () => void }) {
   const showToast = useBoard((s) => s.showToast);
   const canUndoImport = useBoard((s) => s.canUndoImport);
   const [acc] = useState(() => loadCalAccounts().ms);
@@ -69,7 +70,7 @@ export function OneNoteImport({ onClose, onDienste }: { onClose: () => void; onD
     showToast(
       `OneNote übernommen: ${zahlWort(res.boards, 'Board', 'Boards')} mit ${zahlWort(res.pages, 'Seite', 'Seiten')}`
       + (res.skipped.length ? ` – ${res.skipped.length} übersprungen` : '')
-      + '. Rückgängig über Einstellungen → Daten.',
+      + '. Rückgängig über Einstellungen → Sichern & Export.',
       false, 9000,
     );
     onClose();
@@ -78,42 +79,24 @@ export function OneNoteImport({ onClose, onDienste }: { onClose: () => void; onD
   const pickedCount = picked.size;
 
   return (
-    <section className="modal-section">
-      <h3>OneNote-Notizbücher übernehmen</h3>
-      <p className="modal-hint">
-        Holt Notizbücher aus Microsoft 365: <b>Notizbuch → Bereich</b>, <b>Abschnitt → Board</b>,{' '}
-        <b>Seite → Notiz-Karte</b>, Aufgabenkästchen werden zu Checklisten.
-        Gelesen wird nur, in OneNote ändert sich nichts.
-      </p>
-
-      {!oauthAvailable() && (
-        <div className="modal-note">
-          Das Anmelden braucht die gehostete App (http/https). Ohne Anmeldung: in OneNote „Datei → Exportieren → Word" und die .docx aufs Board ziehen.
-        </div>
-      )}
-
-      {!hasNotes ? (
-        <div className="modal-note on-konto">
-          {acc ? 'Das Microsoft-Konto ist verbunden, aber ohne OneNote-Zugriff.' : 'Noch kein Microsoft-Konto verbunden.'}{' '}
-          <button className="link-btn" onClick={onDienste}>Unter „Dienste" einrichten</button>
-        </div>
-      ) : (
-        <>
-          <div className="modal-note">OneNote-Zugriff steht{acc?.connectedAs ? ` (${acc.connectedAs})` : ''}.</div>
-          <div className="modal-buttons">
-            <button disabled={!!busy} onClick={load}>
-              {busy === 'load' ? 'Lade Notizbücher…' : books ? 'Notizbücher neu laden' : 'Notizbücher laden'}
-            </button>
-          </div>
-        </>
-      )}
+    <>
+      <Zeile
+        name="OneNote-Import" taste="onenote-stand" status
+        hinweis={!oauthAvailable() ? 'Braucht die gehostete App. Ohne Anmeldung: in OneNote als Word exportieren und die Datei aufs Board ziehen.'
+          : hasNotes ? `Notizbuch wird Bereich, Abschnitt wird Board, Seite wird Notiz${acc?.connectedAs ? ` (${acc.connectedAs})` : ''}.`
+            : acc ? 'Das Microsoft-Konto ist verbunden, aber ohne OneNote-Zugriff.' : 'Braucht ein Microsoft-Konto.'}
+      >
+        {hasNotes
+          ? <Knopf disabled={!!busy} onClick={load} taste="onenote-laden">{busy === 'load' ? 'Lade…' : books ? 'Neu laden' : 'Notizbücher laden'}</Knopf>
+          : <Knopf onClick={onKonten} taste="onenote-konto">Konto verbinden</Knopf>}
+      </Zeile>
 
       {books && books.length > 0 && (
-        <>
+        <Formular taste="onenote-formular">
           <div className="on-tree">
             {books.map((b) => (
               <div key={b.id} className="on-book">
-                <button className="on-book-name" onClick={() => toggleBook(b)}>
+                <button type="button" className="on-book-name" onClick={() => toggleBook(b)}>
                   <IBuch size={14} /> <span translate="no">{b.name}</span> <span className="on-count">{zahlWort(b.sections.length, 'Abschnitt', 'Abschnitte')}</span>
                 </button>
                 {b.sections.map((s) => (
@@ -126,25 +109,14 @@ export function OneNoteImport({ onClose, onDienste }: { onClose: () => void; onD
               </div>
             ))}
           </div>
-
-          <label className="modal-row">
-            <span>Bilder mitladen</span>
-            <input type="checkbox" checked={withImages} onChange={(e) => setWithImages(e.target.checked)} />
-          </label>
-          <label className="modal-row">
-            <span>Höchstens Seiten je Abschnitt</span>
-            <input
-              type="number" min={1} max={100} value={maxPages}
-              onChange={(e) => setMaxPages(Math.min(100, Math.max(1, Number(e.target.value) || 60)))}
-            />
-          </label>
-
-          <div className="modal-buttons">
-            <button disabled={pickedCount === 0 || !!busy} onClick={doImport}>
+          <SchalterZeile name="Bilder mitladen" an={withImages} onAn={setWithImages} />
+          <FeldZeile name="Höchstens Seiten je Abschnitt" typ="number" wert={String(maxPages)} onWert={(v) => setMaxPages(Math.min(100, Math.max(1, Number(v) || 60)))} />
+          <Knoepfe>
+            <Knopf art="haupt" disabled={pickedCount === 0 || !!busy} onClick={doImport} taste="onenote-holen">
               {busy === 'import' ? 'Hole Inhalte…' : `${zahlWort(pickedCount, 'Abschnitt', 'Abschnitte')} übernehmen`}
-            </button>
-          </div>
-        </>
+            </Knopf>
+          </Knoepfe>
+        </Formular>
       )}
 
       {progress && (
@@ -154,19 +126,13 @@ export function OneNoteImport({ onClose, onDienste }: { onClose: () => void; onD
         </div>
       )}
 
-      {error && <div className="modal-error">{error}</div>}
+      {error && <div className="modal-error" role="alert">{error}</div>}
 
       {canUndoImport && (
-        <div className="modal-buttons">
-          <button
-            onClick={() => {
-              if (useBoard.getState().undoImport()) showToast('Import zurückgenommen – der Stand von davor ist wiederhergestellt.');
-            }}
-          >
-            Letzten Import zurücknehmen
-          </button>
-        </div>
+        <Zeile name="Letzter Import" hinweis="Stellt den Stand von davor wieder her.">
+          <Knopf onClick={() => { if (useBoard.getState().undoImport()) showToast('Import zurückgenommen – der Stand von davor ist wiederhergestellt.'); }} taste="import-zurueck">Zurücknehmen</Knopf>
+        </Zeile>
       )}
-    </section>
+    </>
   );
 }

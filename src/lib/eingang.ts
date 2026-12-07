@@ -51,16 +51,6 @@ export function eingangZielWeg(): void {
 /** Ereignis „Eingang öffnen" (detail: { gruppe? } = diesen Eintrag zeigen) */
 export const EINGANG_OEFFNEN = 'pixinotes:eingang';
 
-const OPTION = 'pixinotes-eingang-sammeln';
-
-/** Sammelt Eingehendes (Erweiterung, Teilen) im Eingang? Je Gerät, Vorgabe: an */
-export function eingangSammeln(): boolean {
-  try { return localStorage.getItem(OPTION) !== '0'; } catch { return true; }
-}
-export function setEingangSammeln(an: boolean): void {
-  try { localStorage.setItem(OPTION, an ? '1' : '0'); } catch { /* privates Fenster: dann eben nur für jetzt */ }
-}
-
 export const herkunftText = (h: Herkunft | undefined): string =>
   h === 'erweiterung' ? 'Aus dem Browser' : h === 'outlook' ? 'Outlook' : 'Geteilt';
 

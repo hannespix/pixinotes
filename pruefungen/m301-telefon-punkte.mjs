@@ -121,15 +121,14 @@ console.log('════ C: Touch – Auswahl zeigt die Punkte ════');
   await ctx.close();
 }
 
-console.log('════ D: Telefon – Einstellungs-Reiter in einer Zeile ════');
+console.log('════ D: Telefon – Einstellungen: Bereichs-Köpfe einzeilig ════');
 {
   const { ctx, P } = await seite({ telefon: true });
   await P.locator('[data-taste="einstellungen"]').tap();
-  await P.waitForSelector('.modal-tabs');
-  const zeilen = await P.locator('.modal-tabs button').evaluateAll((bs) => new Set(bs.map((b) => b.offsetTop)).size);
-  // M314: Es sind drei Reiter (Darstellung · Daten · Dienste) — vorher vier
-  const reiter = await P.locator('.modal-tabs button').count();
-  pruefe('D1 alle drei Reiter stehen in einer Zeile', zeilen === 1 && reiter === 3, `Zeilen: ${zeilen}, Reiter: ${reiter}`);
+  await P.waitForSelector('.einst');
+  // M563: keine Reiter mehr – neun Bereichs-Köpfe untereinander; jeder bleibt einzeilig und im Fenster
+  const koepfe = await P.locator('.einst-kopf').evaluateAll((ks) => ks.map((k) => { const r = k.getBoundingClientRect(); const t = k.querySelector('.einst-kopf-titel').getBoundingClientRect(); return { h: Math.round(r.height), rechts: Math.round(r.right), titel: Math.round(t.height) }; }));
+  pruefe('D1 neun Bereichs-Köpfe, jeder einzeilig und in der Fensterbreite', koepfe.length === 9 && koepfe.every((k) => k.h <= 64 && k.titel <= 24 && k.rechts <= 391), JSON.stringify(koepfe));
   await P.screenshot({ path: `${SD}/m301-d-reiter.png` });
   await ctx.close();
 }
