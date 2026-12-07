@@ -14,6 +14,7 @@
  */
 // Läuft aus dem Repository: `node pruefungen/m460-versionen-2.mjs`
 import { fileURLToPath } from 'node:url';
+import { einstBereich, syncWeg } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 import { readFileSync, existsSync } from 'node:fs';
 import http from 'node:http';
@@ -244,7 +245,7 @@ console.log('D  Team: großer Schub von außen');
   const eigene = (await board()).nodes.find((n) => !startNodes.some((x) => x.id === n.id))?.id;
   await loeschenKarte(eigene);
   await P.locator('button[title^="Einstellungen"]').click(); await P.waitForTimeout(600);
-  await P.locator('.modal button', { hasText: 'Daten' }).first().click(); await P.waitForTimeout(500);
+  await einstBereich(P, 'Daten'); await P.waitForTimeout(500);
   await P.locator('.modal button', { hasText: 'Sync-Ordner verbinden' }).click(); await P.waitForTimeout(1500);
   await zu();
   pruefe('D0 der Ordner trägt den Stand', !!lies(HAUPT) && lies(HAUPT).boards.find((b) => b.id === 'b1')?.nodes.length === 9, lies(HAUPT)?.boards?.[0]?.nodes?.length);

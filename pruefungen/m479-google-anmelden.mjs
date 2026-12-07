@@ -18,6 +18,7 @@
  */
 // Läuft aus dem Repository: `node pruefungen/m479-google-anmelden.mjs`
 import { fileURLToPath } from 'node:url';
+import { einstBereich, syncWeg } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { readFileSync, existsSync } from 'node:fs';
@@ -194,9 +195,9 @@ async function warteBis(P, fn, ms = 12000) {
 }
 async function kontoPanel(P) {
   await P.locator('[data-taste="einstellungen"]').click();
-  await P.waitForSelector('.modal-tabs'); await P.waitForTimeout(300);
-  await P.locator('.modal-tabs button', { hasText: 'Daten' }).click(); await P.waitForTimeout(300);
-  await P.locator('.seg-weg button', { hasText: 'Konto' }).click(); await P.waitForTimeout(500);
+  await P.waitForSelector('.einst'); await P.waitForTimeout(300);
+  await einstBereich(P, 'Daten'); await P.waitForTimeout(300);
+  await syncWeg(P, 'Konto'); await P.waitForTimeout(500);
 }
 const zeilenVon = (email) => [...sb.zeilen.values()].filter((z) => z.user_id === uidVon(email));
 

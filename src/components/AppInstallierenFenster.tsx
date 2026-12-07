@@ -142,7 +142,7 @@ export function AppInstallierenFenster({ onClose }: { onClose: () => void }) {
             <p className="modal-hint">Hier ist nichts mehr zu tun. Eine weitere Verknüpfung legst du im Browser-Fenster an, nicht in der App.</p>
           )}
           {lage === 'datei' && (
-            <p className="modal-hint">Öffne PixiNotes unter <span translate="no">hannespix.github.io/pixinotes</span> und installiere es von dort. Deine Boards nimmst du mit Einstellungen → Daten → „Alles sichern“ mit.</p>
+            <p className="modal-hint">Öffne PixiNotes unter <span translate="no">hannespix.github.io/pixinotes</span> und installiere es von dort. Deine Boards nimmst du mit Einstellungen → Sichern & Export → „Alles sichern“ mit.</p>
           )}
           {lage === 'installiert' && (
             <p className="modal-hint">Öffne sie über das Startmenü, den Schreibtisch oder das Dock – oder im Browser über das Symbol „In App öffnen“ rechts in der Adressleiste.</p>

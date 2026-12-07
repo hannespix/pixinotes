@@ -366,7 +366,7 @@ export default function App() {
     if (!useBoard.getState().ruheHinweis) return;
     const t = setTimeout(() => {
       useBoard.getState().setRuheHinweis(false);
-      useBoard.getState().showToast('Physik ist jetzt aus. Bewegung beim Ziehen: Einstellungen → Darstellung.', false, 8000);
+      useBoard.getState().showToast('Physik ist jetzt aus. Bewegung beim Ziehen: Einstellungen → Board.', false, 8000);
     }, 1500);
     return () => clearTimeout(t);
   }, []);
@@ -602,10 +602,21 @@ export default function App() {
   useEffect(() => {
     const warn = () =>
       // M532: Bilder liegen inzwischen im Datei-Speicher — voll wird es nur noch durch viel Text; der Ausweg steht dabei
-      showToast('Speicher voll – bitte Einstellungen → Daten → „Alles sichern“.');
+      showToast('Speicher voll – bitte Einstellungen → Sichern & Export → „Alles sichern“.');
     window.addEventListener('pixinotes:quota', warn);
     return () => window.removeEventListener('pixinotes:quota', warn);
   }, [showToast]);
+
+  // M563: Ereignis „Einstellungen öffnen" (detail: { bereich? }) — für Verweise von Stellen ohne Zugriff auf den
+  // Store (wie „pixinotes:eingang" für den Eingang); der Bereich darf auch ein früherer Reiter-Name sein
+  useEffect(() => {
+    const auf = (e: Event) => {
+      const bereich = (e as CustomEvent<{ bereich?: unknown }>).detail?.bereich;
+      useBoard.getState().setSettingsOpen(true, typeof bereich === 'string' ? bereich : null);
+    };
+    window.addEventListener('pixinotes:einstellungen', auf);
+    return () => window.removeEventListener('pixinotes:einstellungen', auf);
+  }, []);
 
   return (
     // key=importEpoch: Nach „Vom Sync-Ordner laden" muss auch der React-Flow-

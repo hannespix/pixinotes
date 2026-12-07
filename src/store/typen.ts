@@ -536,21 +536,15 @@ export interface BoardState {
   /** Höherer Kontrast: kräftigere Schrift und Ränder, kein Milchglas, keine Textur */
   hoherKontrast: boolean;
   setHoherKontrast: (on: boolean) => void;
-  /** Mausrad zoomt statt zu scrollen (Miro-Stil) */
-  wheelZoom: boolean;
   /** M320: Handschrift online erkennen lassen (Google Input Tools) — Opt-in, Striche verlassen das Gerät */
   handschriftOnline: boolean;
   setHandschriftOnline: (on: boolean) => void;
-  /** M326: Finger-Gesten nach Procreate (Zwei-Finger-Tipp = Rückgängig …) */
-  fingerGesten: boolean;
-  setFingerGesten: (on: boolean) => void;
   /** M324: Nach einer Schreibpause den erkannten Text als Vorschlag anbieten */
   handschriftAuto: boolean;
   setHandschriftAuto: (on: boolean) => void;
   /** M324: Eine eingerichtete KI verbessert die Erkennung mit dem Kontext der Notiz */
   handschriftKi: boolean;
   setHandschriftKi: (on: boolean) => void;
-  setWheelZoom: (on: boolean) => void;
   /** M193: Übersicht — Hierarchie oder Netz. Liegt im Store, damit der
    *  Navigator (und damit JEDE Ansicht) direkt ins Netz springen kann. */
   overviewMode: 'hierarchie' | 'netz';
@@ -615,10 +609,7 @@ export interface BoardState {
    *  und Wurf-Physik (`physicsEnabled`, die jedes Bild in den Stand schrieb). Voreinstellung an. */
   ziehBewegung: boolean;
   setZiehBewegung: (on: boolean) => void;
-  /** M294: Konfetti beim Erledigen — bewusst eine Option, keine Voreinstellung */
-  konfetti: boolean;
-  setKonfetti: (on: boolean) => void;
-  /** M434: Weicher Schatten unter Pfeilen — an; ⚙ → Darstellung schaltet ihn ab */
+  /** M434: Weicher Schatten unter Pfeilen — an; ⚙ → Board schaltet ihn ab */
   pfeilSchatten: boolean;
   setPfeilSchatten: (on: boolean) => void;
   /** M294: Einmaliger Hinweis nach der Umstellung auf die ruhigen

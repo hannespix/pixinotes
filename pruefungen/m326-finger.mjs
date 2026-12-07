@@ -186,20 +186,19 @@ console.log('\n════ D: Drei Finger nach unten ════');
 }
 
 // ══ E: Schalter ═════════════════════════════════════════════════════
-console.log('\n════ E: Schalter ════');
+console.log('\n════ E: Kein Schalter mehr (M563) ════');
 {
   const { ctx, P } = await seite({ gesten: false });
   await drei(P);
   const [fx, fy] = await frei(P);
   await geste(P, [[fx, fy], [fx + 50, fy]]); await warte(P);
-  pruefe('E1 ausgeschaltet: der Zwei-Finger-Tipp macht nichts', (await striche(P)).length === 3);
+  // M563: Den Schalter gibt es nicht mehr – die Gesten sind immer an, auch mit der alten Vorliebe „aus"
+  pruefe('E1 alte Vorliebe „aus": der Zwei-Finger-Tipp wirkt trotzdem (Gesten sind immer an)', (await striche(P)).length === 2);
   await P.locator('[data-taste="einstellungen"]').click(); await warte(P, 300);
-  const schalter = P.locator('[data-taste="finger-gesten"]');
-  pruefe('E2 Darstellung zeigt „Finger-Gesten (wie Procreate)", hier aus', (await schalter.count()) === 1 && !(await schalter.isChecked()));
-  await schalter.check(); await warte(P, 200);
+  pruefe('E2 die Einstellungen haben keinen Schalter „Finger-Gesten" mehr', (await P.locator('.einst').count()) === 1 && (await P.locator('[data-taste="finger-gesten"]').count()) === 0);
   await P.keyboard.press('Escape'); await warte(P, 400);
   await geste(P, [[fx, fy], [fx + 50, fy]]); await warte(P);
-  pruefe('E3 eingeschaltet wirkt die Geste sofort', (await striche(P)).length === 2);
+  pruefe('E3 … und der nächste Tipp nimmt den nächsten Strich zurück', (await striche(P)).length === 1);
   await ctx.close();
 }
 
@@ -223,7 +222,7 @@ console.log('\n════ F: Zeichenmodus ════');
 }
 
 // ══ H: Zeichnen mit Finger/Maus: zwei Finger zoomen, Mausrad geht durch ══
-console.log('\n════ H: Ohne Stift-Gerät – zwei Finger zoomen, Mausrad zoomt ════');
+console.log('\n════ H: Ohne Stift-Gerät – zwei Finger zoomen, Strg+Mausrad zoomt ════');
 {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, hasTouch: true });
   await ctx.addInitScript((st) => { localStorage.setItem('pixinotes-onboarded', '1'); localStorage.setItem('pixinotes-einstellungen', JSON.stringify({ schliff: 2, navLinks: false, stiftZeichnet: true, handschriftAuto: false, wheelZoom: true })); localStorage.setItem('pixinotes-board', JSON.stringify({ version: 5, state: st })); }, stand);
@@ -250,9 +249,12 @@ console.log('\n════ H: Ohne Stift-Gerät – zwei Finger zoomen, Mausrad
   const z1 = Number(/scale\(([\d.]+)\)/.exec(v1)?.[1] ?? 0);
   pruefe('H1 zwei Finger auseinander zoomen die Fläche beim Zeichnen (kein Strich entsteht)', z1 > 1.5 && (await striche(P)).length === 0, JSON.stringify({ v0, v1, striche: (await striche(P)).length }));
   await P.mouse.move(fx, fy);
+  // M563: „Mausrad zoomt" ist kein Schalter mehr – Strg+Rad zoomt, auch durch die Zeichen-Ebene hindurch
+  await P.keyboard.down('Control');
   await P.mouse.wheel(0, 400); await warte(P, 600);
+  await P.keyboard.up('Control');
   const z2 = Number(/scale\(([\d.]+)\)/.exec(await ausschnitt(P))?.[1] ?? 0);
-  pruefe('H2 das Mausrad zoomt auch beim Zeichnen (Rad zoomt eingeschaltet)', z2 < z1, `${z1} → ${z2}`);
+  pruefe('H2 Strg+Mausrad zoomt auch beim Zeichnen', z2 < z1, `${z1} → ${z2}`);
   await ctx.close();
 }
 

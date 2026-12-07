@@ -93,24 +93,7 @@
 .accent-swatch:hover { transform: scale(1.1); }
 .accent-swatch.on { border-color: var(--surface); outline: 2px solid var(--ink); }
 
-/* ---------- Einstellungen: Reiter + Gefahrenzone ---------- */
-.modal-tabs {
-  display: flex; gap: 4px; padding: 10px 20px 0; flex-wrap: wrap;
-  border-bottom: 1px solid var(--border-soft);
-}
-.modal-tabs button {
-  border: none; background: none; cursor: pointer; font-family: inherit;
-  font-size: 12.5px; color: var(--muted); padding: 8px 12px;
-  border-radius: var(--r) var(--r) 0 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
-}
-.modal-tabs button:hover { color: var(--ink); background: var(--surface-3); }
-@media (max-width: 480px) {
-  .modal-tabs { gap: 0; padding: 8px 10px 0; flex-wrap: nowrap; }
-  .modal-tabs button { font-size: 12px; padding: 8px 8px; }
-}
-.modal-tabs button.on { color: var(--accent-strong); font-weight: 650; border-bottom-color: var(--accent); background: var(--surface-3); }
-.modal-danger { border: 1px solid rgba(216, 75, 61, .3); border-radius: var(--r-lg); background: rgba(216, 75, 61, .04); }
-.modal-danger h3 { color: #a4231a; }
+/* ---------- Gefährliche Knöpfe in Fenstern (die Einstellungen selbst: 47-einstellungen.css, M563) ---------- */
 .modal-buttons button.danger { border-color: rgba(216,75,61,.4); color: #a4231a; }
 .modal-buttons button.danger:hover:not(:disabled) { background: rgba(216,75,61,.08); border-color: #d84b3d; }
 
@@ -229,7 +212,6 @@
 [data-theme='dark'] .mm-pop button.mm-confirm,
 [data-theme='dark'] .cal-menu-err { color: #ff9a8c; }
 [data-theme='dark'] .mm-pop button.mm-confirm:hover { background: rgba(255, 154, 140, 0.15); }
-[data-theme='dark'] .modal-danger h3 { color: #ff9a8c; }
 [data-theme='dark'] .modal-buttons button.danger { color: #ff9a8c; border-color: rgba(255, 154, 140, 0.4); }
 [data-theme='dark'] .task-due-input.urgency-overdue { color: #ff9a8c; border-color: rgba(255, 154, 140, 0.45); }
 [data-theme='dark'] .sel-attr-row button:hover,

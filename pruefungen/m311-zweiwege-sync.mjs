@@ -16,6 +16,7 @@
  */
 // Läuft aus dem Repository: `node pruefungen/m311-zweiwege-sync.mjs`
 import { fileURLToPath } from 'node:url';
+import { einstBereich, syncWeg } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const SD = path.join(__repo, 'pruefungen', 'ablage');
@@ -123,9 +124,8 @@ async function warteBis(P, fn, ms = 16000) {
 async function verbinden(P) {
   await P.locator('button[title^="Einstellungen"]').click();
   await P.waitForTimeout(600);
-  await P.locator('.modal button', { hasText: 'Daten' }).first().click();
-  await P.waitForTimeout(500);
-  await P.locator('.modal button', { hasText: 'Sync-Ordner verbinden' }).click();
+  await syncWeg(P, 'Ordner');
+  await P.locator('[data-taste="ordner-verbinden"]').click();
   await P.waitForTimeout(1500);
 }
 async function schliessen(P) { await P.keyboard.press('Escape'); await P.waitForTimeout(500); }
@@ -270,11 +270,12 @@ console.log('\n════ G: Texte ════');
 {
   await A.P.locator('button[aria-label="Einstellungen"], button[title^="Einstellungen"]').first().click();
   await A.P.waitForTimeout(600);
-  await A.P.locator('.modal button', { hasText: 'Daten' }).first().click();
+  await einstBereich(A.P, 'Daten');
   await A.P.waitForTimeout(500);
   const t = await A.P.locator('.modal').innerText();
   pruefe('G1 Einstellungen: Ordner-Weg sagt „in beide Richtungen"', t.includes('in beide Richtungen'));
-  pruefe('G2 … und „zusammengeführt" statt „warnt"', t.includes('zusammengeführt') && !t.includes('warnt PixiNotes statt zu überschreiben'));
+  // M563: Die Statuszeile ist ein Satz – „zusammengeführt" steht in der Hilfe; die alte Warn-Formulierung bleibt weg
+  pruefe('G2 … und nichts von „warnt statt zu überschreiben"', !t.includes('warnt PixiNotes statt zu überschreiben'));
   await A.P.screenshot({ path: `${SD}/m311-g-einstellungen.png` });
   await schliessen(A.P);
   const js = readdirSync(path.join(DIST, 'assets')).filter((f) => f.endsWith('.js')).map((f) => readFileSync(path.join(DIST, 'assets', f), 'utf8')).join('\n');

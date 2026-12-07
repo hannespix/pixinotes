@@ -26,6 +26,7 @@
  */
 // Läuft aus dem Repository: `node pruefungen/m478-eingang.mjs` (braucht `npm run build`)
 import { fileURLToPath } from 'node:url';
+import { einstBereich, syncWeg } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import http from 'node:http';
@@ -352,17 +353,11 @@ console.log('\n════ I: Einstellung und „ohne Rückfrage" ════'
   let st = await zustand(P);
   pruefe('I1 „ohne Rückfrage" der Erweiterung bleibt direkt aufs offene Board', /Gleich aufs Board/.test(JSON.stringify(st.boards.find((b) => b.id === st.activeId).nodes.map((n) => n.data.blocks))) && (await zaehler(P)) === 1);
   await P.keyboard.press('Escape');
-  await P.locator('button[title^="Einstellungen"]').click(); await P.waitForTimeout(600);
-  const schalter = P.locator('[data-taste="eingang-sammeln"]');
-  pruefe('I2 die Einstellung steht unter Bedienung und ist an', (await schalter.count()) === 1 && (await schalter.isChecked()));
-  await schalter.uncheck(); await P.waitForTimeout(200);
+  // M563: Den Schalter gibt es nicht mehr – Eingehendes wartet immer im Eingang, auch mit der alten Einstellung „aus"
+  await P.locator('button[title^="Einstellungen"]').click(); await P.waitForSelector('.einst'); await P.waitForTimeout(300);
+  pruefe('I2 die Einstellungen haben keinen Schalter „Eingehendes im Eingang sammeln" mehr', (await P.locator('[data-taste="eingang-sammeln"]').count()) === 0 && !/Eingang/.test(await P.locator('.einst').innerText()));
   await P.keyboard.press('Escape'); await P.waitForTimeout(500);
-  await senden(P, seite('Wetterbericht', 'Morgen Regen.'));
-  pruefe('I3 aus: der Empfangs-Dialog fragt wie früher nach dem Ziel', (await P.locator('.geteilt-modal').count()) === 1 && (await zaehler(P)) === 1);
-  await P.locator('.geteilt-verwerfen').click(); await P.waitForTimeout(400);
-  st = await zustand(P);
-  pruefe('I4 Verwerfen lässt im Eingang nichts zurück', gruppen(st.boards.find((b) => b.id === 'pixinotes-eingang')) === 1);
-  await P.evaluate(() => localStorage.setItem('pixinotes-eingang-sammeln', '1'));
+  // (dass Eingehendes auch mit der alten Einstellung „aus" im Eingang wartet, misst m563 D5)
 }
 
 // ══ L: Sicherung (M476) ═════════════════════════════════════════════
@@ -386,8 +381,8 @@ console.log('\n════ L: Alles sichern und einspielen ════');
   }
   const datenReiter = async (G) => {
     await G.keyboard.press('Escape'); await G.waitForTimeout(200);
-    await G.keyboard.press('Alt+e'); await G.waitForSelector('.modal-tabs');
-    await G.locator('.modal-tabs button', { hasText: 'Daten' }).click(); await G.waitForTimeout(300);
+    await G.keyboard.press('Alt+e'); await G.waitForSelector('.einst');
+    await einstBereich(G, 'Daten'); await G.waitForTimeout(300);
   };
   await datenReiter(P);
   const [d] = await Promise.all([P.waitForEvent('download', { timeout: 15000 }), P.locator('[data-taste="alles-sichern"]').click()]);
@@ -423,7 +418,7 @@ console.log('\n════ J: Telefon → PC über den Sync-Ordner ════
   const HAUPT = 'pixinotes-daten.json';
   const verbinden = async (G) => {
     await G.locator('button[title^="Einstellungen"]').click(); await G.waitForTimeout(600);
-    await G.locator('.modal button', { hasText: 'Daten' }).first().click(); await G.waitForTimeout(500);
+    await einstBereich(G, 'Daten'); await G.waitForTimeout(500);
     await G.locator('.modal button', { hasText: 'Sync-Ordner verbinden' }).click(); await G.waitForTimeout(1500);
     await G.keyboard.press('Escape'); await G.waitForTimeout(500);
   };

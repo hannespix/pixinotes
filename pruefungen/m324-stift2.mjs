@@ -16,6 +16,7 @@
  */
 // Läuft aus dem Repository: `node pruefungen/m324-stift2.mjs`
 import { fileURLToPath } from 'node:url';
+import { einstBereich, syncWeg } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const SD = path.join(__repo, 'pruefungen', 'ablage');
@@ -288,7 +289,7 @@ console.log('\n════ H: Schalter in den Diensten ════');
   pruefe('H2 der „Text"-Knopf in der Palette bleibt als Weg', (await P.locator('.draw-palette .draw-text').count()) === 1);
   await P.keyboard.press('Escape'); await warte(P, 300);
   await P.locator('[data-taste="einstellungen"]').click(); await warte(P, 300);
-  await P.locator('.modal-tabs button', { hasText: 'Dienste' }).click(); await warte(P, 300);
+  await einstBereich(P, 'Dienste'); await warte(P, 300);
   const auto = P.locator('[data-taste="handschrift-auto"]');
   pruefe('H3 Dienste → Handschrift: „Vorschlag nach dem Schreiben" (aus, wie gesetzt), kein KI-Schalter ohne KI', (await auto.count()) === 1 && !(await auto.isChecked()) && (await P.locator('[data-taste="handschrift-ki"]').count()) === 0);
   await auto.check(); await warte(P, 200);
@@ -296,7 +297,7 @@ console.log('\n════ H: Schalter in den Diensten ════');
   await ctx.close();
   const { ctx: c2, P: P2 } = await seite({ ki: true });
   await P2.locator('[data-taste="einstellungen"]').click(); await warte(P2, 300);
-  await P2.locator('.modal-tabs button', { hasText: 'Dienste' }).click(); await warte(P2, 300);
+  await einstBereich(P2, 'Dienste'); await warte(P2, 300);
   pruefe('H5 mit eingerichteter KI gibt es „KI verbessert die Erkennung" (an)', (await P2.locator('[data-taste="handschrift-ki"]').count()) === 1 && (await P2.locator('[data-taste="handschrift-ki"]').isChecked()));
   await c2.close();
 }

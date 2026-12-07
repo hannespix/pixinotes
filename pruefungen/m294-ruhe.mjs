@@ -15,6 +15,7 @@
 // Läuft aus dem Repository: `node pruefungen/m294-ruhe.mjs`
 // Voraussetzung: `npm run build` und ein Chromium (PW_CHROMIUM).
 import { fileURLToPath } from 'node:url';
+import { einstBereich, syncWeg } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const SD = path.join(__repo, 'pruefungen', 'ablage');
@@ -78,7 +79,7 @@ console.log('════ A: Frischer Start ════');
   const l = await lage(P);
   pruefe('A1 Physik ist aus (M481: es gibt sie nicht mehr, „Bewegung beim Ziehen" ersetzt sie)', l.physik !== true && l.vPhysik !== true, JSON.stringify(l));
   pruefe('A2 Klick-Zoom ist aus (M490: es gibt ihn nicht mehr)', l.klickZoom !== true);
-  pruefe('A3 Konfetti ist aus', l.konfetti === false);
+  pruefe('A3 Konfetti gibt es nicht mehr (M563)', l.konfetti === null && l.vKonfetti === null);
   pruefe('A4 die Vorlieben tragen die Marke schliff', l.schliff === 2, String(l.schliff));
   pruefe('A5 kein Spickzettel-Toast mehr beim Start', !/Doppelklick = Notiz/.test(l.toast), l.toast);
   pruefe('A6 kein Umstellungs-Hinweis, es gab nichts umzustellen', !/jetzt aus/.test(l.toast), l.toast);
@@ -93,7 +94,7 @@ console.log('════ B: Alter Stand mit Physik an, ohne Marke ════'
   pruefe('B1 Physik wurde ausgeschaltet', l.physik !== true && l.vPhysik !== true, JSON.stringify(l));
   pruefe('B2 Klick-Zoom ist weg (M490: die Option gibt es nicht mehr, der Wert wird verworfen)', l.klickZoom !== true && l.vKlick !== true, JSON.stringify(l));
   pruefe('B3 die Marke ist jetzt gesetzt', l.schliff === 2, String(l.schliff));
-  pruefe('B4 der Hinweis sagt, was passiert ist und wo es einzustellen ist', /Physik ist jetzt aus/.test(l.toast) && /Darstellung/.test(l.toast), l.toast);
+  pruefe('B4 der Hinweis sagt, was passiert ist und wo es einzustellen ist', /Physik ist jetzt aus/.test(l.toast) && /Einstellungen → Board/.test(l.toast), l.toast);
   await P.screenshot({ path: `${SD}/m294-b-umstellung.png` });
   await ctx.close();
 }
@@ -116,25 +117,24 @@ console.log('════ C: Bewusste Wahl mit Marke bleibt ════');
   await ctx.close();
 }
 
-console.log('════ D: Der Schalter unter Einstellungen → Darstellung (M490: Konfetti beim Erledigen) ════');
+console.log('════ D: Einstellungen → Board (M563: kein Konfetti-Schalter mehr) ════');
 {
   const { ctx, P } = await seite();
   await P.locator('[data-taste="einstellungen"]').click();
-  await P.locator('.modal-tabs button', { hasText: 'Darstellung' }).click();
+  await einstBereich(P, 'Darstellung');
   await P.waitForTimeout(300);
-  const zeile = (text) => P.locator('.modal-row-check', { hasText: text }).locator('input[type="checkbox"]');
-  // M490: „Lebendige Fläche" ist aufgelöst – Konfetti hat einen eigenen Schalter, Klick-Zoom entfiel
-  pruefe('D1 „Konfetti beim Erledigen" steht da und ist aus', (await zeile('Konfetti beim Erledigen').count()) === 1 && !(await zeile('Konfetti beim Erledigen').isChecked()));
+  const zeile = (text) => P.locator('.einst-zeile', { hasText: text });
+  pruefe('D1 „Bewegung beim Ziehen" steht unter Board und ist an; kein Konfetti-Schalter mehr', (await P.locator('input[data-taste="zieh-bewegung"]').isChecked()) && (await zeile('Konfetti').count()) === 0);
   pruefe('D2 keine Schalter für Physik und Klick-Zoom', (await zeile('Physik').count()) === 0 && (await zeile('Klick-Zoom').count()) === 0);
   pruefe('D3 keine „Lebendige Fläche" mehr', (await zeile('Lebendige Fläche').count()) === 0);
-  await zeile('Konfetti beim Erledigen').check();
+  await P.locator('input[data-taste="zieh-bewegung"]').uncheck();
   await P.waitForTimeout(600);
-  const l = await lage(P);
-  pruefe('D4 das Häkchen schaltet nur Konfetti ein', l.vKonfetti === true && l.vKlick !== true, JSON.stringify(l));
-  // Ein Satz je Schalter: keine Erklär-Absätze mit mehr als zwei Sätzen im Reiter Design
-  const lang = await P.evaluate(() => [...document.querySelectorAll('.modal-section .modal-hint')]
+  const v = await P.evaluate(() => JSON.parse(localStorage.getItem('pixinotes-einstellungen') ?? '{}'));
+  pruefe('D4 der Schalter stellt nur „Bewegung beim Ziehen" um', v.ziehBewegung === false && v.clickZoom === undefined && v.konfetti === undefined, JSON.stringify(v));
+  // Ein Satz je Schalter: keine Erklär-Absätze mit mehr als zwei Sätzen
+  const lang = await P.evaluate(() => [...document.querySelectorAll('.einst .einst-hinweis, .einst .einst-notiz')]
     .map((el) => el.textContent.trim()).filter((t) => (t.match(/[.!?](\s|$)/g) ?? []).length > 2));
-  pruefe('D5 kein Erklärtext im Reiter Design hat mehr als zwei Sätze', lang.length === 0, JSON.stringify(lang).slice(0, 200));
+  pruefe('D5 kein Erklärtext hat mehr als zwei Sätze', lang.length === 0, JSON.stringify(lang).slice(0, 200));
   await P.screenshot({ path: `${SD}/m294-d-design.png` });
   await ctx.close();
 }

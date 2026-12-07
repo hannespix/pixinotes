@@ -61,6 +61,8 @@ html[data-design='pixel']:not([data-lesbar='an']) .modal-section h3:not(.modal-d
 html[data-design='pixel'] .toast { background: var(--pix-dunkel); box-shadow: var(--pix-rahmen-schatten); }
 /* Gewählte Stelle in Umschaltern = gedrückter Pixel-Knopf (dunkles LCD-Grün, helle Schrift) wie die Chips auf pix-el */
 html[data-design='pixel'] .seg { border-color: var(--pix-rahmen); }
+/* M563: Schalter der Einstellungen eckig wie alles in pix·el */
+html[data-design='pixel'] .einst-schalter, html[data-design='pixel'] .einst-schalter::before { border-radius: 0; }
 html[data-design='pixel'] .seg button.on { background: var(--lcd-1); color: #fff; }
 html[data-design='pixel'][data-theme='dark'] .seg button.on { background: var(--lcd-0); color: #0c170b; }
 /* Präsentation im Gehäuse der Konsole (wie die LCD-Bühne auf pix-el), die Seitenpunkte als Pixel */

@@ -9,7 +9,7 @@
  *
  * Nicht in Textfeldern, nicht auf Bedienleisten, nicht bei offenen Dialogen,
  * nicht während ein Stift-Zug läuft (die Zeichenebene meldet ihn am <body>).
- * Ein Schalter unter ⚙ → Darstellung schaltet alles ab.
+ * M563: immer an — den Schalter dazu gibt es nicht mehr.
  */
 import { useEffect, useRef } from 'react';
 import { useReactFlow } from '@xyflow/react';
@@ -35,7 +35,6 @@ interface Finger { t: number; x: number; y: number; x0: number; y0: number; weit
 
 export function FingerGesten() {
   const { fitView, getViewport, setViewport } = useReactFlow();
-  const an = useBoard((s) => s.fingerGesten);
   const finger = useRef<Map<number, Finger>>(new Map());
   const maxFinger = useRef(0);
   const beginn = useRef(0);
@@ -48,7 +47,6 @@ export function FingerGesten() {
   const vorherigeAnsicht = useRef<{ x: number; y: number; zoom: number } | null>(null);
 
   useEffect(() => {
-    if (!an) return;
     const halteStopp = () => {
       if (halteTimer.current !== null) { window.clearTimeout(halteTimer.current); halteTimer.current = null; }
       if (halteTakt.current !== null) { window.clearInterval(halteTakt.current); halteTakt.current = null; }
@@ -175,7 +173,7 @@ export function FingerGesten() {
       window.removeEventListener('touchend', ende, true);
       window.removeEventListener('touchcancel', ende, true);
     };
-  }, [an, fitView, getViewport, setViewport]);
+  }, [fitView, getViewport, setViewport]);
 
   return null;
 }

@@ -175,6 +175,7 @@ export function HelpOverlay() {
             <section id="help-neu">
               <p>Die letzten Ausbaustufen in Kürze, neueste zuerst. Welche Fassung gerade läuft, steht am Fuß der Hilfe.</p>
               <ul><NeuesteZuerst>
+                <li><b>Einstellungen neu geordnet (M563)</b> Ein Blatt mit neun aufklappbaren Bereichen statt drei Reitern: <b>Aussehen · Board · Schreiben &amp; Stift · Suche · KI · Synchronisation · Konten &amp; Kalender · Sichern &amp; Export · Zurücksetzen</b>. Jede Kopfzeile zeigt rechts den Stand, das Feld oben sucht nach Optionen. Synchronisation, KI und Konten zeigen zuerst, womit du verbunden bist; die Felder erscheinen erst nach „Verbinden“. Vier Schalter sind entfallen: Finger-Gesten sind immer an, das Mausrad verschiebt (Zoom mit Strg+Rad oder Pinch), Eingehendes wartet immer im Eingang, und Konfetti gibt es nicht mehr.</li>
                 <li><b>Inhalte von Dokumenten in der Suche (M549)</b> <b>Strg+K</b> findet jetzt auch Wörter im Inhalt von PDFs, Word-Dokumenten, Excel-Mappen und Text-Dateien auf deinen Karten – ohne Umlaute und mit Tippfehlern wie sonst auch. Der Treffer zeigt den Ausschnitt und die <b>Seite</b>; ein Klick öffnet das Dokument aufgeklappt auf dieser Seite. PixiNotes liest die Dokumente, wenn der Rechner ruhig ist, und legt den Text nur auf diesem Gerät ab – nach dem Neuladen ist er sofort da. Gescannte PDFs ohne Textebene nennt die Suche, statt still nichts zu finden. Abschalten: Einstellungen → Dienste → <b>Inhalte von Dokumenten</b>; dann wird auch der abgelegte Text gelöscht.</li>
                 <li><b>Umkreisen mit dem Stift markiert zuverlässig (M562)</b> Die Schleife darf über den Anfang hinausfahren oder knapp offen bleiben. Eine große Karte zählt, wenn sie überwiegend umkreist ist, und ein umkreister Rahmen wird mit seinen Karten markiert. Ein kurzes Innehalten beim Kreisen rastet keine Form mehr ein. Die Schleife wird auf dem Bildschirm gemessen, sie verhält sich also in jeder Zoomstufe gleich.</li>
                 <li><b>Ordnen und auf dem Board weiterlesen (M561)</b> Bereiche und Projekte lassen sich in der Navigationsspalte und in der Kachelübersicht ziehen. Ein Projekt nimmt seine Boards in den neuen Bereich mit. Ein Klick auf eine Karte in der Navigation zeigt sie lesbar auf dem Board. Die Agency-Wortmarke steht still und der Mauszeiger folgt dem System.</li>
@@ -186,7 +187,7 @@ export function HelpOverlay() {
                 <li><b>„pixi · notes“ mit der Animation aus vave.log (M555)</b> Die Buchstaben von „pixi“ sind für die Bewegung aus vave.log gezeichnet. Die Formen ziehen sich nacheinander zusammen, halten kurz inne und fließen zurück. Dazwischen steht der violette Punkt vor dem ruhigen „notes“.</li>
                 <li><b>Schmale Wortmarke mit fließender Tinte in Agency (M554)</b> „pixi · notes“ steht in schlanker Schrift, im hellen Design tiefschwarz. Bei „pixi“ sammelt sich die Tinte am Rand der Öffnung im „p“ und in den Winkeln des „x“. Die Wölbungen gleiten an den Buchstaben entlang.</li>
                 <li><b>Fließende Buchstaben in Agency (M553)</b> Bei „pixi“ wölbt sich erst die eine Seite eines Buchstabens, dann wandert die Verdickung zur anderen. Die Buchstaben setzen zeitversetzt ein. Der violette Punkt und „notes“ stehen still.</li>
-                <li><b>Board-Hintergrund wählen (M552)</b> Unter <b>Einstellungen → Darstellung → Board-Hintergrund</b> wählst du <b>Clean</b> für eine glatte Fläche, <b>Dots</b> für Punkte, <b>Linien</b> oder <b>Kreuze</b>. Das gewählte Muster gilt für alle Boards auf diesem Gerät, auch wenn du den Raster-Fang umschaltest.</li>
+                <li><b>Board-Hintergrund wählen (M552)</b> Unter <b>Einstellungen → Board → Hintergrund</b> wählst du <b>Clean</b> für eine glatte Fläche, <b>Dots</b> für Punkte, <b>Linien</b> oder <b>Kreuze</b>. Das gewählte Muster gilt für alle Boards auf diesem Gerät, auch wenn du den Raster-Fang umschaltest.</li>
                 <li><b>Langsamere Wortmarke und helleres Agency Dunkel (M551)</b> Das „p“ von „pixi“ wird deutlich voller, während das „x“ und das letzte „i“ schlanker werden. Die Bewegung fließt langsamer zurück. Leinwand, Karten und Kopfleiste stehen in warmem Anthrazit.</li>
                 <li><b>„pixi · notes“ in Agency (M550)</b> „pixi“ atmet von selbst in wechselnden Wellen. Der violette Punkt und das leichte „notes“ stehen still. Mit „Bewegung reduzieren“ oder „Besser lesbar“ siehst du die ruhende Wortmarke.</li>
                 <li><b>Neue Wortmarke und Mauszeiger in Agency (M549)</b> PixiNotes steht in Readex Pro. Beim Darüberfahren fließt mehr Tinte in die einzelnen Buchstaben. Beim Wegfahren läuft die Umformung zurück. In den Leisten wächst der Mauszeiger über Knöpfen zu einem kontrastreichen Kreis. Mit „Bewegung reduzieren“ oder „Besser lesbar“ steht die Wortmarke still und der Systemzeiger bleibt sichtbar.</li>
@@ -516,7 +517,7 @@ export function HelpOverlay() {
                 <li>Karten am <b>Griff</b> über der Oberkante oder an der Titelzeile ziehen, am Rand die Größe ändern.</li>
                 <li>Karten wachsen mit ihrem Inhalt. Wer selbst zieht, bestimmt die Größe; läuft der Inhalt über, bietet ein <b>⤢-Chip</b> einmaliges Anpassen an.</li>
                 <li>Die zuletzt angefasste Karte liegt vorn.</li>
-                <li>Zoomen mit <b>Strg+Rad</b>, Pinch oder Mausrad (Einstellungen → Darstellung). <b>F</b> passt die Auswahl ein, <b>0</b> stellt 100 % ein (im Fokus: die Karte wieder eingepasst), <b>Esc</b> beendet den Fokus.</li>
+                <li>Zoomen mit <b>Strg+Rad</b> oder Pinch; das Rad allein verschiebt. <b>F</b> passt die Auswahl ein, <b>0</b> stellt 100 % ein (im Fokus: die Karte wieder eingepasst), <b>Esc</b> beendet den Fokus.</li>
                 <li>Die <b>Minimap</b> erscheint ab zehn Karten; ein Klick darauf springt an die Stelle.</li>
               </ul>
               <h4>Auswahl-Leiste</h4>
@@ -528,11 +529,11 @@ export function HelpOverlay() {
               <h4>Board</h4>
               <ul>
                 <li>Im Dock unter <b>⋯ → „Anordnen &amp; Hintergrund“</b> sortierst du Karten mit „Fluss horizontal“, „Raster“, „Kompakt packen“ und weiteren Anordnungen. Strg+Z nimmt die Anordnung zurück. Dort findest du auch den Raster-Fang und die Tönung für das aktuelle Board.</li>
-                <li>Unter <b>Einstellungen → Darstellung → Board-Hintergrund</b> wählst du <b>Clean</b> für eine glatte Fläche, <b>Dots</b> für Punkte, <b>Linien</b> oder <b>Kreuze</b>. Die Wahl gilt für alle Boards auf diesem Gerät und ist unabhängig vom Einrasten. Bis zur ersten Auswahl siehst du wie gewohnt Punkte und bei aktivem Raster-Fang Linien.</li>
+                <li>Unter <b>Einstellungen → Board → Hintergrund</b> wählst du <b>Clean</b> für eine glatte Fläche, <b>Dots</b> für Punkte, <b>Linien</b> oder <b>Kreuze</b>. Die Wahl gilt für alle Boards auf diesem Gerät und ist unabhängig vom Einrasten. Bis zur ersten Auswahl siehst du wie gewohnt Punkte und bei aktivem Raster-Fang Linien.</li>
                 <li><b>Strg+K</b> sucht überall – auch Personen, Eigenschaften und #Tags, im Text von Bildern und im Inhalt von PDFs und Dokumenten (mit Seitenzahl), ohne Umlaute („strasse“ findet „Straße“) und mit Tippfehlern. <b>Strg+Z / Strg+Y</b> machen rückgängig und wiederholen. Die <b>Zurück-Taste</b> des Browsers führt zum vorigen Board, zurück aus Übersicht, Fokus und Fenstern.</li>
                 <li><b>Archivieren:</b> Karte → ⋯ → „Archivieren". Dock ⋯ → „Archiv einblenden" zeigt Archiviertes gedimmt; dort „Zurückholen".</li>
                 <li><b>Übereinander legen:</b> Beim Ziehen weichen andere Karten aus. Kurz über einer Karte <b>stillhalten</b> legt die gezogene darauf (Stapel); mit gedrückter <b>Alt</b>-Taste weicht nichts aus und die Karte landet frei.</li>
-                <li>Unter <b>Einstellungen → Darstellung → Bedienung → Einrasten</b> richten <b>Fanglinien</b> gezogene Karten an anderen Karten aus. <b>Raster</b> lässt sie an festen Rasterpunkten einrasten (Alt+R). Mit <b>Aus</b> oder mit Strg beim Ziehen legst du Karten frei ab. <b>Konfetti beim Erledigen</b> hat daneben einen eigenen Schalter.</li>
+                <li>Unter <b>Einstellungen → Board → Einrasten</b> richten <b>Fanglinien</b> gezogene Karten an anderen Karten aus. <b>Raster</b> lässt sie an festen Rasterpunkten einrasten (Alt+R). Mit <b>Aus</b> oder mit Strg beim Ziehen legst du Karten frei ab.</li>
                 <li>Du startest mit einem leeren Board. Beispiele zum Ausprobieren: ＋ Neu am Fuß der Navigation → „Beispiel-Umgebung hinzufügen".</li>
               </ul>
             </section>
@@ -571,7 +572,7 @@ export function HelpOverlay() {
                 <li>Text markieren → schwebende Leiste: Fett, Kursiv, Farben, <b>A− / A+</b> und <b>Aa</b> für die Markierung. Schrift für die ganze Karte: ⋯ → „Schrift &amp; Größe". Farbe der Karte: Farbpunkt oben rechts (Palette) oder ⋯ → Farbe.</li>
                 <li>Die <b>erste Zeile</b> ist der Titel der Notiz (Suche, Fokus, Wikilinks). Checklisten zeigen unten ihren <b>Fortschritt</b>. „/" → <b>Vorlagen</b> (Besprechung, Tagesplan, Pro &amp; Contra, Entscheidung) und <b>Heute</b> fürs Datum. Text in die Zwischenablage, <b>Strg+V</b> auf dem Board: fertig ist die Notiz.</li>
                 <li><b>[[Wikilinks]]</b> verlinken Boards oder Karten, <b>#Tags</b> gliedern; Strg+K und „#" listet alle Themen.</li>
-                <li><b>Rechtschreibung:</b> Beim Bearbeiten unterstreicht der Browser Tippfehler (auch in Tickets, Zellen, Protokoll, Kontakten); Rechtsklick zeigt Vorschläge. Abschalten: Einstellungen → Darstellung → „Rechtschreibung prüfen".</li>
+                <li><b>Rechtschreibung:</b> Beim Bearbeiten unterstreicht der Browser Tippfehler (auch in Tickets, Zellen, Protokoll, Kontakten); Rechtsklick zeigt Vorschläge. Abschalten: Einstellungen → Schreiben &amp; Stift → „Rechtschreibung prüfen".</li>
               </ul>
               <h4>Kanban</h4>
               <ul>
@@ -590,14 +591,14 @@ export function HelpOverlay() {
               <h4>Weitere Module</h4>
               <ul>
                 <li><b>Σ Rechen-Tabelle:</b> „=" beginnt eine Formel (<code>=SUMME(B2:B9)</code>, <code>=WENN(A1&gt;100;"über Plan";"im Rahmen")</code>), deutsche und englische Namen. Σ setzt Auto-Summen; <code>.xlsx</code> aufs Board ziehen, CSV zurück. Rechtsklick auf einen Kopf: Zeilen und Spalten einfügen oder löschen; Strg+C/X/V auch mit Excel; <code>=HEUTE()+7</code>, <code>=SUMME(B:B)</code>.</li>
-                <li><b>Kalender:</b> Monat/Woche mit Aufgaben, Zeitplänen und Meilensteinen; eigene Termine per Klick auf den Tag; ICS-Import, -Abo und -Export. Google / Microsoft 365 unter Einstellungen → Dienste (nur lesen).</li>
+                <li><b>Kalender:</b> Monat/Woche mit Aufgaben, Zeitplänen und Meilensteinen; eigene Termine per Klick auf den Tag; ICS-Import, -Abo und -Export. Google / Microsoft 365 unter Einstellungen → Konten &amp; Kalender (nur lesen).</li>
                 <li><b>Diagramm (Mermaid):</b> acht Vorlagen, alles direkt im Bild bearbeiten, die Werkzeuge schweben unter dem Diagramm; der KI-Knopf ändert es per Sprache.</li>
                 <li><b>▢ Prozess-Formen:</b> Schritt, Entscheidung, Start/Ende; Doppelklick beschriftet.</li>
                 <li><b>Datei, Bild, PDF, E-Mail:</b> Vorschau statt Dateiname; ＋/−, Strg+Rad und Doppelklick zoomen. Der Inhalt liegt in der Ablage dieses Geräts, im Team-Projekt zusätzlich im Anlagen-Ordner. Doppelklick auf den Titel benennt um, der Dateiname bleibt.</li>
                 <li><b>Eigene App (HTML):</b> läuft abgeschottet in der Karte, Start per ▶; Vollbild, eigener Tab und Speicherstand ins Team über das ⋮ der Karte. „App von URL" holt ein Tool aus dem Netz.</li>
                 <li><b>Outlook live (M466):</b> Strg+K „Outlook“ oder ＋ → Einfügen → Outlook öffnet den Posteingang aus Microsoft 365 – die letzten Mails oder eine Suche im ganzen Postfach. „Aufs Board“ legt eine Mail als E-Mail-Karte ab, genau wie eine gezogene <code>.eml</code> (Destillat und Kontakt aus der Mail funktionieren sofort), Anhänge auf Wunsch mit.</li>
                 <li><b>Outlook: nur lesen, mit Terminen:</b> Im Postfach ändert sich nichts. Dieselbe Anmeldung bringt die Outlook-Termine in die Kalender-Karte; „Abmelden“ löscht die Zugangsdaten auf diesem Gerät. Braucht die gehostete App und eine vom Betreiber eingerichtete Microsoft-App.</li>
-                <li><b>OneNote &amp; Word:</b> Einstellungen → Daten holt Notizbücher aus Microsoft 365 (Notizbuch → Bereich, Abschnitt → Board, Seite → Notiz), das Konto steht unter Einstellungen → Dienste. Ohne Konto die <code>.docx</code> aufs Board ziehen.</li>
+                <li><b>OneNote &amp; Word:</b> Einstellungen → Sichern &amp; Export holt Notizbücher aus Microsoft 365 (Notizbuch → Bereich, Abschnitt → Board, Seite → Notiz), das Konto steht unter Einstellungen → Konten &amp; Kalender. Ohne Konto die <code>.docx</code> aufs Board ziehen.</li>
                 <li><b>Pixi:</b> ＋ → Ordnen → Pixi legt das kleine Maskottchen aufs Board. Seine Augen folgen Maus und Finger, zwischendurch blinzelt, hüpft, winkt, tanzt oder pfeift es; ein Klick bringt Herzchen. Nach langer Ruhe schläft es ein (abschaltbar mit dem Mond unter der Figur), dort auch Farbe und Name.</li>
                 <li><b>Kontakt:</b> ＋ → Ordnen → Kontakt, eine .vcf-Datei aufs Board ziehen (je Kontakt eine Karte) oder an einer markierten E-Mail im ⋯ „Absender als Kontakt“. Rufnummer und E-Mail sind Links, „Karte“ öffnet die Anschrift bei OpenStreetMap. Stift = bearbeiten, Pfeil = als .vcf herunterladen.</li>
                 <li><b>Flüssige Schrift:</b> ＋ → Ordnen → Flüssige Schrift. Liegt ohne Rahmen auf dem Board und lässt sich auf der Schrift greifen. Maus drüber schubst, markiert ziehen, gedrückt halten lässt platzen. Text, Zähigkeit, Akzent und Lebendig unten in der Karte, wenn sie markiert ist.</li>
@@ -614,7 +615,7 @@ export function HelpOverlay() {
                 <li><b>Handschrift → Text:</b> kurz nach dem Schreiben erscheint der erkannte Text als Vorschlag (oder in der Palette <b>„Text"</b>). Über einer Notiz landet er in dieser Notiz, im Leeren wird er eine neue. Eine eingerichtete KI korrigiert mit Kontext; am iPad schreibt der Pencil per Scribble direkt in Textfelder.</li>
                 <li><b>Listen mit dem Stift:</b> Kästchen, Strich oder Unterstreichung vor bzw. unter der Zeile werden Aufgabe, Aufzählung, Überschrift – der Umschalter ¶ • 1. ☐ H im Vorschlag ändert die Textart.</li>
                 <li><b>Stift schreibt, Finger bedient:</b> Der Stift schreibt auf Fläche und Notizen sofort, ein Tipp klickt, die Seitentaste greift Karten, das Radierer-Ende radiert. Getippten Text: Kritzel oder Durchstreichen löscht Wörter, kleine Schleife markiert. Zweiter Finger beim Halten = Form sofort.</li>
-                <li><b>Finger-Gesten (Procreate):</b> Zwei-Finger-Tipp = Rückgängig, Drei-Finger-Tipp = Wiederholen, halten = schnell; schnelles Zusammenziehen = Alles einpassen (noch einmal: zurück); Vier-Finger-Tipp = Vollbild; drei Finger nach unten = Duplizieren, ohne Auswahl ＋-Palette. Schalter: Einstellungen → Darstellung.</li>
+                <li><b>Finger-Gesten (Procreate):</b> Zwei-Finger-Tipp = Rückgängig, Drei-Finger-Tipp = Wiederholen, halten = schnell; schnelles Zusammenziehen = Alles einpassen (noch einmal: zurück); Vier-Finger-Tipp = Vollbild; drei Finger nach unten = Duplizieren, ohne Auswahl ＋-Palette.</li>
                 <li><b>Stift-Gesten:</b> Umkreisen markiert Karten, Durchstreichen löscht Striche, kurz stillhalten rastet Formen ein. Strichstärke und Radierer-Art (Teil · Strich) in der Palette.</li>
                 <li><b>✎</b> im Dock: Stift, Textmarker, Radierer; Esc zurück (liegt ein Fenster darüber, schließt Esc erst das). Der Stift zeichnet druckempfindlich; am Ende kurz halten rastet Linien, Pfeile, Kreise, Rechtecke und Dreiecke sauber ein. Mit Stift am Gerät schiebt und zoomt die Hand, der Stift zeichnet – auch ohne Zeichenmodus auf der freien Fläche.</li>
                 <li>Striche, die eine Karte überlappen, kleben an ihr und wandern mit. Lösen: ⋯ → „Markierungen lösen".</li>
@@ -624,11 +625,11 @@ export function HelpOverlay() {
                 <li><b>↩ Backlinks</b> unten rechts zeigen, wer auf dieses Board verweist.</li>
                 <li><b>Eigenschaften</b> (⋯): schlüssel = wert, durchsuchbar und im Export. <b>Vorlagen:</b> jede Karte sichern, einfügen über ＋ → Weitere Module.</li>
                 <li><b>Nachschlagen</b> (⋯): Wikipedia-Treffer zur ersten Zeile der Karte, dazu die Suchseiten von DuckDuckGo, Google, Bing und OpenStreetMap.</li>
-                <li><b>Gehirn</b> (Einstellungen → Dienste): Suche nach Bedeutung, verwandte Karten im ↩-Panel, Themen-Inseln im Gehirn-Puls, Verbindungs-Vorschläge im Netz, „Frag dein Gehirn" in der Suche. Ollama, im Browser oder Cloud – der Index bleibt lokal.</li>
+                <li><b>Gehirn</b> (Einstellungen → Suche): Suche nach Bedeutung, verwandte Karten im ↩-Panel, Themen-Inseln im Gehirn-Puls, Verbindungs-Vorschläge im Netz, „Frag dein Gehirn" in der Suche. Ollama, im Browser oder Cloud – der Index bleibt lokal.</li>
               </ul>
               <h4>KI</h4>
               <ul>
-                <li><b>Anbieter</b> unter Einstellungen → Dienste: Gratis, OpenRouter, eigener Schlüssel oder Ollama (alles lokal). Schlüssel bleiben auf dem Gerät.</li>
+                <li><b>Anbieter</b> unter Einstellungen → KI: Gratis, OpenRouter, eigener Schlüssel oder Ollama (alles lokal). Schlüssel bleiben auf dem Gerät.</li>
                 <li>Dock ⋯ → <b>„KI-Assistent"</b> fürs Board, Auswahl ⋯ → <b>„KI-Aktionen"</b> für markierte Karten: Freitext, nach Themen ordnen, Aufgaben extrahieren, Diagramm, Briefing, Text verbessern. Bild-Karten gehen als Foto mit, wenn das Modell Bilder versteht.</li>
                 <li>Jede KI-Aktion ist ein einziger Strg+Z-Schritt.</li>
                 <li>Bei Ollama liest PixiNotes die installierten Modelle aus. Antwortet der Server nicht, unterscheidet die App „läuft nicht" und „darf nicht" und zeigt die passende <code>OLLAMA_ORIGINS</code>-Anleitung.</li>
@@ -654,7 +655,7 @@ export function HelpOverlay() {
               <h3>Speichern, Sync &amp; Teilen</h3>
               <h4>Speichern</h4>
               <ul>
-                <li>Alles speichert <b>automatisch lokal</b>. Einstellungen → Daten → „Alles sichern" legt alles in eine <code>.pixinotes</code>-Datei, „Sicherung einspielen…" (oder die Datei aufs Board ziehen) holt sie mit Vorschau zurück; „Alles leeren" mit doppelter Bestätigung.</li>
+                <li>Alles speichert <b>automatisch lokal</b>. Einstellungen → Sichern &amp; Export → „Alles sichern" legt alles in eine <code>.pixinotes</code>-Datei, „Sicherung einspielen" (oder die Datei aufs Board ziehen) holt sie mit Vorschau zurück; „Alles leeren" (Einstellungen → Zurücksetzen) mit doppelter Bestätigung.</li>
                 <li><b>Mehrere Fenster:</b> nur eines speichert, die anderen lesen mit und bieten „Hier weiterarbeiten".</li>
               </ul>
               <h4>Als App installieren</h4>
@@ -670,10 +671,10 @@ export function HelpOverlay() {
               <ul>
                 <li><b>Sync-Ordner</b> (Nextcloud, OneDrive, Dropbox): PixiNotes schreibt dort automatisch und gleicht in beide Richtungen ab – Änderungen anderer Geräte werden eingearbeitet, auch wenn hier gleichzeitig gearbeitet wurde.</li>
                 <li>Die <b>Wolke</b> oben zeigt den Stand: gespeichert, läuft, hakt. Durchgestrichen: Ordner-Freigabe nach dem Neustart erneut erteilen – ein Klick.</li>
-                <li><b>Konto (Google Drive / OneDrive):</b> Einstellungen → Daten → Synchronisation → Konto → anmelden. Der Stand liegt im App-Ordner deines eigenen Kontos; Geräte gleichen sich alle zehn Sekunden ab, Konflikte werden zusammengeführt. Nichts einzurichten – nur der Betreiber hinterlegt einmal die Client-IDs.</li>
-                <li><b>WebDAV:</b> Ordner-URL und App-Passwort unter Einstellungen → Daten → Synchronisation, auch am Handy. Nextcloud braucht eine CORS-Freigabe (z. B. App „WebAppPassword"); ein fertiger Text zum Kopieren liegt dort bereit.</li>
+                <li><b>Konto (Google Drive / OneDrive):</b> Einstellungen → Synchronisation → „Verbinden" → Konto. Der Stand liegt im App-Ordner deines eigenen Kontos; Geräte gleichen sich alle zehn Sekunden ab, Konflikte werden zusammengeführt. Nichts einzurichten – nur der Betreiber hinterlegt einmal die Client-IDs.</li>
+                <li><b>WebDAV:</b> Ordner-URL und App-Passwort unter Einstellungen → Synchronisation → „Verbinden", auch am Handy. Nextcloud braucht eine CORS-Freigabe (z. B. App „WebAppPassword"); ein fertiger Text zum Kopieren liegt dort bereit.</li>
                 <li><b>iPad / iPhone:</b> „Stand sichern → Dateien-App" und „Stand laden…" tauschen dieselbe <code>pixinotes-daten.json</code> wie der Sync-Ordner. Zum Home-Bildschirm installieren, sonst löscht Safari nach 7 Tagen.</li>
-                <li><b>Team-Sync:</b> ein Projekt in einen eigenen Ordner spiegeln (Einstellungen → Daten → Synchronisation). „Einladen…" mailt die Anleitung, „Projekt beitreten…" nimmt sie an; die Ordner-Freigabe regelt den Zugang.</li>
+                <li><b>Team-Sync:</b> ein Projekt in einen eigenen Ordner spiegeln (Einstellungen → Synchronisation → „Projekte im Team teilen"). „Einladen…" mailt die Anleitung, „Projekt beitreten…" nimmt sie an; die Ordner-Freigabe regelt den Zugang.</li>
                 <li><b>Kommentare</b> (⋯ → Kommentar): Pins an der Karte mit Initialen, das Gespräch als Blase daneben; wandern im Team mit. Pin und Textblase lassen sich ziehen (Pin = an eine andere Stelle, Blase = nur aus dem Weg; Doppelklick legt sie zurück).</li>
                 <li><b>Gemeinsam im Board</b> Die Leiste oben rechts zeigt, wer da ist. Tippe darauf, um einzuladen, vorzuführen oder den <b>Timer für alle</b> zu stellen. Wähle eine Dauer oder gib sie ein, etwa „90“, „1h30“ oder „45s“ (bis 12 Stunden).</li>
                 <li><b>Anzeige des Timers</b> Zieh die Uhr am Griff mit Maus oder Finger. Wenn der Griff den Tastaturfokus hat, verschiebst du die Uhr mit den Pfeiltasten. <b>Timer minimieren</b> zeigt einen kleinen Knopf mit der Restzeit. Drück ihn, um die ganze Anzeige wiederherzustellen. Jede Person wählt ihre eigene Anzeige. Die Restzeit ist für alle gleich und jede Person kann den Timer für alle anhalten.</li>
@@ -682,7 +683,7 @@ export function HelpOverlay() {
               <ul>
                 <li>Auswahl → <b>Teilen:</b> Übernahme-Link, WhatsApp, E-Mail, Drucken / PDF, formatiertes Kopieren für Outlook und Word.</li>
                 <li><b>⧉</b> oben kopiert das ganze Board als Link; große Boards werden zur <code>.pixinotes</code>-Sicherung.</li>
-                <li><b>Export:</b> Einstellungen → Daten schreibt alle Boards als Markdown-Ordner (Obsidian). Dock ⋯ → „Als Bild exportieren" gibt das aktuelle Board als PNG, SVG oder PDF aus; .ics kommt aus Aufgaben und Kalender.</li>
+                <li><b>Export:</b> Einstellungen → Sichern &amp; Export schreibt alle Boards als Markdown-Ordner (Obsidian). Dock ⋯ → „Als Bild exportieren" gibt das aktuelle Board als PNG, SVG oder PDF aus; .ics kommt aus Aufgaben und Kalender.</li>
                 <li><b>Android:</b> das installierte PixiNotes steht im Teilen-Menü jeder App (Foto, Seite, PDF, Text). Fehlt es trotz Installation: deinstallieren und in Chrome neu installieren.</li>
                 <li><b>Aus dem Browser (Chrome, Edge):</b> die Erweiterung „An PixiNotes senden" – <a className="ent-link" href="https://hannespix.github.io/pixinotes/pixinotes-erweiterung.zip" target="_blank" rel="noreferrer">pixinotes-erweiterung.zip</a> laden und entpacken, <code>chrome://extensions</code> (Edge: <code>edge://extensions</code>) öffnen, „Entwicklermodus" einschalten, „Entpackt laden" und den entpackten Ordner wählen.</li>
                 <li><b>Erweiterung benutzen:</b> Rechtsklick → „… an PixiNotes senden" oder der Knopf in der Werkzeugleiste (Rechtsklick darauf: sichtbaren Bereich als Bild). Wer PixiNotes unter einer eigenen Adresse betreibt, trägt sie in den Optionen der Erweiterung ein und stimmt einmal zu; ohne Zustimmung kommen nur Text und Links an. Die portable Datei (<code>pixinotes.html</code>) erreicht die Erweiterung nicht.</li>
@@ -787,7 +788,7 @@ export function HelpOverlay() {
                 Da die App selbst keine personenbezogenen Daten an den Betreiber übermittelt, liegen dort in der
                 Regel keine Daten über dich vor. Für die Hosting-Logs gelten die Rechte aus Art. 15–21 DSGVO
                 gegenüber GitHub. Fragen jederzeit an <MailLink />.
-                Alle lokalen Daten löschst du selbst: Einstellungen → Daten → „Alles leeren" oder über die Website-Daten deines Browsers.
+                Alle lokalen Daten löschst du selbst: Einstellungen → Zurücksetzen → „Alles leeren" oder über die Website-Daten deines Browsers.
               </p>
               <p className="legal-hint">Dieses Muster ersetzt keine Rechtsberatung.</p>
             </section>

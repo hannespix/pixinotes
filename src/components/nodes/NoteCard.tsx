@@ -23,7 +23,6 @@ import { loadAppState } from '../../lib/htmlStore';
 import type { TimeData } from '../../types';
 import { extractEntities } from '../../lib/entities';
 import { useRufnummernStand } from '../../lib/rufnummer';
-import { konfettiWerfen } from '../../lib/konfetti';
 import { checklistStand, FARB_NAMEN, noteTitle } from '../../lib/notiz';
 import { repairBlocks } from '../../lib/htmlBlocks';
 import { editorUpload } from '../../lib/notizBild';
@@ -599,7 +598,6 @@ function NotizEditorWahl(p: { id: string; data: NoteNode['data']; startPunkt: Mu
 /** Haftnotiz: ruhend als schlichtes HTML, mit vollem Block-Editor, sobald jemand schreibt (M338). */
 export function NoteCard({ id, data, selected }: NodeProps<NoteNode>) {
   const updateNodeData = useBoard((s) => s.updateNodeData);
-  const konfetti = useBoard((s) => s.konfetti);
 
   // M323: EIN Klartext je Notiz — Fristen, Chips und Wikilinks lasen ihn
   // vorher je dreimal pro Änderung
@@ -613,16 +611,8 @@ export function NoteCard({ id, data, selected }: NodeProps<NoteNode>) {
       ? blocksToText(bs.filter((b) => (b as { type?: string })?.type !== 'rechentabelle'))
       : text;
   }, [data.blocks, text]);
-  // M323: Checklisten-Stand — Fortschritt unter der Notiz, Konfetti beim letzten Haken
+  // M323: Checklisten-Stand — Fortschritt unter der Notiz (M563: ohne Konfetti)
   const stand = useMemo(() => checklistStand(data.blocks), [data.blocks]);
-  const vorherOffen = useRef(stand.gesamt - stand.erledigt);
-  useEffect(() => {
-    const offen = stand.gesamt - stand.erledigt;
-    if (stand.gesamt > 0 && offen === 0 && vorherOffen.current > 0 && konfetti) {
-      konfettiWerfen({ particleCount: 60, spread: 55, origin: { y: 0.7 }, scalar: 0.8 });
-    }
-    vorherOffen.current = offen;
-  }, [stand.gesamt, stand.erledigt, konfetti]);
   // M323: Farbwahl als kleine Palette statt Durchblättern
   const [farbenOffen, setFarbenOffen] = useState(false);
   useEffect(() => { if (!selected) setFarbenOffen(false); }, [selected]);

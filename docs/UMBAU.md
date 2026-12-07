@@ -85,17 +85,23 @@ Keine „+"- und „✕"-Knöpfe in der Fläche: Bereich, Projekt und Board beko
 beim Zeigen ihr ⋯ (Bereich neu: Umbenennen · Neues Projekt · Löschen). Anlegen
 geht über ＋ Neu in der Spalte.
 
-### Einstellungen (drei Reiter)
-**Darstellung**: Erscheinungsbild · Akzentfarbe · Anzeigegröße · Besser lesbar
-(klare Schrift + kräftige Kontraste) · Mausrad zoomt · Lebendige Fläche (Physik,
-Klick-Zoom, Konfetti).  
-Automatisch statt Option: Milchglas (aus bei Kontrast oder Systemwunsch),
-Navigation links (Fuß ‹), Karte im Fokus / Öffnen mit / Zeigen als (Handy: Tipp,
-PC: Doppelklick, Blatt), Stift zeichnet sofort (an).  
-**Daten**: Sichern & Laden · Synchronisation (Weg: Ordner · WebDAV · Datei; später
-Firebase) · Team-Sync · Exportieren (Markdown) · Importieren (OneNote) · Alles
-leeren. Die Dateien-Obergrenze ist fest (25 MB).  
-**Dienste**: KI · Gehirn (ein Schalter, Rest unter „Erweitert") · Konten.
+### Einstellungen (ein Blatt, neun aufklappbare Bereiche — M563)
+Jeder Bereich hat eine Kopfzeile (Titel, rechts der Stand); beim Öffnen ist nur „Aussehen" aufgeklappt oder der
+Bereich, auf den ein Verweis zeigt. Jede Option steht an genau einem Ort. EIN Zeilenmuster (Name links, höchstens
+ein Satz darunter, Bedienelement rechts) und drei Bedienelemente: Schalter, Segment, Auswahlfeld. Formulare
+(Synchronisation, KI, Konten): Statuszeile + ein Knopf, Felder erst nach dem Klick; Seltenes im kleinen Aufklapper.
+**Aussehen**: Erscheinungsbild · Design · Akzentfarbe · Anzeigegröße · Besser lesbar · Sprache.
+**Board**: Hintergrund · Einrasten · Bewegung beim Ziehen · Pfeilschatten.
+**Schreiben & Stift**: Rechtschreibung · Handschrift (vorschlagen, online erkennen, KI verbessert).
+**Suche**: Gehirn (Rest im Aufklapper) · Text in Bildern · Inhalte von Dokumenten.
+**KI**: Anbieter, Modell, Schlüssel · MCP im Aufklapper.
+**Synchronisation**: Konto · Ordner · WebDAV · Datei · Team-Ordner je Projekt im Aufklapper.
+**Konten & Kalender**: Google · Microsoft 365.
+**Sichern & Export**: Alles sichern · Sicherung einspielen · Automatisch sichern · Markdown-Export · OneNote-Import.
+**Zurücksetzen**: Alles leeren (abgesetzt, doppelte Rückfrage).
+Automatisch statt Option: Milchglas, Navigation links (Fuß ‹), Karte im Fokus / Öffnen mit / Zeigen als, Stift
+zeichnet sofort — und seit M563 fest: das Mausrad verschiebt (Zoom mit Strg+Rad oder Pinch), Finger-Gesten sind
+an, Eingehendes wartet im Eingang, kein Konfetti. Die Dateien-Obergrenze ist fest (25 MB).
 
 ### Hilfe & Start
 Begrüßung mit zwei Knöpfen (Loslegen · Beispiele ansehen). Die Hilfe trägt die

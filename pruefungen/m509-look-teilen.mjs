@@ -19,6 +19,7 @@
  * Das nachgebaute Supabase (Konten, Freigabe per Link, Live-Kanal) stammt aus m503 (Gerüst aus m387/m371).
  */
 import { fileURLToPath } from 'node:url';
+import { einstBereich, syncWeg } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const SD = path.join(__repo, 'pruefungen', 'ablage');
@@ -421,9 +422,9 @@ const look = (P) => P.evaluate(() => {
 const vorlieben = (P) => P.evaluate(() => JSON.parse(localStorage.getItem('pixinotes-einstellungen') || '{}').ui ?? {});
 async function kontoPanel(P) {
   await P.locator('[data-taste="einstellungen"]').click();
-  await P.waitForSelector('.modal-tabs'); await P.waitForTimeout(300);
-  await P.locator('.modal-tabs button', { hasText: 'Daten' }).click(); await P.waitForTimeout(300);
-  await P.locator('.seg-weg button', { hasText: 'Konto' }).click(); await P.waitForTimeout(300);
+  await P.waitForSelector('.einst'); await P.waitForTimeout(300);
+  await einstBereich(P, 'Daten'); await P.waitForTimeout(300);
+  await syncWeg(P, 'Konto'); await P.waitForTimeout(300);
 }
 async function schliessen(P) { await P.keyboard.press('Escape'); await P.waitForTimeout(500); }
 async function anmelden(P, email, pass) {
@@ -449,8 +450,8 @@ async function boardWechseln(P, name) {
 }
 async function darstellung(P) {
   await P.locator('[data-taste="einstellungen"]').click();
-  await P.waitForSelector('.modal-tabs'); await P.waitForTimeout(300);
-  await P.locator('.modal-tabs button', { hasText: 'Darstellung' }).click(); await P.waitForTimeout(300);
+  await P.waitForSelector('.einst'); await P.waitForTimeout(300);
+  await einstBereich(P, 'Darstellung'); await P.waitForTimeout(300);
 }
 
 // ══ A ═══════════════════════════════════════════════════════════════

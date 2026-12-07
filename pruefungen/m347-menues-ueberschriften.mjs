@@ -108,12 +108,13 @@ console.log('\n════ B/C: Einstellungen und Auswahl-Menü ════');
   await P.keyboard.press('Alt+e'); await P.waitForTimeout(600);
   const lagen = await P.evaluate(() => {
     const m = document.querySelector('.modal').getBoundingClientRect();
-    const haken = [...document.querySelectorAll('.modal .modal-row-check input[type="checkbox"]')].map((e) => Math.round(m.right - e.getBoundingClientRect().right));
-    const seg = [...document.querySelectorAll('.modal .modal-row .seg')].map((e) => Math.round(m.right - e.getBoundingClientRect().right));
+    // M563: Schalter (role=switch) und Segmente stehen in .einst-zeile
+    const haken = [...document.querySelectorAll('.modal .einst-zeile input[role="switch"]')].map((e) => Math.round(m.right - e.getBoundingClientRect().right));
+    const seg = [...document.querySelectorAll('.modal .einst-zeile .seg')].map((e) => Math.round(m.right - e.getBoundingClientRect().right));
     return { haken, seg };
   });
   const rechts = Math.min(...lagen.seg);
-  pruefe('B1 Häkchen stehen rechtsbündig wie die Umschalter', lagen.haken.length >= 3 && lagen.haken.every((d) => Math.abs(d - rechts) <= 4), lagen);
+  pruefe('B1 Schalter stehen rechtsbündig wie die Umschalter', lagen.haken.length >= 1 && lagen.haken.every((d) => Math.abs(d - rechts) <= 4), lagen);
   await P.keyboard.press('Escape'); await P.waitForTimeout(300);
   // Auswahl-Menü: Farbfelder
   const n = await rect(P, '.react-flow__node[data-id="n2"]');
@@ -131,8 +132,8 @@ console.log('\n════ B/C: Einstellungen und Auswahl-Menü ════');
   const z = await P.evaluate(() => ({
     seg: [...document.querySelectorAll('.modal .seg button')].map((e) => Math.round(e.getBoundingClientRect().height)),
     akzent: [...document.querySelectorAll('.modal button[aria-label^="Akzentfarbe"]')].map((e) => Math.round(Math.min(e.getBoundingClientRect().width, e.getBoundingClientRect().height))),
-    label: parseFloat(getComputedStyle(document.querySelector('.modal-row span')).fontSize),
-    hinweis: parseFloat(getComputedStyle(document.querySelector('.modal-hint')).fontSize),
+    label: parseFloat(getComputedStyle(document.querySelector('.einst-name')).fontSize),
+    hinweis: parseFloat(getComputedStyle(document.querySelector('.einst-hinweis')).fontSize),
   }));
   pruefe('B2 Telefon: Umschalter und Farbpunkte mindestens 36 Punkte', z.seg.length > 0 && z.seg.every((h) => h >= 36) && z.akzent.length === 5 && z.akzent.every((h) => h >= 36), z);
   pruefe('B3 Telefon: Hinweise nicht größer als die Beschriftung', z.hinweis <= z.label, z);

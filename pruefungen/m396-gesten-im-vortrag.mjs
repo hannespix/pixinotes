@@ -8,7 +8,7 @@
  *      halten = schnell zurück; ein schneller Wisch blättert; der Stift geht vor, auch wenn ein Finger schiebt.
  *   B  Gerät ohne Stift: Ein Finger zeichnet; kommt ein zweiter dazu, war es kein Strich — zwei Finger schieben.
  *   C  Ohne gewähltes Werkzeug gelten die Tipp-Gesten ebenso; in Textfeldern nicht.
- *   D  Der Schalter „Finger-Gesten" schaltet die Tipp-Gesten ab.
+ *   D  M563: Der Schalter „Finger-Gesten" ist entfallen; die Tipp-Gesten sind immer an.
  *   E  Texte.
  */
 // Läuft aus dem Repository: `node pruefungen/m396-gesten-im-vortrag.mjs`
@@ -278,7 +278,7 @@ console.log('\n════ B: Gerät ohne Stift ════');
   await ctx.close();
 }
 
-console.log('\n════ D: Schalter „Finger-Gesten" aus ════');
+console.log('\n════ D: Kein Schalter mehr – alte Vorliebe „aus" bewirkt nichts (M563) ════');
 {
   const st = stand();
   const { ctx, P } = await seite({ ...st, fingerGesten: false });
@@ -288,10 +288,10 @@ console.log('\n════ D: Schalter „Finger-Gesten" aus ════');
   const t = await kasten(P, '.folie-dok-seite');
   await stiftStrich(P, linie(t.l + 200, 300, t.l + 380, 300));
   await bis(async () => (await anzahl(P)) === 1);
-  const aus = await P.evaluate(() => JSON.parse(localStorage.getItem('pixinotes-board')).state.fingerGesten);
   await tippe(P, [[t.l + 400, 500], [t.l + 520, 500]]);
-  await P.waitForTimeout(1200);
-  pruefe('D1 ist der Schalter aus, macht der Zwei-Finger-Tipp nichts', aus === false && (await anzahl(P)) === 1, { aus, n: await anzahl(P) });
+  // M563: Den Schalter gibt es nicht mehr – die alte Vorliebe „aus" bewirkt nichts, der Tipp nimmt den Strich zurück
+  await bis(async () => (await anzahl(P)) === 0);
+  pruefe('D1 auch mit der alten Vorliebe „Finger-Gesten aus" nimmt der Zwei-Finger-Tipp den Strich zurück', (await anzahl(P)) === 0, { n: await anzahl(P) });
   await ctx.close();
 }
 

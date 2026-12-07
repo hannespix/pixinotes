@@ -94,7 +94,7 @@ export function RechercheDialog() {
         </div>
         <div className="modal-body">
           {!aiReady(ai) && (
-            <div className="modal-note">Zuerst in Einstellungen → Dienste einen Anbieter wählen – „Gratis" geht ohne Schlüssel.</div>
+            <div className="modal-note">Zuerst in Einstellungen → KI einen Anbieter wählen – „Gratis" geht ohne Schlüssel.</div>
           )}
           {phase === 'eingabe' && (
             <>

@@ -12,6 +12,7 @@
  */
 // Läuft aus dem Repository: `node pruefungen/m432-pfeile-tiefe.mjs`
 import { fileURLToPath } from 'node:url';
+import { einstBereich } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import http from 'node:http';
@@ -86,7 +87,7 @@ const gewaehlt = await P.evaluate(() => { const l = document.querySelector('.rea
 pruefe('C1 eine gewählte Verbindung steht in voller Kraft (ohne Verlauf)', gewaehlt.gewaehlt && !/url\(/.test(gewaehlt.strich), gewaehlt);
 // M434: ⚙ → Darstellung → „Pfeilschatten" schaltet ihn ab (und gespeichert)
 await P.keyboard.press('Escape');
-await P.locator('[data-taste="einstellungen"]').click(); await P.waitForTimeout(300);
+await P.locator('[data-taste="einstellungen"]').click(); await einstBereich(P, 'board');   // M563: der Schalter steht im Bereich „Board"
 const schalter = P.locator('[data-taste="pfeil-schatten"]');
 const vorher = await schalter.isChecked();
 await schalter.uncheck(); await P.waitForTimeout(1500);

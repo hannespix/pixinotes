@@ -1,7 +1,7 @@
 // M443: Wo der MCP-Server die Boards liest und schreibt.
 //
-//   · Ordner/Datei — die Datei `pixinotes-daten.json`, die PixiNotes im Sync-Ordner führt (Einstellungen → Daten →
-//     Synchronisation → Ordner). Die App beobachtet den Ordner und führt fremde Änderungen per Drei-Wege-Abgleich
+//   · Ordner/Datei — die Datei `pixinotes-daten.json`, die PixiNotes im Sync-Ordner führt (Einstellungen → Synchronisation →
+//     Verbinden → Ordner). Die App beobachtet den Ordner und führt fremde Änderungen per Drei-Wege-Abgleich
 //     zusammen; über Nextcloud, Dropbox oder OneDrive erreicht ein Stand so auch die anderen Geräte.
 //   · PixiNotes-Konto — dieselbe Ablage wie die App (Tabelle konto_dateien: umgebung.json + board-<id>.json),
 //     angemeldet mit E-Mail und Passwort. Geöffnete Apps bekommen die Änderung sofort (Realtime).

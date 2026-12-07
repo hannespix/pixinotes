@@ -2,7 +2,6 @@ import { nachLazy } from '../../lib/nachLazy';
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { NodeProps } from '@xyflow/react';
-import { konfettiWerfen } from '../../lib/konfetti';
 import { mutedHistory, runDerived, useBoard, useKarteFest } from '../../store';
 import { makeTicketDrag, type DropTarget } from '../../lib/dragTickets';
 import {
@@ -454,9 +453,6 @@ export function KanbanBody({ id, data }: { id: string; data: KanbanData }) {
     if (wipFull(kanban, col)) {
       showToast(`WIP-Limit: „${cols[col]}" fasst höchstens ${zahlWort(wipLimitOf(kanban, col) ?? 0, 'Ticket', 'Tickets')}.`);
       return;
-    }
-    if (col === done && useBoard.getState().konfetti) {
-      konfettiWerfen({ particleCount: 60, spread: 55, origin: { y: 0.7 }, scalar: 0.8 });
     }
     // Beim Spaltenwechsel zusätzlich an die gewünschte Stelle einsortieren —
     // mitSpalte pflegt dabei den Erledigt-Stempel (Uhr der Auto-Archivierung, M293)

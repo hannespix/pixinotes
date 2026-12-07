@@ -27,7 +27,6 @@
     "@tesseract.js-data/deu": "^1.0.0",
     "@tesseract.js-data/eng": "^1.0.0",
     "@xyflow/react": "^12.6.0",
-    "canvas-confetti": "^1.9.3",
     "chrono-node": "^2.10.0",
     "docx-preview": "^0.4.1",
     "html-to-image": "^1.11.13",
@@ -48,7 +47,6 @@
   "devDependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@rollup/plugin-inject": "^5.0.5",
-    "@types/canvas-confetti": "^1.9.0",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",

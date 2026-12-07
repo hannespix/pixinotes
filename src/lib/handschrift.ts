@@ -86,7 +86,7 @@ export async function handschriftKandidaten(strichePunkte: Punkt[][], sprache = 
   const { striche, w, h } = normieren(strichePunkte.filter((s) => s.length > 1));
   if (striche.length === 0) throw new Error('Nichts geschrieben – erst mit dem Stift schreiben, dann „Text".');
   const weg = handschriftWeg();
-  if (weg !== 'browser' && weg !== 'online') throw new Error('Dein Browser erkennt Handschrift nicht selbst. Unter Einstellungen → Dienste → Handschrift lässt sich die Online-Erkennung einschalten.');
+  if (weg !== 'browser' && weg !== 'online') throw new Error('Dein Browser erkennt Handschrift nicht selbst. Unter Einstellungen → Schreiben & Stift lässt sich die Online-Erkennung einschalten.');
   // M448: Dieselben Striche nicht zweimal erkennen lassen. Der Vorschlag nach der Schreibpause (M324) und der Knopf
   // „Text" fragten sonst beide – bei langsamem Rechner kurz hintereinander zwei gleiche Anfragen an den Online-Dienst
   // (gefunden über m320-C5 unter Last). Gemerkt wird nur die letzte Anfrage, auch während sie noch läuft.
@@ -174,5 +174,5 @@ export async function handschriftErkennen(strichePunkte: Punkt[][], sprache = 'd
   const weg = handschriftWeg();
   if (weg === 'browser') return (await imBrowser(striche, sprache))[0] ?? '';
   if (weg === 'online') return (await online(striche, w, h, sprache))[0] ?? '';
-  throw new Error('Dein Browser erkennt Handschrift nicht selbst. Unter Einstellungen → Dienste → Handschrift lässt sich die Online-Erkennung einschalten.');
+  throw new Error('Dein Browser erkennt Handschrift nicht selbst. Unter Einstellungen → Schreiben & Stift lässt sich die Online-Erkennung einschalten.');
 }

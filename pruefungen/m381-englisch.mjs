@@ -13,6 +13,7 @@
  * Läuft aus dem Repository: node pruefungen/m381-englisch.mjs   (PN_DIST=… für einen anderen Bau)
  */
 import { fileURLToPath } from 'node:url';
+import { einstBereich } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 import { mkdirSync, readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -115,7 +116,7 @@ console.log('\n════ A: umschalten ════');
   pruefe('A7 nach neuem Laden bleibt es Englisch', (await lang(P)) === 'en' && (await P.locator('[data-taste="einstellungen"]').getAttribute('title')) === 'Settings');
   await P.screenshot({ path: `${SD}/m381-a-board.png` });
   await P.locator('[data-taste="einstellungen"]').click(); await P.waitForTimeout(400);
-  pruefe('A8 in den englischen Einstellungen heißt die Zeile „Language", die Wahl bleibt „Deutsch | English"', /Language/.test(await P.locator('.modal-row', { has: P.locator('[data-taste="sprache"]') }).textContent()) && (await P.locator('[data-taste="sprache"] button').allTextContents()).join('|') === 'Deutsch|English' && (await P.locator('[data-taste="sprache"] button.on').textContent()) === 'English');
+  pruefe('A8 in den englischen Einstellungen heißt die Zeile „Language", die Wahl bleibt „Deutsch | English"', /Language/.test(await P.locator('.einst-zeile', { has: P.locator('[data-taste="sprache"]') }).textContent()) && (await P.locator('[data-taste="sprache"] button').allTextContents()).join('|') === 'Deutsch|English' && (await P.locator('[data-taste="sprache"] button.on').textContent()) === 'English');
   await P.screenshot({ path: `${SD}/m381-a-einstellungen.png` });
   await P.locator('[data-sprache-wahl="de"]').click();
   await P.waitForLoadState('networkidle'); await P.waitForTimeout(1500);
@@ -180,7 +181,11 @@ await schritt('Link-Dialog', async () => { await boardMenue(); await P.locator('
 await schritt('Suche', async () => { await P.mouse.click(1380, 860); await P.keyboard.press('Control+k'); await P.waitForTimeout(400); await P.keyboard.type('note'); await P.waitForTimeout(500); await P.screenshot({ path: `${SD}/m381-b-suche.png` }); await esc(P, 2); });
 await schritt('Aufgaben-Zentrale', async () => { await P.locator('[data-taste="aufgaben"]').first().click(); await P.waitForTimeout(700); await P.screenshot({ path: `${SD}/m381-b-aufgaben.png` }); await esc(P, 2); });
 for (const [i, name] of [[0, 'Darstellung'], [1, 'Daten'], [2, 'Dienste']]) {
-  await schritt(`Einstellungen: ${name}`, async () => { await P.locator('[data-taste="einstellungen"]').click(); await P.waitForTimeout(350); await P.locator('.modal-tabs button').nth(i).click(); await P.waitForTimeout(500); await P.screenshot({ path: `${SD}/m381-b-einstellungen-${i}.png`, fullPage: false }); await esc(P, 2); });
+  await schritt(`Einstellungen: ${name}`, async () => { await P.locator('[data-taste="einstellungen"]').click(); await einstBereich(P, name);
+    // M563: auch die Formulare (nach „Verbinden"/„Einrichten") und jeden kleinen Aufklapper zeigen – alles soll Englisch sprechen
+    if (name === 'Daten' && !(await P.locator('[data-taste="sync-formular"]').count())) await P.locator('[data-taste="sync-verbinden"]').click();
+    if (name === 'Dienste' && !(await P.locator('[data-taste="ki-formular"]').count())) await P.locator('[data-taste="ki-einrichten"]').click();
+    await P.evaluate(() => document.querySelectorAll('.einst details').forEach((d) => { d.open = true; })); await P.waitForTimeout(500); await P.screenshot({ path: `${SD}/m381-b-einstellungen-${i}.png`, fullPage: false }); await esc(P, 2); });
 }
 await schritt('Hilfe-Rahmen', async () => { await P.locator('[data-taste="hilfe"]').click(); await P.waitForTimeout(700); await P.screenshot({ path: `${SD}/m381-b-hilfe.png` }); await esc(P, 2); });
 await schritt('Präsentation', async () => { await mehrAuf(); await P.locator('[data-taste="praesentieren"]').click(); await P.waitForTimeout(900); await P.screenshot({ path: `${SD}/m381-b-vortrag.png` }); for (let i = 0; i < 3; i++) { await P.locator('[data-taste="vortrag-weiter"]').click().catch(() => {}); await P.waitForTimeout(350); } await esc(P, 2); });

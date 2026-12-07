@@ -6,7 +6,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { useBoard } from '../store';
 import { geteiltMarkeAbholen, leseGeteiltes, loescheGeteiltes, type Geteiltes } from '../lib/geteilt';
 import { erweiterungEingang } from '../lib/erweiterung';
-import { eingangSammeln, geteiltesInEingang } from '../lib/eingang';
+import { geteiltesInEingang } from '../lib/eingang';
 import { zahlWort } from '../lib/sprache';
 
 const geteiltDialogLaden = () => import('./GeteiltDialog');
@@ -29,9 +29,8 @@ export function GeteiltHost() {
       // Ohne Marke nur übernehmen, was frisch ist (max. 5 Minuten alt)
       const frisch = Date.now() - new Date(g.wann).getTime() < 5 * 60_000;
       if (!marke && !frisch) { void loescheGeteiltes(); return; }
-      // M478: Mit „Eingehendes im Eingang sammeln" wartet es dort, statt mitten in der Arbeit nach dem Ziel zu fragen
-      if (eingangSammeln()) void geteiltesInEingang(g, 'teilen').finally(() => void loescheGeteiltes());
-      else zeigen(g);
+      // M478/M563: Geteiltes wartet immer im Eingang, statt mitten in der Arbeit nach dem Ziel zu fragen
+      void geteiltesInEingang(g, 'teilen').finally(() => void loescheGeteiltes());
     });
   }, []);
 
@@ -41,8 +40,8 @@ export function GeteiltHost() {
     const st = useBoard.getState();
     /* M478: „Ohne Rückfrage auf das geöffnete Board" ist ein gezieltes Ziel und bleibt direkt; alles andere wartet im
        Eingang (Einstellung, Vorgabe an) statt den Empfangs-Dialog mitten in die Arbeit zu stellen. */
-    if (!direkt && eingangSammeln()) { void geteiltesInEingang(g, 'erweiterung'); return; }
-    if (!direkt || !st.boards.some((b) => b.id === st.activeId)) { zeigen(g, st.activeId); return; }
+    if (!direkt) { void geteiltesInEingang(g, 'erweiterung'); return; }
+    if (!st.boards.some((b) => b.id === st.activeId)) { zeigen(g, st.activeId); return; }
     const ziel = st.activeId;
     st.setView('board');
     void geteiltDialogLaden().then((m) => m.aufsBoardLegen(g, ziel)).then((n) => useBoard.getState().showToast(n > 0

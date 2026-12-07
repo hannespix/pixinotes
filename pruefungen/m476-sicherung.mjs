@@ -18,6 +18,7 @@
  */
 // Läuft aus dem Repository: `node pruefungen/m476-sicherung.mjs` (braucht dist/; F zusätzlich release/pixinotes.html)
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { einstBereich, syncWeg } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import { inflateRawSync } from 'node:zlib';
@@ -141,8 +142,8 @@ const herunter = async (P, klick) => {
   return { name: d.suggestedFilename(), pfad: ziel, inhalt: readFileSync(ziel) };
 };
 const datenReiter = async (P) => {
-  await P.keyboard.press('Alt+e'); await P.waitForSelector('.modal-tabs');
-  await P.locator('.modal-tabs button', { hasText: 'Daten' }).click(); await P.waitForTimeout(300);
+  await P.keyboard.press('Alt+e'); await P.waitForSelector('.einst');
+  await einstBereich(P, 'Daten'); await P.waitForTimeout(300);
 };
 const suche = async (P, wort, befehl) => {
   await P.keyboard.press('Control+k'); await P.waitForSelector('.search-box', { state: 'visible' });

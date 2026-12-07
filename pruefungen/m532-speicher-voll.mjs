@@ -29,6 +29,7 @@
  * Aufruf: `node pruefungen/m532-speicher-voll.mjs [A] [B] [C] [D] [E]`; `PN_DIST=<alter Build>` zeigt den Stand davor.
  */
 import { fileURLToPath } from 'node:url';
+import { einstBereich, syncWeg } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { inflateRawSync } from 'node:zlib';
@@ -305,9 +306,9 @@ async function dienste(ctx, geraet) {
 }
 async function anmelden(P, email, pass, neu) {
   await P.locator('[data-taste="einstellungen"]').click();
-  await P.waitForSelector('.modal-tabs'); await P.waitForTimeout(300);
-  await P.locator('.modal-tabs button', { hasText: 'Daten' }).click(); await P.waitForTimeout(300);
-  await P.locator('.seg-weg button', { hasText: 'Konto' }).click(); await P.waitForTimeout(300);
+  await P.waitForSelector('.einst'); await P.waitForTimeout(300);
+  await einstBereich(P, 'Daten'); await P.waitForTimeout(300);
+  await syncWeg(P, 'Konto'); await P.waitForTimeout(300);
   await P.locator('[data-taste="konto-email"]').fill(email);
   if ((await P.locator('[data-taste="konto-mail"] details[open]').count()) === 0) { await P.locator('[data-taste="konto-mail"] details summary').click(); await P.waitForTimeout(150); }
   await P.locator('[data-taste="konto-pass"]').fill(pass);
@@ -414,8 +415,8 @@ if (will('B')) {
   const ausZip = (m.bilder ?? []).map((x) => `${x.kopf},${z.get(x.pfad).toString('base64')}`);
   pruefe('B4 die Sicherung enthält die acht Bilder Byte für Byte (kein Verweis)', ausZip.length === 8 && ausZip.every((s) => SOLL.has(s)) && !readFileSync(ziel).includes('pixinotes-ablage:'), `${ausZip.length} Bilder, Board ${aktiv}`);
   const h = await profil({ grenze: GRENZE, stand: { boards: [board('c0', 'Leer', [])], spaces: [{ id: 's2', name: 'Privat', projects: [{ id: 'p2', name: 'Eigenes', boardIds: ['c0'] }] }], activeId: 'c0', view: 'board', ...RUHIG } });
-  await h.P.keyboard.press('Alt+e'); await h.P.waitForSelector('.modal-tabs');
-  await h.P.locator('.modal-tabs button', { hasText: 'Daten' }).click(); await h.P.waitForTimeout(300);
+  await h.P.keyboard.press('Alt+e'); await h.P.waitForSelector('.einst');
+  await einstBereich(h.P, 'Daten'); await h.P.waitForTimeout(300);
   await h.P.locator('.modal input[type="file"][accept*="pixinotes"]').first().setInputFiles(ziel);
   await h.P.waitForSelector('[data-taste="sicherung-zahlen"]', { timeout: 10000 });
   await h.P.locator('[data-taste="sicherung-einspielen"]').click();

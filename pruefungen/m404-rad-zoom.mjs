@@ -67,6 +67,7 @@ const notiz = (id, x, y, text) => ({ id, type: 'note', position: { x, y }, width
 const datei = (id, x, y) => ({ id, type: 'file', width: 420, position: { x, y }, data: { name: 'skript.pdf', mime: 'application/pdf', size: pdf.length, dataUrl: pdfUrl } });
 
 const auf = async (nodes, { radZoomt = false, offen = {}, sprache = '' } = {}) => {
+  MIT_STRG = radZoomt;
   const ctx = await browser.newContext({ locale: 'de-DE', viewport: { width: 1440, height: 900 } });
   await ctx.addInitScript(([n, rz, o, sp]) => {
     try { if (window !== window.top || localStorage.getItem('pixinotes-onboarded')) return; } catch { return; }
@@ -86,10 +87,13 @@ const zoomVon = (P) => P.evaluate(() => new DOMMatrixReadOnly(getComputedStyle(d
 const nah = (a, b, t = 0.012) => Math.abs(a - b) <= t;
 const STUFE = 1.14;
 /** Ein Rad-Ereignis, wie es der Browser liefert – mit frei wählbarer Strecke und Zählweise */
+// M563: Der Schalter „Mausrad zoomt" ist entfallen – das Rad zoomt nur mit Strg. Abschnitte, die früher mit
+// eingeschaltetem „Rad zoomt" liefen (auf(…, { radZoomt: true })), halten jetzt bei jedem Rad-Ereignis Strg.
+let MIT_STRG = false;
 const rad = (P, x, y, deltaY, mehr = {}) => P.evaluate(([px, py, dy, m]) => {
   const ziel = document.elementFromPoint(px, py);
   ziel.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, composed: true, clientX: px, clientY: py, deltaY: dy, deltaMode: 0, ...m }));
-}, [x, y, deltaY, mehr]);
+}, [x, y, deltaY, { ctrlKey: MIT_STRG, ...mehr }]);
 const ruhe = (P) => P.waitForTimeout(450);
 
 // ---------- A: jede Raste derselbe Schritt ----------
@@ -99,7 +103,7 @@ console.log('A  Jede Raste ist derselbe Schritt');
   const karte = await P.evaluate(() => { const r = document.querySelector('.react-flow__node[data-id="a"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
   const flaeche = { x: 1250, y: 200 };
   let z0 = await zoomVon(P);
-  await P.mouse.move(flaeche.x, flaeche.y); await P.mouse.wheel(0, -100); await ruhe(P);
+  await rad(P, flaeche.x, flaeche.y, -100); await ruhe(P);
   let z1 = await zoomVon(P);
   pruefe('A1 eine Raste auf der freien Fläche: 14 % hinein', nah(z1 / z0, STUFE), z1 / z0);
   await rad(P, flaeche.x, flaeche.y, -300); await ruhe(P);
@@ -119,7 +123,7 @@ console.log('A  Jede Raste ist derselbe Schritt');
   const k3 = await P.evaluate(() => { const r = document.querySelector('.react-flow__node[data-id="a"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
   await rad(P, k3.x, k3.y, -100); await ruhe(P);
   let z6 = await zoomVon(P);
-  pruefe('A6 ohne Strg über einer Karte (Rad zoomt): derselbe Schritt', nah(z6 / z5, STUFE), z6 / z5);
+  pruefe('A6 noch eine Raste mit Strg über der Karte: derselbe Schritt', nah(z6 / z5, STUFE), z6 / z5);
   // mehrere Rasten schnell nacheinander sammeln sich
   for (let i = 0; i < 4; i++) { await rad(P, flaeche.x, flaeche.y, 100); await P.waitForTimeout(25); }
   await P.waitForTimeout(700);

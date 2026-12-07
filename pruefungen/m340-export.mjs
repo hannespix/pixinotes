@@ -12,6 +12,7 @@
  */
 // Läuft aus dem Repository: `node pruefungen/m340-export.mjs`
 import { fileURLToPath } from 'node:url';
+import { einstBereich, syncWeg } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const SD = path.join(__repo, 'pruefungen', 'ablage');
@@ -233,9 +234,9 @@ console.log('\n════ D: Bild-Export ════');
 console.log('\n════ F: Markdown ════');
 {
   const { ctx, P } = await seite(stand(), { ohneOrdner: true }); await auf(P);
-  await P.locator('[data-taste="einstellungen"]').click(); await P.waitForSelector('.modal-tabs'); await P.waitForTimeout(300);
-  await P.locator('.modal-tabs button', { hasText: 'Daten' }).click(); await P.waitForTimeout(300);
-  const knopf = P.locator('.modal-body button', { hasText: 'Als Markdown exportieren' }).first();
+  await P.locator('[data-taste="einstellungen"]').click(); await P.waitForSelector('.einst'); await P.waitForTimeout(300);
+  await einstBereich(P, 'Daten'); await P.waitForTimeout(300);
+  const knopf = P.locator('[data-taste="markdown-export"]');   // M563: Zeile „Markdown-Export" mit Knopf „Exportieren"
   const dls = [];
   P.on('download', (x) => dls.push(x));
   await knopf.click(); await P.waitForTimeout(1500);

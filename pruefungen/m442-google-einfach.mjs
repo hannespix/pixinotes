@@ -12,6 +12,7 @@
  */
 // Läuft aus dem Repository: `node pruefungen/m442-google-einfach.mjs`
 import { fileURLToPath } from 'node:url';
+import { einstBereich, syncWeg } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import http from 'node:http';
@@ -55,12 +56,13 @@ const seite = async (cid) => {
   await P.locator('[data-taste="einstellungen"]').click(); await P.waitForTimeout(300);
   return { ctx, P };
 };
-const reiter = async (P, name) => { await P.locator('.modal .tabs button, .modal [role="tablist"] button, .modal-tabs button', { hasText: name }).first().click(); await P.waitForTimeout(300); };
+const reiter = async (P, name) => { await einstBereich(P, name); await P.waitForTimeout(300); };   // M563: Bereiche statt Reiter
 
 console.log('A  Eingerichtet');
 {
   const { ctx, P } = await seite('123-abc.apps.googleusercontent.com');
   await reiter(P, 'Dienste');
+  await P.locator('[data-taste="google-oeffnen"]').click();   // M563: Statuszeile + „Verbinden", dann das Feld
   const sicht = await P.evaluate(() => {
     const sichtbar = (el) => !!el && el.offsetParent !== null && !el.closest('details:not([open])');
     const felder = [...document.querySelectorAll('.modal input')].filter(sichtbar).map((i) => i.placeholder);
@@ -94,9 +96,7 @@ console.log('B  Nicht eingerichtet');
 console.log('C  Konto-Anmeldung');
 {
   const { ctx, P } = await seite('123-abc.apps.googleusercontent.com');
-  await reiter(P, 'Daten');
-  const konto = P.locator('.sync-weg button, .seg button', { hasText: 'Konto' }).first();
-  if (await konto.count()) { await konto.click(); await P.waitForTimeout(300); }
+  await syncWeg(P, 'Konto');
   const mail = P.locator('[data-taste="konto-email"]');
   if (await mail.count()) await mail.fill('ben@gmail.com');
   const knopf = P.locator('[data-taste="konto-google"]');

@@ -201,7 +201,7 @@ if (NUR.includes('S')) {
   // S3: reine Oberfläche — Einstellungen auf und zu, Hinweis: kein Schreiben des Boards
   await P.waitForTimeout(900);
   const w0 = (await zaehler(P)).lsBoard;
-  await P.locator('[data-taste="einstellungen"]').click(); await P.waitForSelector('.modal-tabs'); await P.waitForTimeout(300);
+  await P.locator('[data-taste="einstellungen"]').click(); await P.waitForSelector('.einst'); await P.waitForTimeout(300);
   await P.keyboard.press('Escape'); await P.waitForTimeout(1200);
   const w1 = (await zaehler(P)).lsBoard;
   pruefe('S3 Einstellungen auf und zu schreibt das Board nicht (vorher: jedes Mal der ganze Stand)', w1 === w0, { vorher: w0, nachher: w1 });

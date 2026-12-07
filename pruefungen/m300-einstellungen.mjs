@@ -1,6 +1,10 @@
 /**
  * M300 — Einstellungen entrümpelt.
  *
+ * M563: Die Einstellungen sind jetzt ein Blatt aus neun aufklappbaren Bereichen; die Reihe prüft dieselben Dinge
+ * am neuen Aufbau (A Bereiche, B Aussehen, C Sichern & Export, D Synchronisation, E KI/Suche/Konten). Die
+ * Beschreibung darunter ist der Stand von M300.
+ *
  * Vier Reiter statt sechs, nach Alltagsnähe geordnet; ein Sync-Weg zur Zeit;
  * Team-Sync über einen Wähler; Konten gebündelt; Bild-Export als Aktion am
  * Board. Die Reihe prüft:
@@ -20,6 +24,7 @@
 // Läuft aus dem Repository: `node pruefungen/m300-einstellungen.mjs`
 // Voraussetzung: `npm run build` und ein Chromium (PW_CHROMIUM).
 import { fileURLToPath } from 'node:url';
+import { einstBereich, syncWeg, zeilenNamen } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const SD = path.join(__repo, 'pruefungen', 'ablage');
@@ -64,34 +69,34 @@ async function seite() {
     } }
   return { ctx, P };
 }
-const oeffne = async (P) => { await P.locator('[data-taste="einstellungen"]').click(); await P.waitForSelector('.modal-tabs'); };
-const reiter = (P, name) => P.locator('.modal-tabs button', { hasText: name }).click();
-const h3s = (P) => P.locator('.modal-body section > h3').allTextContents();
-/** Sätze zählen, Abkürzungen ausgenommen */
-const zuLang = (P) => P.evaluate(() => [...document.querySelectorAll('.modal .modal-hint')]
+const oeffne = async (P) => { await P.locator('[data-taste="einstellungen"]').click(); await P.waitForSelector('.einst'); };
+const kopfTitel = (P) => P.locator('.einst-kopf-titel').allTextContents();
+/** Sätze zählen, Abkürzungen ausgenommen — über die Erklärtexte eines Bereichs (M563: .einst-hinweis, .einst-notiz) */
+const zuLang = (P, ...bereiche) => P.evaluate((ids) => ids.flatMap((id) => [...document.querySelectorAll(`#einst-inhalt-${id} .einst-hinweis, #einst-inhalt-${id} .einst-notiz`)])
   .map((el) => el.textContent.replace(/\s+/g, ' ').trim())
   .filter((t) => {
     const o = t.replace(/\b(z\. ?B\.|u\. ?a\.|d\. ?h\.|bzw\.|ca\.|Nr\.|vgl\.|inkl\.|ggf\.|evtl\.|usw\.|etc\.|Abs\.|lit\.|Art\.|S\.)/g, '');
     return (o.match(/[.!?]["“”)]?(\s+(?=[A-ZÄÖÜ„"(\d])|$)/g) ?? []).length > 2;
-  }).map((t) => t.slice(0, 80)));
+  }).map((t) => t.slice(0, 80)), bereiche);
 
-console.log('════ A: Reiter ════');
+console.log('════ A: Bereiche (M563: ein Blatt aus aufklappbaren Bereichen statt Reitern) ════');
 const { ctx, P } = await seite();
 await oeffne(P);
 {
-  const tabs = await P.locator('.modal-tabs button').allTextContents();
-  // M314: drei Reiter — Synchronisation lebt im Reiter Daten
-  pruefe('A1 drei Reiter: Darstellung · Daten · Dienste', JSON.stringify(tabs) === JSON.stringify(['Darstellung', 'Daten', 'Dienste']), tabs.join(' | '));
-  pruefe('A2 Darstellung ist beim Öffnen aktiv', (await P.locator('.modal-tabs button.on').textContent()) === 'Darstellung');
+  const titel = await kopfTitel(P);
+  pruefe('A1 neun Bereiche: Aussehen · Board · Schreiben & Stift · Suche · KI · Synchronisation · Konten & Kalender · Sichern & Export · Zurücksetzen',
+    JSON.stringify(titel) === JSON.stringify(['Aussehen', 'Board', 'Schreiben & Stift', 'Suche', 'KI', 'Synchronisation', 'Konten & Kalender', 'Sichern & Export', 'Zurücksetzen']), titel.join(' | '));
+  const offen = await P.locator('.einst-kopf[aria-expanded="true"] .einst-kopf-titel').allTextContents();
+  pruefe('A2 beim Öffnen ist nur „Aussehen" aufgeklappt', offen.join(',') === 'Aussehen', offen.join(','));
 }
 
-console.log('════ B: Darstellung ════');
+console.log('════ B: Aussehen ════');
 {
-  const g = await h3s(P);
-  pruefe('B1 drei Gruppen: Aussehen, Lesbarkeit, Bedienung (M314)', g.length === 3 && g[0] === 'Aussehen' && g[1] === 'Lesbarkeit' && g[2] === 'Bedienung', g.join(' | '));
-  const seg = P.locator('.seg[aria-label="Erscheinungsbild"] button');
+  const z = await zeilenNamen(P, 'aussehen');
+  pruefe('B1 sechs Zeilen: Erscheinungsbild, Design, Akzentfarbe, Anzeigegröße, Besser lesbar, Sprache', z.join(',') === 'Erscheinungsbild,Design,Akzentfarbe,Anzeigegröße,Besser lesbar,Sprache', z.join(' | '));
+  const seg = P.locator('[data-taste="erscheinungsbild"] button');
   pruefe('B2 Erscheinungsbild ist ein Umschalter mit System · Hell · Dunkel', (await seg.allTextContents()).join(',') === 'System,Hell,Dunkel');
-  pruefe('B3 … der aktive Zustand ist sichtbar (Hintergrundfarbe)', await P.locator('.seg[aria-label="Erscheinungsbild"] button.on').evaluate((b) => {
+  pruefe('B3 … der aktive Zustand ist sichtbar (Hintergrundfarbe)', await P.locator('[data-taste="erscheinungsbild"] button.on').evaluate((b) => {
     const cs = getComputedStyle(b); return cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.fontWeight !== '400';
   }));
   await seg.nth(2).click();
@@ -100,69 +105,73 @@ console.log('════ B: Darstellung ════');
   pruefe('B4 „Dunkel" landet in den Vorlieben', dunkel === 'dark', String(dunkel));
   await seg.nth(0).click();
   // M314: Fokus-Umschalter sind automatisch (Handy: Tipp, PC: Doppelklick, Blatt) — keine Zeilen mehr
-  pruefe('B5 keine Fokus-Umschalter mehr (automatisch)', (await P.locator('.modal-row-check', { hasText: 'Karte im Fokus' }).count()) === 0 && (await P.locator('.seg[aria-label="Fokus am PC öffnen mit"]').count()) === 0);
-  // M490: „Lebendige Fläche" ist aufgelöst – an ihrer Stelle steht „Konfetti beim Erledigen"
-  pruefe('B6 „Besser lesbar" und „Konfetti beim Erledigen" stehen da', (await P.locator('.modal-row-check', { hasText: 'Besser lesbar' }).count()) === 1 && (await P.locator('.modal-row-check', { hasText: 'Konfetti beim Erledigen' }).count()) === 1);
-  pruefe('B7 kein Erklärtext im Design hat mehr als zwei Sätze', (await zuLang(P)).length === 0, JSON.stringify(await zuLang(P)));
-  pruefe('B8 kein „Mehr dazu"-Sprung mehr aus dem Design', (await P.locator('.modal-body .link-btn', { hasText: 'Mehr dazu' }).count()) === 0);
+  pruefe('B5 keine Fokus-Umschalter mehr (automatisch)', (await P.locator('.einst-zeile', { hasText: 'Karte im Fokus' }).count()) === 0 && (await P.locator('.seg[aria-label="Fokus am PC öffnen mit"]').count()) === 0);
+  // M563: „Konfetti beim Erledigen" gibt es nicht mehr
+  pruefe('B6 „Besser lesbar" ist ein Schalter; kein Konfetti-Schalter mehr', (await P.locator('[data-taste="besser-lesbar"][role="switch"]').count()) === 1 && (await P.locator('.einst-zeile', { hasText: 'Konfetti' }).count()) === 0);
+  pruefe('B7 kein Erklärtext hat mehr als zwei Sätze', (await zuLang(P, 'aussehen')).length === 0, JSON.stringify(await zuLang(P, 'aussehen')));
+  pruefe('B8 kein „Mehr dazu"-Sprung mehr', (await P.locator('.modal-body .link-btn', { hasText: 'Mehr dazu' }).count()) === 0);
   await P.locator('.modal').screenshot({ path: `${SD}/m300-b-design.png` });
 }
 
-console.log('════ C: Daten ════');
+console.log('════ C: Sichern & Export ════');
 {
-  await reiter(P, 'Daten');
+  await einstBereich(P, 'daten');
   await P.waitForTimeout(250);
-  const g = await h3s(P);
-  // M314: Synchronisation und Team-Sync stehen hier; die Starter-Umgebung liegt unter ＋ Neu
-  pruefe('C1 Reihenfolge: Sichern & Laden · Synchronisation · Team-Sync · Markdown · OneNote · Alles leeren',
-    g.length === 6 && /^Sichern & Laden/.test(g[0]) && /^Synchronisation/.test(g[1]) && /^Team-Sync/.test(g[2]) && /Markdown/.test(g[3]) && /OneNote/.test(g[4]) && /Alles leeren/.test(g[5]), g.join(' | '));
+  const g = await zeilenNamen(P, 'daten');
+  pruefe('C1 Zeilen: Alles sichern · Sicherung einspielen · Automatisch sichern · Markdown-Export · OneNote-Import',
+    g.join(',') === 'Alles sichern,Sicherung einspielen,Automatisch sichern,Markdown-Export,OneNote-Import', g.join(' | '));
   pruefe('C2 kein Word-Abschnitt ohne Knopf mehr', !g.some((t) => /Word/.test(t)));
   pruefe('C3 keine Starter-Umgebung mehr in den Einstellungen', !g.some((t) => /Starter/.test(t)));
-  pruefe('C4 der OneNote-Import hat kein eigenes Konto-Formular', (await P.locator('.modal-section', { hasText: 'OneNote' }).locator('input[type="text"]').count()) === 0);
-  pruefe('C5 kein Erklärtext im Reiter Daten hat mehr als zwei Sätze', (await zuLang(P)).length === 0, JSON.stringify(await zuLang(P)));
+  pruefe('C4 der OneNote-Import hat kein eigenes Konto-Formular', (await P.locator('#einst-inhalt-daten input[type="text"]').count()) === 0);
+  pruefe('C5 kein Erklärtext hat mehr als zwei Sätze', (await zuLang(P, 'daten')).length === 0, JSON.stringify(await zuLang(P, 'daten')));
   await P.locator('.modal').screenshot({ path: `${SD}/m300-c-daten.png` });
-  await P.locator('.on-konto .link-btn').click();
-  await P.waitForTimeout(200);
-  pruefe('C6 „Unter Dienste einrichten" springt in den Reiter Dienste', (await P.locator('.modal-tabs button.on').textContent()) === 'Dienste');
+  await P.locator('[data-taste="onenote-konto"]').click();
+  await P.waitForTimeout(300);
+  pruefe('C6 „Konto verbinden" am OneNote-Import klappt „Konten & Kalender" auf und rollt dorthin',
+    (await P.locator('#einst-kopf-konten').getAttribute('aria-expanded')) === 'true'
+    && await P.evaluate(() => { const k = document.querySelector('#einst-kopf-konten').getBoundingClientRect(); const b = document.querySelector('.einst-liste').getBoundingClientRect(); return k.top >= b.top - 2 && k.bottom <= b.bottom + 2; }));
 }
 
-console.log('════ D: Synchronisation (im Reiter Daten) ════');
+console.log('════ D: Synchronisation ════');
 {
-  await reiter(P, 'Daten');
+  await einstBereich(P, 'sync');
   await P.waitForTimeout(250);
-  const g = await h3s(P);
-  pruefe('D1 Synchronisation und Team-Sync stehen im Reiter Daten, keine Dateien-Obergrenze mehr', g.some((t) => /^Synchronisation/.test(t)) && g.some((t) => /Team-Sync/.test(t)) && !g.some((t) => /Dateien mitsynchronisieren/.test(t)), g.join(' | '));
+  pruefe('D1 Stand zuerst: „Nicht verbunden" und EIN Knopf „Verbinden" — Weg und Felder erst nach dem Klick',
+    /Nicht verbunden/.test(await P.locator('#einst-inhalt-sync .einst-zeile').first().innerText()) && (await P.locator('[data-taste="sync-verbinden"]').count()) === 1
+    && (await P.locator('.seg-weg').count()) === 0 && (await P.locator('#einst-inhalt-sync input:not([type="file"])').count()) === 0);
+  await P.locator('[data-taste="sync-verbinden"]').click();
   const wege = await P.locator('.seg-weg button').allTextContents();
   // M317: Konto (Google Drive / OneDrive) steht als erster Weg davor
   pruefe('D2 der Weg-Umschalter bietet Konto, Ordner und WebDAV (Chrome am PC)', wege.join(',') === 'Konto,Ordner,WebDAV', wege.join(','));
-  pruefe('D3 „Ordner" ist vorgewählt und zeigt seinen Knopf', (await P.locator('.seg-weg button.on').textContent()) === 'Ordner' && (await P.locator('.modal-buttons button', { hasText: 'Sync-Ordner verbinden' }).count()) === 1);
+  pruefe('D3 „Ordner" ist vorgewählt und zeigt seinen Knopf', (await P.locator('.seg-weg button.on').textContent()) === 'Ordner' && (await P.locator('[data-taste="ordner-verbinden"]').count()) === 1);
   pruefe('D4 die WebDAV-Felder sind dabei nicht zu sehen', (await P.locator('input[placeholder^="https://cloud"]').count()) === 0);
-  await P.locator('.seg-weg button', { hasText: 'WebDAV' }).click();
+  await syncWeg(P, 'WebDAV');
   await P.waitForTimeout(150);
-  pruefe('D5 „WebDAV" zeigt die Felder und blendet den Ordner-Knopf aus', (await P.locator('input[placeholder^="https://cloud"]').count()) === 1 && (await P.locator('.modal-buttons button', { hasText: 'Sync-Ordner verbinden' }).count()) === 0);
-  const auswahl = await P.locator('select[aria-label="Projekt"] option').count();
-  pruefe('D6 Team-Sync: ein Wähler mit allen Projekten und EIN Verbinden-Knopf', auswahl >= 2 && (await P.locator('button', { hasText: 'Mit Team-Ordner verbinden' }).count()) === 1, `Optionen: ${auswahl}`);
+  pruefe('D5 „WebDAV" zeigt die Felder und blendet den Ordner-Knopf aus', (await P.locator('input[placeholder^="https://cloud"]').count()) === 1 && (await P.locator('[data-taste="ordner-verbinden"]').count()) === 0);
+  await P.locator('[data-taste="team-sync"] > summary').click();
+  const auswahl = await P.locator('[data-taste="team-projekt"] option').count();
+  pruefe('D6 Team-Ordner: ein Wähler mit allen Projekten und EIN Verbinden-Knopf', auswahl >= 2 && (await P.locator('button', { hasText: 'Mit Team-Ordner verbinden' }).count()) === 1, `Optionen: ${auswahl}`);
   pruefe('D7 … keine Liste unverbundener Projekte mehr', (await P.locator('.psync-row').count()) === 0);
   pruefe('D8 kein „Text kopieren" neben „Einladen" mehr', (await P.locator('button', { hasText: 'Text kopieren' }).count()) === 0);
   pruefe('D9 keine Obergrenze mehr zu wählen (fest 25 MB)', (await P.locator('.seg-obergrenze').count()) === 0);
-  pruefe('D10 kein Erklärtext in der Synchronisation hat mehr als zwei Sätze', (await zuLang(P)).length === 0, JSON.stringify(await zuLang(P)));
+  pruefe('D10 kein Erklärtext in der Synchronisation hat mehr als zwei Sätze', (await zuLang(P, 'sync')).length === 0, JSON.stringify(await zuLang(P, 'sync')));
   await P.locator('.modal').screenshot({ path: `${SD}/m300-d-sync.png` });
 }
 
-console.log('════ E: Dienste ════');
+console.log('════ E: KI · Suche · Schreiben & Stift · Konten & Kalender ════');
 {
-  await reiter(P, 'Dienste');
+  await einstBereich(P, 'ki', 'suche', 'schreiben', 'konten');
   await P.waitForTimeout(250);
-  const g = await h3s(P);
-  // M320: Handschrift (Online-Erkennung als Opt-in) kam als vierter Abschnitt dazu
-  // M448: seit M452 steht „Text in Bildern" (Texterkennung an/aus) zwischen Handschrift und Konten
-  // M549: dahinter „Inhalte von Dokumenten" (Inhalte von PDFs und Dokumenten in der Suche an/aus)
-  pruefe('E1 sechs Abschnitte: KI-Assistent · Gehirn · Handschrift · Text in Bildern · Inhalte von Dokumenten · Konten', g.length === 6 && /KI-Assistent/.test(g[0]) && /Gehirn/.test(g[1]) && /Handschrift/.test(g[2]) && /Text in Bildern/.test(g[3]) && /Inhalte von Dokumenten/.test(g[4]) && /Konten/.test(g[5]), g.join(' | '));
-  pruefe('E2 das Gehirn ist ein Häkchen, keine Auswahlliste', (await P.locator('.modal-row-check', { hasText: 'Gehirn einschalten' }).locator('input[type="checkbox"]').count()) === 1);
-  const h4 = await P.locator('.modal-section h4').allTextContents();
-  pruefe('E3 Konten: Google und Microsoft 365', h4.join(',') === 'Google,Microsoft 365', h4.join(','));
-  pruefe('E4 Microsoft: OneNote im selben Formular („Auch OneNote lesen")', (await P.locator('.modal-row-check', { hasText: 'Auch OneNote lesen' }).count()) === 1);
-  pruefe('E5 kein Erklärtext in den Diensten hat mehr als zwei Sätze', (await zuLang(P)).length === 0, JSON.stringify(await zuLang(P)));
+  pruefe('E1 KI: Stand „Aus" und ein Knopf „Einrichten" — der Anbieter erst nach dem Klick',
+    /Aus/.test(await P.locator('[data-taste="ki-stand"]').innerText()) && (await P.locator('[data-taste="ki-anbieter"]').count()) === 0);
+  await P.locator('[data-taste="ki-einrichten"]').click();
+  pruefe('E1b … danach steht das Auswahlfeld „Anbieter" da', (await P.locator('select[data-taste="ki-anbieter"]').count()) === 1);
+  pruefe('E2 das Gehirn ist ein Schalter, keine Auswahlliste', (await P.locator('input[data-taste="gehirn-an"][role="switch"]').count()) === 1);
+  const konten = await zeilenNamen(P, 'konten');
+  pruefe('E3 Konten: Google und Microsoft 365', konten.join(',') === 'Google,Microsoft 365', konten.join(','));
+  await P.locator('[data-taste="ms-oeffnen"]').click();
+  pruefe('E4 Microsoft: OneNote im selben Formular („Auch OneNote lesen")', (await P.locator('[data-taste="ms-formular"] .einst-zeile', { hasText: 'Auch OneNote lesen' }).count()) === 1);
+  pruefe('E5 kein Erklärtext hat mehr als zwei Sätze', (await zuLang(P, 'ki', 'suche', 'schreiben', 'konten')).length === 0, JSON.stringify(await zuLang(P, 'ki', 'suche', 'schreiben', 'konten')));
   await P.locator('.modal').screenshot({ path: `${SD}/m300-e-dienste.png` });
 }
 
@@ -198,7 +207,7 @@ await ctx.close();
 console.log('════ H: Quelltext ════');
 {
   const s = readFileSync(join(__repo, 'src/components/Settings.tsx'), 'utf8');
-  pruefe('H1 alte Reiter-Namen (ki, kalender, export) werden umgeleitet', /ALT_REITER[^]*?ki: 'dienste'[^]*?kalender: 'dienste'[^]*?export: 'daten'/.test(s));
+  pruefe('H1 alte Reiter-Namen (dienste, kalender, export) werden umgeleitet', /const ZIEL[^]*?dienste: 'ki'[^]*?kalender: 'konten'[^]*?export: 'daten'/.test(s));
   pruefe('H2 keine Bild-Export-Optionen mehr in den Einstellungen', !/expFormat|exportBoard/.test(s));
   const css = cssQuelle(__repo);
   pruefe('H3 der Seg-Schalter hat jetzt eine Regel für den aktiven Zustand', /\.seg button\.on/.test(css));

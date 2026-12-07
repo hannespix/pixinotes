@@ -228,7 +228,7 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
   const mitmachen = async () => {
     if (!leiten) return;
     if (mitHier) { setQrOffen(true); return; }
-    if (!supabaseKonfiguriert()) { showToast('Mitmachen per QR braucht den Live-Server (Einstellungen → Daten → Konto) – hier ist keiner eingerichtet.', false, 8000); return; }
+    if (!supabaseKonfiguriert()) { showToast('Mitmachen per QR braucht den Live-Server (Einstellungen → Synchronisation) – hier ist keiner eingerichtet.', false, 8000); return; }
     if (mitAn && !window.confirm('Die Mitmach-Runde dieser Karte läuft auf einem anderen Gerät. Hier neu starten? Der bisherige Code gilt dann nicht mehr.')) return;
     try {
       await mitmachenOeffnen(boardId, id, (m) => updateRoh(id, { mitmachen: m }));

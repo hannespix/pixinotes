@@ -72,10 +72,10 @@ export function LinkDialog({ boardId, onClose, ohneKonto, alsDatei }: { boardId:
                   <>
                     <p className="modal-hint">
                       Ein <b>kurzer Link</b>, den jeder direkt öffnen kann – samt PDFs und anderen Anhängen – braucht das PixiNotes-Konto
-                      (Einstellungen → Daten → Konto, Anmeldung mit E-Mail). Nur du brauchst es; wer den Link bekommt, nicht.
+                      (Einstellungen → Synchronisation, Anmeldung mit E-Mail). Nur du brauchst es; wer den Link bekommt, nicht.
                     </p>
                     <div className="modal-buttons">
-                      <button onClick={() => { onClose(); useBoard.getState().setSettingsOpen(true); }} data-taste="link-konto">Konto einrichten …</button>
+                      <button onClick={() => { onClose(); useBoard.getState().setSettingsOpen(true, 'konto'); }} data-taste="link-konto">Konto einrichten …</button>
                     </div>
                     <div className="modal-note">
                       Ohne Konto geht es so: Das Board steckt dann im Link selbst – ohne Anhänge, und nur, solange es klein genug ist.

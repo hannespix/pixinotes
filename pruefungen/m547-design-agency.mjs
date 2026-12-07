@@ -22,6 +22,7 @@
  */
 // Läuft aus dem Repository: `node pruefungen/m547-design-agency.mjs` (braucht `npm run build`)
 import { fileURLToPath } from 'node:url';
+import { BEREICHE, einstBereich, syncWeg } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 import { mkdirSync, readFileSync, existsSync } from 'node:fs';
 import http from 'node:http';
@@ -173,11 +174,14 @@ console.log('════ B/C: Schrift und Formen ════');
   pruefe('C Umschalter als Segment: 8 px auf #eff1e9, gewählt weiß mit violetter Schrift, 5 px', m.seg[0] === '8px' && m.seg[1] === 'rgb(239, 241, 233)' && m.an[0] === 'rgb(255, 255, 255)' && m.an[1] === 'rgb(84, 18, 227)' && m.an[2] === '5px', m);
   // Felder: alle Reiter durchgehen, jedes Text-/Auswahlfeld zählt (auch in zugeklappten Abschnitten)
   const felder = [];
-  for (const reiter of await P.locator('.modal-tabs button').all()) {
-    await reiter.click(); await P.waitForTimeout(250);
-    felder.push(...await P.evaluate(() => [...document.querySelectorAll('.modal :is(input[type=text], input[type=url], input[type=password], input[type=number], input:not([type]), select, textarea)')].map((e) => getComputedStyle(e).borderRadius)));
+  {
+    // M563: Bereiche statt Reiter – alles aufklappen, die Formulare zeigen (Synchronisation → WebDAV, KI)
+    await einstBereich(P, ...BEREICHE);
+    await syncWeg(P, 'WebDAV');
+    await P.locator('[data-taste="ki-einrichten"]').click(); await P.waitForTimeout(250);
+    felder.push(...await P.evaluate(() => [...document.querySelectorAll('.modal :is(input[type=text], input[type=url], input[type=password], input[type=number], input[type=search], input:not([type]), select, textarea)')].map((e) => getComputedStyle(e).borderRadius)));
+    await P.evaluate(() => { document.querySelector('.einst-liste').scrollTop = 0; });
   }
-  await P.locator('.modal-tabs button').first().click(); await P.waitForTimeout(250);
   pruefe(`C Felder 7 px rund (${felder.length} Felder in den Einstellungen)`, felder.length > 0 && felder.every((r) => r === '7px'), [...new Set(felder)]);
   await foto(P, 'agency-hell-einstellungen');
   // Fokusring per Tastatur

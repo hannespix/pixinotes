@@ -17,6 +17,7 @@
  */
 // Läuft aus dem Repository: `node pruefungen/m494-farben-lesbar.mjs` (braucht `npm run build`)
 import { fileURLToPath } from 'node:url';
+import { einstBereich } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 import { mkdirSync, readFileSync, existsSync } from 'node:fs';
 import http from 'node:http';
@@ -228,7 +229,7 @@ for (const dunkel of [false, true]) {
   };
   await dialog('Einstellungen (Darstellung)', () => P.locator('[data-taste="einstellungen"]').first().click(), '.modal');
   for (const reiter of ['Daten', 'Dienste']) {
-    await dialog(`Einstellungen (${reiter})`, async () => { await P.locator('[data-taste="einstellungen"]').first().click(); await P.waitForTimeout(500); await P.locator('.modal-tabs button', { hasText: reiter }).first().click(); }, '.modal .modal-body', { fokus: false });
+    await dialog(`Einstellungen (${reiter})`, async () => { await P.locator('[data-taste="einstellungen"]').first().click(); await einstBereich(P, reiter); }, '.modal .modal-body', { fokus: false });
   }
   await dialog('Suche', async () => { await P.mouse.click(1300, 960); await P.keyboard.press('Control+k'); await P.waitForTimeout(300); await P.keyboard.type('Woche'); }, '.search-box');
   await dialog('Aufgaben-Zentrale', () => P.locator('[data-taste="aufgaben"]').first().click(), '.taskhub');

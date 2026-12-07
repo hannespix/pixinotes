@@ -734,7 +734,7 @@ export async function checkSyncRemote(erzwingen = false): Promise<EinarbeitenErg
         emitSyncStatus('ordner', 'conflict');
         if (!staleHintShown) {
           staleHintShown = true;
-          useBoard.getState().showToast('Sync-Ordner und lokaler Stand weichen ab, nichts überschrieben. Wählen: Einstellungen → Daten.');
+          useBoard.getState().showToast('Sync-Ordner und lokaler Stand weichen ab, nichts überschrieben. Wählen: Einstellungen → Synchronisation.');
         }
       } else if (r === 'fehler') {
         emitSyncStatus('ordner', 'error');
@@ -786,7 +786,7 @@ async function autoSave(): Promise<void> {
           emitSyncStatus('ordner', 'conflict');
           if (!conflictWarned) {
             conflictWarned = true;
-            useBoard.getState().showToast('Der Sync-Ordner hat einen anderen Stand. Laden oder überschreiben: Einstellungen → Daten.');
+            useBoard.getState().showToast('Der Sync-Ordner hat einen anderen Stand. Laden oder überschreiben: Einstellungen → Synchronisation.');
           }
           return;
         }

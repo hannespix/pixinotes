@@ -1,6 +1,9 @@
 /**
  * M314 — Weniger ist mehr, Etappe 3: die Einstellungen.
  *
+ * M563: Die Einstellungen sind jetzt ein Blatt aus neun aufklappbaren Bereichen; A–E prüfen dieselben Dinge am
+ * neuen Aufbau. Die Beschreibung darunter ist der Stand von M314.
+ *
  *   A  Drei Reiter: Darstellung · Daten · Dienste; Darstellung ist beim Öffnen aktiv.
  *   B  Darstellung: genau sechs Zeilen (Erscheinungsbild, Akzentfarbe, Anzeigegröße,
  *      Besser lesbar, Mausrad zoomt, Lebendige Fläche); keine Zeilen mehr für
@@ -23,6 +26,7 @@ import { mkdirSync, readFileSync, existsSync, readdirSync } from 'node:fs';
 mkdirSync(SD, { recursive: true });
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 import { chromium } from 'playwright-core';
+import { einstBereich, zeilenNamen } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import http from 'node:http';
 import { extname, join } from 'node:path';
 
@@ -62,74 +66,64 @@ async function seite(vorlieben = null) {
   await P.waitForTimeout(1500);
   return { ctx, P };
 }
-const oeffne = async (P) => { await P.locator('[data-taste="einstellungen"]').click(); await P.waitForSelector('.modal-tabs'); await P.waitForTimeout(300); };
-const reiter = async (P, name) => { await P.locator('.modal-tabs button', { hasText: name }).click(); await P.waitForTimeout(300); };
-const h3s = (P) => P.locator('.modal-body h3').allTextContents().then((t) => t.map((x) => x.replace(/\s+/g, ' ').trim()));
-const zeilen = (P) => P.evaluate(() => [...document.querySelectorAll('.modal-body .modal-row > span:first-child, .modal-body .modal-row-check > span:first-child')].map((e) => e.textContent.trim()));
+const oeffne = async (P) => { await P.locator('[data-taste="einstellungen"]').click(); await P.waitForSelector('.einst'); await P.waitForTimeout(300); };
 const vorlieben = (P) => P.evaluate(() => JSON.parse(localStorage.getItem('pixinotes-einstellungen') ?? '{}'));
 
-// ══ A/B: Reiter und Darstellung ══════════════════════════════════════
-console.log('\n════ A: Reiter ════');
+// ══ A/B: Bereiche, Aussehen und Board (M563: aufklappbare Bereiche statt Reiter) ══════════════════════
+console.log('\n════ A: Bereiche ════');
 {
   const { ctx, P } = await seite();
   await oeffne(P);
-  const tabs = await P.locator('.modal-tabs button').allTextContents();
-  pruefe('A1 drei Reiter: Darstellung · Daten · Dienste', JSON.stringify(tabs) === JSON.stringify(['Darstellung', 'Daten', 'Dienste']), tabs.join(' | '));
-  pruefe('A2 Darstellung ist beim Öffnen aktiv', (await P.locator('.modal-tabs button.on').textContent()) === 'Darstellung');
+  const titel = await P.locator('.einst-kopf-titel').allTextContents();
+  pruefe('A1 neun Bereiche, Aussehen zuerst, Zurücksetzen zuletzt', titel.length === 9 && titel[0] === 'Aussehen' && titel[8] === 'Zurücksetzen', titel.join(' | '));
+  const offen = await P.locator('.einst-kopf[aria-expanded="true"] .einst-kopf-titel').allTextContents();
+  pruefe('A2 Aussehen ist beim Öffnen aufgeklappt, sonst nichts', offen.join(',') === 'Aussehen', offen.join(','));
 
-  console.log('\n════ B: Darstellung ════');
-  const g = await h3s(P);
-  pruefe('B1 drei Gruppen: Aussehen, Lesbarkeit, Bedienung', JSON.stringify(g) === JSON.stringify(['Aussehen', 'Lesbarkeit', 'Bedienung']), g.join(' | '));
-  const z = await zeilen(P);
-  // M326 ergänzte „Finger-Gesten (wie Procreate)" als siebte Zeile
-  // M381: dazu die Sprache (Deutsch | English)
-  // M434: „Pfeilschatten" kam auf ausdrücklichen Wunsch dazu (abschaltbar unter Darstellung)
-  // M478: „Eingehendes im Eingang sammeln" (vernünftige Menschen wollen es verschieden: sammeln oder sofort fragen)
-  // M482: „Rechtschreibung prüfen" (Nutzerwunsch; wer die Wellenlinien nicht will, schaltet sie hier ab)
-  // M481: „Bewegung beim Ziehen" ersetzt die Physik (Verdrängen, Werfen) – Standard an
-  // M490: „Lebendige Fläche" aufgelöst – „Einrasten" (Aus · Fanglinien · Raster, Nutzerwunsch) und „Konfetti beim
-  //       Erledigen" als eigener Schalter; der Klick-Zoom entfiel (der Fokus hatte ihn seit M314 ohnehin verdrängt)
-  // M507: „Design" (Klassisch · pix·el) – Nutzerwunsch, zweite Design-Variante
-  // M552: „Board-Hintergrund“ steht bei Aussehen nach „Design“.
-  pruefe('B2 genau fünfzehn Zeilen', JSON.stringify(z) === JSON.stringify(['Erscheinungsbild', 'Design', 'Board-Hintergrund', 'Pfeilschatten', 'Akzentfarbe', 'Sprache', 'Anzeigegröße', 'Besser lesbar', 'Mausrad zoomt', 'Bewegung beim Ziehen', 'Einrasten', 'Konfetti beim Erledigen', 'Finger-Gesten (wie Procreate)', 'Eingehendes im Eingang sammeln', 'Rechtschreibung prüfen']), JSON.stringify(z));
-  pruefe('B3 keine Zeilen mehr für Milchglas, Navigation, Fokus, Stift, Physik, Klick-Zoom, Lebendige Fläche', !z.some((t) => /Milchglas|Navigation|Fokus|Stift|Physik|Klick|Lebendig|Kontrast|lesbare Schrift/.test(t)));
-  const check = (text) => P.locator('.modal-row-check', { hasText: text }).locator('input[type="checkbox"]');
-  await check('Besser lesbar').check();
+  console.log('\n════ B: Aussehen · Board · Schreiben & Stift ════');
+  await einstBereich(P, 'board', 'schreiben');
+  const z = [...await zeilenNamen(P, 'aussehen'), ...await zeilenNamen(P, 'board'), ...await zeilenNamen(P, 'schreiben')];
+  // M563: Vier Schalter sind entfallen (Mausrad zoomt, Konfetti beim Erledigen, Finger-Gesten, Eingehendes im Eingang
+  // sammeln) — ihr Verhalten ist fest. Rechtschreibung steht bei „Schreiben & Stift", Hintergrund und Einrasten bei „Board".
+  pruefe('B2 Aussehen sechs, Board vier, Schreiben & Stift drei Zeilen', JSON.stringify(z) === JSON.stringify([
+    'Erscheinungsbild', 'Design', 'Akzentfarbe', 'Anzeigegröße', 'Besser lesbar', 'Sprache',
+    'Hintergrund', 'Einrasten', 'Bewegung beim Ziehen', 'Pfeilschatten',
+    'Rechtschreibung prüfen', 'Handschrift vorschlagen', 'Handschrift online erkennen']), JSON.stringify(z));
+  pruefe('B3 keine Zeilen mehr für Milchglas, Navigation, Fokus, Physik, Klick-Zoom, Lebendige Fläche, Mausrad, Konfetti, Finger-Gesten, Eingang',
+    !z.some((t) => /Milchglas|Navigation|Fokus|Physik|Klick|Lebendig|Kontrast|lesbare Schrift|Mausrad|Konfetti|Finger|Eingang/.test(t)));
+  const check = (taste) => P.locator(`input[data-taste="${taste}"]`);
+  await check('besser-lesbar').check();
   await P.waitForTimeout(600);
-  let v = await vorlieben(P);
+  const v = await vorlieben(P);
   pruefe('B4 „Besser lesbar" setzt klare Schrift UND Kontrast', v.lesbareSchrift === true && v.hoherKontrast === true, JSON.stringify({ s: v.lesbareSchrift, k: v.hoherKontrast }));
   pruefe('B5 … und die App trägt beides', (await P.evaluate(() => [document.documentElement.dataset.lesbar, document.documentElement.dataset.kontrast].join('/'))) === 'an/hoch');
-  await check('Besser lesbar').uncheck();
-  await check('Konfetti beim Erledigen').check();
-  await P.waitForTimeout(600);
-  v = await vorlieben(P);
-  pruefe('B6 „Konfetti beim Erledigen" setzt nur Konfetti (M490: kein Klick-Zoom mehr, M481: keine Physik)', v.physicsEnabled === undefined && v.clickZoom === undefined && v.konfetti === true, JSON.stringify({ p: v.physicsEnabled, k: v.clickZoom, c: v.konfetti }));
-  await check('Konfetti beim Erledigen').uncheck();
+  await check('besser-lesbar').uncheck();
   await P.waitForTimeout(400);
-  pruefe('B7 kein Erklärtext hat mehr als zwei Sätze', (await P.evaluate(() => [...document.querySelectorAll('.modal-body .modal-hint')].map((e) => e.textContent.trim()).filter((t) => (t.match(/[.!?](\s|$)/g) ?? []).length > 2).length)) === 0);
+  pruefe('B6 die Vorlieben kennen die entfallenen Schalter nicht mehr (M563)', !('konfetti' in v) && !('wheelZoom' in v) && !('fingerGesten' in v) && v.physicsEnabled === undefined && v.clickZoom === undefined, JSON.stringify(v));
+  pruefe('B7 kein Erklärtext hat mehr als zwei Sätze', (await P.evaluate(() => [...document.querySelectorAll('.einst .einst-hinweis, .einst .einst-notiz')].map((e) => e.textContent.trim()).filter((t) => (t.match(/[.!?](\s|$)/g) ?? []).length > 2).length)) === 0);
   await P.locator('.modal').screenshot({ path: `${SD}/m314-b-darstellung.png` });
 
-  console.log('\n════ C: Daten ════');
-  await reiter(P, 'Daten');
-  const d = await h3s(P);
-  pruefe('C1 Reihenfolge: Sichern & Laden · Synchronisation · Team-Sync · Markdown · OneNote · Alles leeren',
-    d.length === 6 && /^Sichern & Laden/.test(d[0]) && /^Synchronisation/.test(d[1]) && /^Team-Sync/.test(d[2]) && /Markdown/.test(d[3]) && /OneNote/.test(d[4]) && /Alles leeren/.test(d[5]), d.join(' | '));
+  console.log('\n════ C: Sichern & Export · Synchronisation ════');
+  await einstBereich(P, 'daten', 'sync', 'leeren');
+  const d = await zeilenNamen(P, 'daten');
+  pruefe('C1 Sichern & Export: Alles sichern · Sicherung einspielen · Automatisch sichern · Markdown-Export · OneNote-Import',
+    d.join(',') === 'Alles sichern,Sicherung einspielen,Automatisch sichern,Markdown-Export,OneNote-Import', d.join(' | '));
   pruefe('C2 keine Dateien-Obergrenze und keine Starter-Umgebung mehr', !d.some((t) => /Dateien mitsynchronisieren|Starter/.test(t)) && (await P.locator('.seg-obergrenze').count()) === 0);
-  pruefe('C3 der Weg-Umschalter (Ordner · WebDAV) steht im Reiter Daten', (await P.locator('.seg-weg button').count()) >= 2);
+  await P.locator('[data-taste="sync-verbinden"]').click();
+  pruefe('C3 der Weg-Umschalter (Konto · Ordner · WebDAV) erscheint nach „Verbinden"', (await P.locator('.seg-weg button').count()) >= 2);
+  pruefe('C4 „Alles leeren" steht für sich im Bereich „Zurücksetzen"', (await zeilenNamen(P, 'leeren')).join(',') === 'Alles leeren');
   await P.locator('.modal').screenshot({ path: `${SD}/m314-c-daten.png` });
 
-  console.log('\n════ D: Dienste ════');
-  await reiter(P, 'Dienste');
-  const s = await h3s(P);
-  // M448: seit M452 steht „Text in Bildern" (Texterkennung an/aus) zwischen Handschrift und Konten
-  pruefe('D1 Dienste: KI-Assistent · Gehirn · Handschrift (M320) · Text in Bildern (M452) · Inhalte von Dokumenten (M549) · Konten', s.length === 6 && /KI/.test(s[0]) && /Gehirn/.test(s[1]) && /Handschrift/.test(s[2]) && /Text in Bildern/.test(s[3]) && /Inhalte von Dokumenten/.test(s[4]) && /Konten/.test(s[5]), s.join(' | '));
-  await P.locator('.modal-row-check', { hasText: 'Gehirn einschalten' }).locator('input').check();
+  console.log('\n════ D: Suche ════');
+  await einstBereich(P, 'suche');
+  const s = await zeilenNamen(P, 'suche');
+  // M452: Text in Bildern, M549: Inhalte von Dokumenten — seit M563 zusammen mit dem Gehirn im Bereich „Suche"
+  pruefe('D1 Suche: Gehirn · Text in Bildern · Inhalte von Dokumenten', s.join(',') === 'Gehirn,Text in Bildern,Inhalte von Dokumenten', s.join(' | '));
+  await P.locator('input[data-taste="gehirn-an"]').check();
   await P.waitForTimeout(500);
-  // M442: Im Reiter steht auch die eingeklappte Google-Einrichtung „Für Betreiber" — gezählt wird im Gehirn-Abschnitt
-  const gehirn = P.locator('.modal-section', { has: P.locator('h3', { hasText: 'Gehirn' }) });
-  pruefe('D2 eingeschaltet zeigt das Gehirn „Erweitert" eingeklappt', (await gehirn.locator('.modal-details summary').count()) === 1 && !(await gehirn.locator('.modal-details').evaluate((d) => d.open)));
-  pruefe('D3 … Bereiche und Anbieter liegen darin', (await P.locator('.modal-details .brain-scope').count()) === 1 && (await P.locator('.modal-details select').count()) >= 1);
-  await P.locator('.modal-row-check', { hasText: 'Gehirn einschalten' }).locator('input').uncheck();
+  const mehr = P.locator('[data-taste="gehirn-erweitert"]');
+  pruefe('D2 eingeschaltet zeigt das Gehirn seinen Aufklapper eingeklappt', (await mehr.count()) === 1 && !(await mehr.evaluate((el) => el.open)));
+  pruefe('D3 … Bereiche und Anbieter liegen darin', (await mehr.locator('.brain-scope').count()) === 1 && (await mehr.locator('select').count()) >= 1);
+  await P.locator('input[data-taste="gehirn-an"]').uncheck();
   await P.keyboard.press('Escape');
   await P.waitForTimeout(300);
 
@@ -139,11 +133,13 @@ console.log('\n════ A: Reiter ════');
   const wolke = P.locator('.sync-status');
   if (await wolke.count()) {
     await wolke.click();
+    await P.waitForSelector('.einst');
     await P.waitForTimeout(500);
-    pruefe('E1 der Status-Chip öffnet den Reiter Daten (statt des alten Reiters Synchronisation)', (await P.locator('.modal-tabs button.on').textContent()) === 'Daten');
+    const auf = await P.locator('.einst-kopf[aria-expanded="true"] .einst-kopf-titel').allTextContents();
+    pruefe('E1 der Status-Chip klappt genau den Bereich „Synchronisation" auf', auf.join(',') === 'Synchronisation', auf.join(','));
     await P.keyboard.press('Escape');
   } else {
-    pruefe('E1 der Status-Chip öffnet den Reiter Daten', false, 'kein Status-Chip sichtbar');
+    pruefe('E1 der Status-Chip klappt den Bereich „Synchronisation" auf', false, 'kein Status-Chip sichtbar');
   }
   await ctx.close();
 }

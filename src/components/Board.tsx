@@ -272,7 +272,6 @@ export function Board() {
 
   const { screenToFlowPosition, setCenter, fitView, getViewport, setViewport, getInternalNode, zoomIn, zoomOut, zoomTo } = useReactFlow();
   const rfStore = useStoreApi();
-  const wheelZoom = useBoard((s) => s.wheelZoom);
   /**
    * M268: Der Anzeige-Faktor läuft im Board-Zoom mit.
    *
@@ -370,8 +369,6 @@ export function Board() {
   // Scrollen im Modul bleibt unangetastet. Native Listener (non-passive),
   // weil React Wheel/Touch am Root passiv registriert.
   const zoomWrapRef = useRef<HTMLDivElement | null>(null);
-  const wheelZoomRef = useRef(wheelZoom);
-  wheelZoomRef.current = wheelZoom;
   const pinchRef = useRef<{ dist: number; zoom: number; fx: number; fy: number } | null>(null);
   // Ein-Finger-Panning über Modulen (M125): Drag aus „toten" nodrag-Zonen
   // der Karten schwenkt das Board; pending bis der 8-px-Schwellwert fällt
@@ -569,8 +566,8 @@ export function Board() {
       const inNode = target?.closest?.('.react-flow__node');
       if (!inNode) {
         // M404: Auch auf der freien Fläche zoomt das Rad hier – derselbe Schritt, dasselbe weiche Anfahren wie über
-        // einer Karte. Schwenken per Rad (ohne Strg, wenn das Rad nicht zoomt) bleibt bei React Flow.
-        if ((e.ctrlKey || e.metaKey || wheelZoomRef.current) && target?.closest?.('.react-flow__renderer')) radZoomen(e);
+        // einer Karte. Schwenken per Rad (ohne Strg) bleibt bei React Flow. M563: Das Rad zoomt nur noch mit Strg.
+        if ((e.ctrlKey || e.metaKey) && target?.closest?.('.react-flow__renderer')) radZoomen(e);
         return;
       }
       // M334: Im Fokus rollt das Rad über der Karte die Kamera — außer ein
@@ -596,14 +593,6 @@ export function Board() {
         const quer = e.shiftKey && !e.deltaX;
         if (canScrollTowards(target, inNode, quer ? -dy : -e.deltaX, quer ? 0 : -dy)) { e.stopPropagation(); return; }
       }
-      // M339: Eine ausgewählte (oder gerade beschriebene) lange Notiz scrollt mit dem Rad ihren Text —
-      // auch wenn das Rad sonst zoomt. Unausgewählt zoomt es weiter: Wer über das Board zoomt,
-      // soll nicht an jeder langen Notiz hängen bleiben.
-      if (!e.ctrlKey && !e.metaKey && wheelZoomRef.current && target && inNode.classList.contains('react-flow__node-note')
-        && (inNode.classList.contains('selected') || inNode.contains(document.activeElement))) {
-        const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
-        if (canScrollTowards(target, inNode, -e.deltaX, -dy)) return;
-      }
       // M346: Im weiten Zoom nimmt der Kartenkörper keine Zeiger an (die ganze Karte ist der Griff) — das Rad
       // käme nie beim Text an. Über einer GEWÄHLTEN langen Notiz rollt es darum von Hand ihren Text.
       if (!e.ctrlKey && !e.metaKey && weitRef.current && inNode.classList.contains('react-flow__node-note') && inNode.classList.contains('selected')) {
@@ -617,7 +606,7 @@ export function Board() {
           return;
         }
       }
-      if (!e.ctrlKey && !e.metaKey && !wheelZoomRef.current) return; // Modul-Scroll bleibt
+      if (!e.ctrlKey && !e.metaKey) return; // Modul-Scroll bleibt (M563: ohne Strg zoomt das Rad nie)
       radZoomen(e);
     };
     // M143: Klicks im Slash-Menü (z. B. auf dessen Scrollleiste) dürfen weder
@@ -2028,12 +2017,12 @@ export function Board() {
         connectionMode={ConnectionMode.Loose}
         connectionRadius={42}
         connectionLineStyle={{ stroke: 'var(--accent)', strokeWidth: 2.5 }}
-        panOnScroll={!wheelZoom}
+        panOnScroll
         nodesDraggable={!focusCard && !nurLesen}
         nodesConnectable={!nurLesen}
         snapToGrid={gridSnap}
         snapGrid={[20, 20]}
-        zoomOnScroll={wheelZoom}
+        zoomOnScroll={false}
         panActivationKeyCode="Space"
                 // M249: Ausschnitt je Board festhalten — jede Änderung zählt, auch
         // Zoom-Knöpfe und Flüge, nicht nur das Schwenken mit der Maus.

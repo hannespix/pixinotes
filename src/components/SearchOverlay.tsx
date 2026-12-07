@@ -193,7 +193,7 @@ function buildCommands(): Command[] {
     // M516: Installieren — Dialog des Browsers, sonst Diagnose mit Anleitung
     { label: 'Als App installieren', hint: 'Eigenes Fenster, offline, im Startmenü – oder sehen, warum der Browser es nicht anbietet', alias: 'app installieren install pwa startmenü startmenu taskleiste dock desktop home-bildschirm homescreen offline fenster verknüpfung shortcut',
       run: () => { void appInstallieren(); } },
-    { label: 'Einstellungen', hint: 'KI, Sync, Design, Daten', alias: 'settings optionen ki sync',
+    { label: 'Einstellungen', hint: 'Aussehen, Board, Sync, KI, Sicherung', alias: 'settings optionen ki sync',
       run: () => st().setSettingsOpen(true) },
     { label: 'Hilfe', hint: 'Anleitung zu allen Funktionen', alias: 'help anleitung',
       run: () => st().setHelpOpen(true, 'start') },
@@ -361,7 +361,7 @@ export function SearchOverlay() {
   };
 
   // M204: Suche nach BEDEUTUNG — läuft entprellt neben der Fuzzy-Suche her,
-  // sobald das Gehirn (Einstellungen → Dienste) eingeschaltet ist
+  // sobald das Gehirn (Einstellungen → Suche) eingeschaltet ist
   const brainOn = useBoard((s) => s.brain.on);
   const [semHits, setSemHits] = useState<BrainHit[]>([]);
   useEffect(() => {

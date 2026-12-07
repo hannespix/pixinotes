@@ -24,6 +24,7 @@
  */
 // Läuft aus dem Repository: `node pruefungen/m514-rahmen-reise.mjs`
 import { fileURLToPath } from 'node:url';
+import { einstBereich, syncWeg } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const SD = path.join(__repo, 'pruefungen', 'ablage');
@@ -763,9 +764,9 @@ console.log('\n════ K: Leistung beim Flug (200 Karten) ════');
 console.log('\n════ L: Live – Gäste folgen der Reise ════');
 async function kontoPanel(P) {
   await P.locator('[data-taste="einstellungen"]').click();
-  await P.waitForSelector('.modal-tabs'); await P.waitForTimeout(300);
-  await P.locator('.modal-tabs button', { hasText: 'Daten' }).click(); await P.waitForTimeout(300);
-  await P.locator('.seg-weg button', { hasText: 'Konto' }).click(); await P.waitForTimeout(300);
+  await P.waitForSelector('.einst'); await P.waitForTimeout(300);
+  await einstBereich(P, 'Daten'); await P.waitForTimeout(300);
+  await syncWeg(P, 'Konto'); await P.waitForTimeout(300);
 }
 async function schliessen(P) { await P.keyboard.press('Escape'); await P.waitForTimeout(500); }
 async function anmelden(P, email, pass) {

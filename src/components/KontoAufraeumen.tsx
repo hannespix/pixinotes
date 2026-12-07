@@ -1,9 +1,10 @@
-// M529: „Speicher aufräumen" in den Konto-Einstellungen — zeigt Dateien im Konto, auf die nichts mehr verweist, und
+// M529: „Speicher aufräumen" in den Konto-Einstellungen (M563: Zeilen im Aufklapper „Konto verwalten") — zeigt Dateien im Konto, auf die nichts mehr verweist, und
 // löscht sie erst nach Bestätigung (lib/kontoAufraeumen.ts). Nichts geschieht von selbst.
 import { useState } from 'react';
 import { useBoard } from '../store';
 import { zahlWort } from '../lib/sprache';
 import type { Aufraeumen } from '../lib/kontoAufraeumen';
+import { Knopf, Notiz, Zeile } from './einstellungen/bausteine';
 
 const mb = (b: number): string => (b / (1024 * 1024)).toLocaleString('de-DE', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 
@@ -30,28 +31,24 @@ export default function KontoAufraeumen() {
   };
 
   return (
-    <details className="modal-details" data-taste="konto-aufraeumen">
-      <summary>Speicher aufräumen</summary>
-      <div className="modal-note">
-        Zeigt Dateien im Konto, auf die keine Karte mehr verweist (etwa nach einem Import). Gelöscht wird erst nach deiner Bestätigung; was jünger als 24 Stunden ist, bleibt.
-      </div>
-      <div className="modal-buttons">
-        <button disabled={laeuft} onClick={() => void pruefen()} data-taste="konto-aufraeumen-pruefen">{laeuft ? '…' : 'Speicher prüfen'}</button>
+    <>
+      <Zeile name="Speicher aufräumen" hinweis="Zeigt Dateien im Konto, auf die keine Karte mehr verweist. Gelöscht wird erst nach Bestätigung.">
+        <Knopf disabled={laeuft} laeuft={laeuft} onClick={() => void pruefen()} taste="konto-aufraeumen-pruefen">Speicher prüfen</Knopf>
         {stand && stand !== 'fehler' && stand.leichen.length > 0 && (
-          <button disabled={laeuft} className="danger" onClick={() => void loeschen()} data-taste="konto-aufraeumen-loeschen">
+          <Knopf art="gefahr" disabled={laeuft} onClick={() => void loeschen()} taste="konto-aufraeumen-loeschen">
             {zahlWort(stand.leichen.length, 'Datei', 'Dateien')} löschen
-          </button>
+          </Knopf>
         )}
-      </div>
+      </Zeile>
       {stand === 'fehler' && <div className="modal-error" role="alert">Der Speicher im Konto ließ sich gerade nicht vollständig lesen – nichts wird angeboten. Später noch einmal prüfen.</div>}
       {stand && stand !== 'fehler' && (
-        <div className="modal-note" data-taste="konto-aufraeumen-stand" role="status">
+        <Notiz taste="konto-aufraeumen-stand" status>
           {stand.leichen.length
             ? `${zahlWort(stand.leichen.length, 'Datei', 'Dateien')} ohne Verweis, zusammen ${mb(stand.groesse)} MB.`
             : 'Nichts aufzuräumen – auf jede Datei im Konto verweist eine Karte.'}
           {stand.geschont > 0 ? ` ${zahlWort(stand.geschont, 'jüngere Datei bleibt', 'jüngere Dateien bleiben')} (unter 24 Stunden).` : ''}
-        </div>
+        </Notiz>
       )}
-    </details>
+    </>
   );
 }

@@ -19,6 +19,7 @@ export function NeuEn() {
               <p>The latest releases in brief, newest first. Which version is currently running is shown at the bottom of the help.</p>
               <ul><NeuesteZuerst>
                 <li><b>Document contents in search (M549)</b> <b>Ctrl+K</b> now also finds words inside the PDFs, Word documents, Excel workbooks and text files on your cards – without umlauts and with typos, as usual. The result shows the excerpt and the <b>page</b>; a click opens the document expanded on that page. PixiNotes reads the documents while your computer is idle and keeps the text on this device only – after reloading it is there at once. Scanned PDFs without a text layer are named in the search instead of silently finding nothing. To turn it off: Settings → Services → <b>Document contents</b>; the stored text is then deleted as well.</li>
+                <li><b>Settings, reorganised (M563)</b> One sheet with nine collapsible sections instead of three tabs: <b>Appearance · Board · Writing &amp; pen · Search · AI · Sync · Accounts &amp; calendar · Backup &amp; export · Reset</b>. Each header shows the current state on the right, and the field at the top searches for options. Sync, AI and accounts first show what you’re connected to; the fields only appear after “Connect”. Four switches are gone: finger gestures are always on, the mouse wheel pans (zoom with Ctrl+wheel or pinch), incoming items always wait in the inbox, and confetti no longer exists.</li>
                 <li><b>Circling with the pen selects reliably (M562)</b> The loop may overshoot its start or stay slightly open. A large card counts when most of it is circled, and a circled frame is selected together with its cards. A brief pause while circling no longer snaps a shape. The loop is measured on screen, so it behaves the same at every zoom level.</li>
                 <li><b>Organize projects and open cards on the board (M561)</b> Drag spaces and projects in the sidebar or tile overview. Moving a project to another space takes its boards with it. Selecting a card in the navigation brings it into view on the board at a readable zoom. The Agency wordmark is static, and the interface uses the system pointer.</li>
                 <li><b>A flowing wave in the Agency wordmark (M560)</b> The left stem of the “p” stays fixed. The wave builds to the left of the opening, then flows to the right edge. Both “i” stems have gently rounded contours. Their dots, the violet separator, and “notes” stay still.</li>
@@ -29,7 +30,7 @@ export function NeuEn() {
                 <li><b>“pixi · notes” with the vave.log animation (M555)</b> The “pixi” letters are drawn to move with the vave.log animation. Their shapes shift in sequence, pause briefly, and flow back. A purple dot leads into the still “notes”.</li>
                 <li><b>Slim wordmark with flowing ink in Agency (M554)</b> “pixi · notes” uses a lighter type weight and appears in deep black in the light theme. Ink pools around the opening in the “p” and in the corners of the “x”. The bulges glide along the letters.</li>
                 <li><b>Flowing letters in Agency (M553)</b> One side of each letter in “pixi” swells first, then the bulge rolls to the other side. The letters move in succession. The purple dot and “notes” stay still.</li>
-                <li><b>Choose your board background (M552)</b> In <b>Settings → Appearance → Board background</b>, choose <b>Clean</b> for a plain canvas, <b>Dots</b>, <b>Lines</b>, or <b>Crosses</b>. Your choice applies to every board on this device, even when you toggle grid snap.</li>
+                <li><b>Choose your board background (M552)</b> In <b>Settings → Board → Background</b>, choose <b>Clean</b> for a plain canvas, <b>Dots</b>, <b>Lines</b>, or <b>Crosses</b>. Your choice applies to every board on this device, even when you toggle grid snap.</li>
                 <li><b>Slower wordmark and lighter Agency Dark (M551)</b> The “p” in “pixi” grows fuller as the “x” and final “i” slim down. The motion flows back more slowly. The canvas, cards and toolbar use a warm charcoal palette.</li>
                 <li><b>“pixi · notes” in Agency (M550)</b> “pixi” breathes on its own in alternating waves. The purple dot and the light “notes” stay still. “Reduce motion” and “Easier to read” show the resting wordmark.</li>
                 <li><b>New wordmark and pointer in Agency (M549)</b> PixiNotes is set in Readex Pro. Ink flows into the letters when you hover, then runs back when you move away. Over toolbar buttons the pointer grows into an inverted circle. “Reduce motion” and “Easier to read” keep the wordmark still and use the system pointer.</li>
@@ -315,7 +316,7 @@ export function HilfeEn() {
                 <li>Drag cards by the <b>handle</b> above the top edge or by the title bar; resize them at the edge.</li>
                 <li>Cards grow with their content. If you resize a card yourself, you set its size; if the content overflows, a <b>⤢ chip</b> offers to fit it once.</li>
                 <li>The card you touched last sits in front.</li>
-                <li>Zoom with <b>Ctrl+wheel</b>, pinch or the mouse wheel (Settings → Appearance). <b>F</b> fits the selection, <b>0</b> sets 100 % (in Focus: fits the card again), <b>Esc</b> exits Focus.</li>
+                <li>Zoom with <b>Ctrl+wheel</b> or pinch; the wheel alone pans. <b>F</b> fits the selection, <b>0</b> sets 100 % (in Focus: fits the card again), <b>Esc</b> exits Focus.</li>
                 <li>The <b>minimap</b> appears once there are ten cards; click it to jump to that spot.</li>
               </ul>
               <h4>Selection bar</h4>
@@ -327,11 +328,11 @@ export function HilfeEn() {
               <h4>Board</h4>
               <ul>
                 <li>In the dock under <b>⋯ → “Arrange &amp; background”</b>, arrange cards with “Horizontal flow”, “Grid”, “Pack compactly”, and other layouts. Ctrl+Z undoes the layout. This menu also holds grid snap and the tint for the current board.</li>
-                <li>In <b>Settings → Appearance → Board background</b>, choose <b>Clean</b> for a plain canvas, <b>Dots</b>, <b>Lines</b>, or <b>Crosses</b>. Your choice applies to every board on this device independently of snapping. Until you choose a pattern, boards show dots by default and lines while grid snap is on.</li>
+                <li>In <b>Settings → Board → Background</b>, choose <b>Clean</b> for a plain canvas, <b>Dots</b>, <b>Lines</b>, or <b>Crosses</b>. Your choice applies to every board on this device independently of snapping. Until you choose a pattern, boards show dots by default and lines while grid snap is on.</li>
                 <li><b>Ctrl+K</b> searches everywhere – including people, properties and #tags, without umlauts (“strasse” finds “Straße”) and with typos. <b>Ctrl+Z / Ctrl+Y</b> undo and redo. The browser’s <b>back button</b> leads to the previous board and back out of the overview, focus and windows.</li>
                 <li><b>Archiving:</b> card → ⋯ → “Archive”. Dock ⋯ → “Show archive” shows archived items dimmed; use “Restore” there.</li>
                 <li><b>Placing cards on top of each other:</b> While dragging, other cards make room. <b>Hold still</b> over a card for a moment to put the dragged one on top (stack); hold <b>Alt</b> and nothing makes room – the card lands freely.</li>
-                <li>Under <b>Settings → Appearance → Controls → Snapping</b>, <b>snap lines</b> align dragged cards with other cards. <b>Grid</b> snaps them to fixed grid points (Alt+R). Choose <b>Off</b> or hold Ctrl while dragging to place cards freely. <b>Confetti when done</b> has its own switch nearby.</li>
+                <li>Under <b>Settings → Board → Snapping</b>, <b>snap lines</b> align dragged cards with other cards. <b>Grid</b> snaps them to fixed grid points (Alt+R). Choose <b>Off</b> or hold Ctrl while dragging to place cards freely.</li>
                 <li>You start with an empty board. Samples to try out: ＋ New at the bottom of the navigation → “Add sample workspace”.</li>
               </ul>
             </section>
@@ -370,7 +371,7 @@ export function HilfeEn() {
                 <li>Select text → floating bar: bold, italic, colors, <b>A− / A+</b> and <b>Aa</b> for the selection. Font for the whole card: ⋯ → “Font &amp; size”. Card color: color dot at the top right (palette) or ⋯ → Color.</li>
                 <li>The <b>first line</b> is the note’s title (search, Focus, wikilinks). Checklists show their <b>progress</b> at the bottom. “/” → <b>Templates</b> (Meeting, Daily plan, Pros &amp; cons, Decision) and <b>Today</b> for the date. Copy text to the clipboard, press <b>Ctrl+V</b> on the board: and the note is done.</li>
                 <li><b>[[Wikilinks]]</b> link boards or cards, <b>#tags</b> organize; Ctrl+K and “#” lists all topics.</li>
-                <li><b>Spelling:</b> While you edit, your browser underlines typos (also in tickets, cells, minutes, contacts); right-click shows suggestions. Turn it off: Settings → Appearance → “Check spelling”.</li>
+                <li><b>Spelling:</b> While you edit, your browser underlines typos (also in tickets, cells, minutes, contacts); right-click shows suggestions. Turn it off: Settings → Writing &amp; pen → “Check spelling”.</li>
               </ul>
               <h4>Kanban</h4>
               <ul>
@@ -389,14 +390,14 @@ export function HilfeEn() {
               <h4>More modules</h4>
               <ul>
                 <li><b>Σ Spreadsheet:</b> “=” starts a formula (<code>=SUMME(B2:B9)</code>, <code>=WENN(A1&gt;100;"über Plan";"im Rahmen")</code>), German and English names. Σ inserts auto-sums; drag an <code>.xlsx</code> onto the board, CSV back out. Right-click a header: insert or delete rows and columns; Ctrl+C/X/V also with Excel; <code>=TODAY()+7</code>, <code>=SUM(B:B)</code>.</li>
-                <li><b>Calendar:</b> month/week with tasks, timelines and milestones; add your own events by clicking a day; ICS import, subscription and export. Google / Microsoft 365 under Settings → Services (read only).</li>
+                <li><b>Calendar:</b> month/week with tasks, timelines and milestones; add your own events by clicking a day; ICS import, subscription and export. Google / Microsoft 365 under Settings → Accounts &amp; calendar (read only).</li>
                 <li><b>Diagram (Mermaid):</b> eight templates, edit everything right in the picture, the tools float below the diagram; the AI button changes it from a description in plain language.</li>
                 <li><b>▢ Process shapes:</b> step, decision, start/end; double-click to label.</li>
                 <li><b>File, image, PDF, email:</b> preview instead of file name; ＋/−, Ctrl+wheel and double-click zoom. The content is kept in this device’s storage, and in a team project also in the attachments folder. Double-clicking the title renames it; the file name stays.</li>
                 <li><b>HTML tool:</b> runs sandboxed inside the card, start with ▶; fullscreen, own tab and saving its state to the team via the card’s ⋮. “Tool from URL” fetches a tool from the web.</li>
                 <li><b>Outlook live (M466):</b> Ctrl+K “Outlook” or + → Insert → Outlook opens your Microsoft 365 inbox – the latest mails or a search across the whole mailbox. “To board” places a mail as an email card, exactly like a dropped <code>.eml</code> (digest and contact from mail work right away), with attachments if you want.</li>
                 <li><b>Outlook: read-only, with appointments:</b> Nothing changes in your mailbox. The same sign-in brings your Outlook appointments into the calendar card; “Sign out” deletes the credentials on this device. Needs the hosted app and a Microsoft app registered by the operator.</li>
-                <li><b>OneNote &amp; Word:</b> Settings → Data fetches notebooks from Microsoft 365 (notebook → space, section → board, page → note); the account is under Settings → Services. Without an account, drag the <code>.docx</code> onto the board.</li>
+                <li><b>OneNote &amp; Word:</b> Settings → Backup &amp; export fetches notebooks from Microsoft 365 (notebook → space, section → board, page → note); the account is under Settings → Accounts &amp; calendar. Without an account, drag the <code>.docx</code> onto the board.</li>
                 <li><b>Pixi:</b> ＋ → Organize → Pixi puts the little mascot on the board. Its eyes follow mouse and finger; now and then it blinks, hops, waves, dances or whistles, and a click brings hearts. After a long quiet spell it falls asleep (switch off with the moon below the figure, where you also set colour and name).</li>
                 <li><b>Contact:</b> ＋ → Organize → Contact, drag a .vcf file onto the board (one card per contact) or choose “Sender as contact” in the ⋯ of a selected email. Phone number and email are links, “Map” opens the address on OpenStreetMap. Pen = edit, arrow = download as .vcf.</li>
                 <li><b>Liquid type:</b> ＋ → Organize → Liquid type. Sits on the board without a frame; grab it on the letters. Hovering nudges, drag when selected, press and hold to burst. Text, viscosity, Accent and Alive at the bottom of the card when it is selected.</li>
@@ -413,7 +414,7 @@ export function HilfeEn() {
                 <li><b>Handwriting → text:</b> shortly after you write, the recognized text appears as a suggestion (or use <b>“Text”</b> in the palette). Over a note it lands in that note; on empty canvas it becomes a new one. A configured AI corrects it using context; on the iPad, the Pencil writes straight into text fields via Scribble.</li>
                 <li><b>Lists with the pen:</b> a box, dash or underline in front of or below the line becomes a task, bulleted list, heading – the ¶ • 1. ☐ H switch in the suggestion changes the text type.</li>
                 <li><b>Pen writes, finger operates:</b> The pen writes on the canvas and on notes right away, a tap clicks, the side button grabs cards, the eraser end erases. Typed text: a scribble or strikethrough deletes words, a small loop selects. A second finger while holding = shape right away.</li>
-                <li><b>Finger gestures (Procreate):</b> two-finger tap = Undo, three-finger tap = Redo, hold = fast; quick pinch = Fit all (once more: back); four-finger tap = full screen; three fingers down = Duplicate, without a selection the ＋ palette. Toggle: Settings → Appearance.</li>
+                <li><b>Finger gestures (Procreate):</b> two-finger tap = Undo, three-finger tap = Redo, hold = fast; quick pinch = Fit all (once more: back); four-finger tap = full screen; three fingers down = Duplicate, without a selection the ＋ palette.</li>
                 <li><b>Pen gestures:</b> circling selects cards, striking through deletes strokes, holding still briefly snaps shapes into place. Stroke width and eraser type (Part · Stroke) in the palette.</li>
                 <li><b>✎</b> in the dock: pen, highlighter, eraser; Esc to go back (if a window is on top, Esc closes that first). The pen draws pressure-sensitively; holding briefly at the end snaps lines, arrows, circles, rectangles and triangles cleanly into shape. On a device with a pen, the hand pans and zooms and the pen draws – even without drawing mode on the empty canvas.</li>
                 <li>Strokes that overlap a card stick to it and move with it. To detach: ⋯ → “Detach marks”.</li>
@@ -423,11 +424,11 @@ export function HilfeEn() {
                 <li><b>↩ Backlinks</b> at the bottom right show what links to this board.</li>
                 <li><b>Properties</b> (⋯): key = value, searchable and included in exports. <b>Templates:</b> save any card, insert via ＋ → More modules.</li>
                 <li><b>Look up</b> (⋯): Wikipedia matches for the card’s first line, plus the search pages of DuckDuckGo, Google, Bing and OpenStreetMap.</li>
-                <li><b>Brain</b> (Settings → Services): search by meaning, related cards in the ↩ panel, topic clusters in the Brain pulse, connection suggestions in the Graph, “Ask your brain” in the search. Ollama, in the browser or cloud – the index stays local.</li>
+                <li><b>Brain</b> (Settings → Search): search by meaning, related cards in the ↩ panel, topic clusters in the Brain pulse, connection suggestions in the Graph, “Ask your brain” in the search. Ollama, in the browser or cloud – the index stays local.</li>
               </ul>
               <h4>AI</h4>
               <ul>
-                <li><b>Providers</b> under Settings → Services: Free, OpenRouter, your own key or Ollama (fully local). Keys stay on the device.</li>
+                <li><b>Providers</b> under Settings → AI: Free, OpenRouter, your own key or Ollama (fully local). Keys stay on the device.</li>
                 <li>Dock ⋯ → <b>“AI assistant”</b> for the board, selection ⋯ → <b>“AI actions”</b> for selected cards: free text, sort by topic, extract tasks, diagram, briefing, improve text. Image cards are sent along as a photo if the model understands images.</li>
                 <li>Every AI action is a single Ctrl+Z step.</li>
                 <li>With Ollama, PixiNotes reads the list of installed models. If the server doesn’t respond, the app distinguishes between “not running” and “not allowed” and shows the matching <code>OLLAMA_ORIGINS</code> instructions.</li>
@@ -453,7 +454,7 @@ export function HilfeEn() {
               <h3>Saving, sync &amp; sharing</h3>
               <h4>Saving</h4>
               <ul>
-                <li>Everything is saved <b>automatically and locally</b>. Settings → Data → “Back up everything” puts everything into one <code>.pixinotes</code> file, “Restore backup…” (or dragging the file onto the board) brings it back with a preview; “Clear everything” with double confirmation.</li>
+                <li>Everything is saved <b>automatically and locally</b>. Settings → Backup &amp; export → “Back up everything” puts everything into one <code>.pixinotes</code> file, “Restore backup” (or dragging the file onto the board) brings it back with a preview; “Clear everything” (Settings → Reset) with double confirmation.</li>
                 <li><b>Multiple windows:</b> only one saves, the others are read-only and offer “Continue here”.</li>
               </ul>
               <h4>Install as an app</h4>
@@ -469,10 +470,10 @@ export function HilfeEn() {
               <ul>
                 <li><b>Sync folder</b> (Nextcloud, OneDrive, Dropbox): PixiNotes writes there automatically and syncs in both directions – changes from other devices are merged in, even if work was going on here at the same time.</li>
                 <li>The <b>cloud</b> at the top shows the status: saved, in progress, stuck. Crossed out: grant folder access again after the restart – one click.</li>
-                <li><b>Account (Google Drive / OneDrive):</b> Settings → Data → Sync → Account → sign in. The data is kept in the app folder of your own account; devices sync every ten seconds, and conflicts are merged. Nothing to set up – only the operator stores the client IDs once.</li>
-                <li><b>WebDAV:</b> folder URL and app password under Settings → Data → Sync, on a phone too. Nextcloud needs a CORS approval (e.g. the “WebAppPassword” app); a ready-made text to copy is waiting there.</li>
+                <li><b>Account (Google Drive / OneDrive):</b> Settings → Sync → “Connect” → Account. The data is kept in the app folder of your own account; devices sync every ten seconds, and conflicts are merged. Nothing to set up – only the operator stores the client IDs once.</li>
+                <li><b>WebDAV:</b> folder URL and app password under Settings → Sync → “Connect”, on a phone too. Nextcloud needs a CORS approval (e.g. the “WebAppPassword” app); a ready-made text to copy is waiting there.</li>
                 <li><b>iPad / iPhone:</b> “Back up → Files app” and “Load backup…” exchange the same <code>pixinotes-daten.json</code> as the sync folder. Install it to the Home Screen, otherwise Safari deletes the data after 7 days.</li>
-                <li><b>Team sync:</b> mirror a project into its own folder (Settings → Data → Sync). “Invite…” emails the instructions, “Join project…” accepts them; the folder sharing controls access.</li>
+                <li><b>Team sync:</b> mirror a project into its own folder (Settings → Sync → “Share projects with a team”). “Invite…” emails the instructions, “Join project…” accepts them; the folder sharing controls access.</li>
                 <li><b>Comments</b> (⋯ → Comment): pins on the card with initials, the conversation as a bubble next to it; they travel along within the team. Pin and text bubble can be dragged (pin = to another spot, bubble = just out of the way; double-click puts it back).</li>
                 <li><b>Together on a board</b> The bar at the top right shows who is here. Tap it to invite people, present, or set the <b>timer for everyone</b>. Choose a preset or enter a duration such as “90”, “1h30”, or “45s” (up to 12 hours).</li>
                 <li><b>Timer display</b> Drag the timer by its handle with a mouse or finger. When the handle has keyboard focus, use the arrow keys to move it. <b>Minimize timer</b> leaves a small button showing the time left. Press it to restore the full display. Each person can move or minimize their own display. Everyone shares the same countdown and anyone can stop it for the group.</li>
@@ -481,7 +482,7 @@ export function HilfeEn() {
               <ul>
                 <li>Selection → <b>Share:</b> transfer link, WhatsApp, email, print / PDF, copying with formatting for Outlook and Word.</li>
                 <li><b>⧉</b> at the top copies the whole board as a link; large boards become a <code>.pixinotes</code> backup.</li>
-                <li><b>Export:</b> Settings → Data writes all boards as a Markdown folder (Obsidian). Dock ⋯ → “Export as image” outputs the current board as PNG, SVG or PDF; .ics comes from Tasks and Calendar.</li>
+                <li><b>Export:</b> Settings → Backup &amp; export writes all boards as a Markdown folder (Obsidian). Dock ⋯ → “Export as image” outputs the current board as PNG, SVG or PDF; .ics comes from Tasks and Calendar.</li>
                 <li><b>Android:</b> the installed PixiNotes appears in every app’s share menu (photo, page, PDF, text). If it is missing despite being installed: uninstall it and reinstall it in Chrome.</li>
                 <li><b>From the browser (Chrome, Edge):</b> the “Send to PixiNotes” extension – download and unzip <a className="ent-link" href="https://hannespix.github.io/pixinotes/pixinotes-erweiterung.zip" target="_blank" rel="noreferrer">pixinotes-erweiterung.zip</a>, open <code>chrome://extensions</code> (Edge: <code>edge://extensions</code>), switch on “Developer mode”, click “Load unpacked” and choose the unzipped folder.</li>
                 <li><b>Using the extension:</b> right-click → “Send … to PixiNotes” or the toolbar button (right-click it: visible area as image). If you run PixiNotes at your own address, enter it in the extension’s options and agree once; without that, only text and links arrive. The extension cannot reach the portable file (<code>pixinotes.html</code>).</li>
@@ -588,7 +589,7 @@ export function HilfeEn() {
                 Since the app itself does not transmit any personal data to the operator, as a rule no data
                 about you is held there. For the hosting logs, the rights under Art. 15–21 GDPR (DSGVO) apply
                 with respect to GitHub. Questions at any time to <MailLink />.
-                You delete all local data yourself: Settings → Data → “Clear everything” or via your browser’s website data.
+                You delete all local data yourself: Settings → Reset → “Clear everything” or via your browser’s website data.
               </p>
               <p className="legal-hint">This template is not a substitute for legal advice.</p>
             </section>

@@ -16,6 +16,7 @@
  */
 // Läuft aus dem Repository: `node pruefungen/m416-schrift.mjs`
 import { fileURLToPath } from 'node:url';
+import { einstBereich } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 import { readFileSync, existsSync } from 'node:fs';
 import http from 'node:http';
@@ -82,12 +83,18 @@ pruefe('B2 die Lizenzen liegen bei (SIL Open Font License: Geist, Newsreader, At
 console.log('C  Einstellungen');
 await P.keyboard.press('Control+,'); await P.waitForTimeout(800);
 if (!(await P.locator('.modal-head').count())) { await P.locator('[aria-label*="Einstellungen"]').first().click(); await P.waitForTimeout(800); }
+// M563: Die Einstellungen sind aufklappbare Bereiche; die kleine, gesperrte Versalie trägt jetzt die Zwischenüberschrift
+// innerhalb eines Bereichs (.einst-gruppe) – zu sehen im Aufklapper des Gehirns.
+await einstBereich(P, 'suche');
+await P.locator('input[data-taste="gehirn-an"]').check();
+await P.locator('[data-taste="gehirn-erweitert"] > summary').click(); await P.waitForTimeout(200);
 const c = await P.evaluate(() => {
-  const h2 = document.querySelector('.modal-head h2'); const h3 = document.querySelector('.modal-section h3');
+  const h2 = document.querySelector('.modal-head h2'); const h3 = document.querySelector('.einst-gruppe');
   return { titel: h2 && getComputedStyle(h2).fontFamily, abschnitt: h3 && { t: getComputedStyle(h3).textTransform, ls: parseFloat(getComputedStyle(h3).letterSpacing), fs: parseFloat(getComputedStyle(h3).fontSize) } };
 });
 pruefe('C1 der Dialogtitel in der Serife', /Newsreader/.test(c.titel ?? ''), c);
-pruefe('C2 Abschnitte als kleine, gesperrte Versalien', c.abschnitt?.t === 'uppercase' && c.abschnitt.ls > 0.5 && c.abschnitt.fs <= 12, c);
+pruefe('C2 Zwischenüberschriften als kleine, gesperrte Versalien', c.abschnitt?.t === 'uppercase' && c.abschnitt.ls > 0.5 && c.abschnitt.fs <= 12, c);
+await P.locator('input[data-taste="gehirn-an"]').uncheck();
 await ctx.close();
 
 console.log('D  Besser lesbar');

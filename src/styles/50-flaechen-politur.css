@@ -36,12 +36,8 @@
   background: var(--surface);
   border: 1px solid var(--border-soft);
 }
-/* Kopfzeile und Reiter kleben deckend oben (M246) */
+/* Die Kopfzeile klebt deckend oben (M246) */
 .modal-head { background: var(--surface); z-index: 2; }
-.modal-tabs {
-  position: sticky; top: 53px; z-index: 2;
-  background: var(--surface);
-}
 /* Abdunkler dimmen nur — keine Blur-Ebene mehr darunter */
 .modal-backdrop::before, .search-backdrop::before,
 .lookup-backdrop::before, .nav-backdrop::before { content: none; }

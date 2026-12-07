@@ -179,11 +179,11 @@ pruefe('C6 Wiederholen löscht wieder – das Gespräch geht mit', (await board(
 await P.keyboard.press('Control+z'); await warteBis(async () => (await board()).nodes.length === 6);
 // Tasten wirken nicht durch Fenster
 await frei();
-await P.keyboard.press('Alt+e'); await P.waitForSelector('.modal-tabs'); await P.waitForTimeout(300);
-await P.locator('.modal-tabs button').first().focus();
+await P.keyboard.press('Alt+e'); await P.waitForSelector('.einst'); await P.waitForTimeout(300);
+await P.locator('.einst-kopf').first().focus();
 const vorN = (await board()).nodes.length;
 await P.keyboard.press('n'); await P.keyboard.press('f'); await P.waitForTimeout(600);
-pruefe('C7 mit offenen Einstellungen (Fokus auf einem Knopf) legt N keine Notiz dahinter an', (await board()).nodes.length === vorN && (await P.locator('.modal-tabs').count()) === 1);
+pruefe('C7 mit offenen Einstellungen (Fokus auf einem Knopf) legt N keine Notiz dahinter an', (await board()).nodes.length === vorN && (await P.locator('.einst').count()) === 1);
 await P.keyboard.press('Control+z'); await P.waitForTimeout(500);
 pruefe('C8 … und Strg+Z nimmt dahinter nichts zurück', (await board()).nodes.length === vorN);
 await P.keyboard.press('Escape'); await P.waitForTimeout(400);

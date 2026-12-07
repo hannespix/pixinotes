@@ -14,7 +14,8 @@
  *   C  „Was ist neu" aus dem Logo-Menü: eigene Seite ohne Menü, neueste
  *      Ausbaustufe zuerst; nach dem Schließen öffnet ❓ wieder die Hilfe.
  *   D  Impressum aus dem Logo-Menü landet in der Hilfe, im Rechtliches-Block.
- *   E  Einstellungen: in keinem Reiter hat ein Erklärtext mehr als zwei Sätze.
+ *   E  Einstellungen (M563: aufklappbare Bereiche): kein Erklärtext über zwei Sätze, der Satz unter einer Zeile
+ *      bleibt kurz.
  */
 // Läuft aus dem Repository: `node pruefungen/m299-schweigen.mjs`
 // Voraussetzung: `npm run build` und ein Chromium (PW_CHROMIUM).
@@ -26,6 +27,7 @@ import { mkdirSync, readFileSync, readdirSync, statSync, existsSync } from 'node
 mkdirSync(SD, { recursive: true });
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 import { chromium } from 'playwright-core';
+import { BEREICHE, einstBereich } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import http from 'node:http';
 import { extname, join } from 'node:path';
 
@@ -162,23 +164,28 @@ console.log('════ E: Einstellungen – kein Erklärtext über zwei Sätz
 {
   const { ctx, P } = await seite();
   await P.locator('[data-taste="einstellungen"]').click();
-  await P.waitForSelector('.modal-tabs');
-  const reiter = await P.locator('.modal-tabs button').allTextContents();
-  const lang = [];
-  for (const r of reiter) {
-    await P.locator('.modal-tabs button', { hasText: r }).click();
-    await P.waitForTimeout(250);
-    const treffer = await P.evaluate(() => [...document.querySelectorAll('.modal .modal-hint')]
-      .map((el) => el.textContent.replace(/\s+/g, ' ').trim())
-      .filter((t) => {
-        // Abkürzungen zählen nicht als Satzende; ein Satz endet vor Großbuchstabe, Ziffer oder Anführungszeichen
-        const o = t.replace(/\b(z\. ?B\.|u\. ?a\.|d\. ?h\.|bzw\.|ca\.|Nr\.|vgl\.|inkl\.|ggf\.|evtl\.|usw\.|etc\.|Abs\.|lit\.|Art\.|S\.)/g, '');
-        const enden = (o.match(/[.!?]["“”)]?(\s+(?=[A-ZÄÖÜ„"(\d])|$)/g) ?? []).length;
-        return enden > 2;
-      }));
-    for (const t of treffer) lang.push(`[${r}] ${t.slice(0, 90)}…`);
-  }
-  pruefe('E1 in keinem Reiter hat ein Erklärtext mehr als zwei Sätze', lang.length === 0, '\n      ' + lang.join('\n      '));
+  // M563: keine Reiter mehr — alle Bereiche aufklappen, dazu jeden kleinen Aufklapper („Erweitert")
+  await einstBereich(P, ...BEREICHE);
+  await P.evaluate(() => document.querySelectorAll('.einst details').forEach((d) => { d.open = true; }));
+  await P.waitForTimeout(250);
+  const { lang, breit } = await P.evaluate(() => {
+    const saetze = (t) => {
+      // Abkürzungen zählen nicht als Satzende; ein Satz endet vor Großbuchstabe, Ziffer oder Anführungszeichen
+      const o = t.replace(/\b(z\. ?B\.|u\. ?a\.|d\. ?h\.|bzw\.|ca\.|Nr\.|vgl\.|inkl\.|ggf\.|evtl\.|usw\.|etc\.|Abs\.|lit\.|Art\.|S\.)/g, '');
+      return (o.match(/[.!?]["“”)]?(\s+(?=[A-ZÄÖÜ„"(\d])|$)/g) ?? []).length;
+    };
+    const lang = []; const breit = [];
+    for (const el of document.querySelectorAll('.einst .einst-hinweis, .einst .einst-notiz')) {
+      const t = el.textContent.replace(/\s+/g, ' ').trim();
+      const wo = el.closest('[data-bereich]')?.getAttribute('data-bereich');
+      if (saetze(t) > 2) lang.push(`[${wo}] ${t.slice(0, 90)}…`);
+      // der eine Satz unter einer Zeile bleibt kurz (Betreiber-Anleitungen im Aufklapper dürfen länger sein)
+      if (el.matches('.einst-hinweis') && !el.closest('details') && t.length > 130) breit.push(`[${wo}] ${t.length}: ${t.slice(0, 70)}…`);
+    }
+    return { lang, breit };
+  });
+  pruefe('E1 in keinem Bereich hat ein Erklärtext mehr als zwei Sätze', lang.length === 0, '\n      ' + lang.join('\n      '));
+  pruefe('E2 der Satz unter einer Zeile bleibt kurz (höchstens 130 Zeichen)', breit.length === 0, '\n      ' + breit.join('\n      '));
   await ctx.close();
 }
 

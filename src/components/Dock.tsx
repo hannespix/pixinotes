@@ -232,7 +232,7 @@ export function Dock() {
   /** KI-Aktion aufs ganze Board ausführen (mit Fortschritts-Toast + Fehlerbehandlung) */
   const runAi = async (label: string, fn: (nodes: import('../types').AppNode[], pos: { x: number; y: number }, fortschritt: (m: string) => void) => Promise<string>, restoreCmd?: string) => {
     setAiMenu(false);
-    if (!aiReady(ai)) { showToast('Zuerst die KI in den Einstellungen konfigurieren (Ollama, Anthropic, OpenAI …).'); setSettingsOpen(true); return; }
+    if (!aiReady(ai)) { showToast('Zuerst die KI in den Einstellungen konfigurieren (Ollama, Anthropic, OpenAI …).'); setSettingsOpen(true, 'ki'); return; }
     // GLOBALE Sperre: auch die Auswahl-Leiste darf währenddessen nichts starten
     if (useBoard.getState().aiBusy) { showToast('Eine KI-Aktion läuft bereits – kurz warten.'); return; }
     useBoard.getState().setAiBusy(true);

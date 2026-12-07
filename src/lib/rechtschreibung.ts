@@ -12,7 +12,7 @@
  *
  * Bewusst AUS bleibt sie, wo Wellenlinien nur stören: Formel- und Zahlenzellen („=SUMME(…)", „1.200"),
  * Quelltext (Mermaid), Suchfelder, Adressen (URL, E-Mail, Telefon), Datum/Zeit, Zahlen, Passwörter. Wer sie
- * gar nicht will, schaltet sie unter Einstellungen → Darstellung → „Rechtschreibung prüfen" ab (je Gerät).
+ * gar nicht will, schaltet sie unter Einstellungen → Schreiben & Stift → „Rechtschreibung prüfen" ab (je Gerät).
  *
  * Ruhende Karten (M421, NotizRuhend) sind nicht bearbeitbar — dort zeichnet kein Browser Wellenlinien; die
  * Prüfung wirkt erst beim Bearbeiten.

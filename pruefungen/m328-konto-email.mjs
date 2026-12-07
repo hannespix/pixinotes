@@ -18,6 +18,7 @@
  */
 // Läuft aus dem Repository: `node pruefungen/m328-konto-email.mjs`
 import { fileURLToPath } from 'node:url';
+import { einstBereich, syncWeg } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const SD = path.join(__repo, 'pruefungen', 'ablage');
@@ -306,9 +307,9 @@ async function warteBis(P, fn, ms = 16000) {
 }
 async function kontoPanel(P) {
   await P.locator('[data-taste="einstellungen"]').click();
-  await P.waitForSelector('.modal-tabs'); await P.waitForTimeout(300);
-  await P.locator('.modal-tabs button', { hasText: 'Daten' }).click(); await P.waitForTimeout(300);
-  await P.locator('.seg-weg button', { hasText: 'Konto' }).click(); await P.waitForTimeout(300);
+  await P.waitForSelector('.einst'); await P.waitForTimeout(300);
+  await einstBereich(P, 'Daten'); await P.waitForTimeout(300);
+  await syncWeg(P, 'Konto'); await P.waitForTimeout(300);
 }
 async function schliessen(P) { await P.keyboard.press('Escape'); await P.waitForTimeout(500); }
 async function mitPasswort(P, email, pass, neu = false) {
@@ -340,7 +341,9 @@ console.log('\n════ A: Gerät A erstellt ein PixiNotes-Konto (E-Mail + P
 const A = await geraet('A', standA);
 await kontoPanel(A.P);
   // M479: der Hinweis nennt jetzt auch Google (Supabase-OAuth)
-pruefe('A1 „Anmelde-Link per E-Mail" steht vor Google/Microsoft; Hinweis nennt E-Mail', (await A.P.locator('[data-taste="konto-link"]').count()) === 1 && (await A.P.locator('.modal-hint', { hasText: /Mit E-Mail (oder Google )?anmelden/ }).count()) === 1);
+pruefe('A1 „Anmelde-Link per E-Mail" steht vor Google Drive/OneDrive, über dem Feld „E-Mail"', (await A.P.locator('[data-taste="konto-link"]').count()) === 1
+  && await A.P.evaluate(() => { const l = document.querySelector('[data-taste="konto-link"]'); const g = document.querySelector('[data-taste="konto-google"]'); return !!l && !!g && !!(l.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING); })
+  && (await A.P.locator('[data-taste="konto-mail"] .einst-zeile', { hasText: 'E-Mail' }).count()) >= 1);
 pruefe('A2 der Link-Knopf ist ohne gültige E-Mail aus', !(await A.P.locator('[data-taste="konto-link"]').isEnabled()));
 await A.P.locator('[data-taste="konto-email"]').fill('anna@example.de');
 pruefe('A3 … und mit E-Mail an', await A.P.locator('[data-taste="konto-link"]').isEnabled());
@@ -353,7 +356,7 @@ const namenA = zeilenVon(uidA).map((z) => z.name).sort();
 pruefe('A5 Tabelle trägt umgebung.json und je Board eine Zeile', namenA.join() === 'board-bx.json,board-by.json,umgebung.json', namenA.join());
 const u = JSON.parse(zeileText(uidA, 'umgebung.json'));
 pruefe('A6 umgebung.json: Reihe, Stempel je Board, Bereiche', u.app === 'pixinotes' && u.reihe.join() === 'bx,by' && Object.keys(u.boards).length === 2 && u.spaces[0].name === 'Arbeit');
-pruefe('A7 Anzeige „Angemeldet bei PixiNotes-Konto als anna@…", Knopf „Konto löschen"', /Angemeldet bei PixiNotes-Konto als „anna@example.de"/.test(await A.P.locator('[data-taste="konto-stand"]').textContent()) && (await A.P.locator('[data-taste="konto-loeschen"]').count()) === 1, await A.P.locator('[data-taste="konto-stand"]').textContent());
+pruefe('A7 Anzeige „Angemeldet bei PixiNotes-Konto als anna@…", Knopf „Konto löschen"', /PixiNotes-Konto[\s\S]*Angemeldet als „anna@example.de"/.test(await A.P.locator('[data-taste="konto-stand"]').textContent()) && (await A.P.locator('[data-taste="konto-loeschen"]').count()) === 1, await A.P.locator('[data-taste="konto-stand"]').textContent());
 pruefe('A8 Stempel gesetzt, kein Dirty-Rest', (await A.P.evaluate(() => localStorage.getItem('pixinotes:konto-stamp'))) === u.savedAt && !(await A.P.evaluate(() => localStorage.getItem('pixinotes:konto-dirty'))));
 pruefe('A9 Realtime-Kanal von A ist verbunden (Join mit Token und Filter auf die eigene Id)', sb.sockets.some((s) => s.uid === uidA && s.filter === `user_id=eq.${uidA}`), JSON.stringify(sb.sockets.map((s) => [s.uid, s.filter])));
 await A.P.screenshot({ path: path.join(SD, 'm328-konto.png') });
@@ -497,6 +500,8 @@ console.log('\n════ G: Konto löschen, Abmelden, Texte ════');
   pruefe('G1 Abmelden auf B: Sitzung weg, Daten lokal da', !(await sitzung(B.P)) && (await boardNamen(B.P)).join() === 'Planung,Ideen');
   await schliessen(B.P);
   await kontoPanel(A.P);
+  // M563: „Konto löschen" liegt im Aufklapper „Konto verwalten"
+  if (!(await A.P.locator('[data-taste="konto-aufraeumen"]').evaluate((d) => d.open))) await A.P.locator('[data-taste="konto-aufraeumen"] > summary').click();
   await A.P.locator('[data-taste="konto-loeschen"]').click();
   await warteBis(A.P, async () => !(await sitzung(A.P)), 6000);
   pruefe('G2 „Konto löschen" auf A: Nutzer und Zeilen beim Betreiber weg, Sitzung weg, Boards lokal da', !sb.nutzer.has('anna@example.de') && zeilenVon(uidA).length === 0 && !(await sitzung(A.P)) && (await boardNamen(A.P)).join() === 'Planung,Ideen', `nutzer ${sb.nutzer.has('anna@example.de')}, zeilen ${zeilenVon(uidA).length}`);

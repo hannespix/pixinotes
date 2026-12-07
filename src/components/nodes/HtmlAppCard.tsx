@@ -192,7 +192,7 @@ export function HtmlAppCard({ id, data, selected }: NodeProps<HtmlAppNode>) {
     setMenuPos(null);
     const st = useBoard.getState();
     const ki = await import('../../lib/ai');
-    if (!ki.aiReady(st.ai)) { showToast('Zuerst die KI in den Einstellungen konfigurieren (Ollama, Anthropic, OpenAI …).'); st.setSettingsOpen(true); return; }
+    if (!ki.aiReady(st.ai)) { showToast('Zuerst die KI in den Einstellungen konfigurieren (Ollama, Anthropic, OpenAI …).'); st.setSettingsOpen(true, 'ki'); return; }
     if (st.aiBusy) { showToast('Eine KI-Aktion läuft bereits – kurz warten.'); return; }
     const wunsch = window.prompt('Was soll die KI an der Präsentation ändern? (z. B. „kürzer, für die Geschäftsführung", „eine Folie zu den Kosten ergänzen", „auf Englisch")', '');
     if (wunsch === null) return;
@@ -507,7 +507,7 @@ export function HtmlAppCard({ id, data, selected }: NodeProps<HtmlAppNode>) {
     const savedAt = await saveAppStateToTeam(id, data.name, st);
     showToast(savedAt
       ? `Speicherstand im Team-Ordner gesichert (pixinotes-anlagen/…/Apps/).`
-      : 'Kein Team-Ordner verbunden – das Board gehört zu keinem Team-Projekt (Einstellungen → Daten → Synchronisation).');
+      : 'Kein Team-Ordner verbunden – das Board gehört zu keinem Team-Projekt (Einstellungen → Synchronisation).');
   };
 
   const pickFile = async (f: File | undefined) => {

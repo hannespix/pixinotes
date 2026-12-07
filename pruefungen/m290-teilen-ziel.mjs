@@ -10,8 +10,8 @@
  *  2. Der Service Worker fängt die POST-Anfrage ab. Ohne ihn liefe sie gegen
  *     eine Adresse, die es auf GitHub Pages nicht gibt — ein statischer Server
  *     nimmt keine Formulare an.
- *  3. Die App fragt danach, WOHIN das Geteilte soll, statt es blind irgendwo
- *     abzulegen.
+ *  3. Die App legt das Geteilte in den Eingang (M478; seit M563 immer) – von dort
+ *     sortiert man es ein, statt dass es blind irgendwo landet.
  *
  * Der Teilen-Dialog von Android selbst lässt sich im Prüflauf nicht bedienen
  * (das ist Betriebssystem, kein Browser-Fenster). Nachgestellt wird deshalb
@@ -56,7 +56,7 @@ const browser = await chromium.launch({ executablePath: CHROMIUM, args: ['--no-s
 async function seite(viewport = { width: 1280, height: 860 }, finger = false) {
   const ctx = await browser.newContext({ viewport, hasTouch: finger, isMobile: finger });
   await ctx.addInitScript(() => {
-    // M478: Diese Reihe prüft den Empfangs-Dialog — mit dem Eingang (Vorgabe an) wartet Geteiltes ohne Dialog dort (m478)
+    // M563: Die alte Einstellung „nicht sammeln" bleibt hier gesetzt – sie darf nichts mehr bewirken
     localStorage.setItem('pixinotes-eingang-sammeln', '0');
     localStorage.setItem('pixinotes-onboarded', '1');
     localStorage.setItem('pixinotes-board', JSON.stringify({ version: 5, state: {
@@ -147,101 +147,30 @@ console.log('\n════ T2: Empfang im Service Worker ════');
   await ctx.close();
 }
 
-// ══ T3: Die App fragt, WOHIN — der eigentliche Wunsch ═══════════════
-console.log('\n════ T3: Zielwahl in der App ════');
+// ══ T3: Geteiltes wartet im Eingang ═════════════════════════════════
+// M563: Der Schalter „Eingehendes im Eingang sammeln" ist entfallen – Geteiltes wartet IMMER im Eingang (M478) und
+// wird von dort einsortiert (aufs Board, auf ein anderes, in eine Notiz – das misst m478/m488). Der Empfangs-Dialog,
+// den diese Reihe früher in T3–T7 prüfte, fragt beim Teilen nicht mehr; hier bleibt, dass nichts verloren geht.
+console.log('\n════ T3: Geteiltes wartet im Eingang (kein Empfangs-Dialog) ════');
+const imEingang = async (P) => (await stand(P)).boards.find((x) => x.id === 'pixinotes-eingang')?.nodes ?? [];
 {
   const { ctx, P } = await seite();
   await teile(P, { text: 'Notiz aus dem Browser' });
   await P.goto(`http://localhost:${PORT}/?geteilt=1`, { waitUntil: 'networkidle' });
   await P.waitForTimeout(2200);
-  const da = await P.locator('.geteilt-modal').count();
-  pruefe('T3a der Empfangs-Dialog erscheint', da > 0);
-  if (da) {
-    const boards = await P.evaluate(() =>
-      [...document.querySelectorAll('.geteilt-modal select option')].map((o) => o.textContent.trim()));
-    console.log('    Ziele:', JSON.stringify(boards));
-    pruefe('T3b man kann JEDES Board als Ziel wählen',
-      boards.includes('Schreibtisch') && boards.includes('Urlaub'), JSON.stringify(boards));
-    const formen = await P.evaluate(() =>
-      [...document.querySelectorAll('.geteilt-wahl label')].map((l) => l.textContent.trim()));
-    pruefe('T3c und die Form: Karten oder in eine Notiz',
-      formen.length === 2 && /Karten/.test(formen[0]) && /Notiz/.test(formen[1]), JSON.stringify(formen));
-    pruefe('T3d die Vorschau zeigt, was angekommen ist',
-      await P.locator('.geteilt-vorschau img').count() === 1
-      && /Browser/.test(await P.locator('.geteilt-text').first().textContent() ?? ''));
-    pruefe('T3e die Marke verschwindet aus der Adresse (kein zweites Mal beim Neuladen)',
-      !(await P.evaluate(() => location.search.includes('geteilt'))));
-    await P.screenshot({ path: `${SD}/m290-dialog.png` });
-  }
-  await ctx.close();
-}
-
-// ══ T4: Übernehmen als Karten — auf dem GEWÄHLTEN Board ═════════════
-console.log('\n════ T4: Als Karten auf ein anderes Board ════');
-{
-  const { ctx, P } = await seite();
-  await teile(P, { text: 'Fähre buchen' });
-  await P.goto(`http://localhost:${PORT}/?geteilt=1`, { waitUntil: 'networkidle' });
-  await P.waitForTimeout(2200);
-  await P.locator('.geteilt-modal select').first().selectOption({ label: 'Urlaub' });
-  await P.locator('.geteilt-ok').click();
-  await P.waitForTimeout(2500);
+  pruefe('T3a kein Empfangs-Dialog mitten in der Arbeit – auch mit der alten Einstellung „nicht sammeln"', await P.locator('.geteilt-modal').count() === 0);
+  const k = await imEingang(P);
+  console.log('    im Eingang:', JSON.stringify(k.map((n) => n.type)));
+  pruefe('T3b das Bild und der geteilte Text liegen im Eingang', k.some((n) => n.type === 'image') && k.some((n) => n.type === 'note' && /Notiz aus dem Browser/.test(JSON.stringify(n.data.blocks))), JSON.stringify(k.map((n) => n.type)));
   const st = await stand(P);
-  const urlaub = st.boards.find((b) => b.id === 'b1');
-  console.log('    Karten auf „Urlaub":', JSON.stringify(urlaub.nodes.map((n) => n.type)));
-  pruefe('T4a das Bild wird eine Karte auf dem gewählten Board',
-    urlaub.nodes.some((n) => n.type === 'image'), JSON.stringify(urlaub.nodes.map((n) => n.type)));
-  pruefe('T4b der geteilte Text wird eine Notiz daneben',
-    urlaub.nodes.some((n) => n.type === 'note'), JSON.stringify(urlaub.nodes.map((n) => n.type)));
-  pruefe('T4c das Ausgangs-Board bleibt unberührt',
-    st.boards.find((b) => b.id === 'b0').nodes.length === 1);
-  pruefe('T4d und man steht danach auf dem Ziel-Board', st.activeId === 'b1', st.activeId);
-  pruefe('T4e der Eingang ist geleert', (await eingang(P)) === null);
-  await P.screenshot({ path: `${SD}/m290-karten.png` });
-  await ctx.close();
-}
-
-// ══ T5: Übernehmen in eine bestehende Notiz ═════════════════════════
-console.log('\n════ T5: In eine Notiz einfügen ════');
-{
-  const { ctx, P } = await seite();
-  await teile(P, { text: 'Gehört in die Sammelnotiz' });
-  await P.goto(`http://localhost:${PORT}/?geteilt=1`, { waitUntil: 'networkidle' });
-  await P.waitForTimeout(2200);
-  await P.locator('.geteilt-wahl input[type="radio"]').nth(1).check();
-  await P.waitForTimeout(400);
-  const notizWahl = await P.locator('.geteilt-modal select').count();
-  pruefe('T5a jetzt lässt sich auch die Notiz wählen', notizWahl === 2, String(notizWahl));
-  await P.locator('.geteilt-ok').click();
-  await P.waitForTimeout(2800);
-  const st = await stand(P);
-  const notiz = st.boards.find((b) => b.id === 'b0').nodes.find((n) => n.id === 'n1');
-  const typen = notiz.data.blocks.map((b) => b.type);
-  console.log('    Blöcke der Notiz:', JSON.stringify(typen));
-  pruefe('T5b das Bild landet IM Text der Notiz', typen.includes('image'), JSON.stringify(typen));
-  pruefe('T5c der geteilte Text ebenfalls',
-    JSON.stringify(notiz.data.blocks).includes('Sammelnotiz gehört') || /Sammelnotiz/.test(JSON.stringify(notiz.data.blocks)),
-    JSON.stringify(typen));
-  pruefe('T5d es entsteht KEINE zusätzliche Karte',
-    st.boards.find((b) => b.id === 'b0').nodes.length === 1,
-    JSON.stringify(st.boards.find((b) => b.id === 'b0').nodes.map((n) => n.type)));
-  await ctx.close();
-}
-
-// ══ T6: Verwerfen lässt nichts liegen ═══════════════════════════════
-console.log('\n════ T6: Verwerfen ════');
-{
-  const { ctx, P } = await seite();
-  await teile(P, {});
-  await P.goto(`http://localhost:${PORT}/?geteilt=1`, { waitUntil: 'networkidle' });
-  await P.waitForTimeout(2200);
-  await P.locator('.geteilt-verwerfen').click();
-  await P.waitForTimeout(1200);
-  pruefe('T6a der Dialog schließt', await P.locator('.geteilt-modal').count() === 0);
-  pruefe('T6b und der Eingang ist leer', (await eingang(P)) === null);
+  pruefe('T3c die Boards bleiben unberührt, man steht weiter auf dem eigenen', st.boards.find((x) => x.id === 'b0').nodes.length === 1 && st.boards.find((x) => x.id === 'b1').nodes.length === 0 && st.activeId === 'b0', st.activeId);
+  pruefe('T3d die Geräte-Ablage ist geleert', (await eingang(P)) === null);
+  pruefe('T3e die Marke verschwindet aus der Adresse (kein zweites Mal beim Neuladen)', !(await P.evaluate(() => location.search.includes('geteilt'))));
   await P.reload({ waitUntil: 'networkidle' });
   await P.waitForTimeout(2200);
-  pruefe('T6c ein Neuladen bringt ihn nicht zurück', await P.locator('.geteilt-modal').count() === 0);
+  // (das Neuladen setzt in dieser Reihe den Stand zurück – geprüft wird, dass nichts mehr bereitliegt und niemand fragt)
+  pruefe('T3f nach dem Neuladen liegt nichts mehr bereit und kein Dialog fragt', (await eingang(P)) === null && await P.locator('.geteilt-modal').count() === 0);
+  await P.screenshot({ path: `${SD}/m290-eingang.png` });
   await ctx.close();
 }
 
@@ -252,13 +181,8 @@ console.log('\n════ T7: Telefon ════');
   await teile(P, { text: 'Vom Handy geteilt' });
   await P.goto(`http://localhost:${PORT}/?geteilt=1`, { waitUntil: 'networkidle' });
   await P.waitForTimeout(2400);
-  pruefe('T7a der Dialog erscheint auch am Telefon', await P.locator('.geteilt-modal').count() > 0);
-  const box = await P.locator('.geteilt-modal').boundingBox();
-  console.log('    Dialog:', JSON.stringify(box && { b: Math.round(box.width), h: Math.round(box.height) }));
-  pruefe('T7b er passt auf den Schirm', !!box && box.width <= 390 && box.height <= 844, JSON.stringify(box));
-  const knopf = await P.locator('.geteilt-ok').boundingBox();
-  pruefe('T7c „Übernehmen" ist mit dem Finger zu treffen (≥ 42 Punkte)',
-    !!knopf && knopf.height >= 42, JSON.stringify(knopf));
+  const k = await imEingang(P);
+  pruefe('T7a auch am Telefon: kein Dialog, Bild und Text warten im Eingang', await P.locator('.geteilt-modal').count() === 0 && k.some((n) => n.type === 'image') && k.some((n) => /Vom Handy geteilt/.test(JSON.stringify(n.data?.blocks ?? ''))), JSON.stringify(k.map((n) => n.type)));
   await P.screenshot({ path: `${SD}/m290-telefon.png` });
   await ctx.close();
 }
