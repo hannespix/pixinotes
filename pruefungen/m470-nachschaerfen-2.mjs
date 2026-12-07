@@ -265,7 +265,7 @@ console.log('C  Sync-Eingang stempelt nicht neu');
   const tickets = async () => Object.fromEntries(((await boardVon(P)).nodes.find((n) => n.id === 'k1')?.data?.items ?? []).map((it) => [it.id, it]));
   await P.locator('button[title^="Einstellungen"]').click(); await P.waitForTimeout(600);
   await einstBereich(P, 'Daten'); await P.waitForTimeout(500);
-  await P.locator('.modal button', { hasText: 'Sync-Ordner verbinden' }).click(); await P.waitForTimeout(1500);
+  await syncWeg(P, 'Ordner'); await P.locator('[data-taste=\"ordner-verbinden\"]').click(); await P.waitForTimeout(1500);
   await P.keyboard.press('Escape'); await P.waitForTimeout(300);
   pruefe('C0 der Ordner trägt den Stand mit Spaltenzeit', lies(HAUPT)?.boards?.[0]?.nodes?.find((n) => n.id === 'k1')?.data?.items?.some((it) => it.id === 't1' && typeof it.spalteSeit === 'number'), lies(HAUPT)?.boards?.[0]?.nodes?.[0]?.data?.items);
   const jetzt = await P.evaluate(() => Date.now());

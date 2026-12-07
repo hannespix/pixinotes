@@ -246,7 +246,7 @@ console.log('D  Team: großer Schub von außen');
   await loeschenKarte(eigene);
   await P.locator('button[title^="Einstellungen"]').click(); await P.waitForTimeout(600);
   await einstBereich(P, 'Daten'); await P.waitForTimeout(500);
-  await P.locator('.modal button', { hasText: 'Sync-Ordner verbinden' }).click(); await P.waitForTimeout(1500);
+  await syncWeg(P, 'Ordner'); await P.locator('[data-taste=\"ordner-verbinden\"]').click(); await P.waitForTimeout(1500);
   await zu();
   pruefe('D0 der Ordner trägt den Stand', !!lies(HAUPT) && lies(HAUPT).boards.find((b) => b.id === 'b1')?.nodes.length === 9, lies(HAUPT)?.boards?.[0]?.nodes?.length);
   const vorher = await liste().then(async () => { await dialogAuf(); const x = await liste(); await zu(); return x; });

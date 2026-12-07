@@ -109,7 +109,8 @@ Reitern (821 mit den Aufklappern), Häkchen neben Umschaltern, sechs Arten von E
   `zeilenNamen`) – rund achtzig Reihen brauchen die Einstellungen nur als Weg (anmelden, sichern) und nehmen jetzt
   diese Hilfe; `einstBereich(P, 'Daten')` klappt alles auf, was im früheren Reiter stand. Inhaltlich angepasst:
   m268, m269, m290, m294, m299, m300, m301, m311, m314, m317, m320, m323, m326, m328, m340, m347, m381, m388–m390,
-  m396, m404, m416, m432, m442, m447, m452, m478, m490, m494, m523, m547.
+  m396, m404, m416, m432, m442, m443, m447, m452, m458 (Eingang statt Empfangs-Dialog), m460, m470, m472, m476,
+  m478, m479, m481, m482, m490, m494, m509, m523, m547, m549, m552, m557.
 
 ## Grenzen / offen
 - Der **Empfangs-Dialog** (`GeteiltDialog`, M290) fragt beim Teilen nicht mehr; er erscheint nur noch, wenn die

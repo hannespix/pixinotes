@@ -203,8 +203,8 @@ const spur = (P, id, n = 40) => P.evaluate(async ([id, n]) => {
   await einstBereich(P, 'Darstellung');
   await P.waitForTimeout(300);
   const schalter = P.locator('[data-taste="zieh-bewegung"]');
-  pruefe('G1 der Schalter steht unter Darstellung → Bedienung und ist an', (await schalter.count()) === 1 && await schalter.isChecked());
-  pruefe('G2 keine eigenen Schalter mehr für Physik oder Werfen', (await P.locator('.modal-row-check', { hasText: /Physik|Werfen|Wurf/ }).count()) === 0);
+  pruefe('G1 der Schalter steht unter Board und ist an', (await schalter.count()) === 1 && await schalter.isChecked());
+  pruefe('G2 keine eigenen Schalter mehr für Physik oder Werfen', (await P.locator('.einst-zeile', { hasText: /Physik|Werfen|Wurf/ }).count()) === 0);
   await schalter.uncheck(); await P.keyboard.press('Escape'); await P.waitForTimeout(300);
   await leer(P);
   g = await griff(P, 'a');

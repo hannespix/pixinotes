@@ -177,7 +177,7 @@ export function Settings() {
           <h2>Einstellungen</h2>
           <label className="einst-suche">
             <ISearch size={14} />
-            <input type="search" value={such} onChange={(e) => setSuch(e.target.value)} placeholder="Einstellung suchen" aria-label="Einstellung suchen" data-taste="einst-suche" />
+            <input type="search" value={such} onChange={(e) => setSuch(e.target.value)} placeholder="Suchen …" aria-label="Einstellung suchen" data-taste="einst-suche" />
           </label>
           <button className="modal-x" onClick={() => setOpen(false)} aria-label="Schließen">✕</button>
         </div>

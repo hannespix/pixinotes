@@ -238,7 +238,7 @@ async function einig(bed, ms = 30000) {
 console.log('E  Im Browser: Gerät A (App) und Gerät B (Ordner) ändern zugleich dasselbe Kanban');
 await P.locator('button[title^="Einstellungen"]').click(); await P.waitForTimeout(600);
 await einstBereich(P, 'Daten'); await P.waitForTimeout(500);
-await P.locator('.modal button', { hasText: 'Sync-Ordner verbinden' }).click(); await P.waitForTimeout(1500);
+await syncWeg(P, 'Ordner'); await P.locator('[data-taste=\"ordner-verbinden\"]').click(); await P.waitForTimeout(1500);
 await P.keyboard.press('Escape'); await P.waitForTimeout(400);
 pruefe('E0 A hat den Ordner verbunden (Stand mit Spaltenzeiten im Ordner)', typeof tick(ordnerKarte(), 't1')?.spalteSeit === 'number', ordnerKarte()?.data?.items);
 

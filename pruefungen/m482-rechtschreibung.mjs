@@ -15,6 +15,7 @@
  */
 // Läuft aus dem Repository: `node pruefungen/m482-rechtschreibung.mjs`
 import { fileURLToPath } from 'node:url';
+import { einstBereich } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import http from 'node:http';
@@ -187,7 +188,7 @@ console.log('A/B  Rechtschreibung an (Vorgabe)');
   await P.screenshot({ path: path.join(SD, 'm482-rechtschreibung.png') });
 
   console.log('D  Einstellung');
-  await P.locator('button[title^="Einstellungen"]').click(); await warte(P, 600);
+  await P.locator('button[title^="Einstellungen"]').click(); await einstBereich(P, 'schreiben');   // M563: Bereich „Schreiben & Stift"
   const schalter = P.locator('[data-taste="rechtschreibung"]');
   pruefe('D1 „Rechtschreibung prüfen" steht in den Einstellungen und ist an', (await schalter.count()) === 1 && (await schalter.isChecked()));
   await schalter.uncheck(); await warte(P, 200);
@@ -209,7 +210,7 @@ console.log('D  Ausgeschaltet (nach dem Neuladen)');
   pruefe(`D4 aus: an keiner der ${erg.length} Stellen geprüft`, an.length === 0, an);
   pruefe('D5 Autokorrektur der Telefone bleibt in freiem Text unangetastet', erg.filter((e) => e.frei).every((e) => e.wert?.ac !== 'off'), erg.filter((e) => e.frei && e.wert?.ac === 'off').map((e) => e.name));
   await P.reload({ waitUntil: 'networkidle' }); await warte(P, 2000);
-  await P.locator('button[title^="Einstellungen"]').click(); await warte(P, 600);
+  await P.locator('button[title^="Einstellungen"]').click(); await einstBereich(P, 'schreiben');   // M563
   await P.locator('[data-taste="rechtschreibung"]').check(); await warte(P, 200);
   await P.keyboard.press('Escape'); await warte(P, 400);
   await knoten(P, 'kb').locator('.kanban-item-text').first().click(); await warte(P, 500);

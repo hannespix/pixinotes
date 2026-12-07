@@ -120,6 +120,8 @@ html[data-design='agency'] .modal-buttons button:hover:not(:disabled) { backgrou
 /* ---------- Bedienung ---------- */
 /* Fokusring wie in vave.log: 3 px Violett */
 html[data-design='agency'] :is(button, [role='button'], a, input, select, textarea):focus-visible { outline: 3px solid var(--agency-fokus); }
+/* M563: auch die kleinen Aufklapper der Einstellungen (summary steht nicht in der Liste oben) */
+html[data-design='agency'] .einst-mehr > summary:focus-visible { outline: 3px solid var(--agency-fokus); }
 /* Hinweise (Toast) warm-schwarz wie die Schrift in vave.log, „Rückgängig" in Lime */
 html[data-design='agency'] :is(.toast, .tipbox) { background: var(--agency-hinweis); border-color: transparent; border-radius: 8px; }
 html[data-design='agency'] .toast-undo { color: var(--agency-lime); }

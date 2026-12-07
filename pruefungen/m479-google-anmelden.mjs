@@ -216,7 +216,7 @@ sb.anbieter = { email: true, google: false, azure: false };
     };
   });
   pruefe('A1 „Mit Google anmelden" steht im Konto-Block neben dem E-Mail-Link', sicht.google === 'Mit Google anmelden' && sicht.link && sicht.gleicheZeile, sicht);
-  pruefe('A2 die Drive-Knöpfe heißen nach ihrem Ziel (kein zweites „Mit Google anmelden")', sicht.drive === 'Stand in Google Drive' && sicht.onedrive === 'Stand in OneDrive', sicht);
+  pruefe('A2 die Drive-Knöpfe heißen nach ihrem Ziel (kein zweites „Mit Google anmelden")', sicht.drive === 'Google Drive' && sicht.onedrive === 'OneDrive', sicht);   // M563: Zeile „Eigener Speicher" mit zwei Knöpfen
   pruefe('A3 Microsoft-Knopf fehlt, solange das Projekt Microsoft nicht eingeschaltet hat', !sicht.ms, sicht);
   await A.P.locator('[data-taste="konto-email"]').fill('anna@gmail.com');
   const vorher = sb.authorize.length;
@@ -258,7 +258,7 @@ sb.rueckweg = 'code';
   pruefe('C6 keine Rückfrage, Meldung „Angemeldet als …"', C.dialoge === 0 && /Angemeldet als „ben\.berg@gmail\.com"/.test(await toast(C.P)), { dialoge: C.dialoge, toast: await toast(C.P) });
   await kontoPanel(C.P);
   const stand = await C.P.locator('[data-taste="konto-stand"]').textContent().catch(() => '');
-  pruefe('C7 Einstellungen zeigen „Angemeldet bei PixiNotes-Konto als ben.berg@gmail.com"', /PixiNotes-Konto als „ben\.berg@gmail\.com"/.test(stand ?? ''), stand);
+  pruefe('C7 Einstellungen zeigen „Angemeldet bei PixiNotes-Konto als ben.berg@gmail.com"', /PixiNotes-Konto[\s\S]*Angemeldet als „ben\.berg@gmail\.com"/.test(stand ?? ''), stand);
 
   // ══ H: Abmelden ══
   console.log('\n════ H: Abmelden ════');

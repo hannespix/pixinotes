@@ -35,7 +35,7 @@ export default function Suche() {
     return () => { window.removeEventListener('pixinotes:brain', on); clearInterval(takt); };
   }, []);
   const mitOllama = brain.provider === 'ollama' || (brain.provider === 'auto' && ai.provider === 'ollama');
-  const { lokal, laedt, laden } = useLokaleModelle(false);
+  const { lokal, laedt, gefragt, fehler, laden } = useLokaleModelle(brain.on && mitOllama);
   const einbettungen = lokal.filter((m) => istEinbettungsModell(m.name));
 
   const index = info.busy ? `Indexiere … (${zahlWort(info.indexed, 'Karte', 'Karten')} fertig)`
@@ -83,10 +83,11 @@ export default function Suche() {
             <>
               <FeldZeile
                 name="Einbettungs-Modell" wert={brain.embedModel ?? ''} onWert={(v) => updateBrain({ embedModel: v })} platzhalter="nomic-embed-text" liste="lokale-einbettungen"
-                hinweis={einbettungen.length ? <>Installiert: <Eigen>{einbettungen.map((m) => m.name).join(', ')}</Eigen></> : 'Noch keines installiert.'}
+                hinweis={einbettungen.length ? <>Installiert: <Eigen>{einbettungen.map((m) => m.name).join(', ')}</Eigen></> : gefragt ? 'Noch keines installiert.' : undefined}
               >
                 <Knopf onClick={() => void laden()} disabled={laedt} laeuft={laedt} title="Modelle vom Server laden">Laden</Knopf>
               </FeldZeile>
+              {fehler && <Notiz warn>{fehler}</Notiz>}
               <datalist id="lokale-einbettungen">
                 {einbettungen.map((m) => <option key={m.name} value={m.name} />)}
               </datalist>

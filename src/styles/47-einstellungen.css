@@ -60,6 +60,8 @@ label.einst-zeile { cursor: pointer; }
 .einst-hinweis { font-size: 12px; color: var(--muted); line-height: 1.45; overflow-wrap: anywhere; }
 .einst-wert { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; flex: 0 1 auto; min-width: 0; max-width: 100%; }
 .einst-zeile[data-zeile='feld'] .einst-wert { flex: 0 1 300px; flex-wrap: nowrap; }
+/* Knöpfe behalten ihre Breite (zwei stehen nebeneinander, statt sich zu stapeln); der Text links bricht um */
+.einst-zeile[data-zeile='knopf'] .einst-wert { flex: none; max-width: 66%; }
 .einst-zeile[data-treffer] .einst-name { background: var(--accent-soft); box-shadow: 0 0 0 3px var(--accent-soft); border-radius: var(--r-sm); }
 .einst-zeile[data-gefahr] .einst-name { color: var(--warn-text); }
 .einst-fest { font-size: 12.5px; color: var(--muted); }

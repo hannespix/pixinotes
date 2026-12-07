@@ -389,8 +389,8 @@ await teil(async () => {
   const gerollt = await P.evaluate(() => document.querySelector('.modal[aria-label="Einstellungen"] .modal-body').scrollTop);
   await P.evaluate(() => window.dispatchEvent(new CustomEvent('pixinotes:einstellungen', { detail: { bereich: 'board' } })));
   await P.waitForTimeout(400);
-  const danach = await P.evaluate(() => { const k = document.querySelector('#einst-kopf-board').getBoundingClientRect(); const b = document.querySelector('.modal[aria-label="Einstellungen"] .modal-body').getBoundingClientRect(); return Math.round(k.top - b.top); });
-  pruefe('G1 ein Verweis rollt zum Kopf seines Bereichs (vorher blieb der Rollstand stehen)', gerollt > 200 && Math.abs(danach) <= 2, `${gerollt} → Kopf bei ${danach}`);
+  const danach = await P.evaluate(() => { const k = document.querySelector('#einst-kopf-board').getBoundingClientRect(); const b = document.querySelector('.modal[aria-label="Einstellungen"] .modal-body'); const r = b.getBoundingClientRect(); return { oben: Math.round(k.top - r.top), imBild: k.top >= r.top - 2 && k.bottom <= r.bottom + 2, roll: b.scrollTop }; });
+  pruefe('G1 ein Verweis holt den Kopf seines Bereichs ins Bild (vorher blieb der Rollstand stehen)', gerollt > 200 && danach.imBild && danach.oben <= 60 && danach.roll < gerollt, `${gerollt} → ${JSON.stringify(danach)}`);
   const zustand = await P.evaluate(() => [...document.querySelectorAll('.einst-kopf')].map((b) => b.getAttribute('aria-expanded')));
   pruefe('G2 genau dieser Bereich ist als aufgeklappt ausgezeichnet (aria-expanded)', zustand.filter((z) => z === 'true').length === 1 && zustand[1] === 'true', JSON.stringify(zustand));
   await ctx.close();
@@ -446,8 +446,8 @@ await teil(async () => {
   await P.locator('[data-taste="uebersicht"]').click(); await P.waitForSelector('.ovc-space-name');
   for (const [nr, design, knopf] of [['I1', 'klassisch', 'Klassisch'], ['I2', 'pix·el', 'pix']]) {
     await P.keyboard.press('Alt+e'); await P.waitForSelector('.modal[aria-label="Einstellungen"]');
-    await P.locator('.seg[aria-label="Erscheinungsbild"] button', { hasText: 'Hell' }).click();
-    await P.locator('.seg[aria-label="Design"] button', { hasText: knopf }).click();
+    await P.locator('[data-taste="erscheinungsbild"] button', { hasText: 'Hell' }).click();
+    await P.locator('[data-taste="design"] button', { hasText: knopf }).click();
     await P.keyboard.press('Escape'); await warteBis(P, () => !document.querySelector('.modal[aria-label="Einstellungen"]'), 4000);
     await P.waitForTimeout(400);
     const alle = (await kontrastScan(P, '.app', { grenze: 4.5, alle: true })).filter((t) => /ovc-space-name/.test(t.klasse));

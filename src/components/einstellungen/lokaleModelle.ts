@@ -11,6 +11,8 @@ export interface LokaleModelle {
   fehler: string;
   /** M258: nicht nur DASS es scheiterte, sondern WORAN */
   lage: Lage | 'leer' | '';
+  /** Wurde der Server schon einmal gefragt? (Vorher sagt die Liste nichts.) */
+  gefragt: boolean;
   laden: (still?: boolean) => Promise<void>;
 }
 
@@ -59,5 +61,5 @@ export function useLokaleModelle(aktiv: boolean): LokaleModelle {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aktiv, ai.provider, ai.baseUrl, geprueft]);
 
-  return { lokal, laedt, fehler, lage, laden };
+  return { lokal, laedt, fehler, lage, gefragt: geprueft !== '', laden };
 }

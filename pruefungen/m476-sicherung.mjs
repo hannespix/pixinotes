@@ -411,8 +411,8 @@ console.log('\nH  Erinnerung nach 14 Tagen');
 // ══ Z ═══════════════════════════════════════════════════════════════
 {
   const en = JSON.parse(readFileSync(path.join(__repo, 'src/sprache/en.json'), 'utf8'));
-  pruefe('Z1 englisch: Menü, Einstellungen, Dialog', ['Sicherung herunterladen', 'Alles sichern', 'Sicherung einspielen…', 'Sicherung einspielen', 'Als Kopie hinzufügen', 'Vorhandene ersetzen', 'Einspielen', 'Jetzt sichern'].every((k) => !!en[k]),
-    ['Sicherung herunterladen', 'Alles sichern', 'Sicherung einspielen…', 'Sicherung einspielen', 'Als Kopie hinzufügen', 'Vorhandene ersetzen', 'Einspielen', 'Jetzt sichern'].filter((k) => !en[k]));
+  pruefe('Z1 englisch: Menü, Einstellungen, Dialog', ['Sicherung herunterladen', 'Alles sichern', 'Datei wählen…', 'Sicherung einspielen', 'Als Kopie hinzufügen', 'Vorhandene ersetzen', 'Einspielen', 'Jetzt sichern'].every((k) => !!en[k]),
+    ['Sicherung herunterladen', 'Alles sichern', 'Datei wählen…', 'Sicherung einspielen', 'Als Kopie hinzufügen', 'Vorhandene ersetzen', 'Einspielen', 'Jetzt sichern'].filter((k) => !en[k]));
   const hilfe = readFileSync(path.join(__repo, 'src/components/HelpOverlay.tsx'), 'utf8');
   const hilfeEn = readFileSync(path.join(__repo, 'src/components/HelpOverlayEn.tsx'), 'utf8');
   pruefe('Z2 Hilfe DE und EN erklären die Sicherung', /\.pixinotes/.test(hilfe) && /M476/.test(hilfe) && /\.pixinotes/.test(hilfeEn), '');

@@ -535,12 +535,12 @@ pruefe('E5 „Look des Boards verwenden" → wieder Annas Look', (await look(G.P
 await schliessen(G.P);
 // Gerd stellt in seinen Einstellungen um: wirkt auf seine Boards, nicht auf das geteilte
 await darstellung(G.P);
-await G.P.locator('.seg[aria-label="Erscheinungsbild"] button', { hasText: 'Dunkel' }).click();
+await G.P.locator('[data-taste="erscheinungsbild"] button', { hasText: 'Dunkel' }).click();
 await schliessen(G.P);
 pruefe('E6 Gerds eigene Wahl landet in seinen Einstellungen', (await vorlieben(G.P)).theme === 'dark');
 pruefe('E7 … aber am geteilten Board ändert sich nichts', JSON.stringify((await boardVon(G.P, 'bx'))?.look) === JSON.stringify({ theme: 'dark', design: 'pixel', accent: 'gruen' }), JSON.stringify((await boardVon(G.P, 'bx'))?.look));
 await darstellung(G.P);
-await G.P.locator('.seg[aria-label="Erscheinungsbild"] button', { hasText: 'Hell' }).click();
+await G.P.locator('[data-taste="erscheinungsbild"] button', { hasText: 'Hell' }).click();
 await schliessen(G.P);
 
 // ══ F ═══════════════════════════════════════════════════════════════

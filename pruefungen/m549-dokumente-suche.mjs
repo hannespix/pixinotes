@@ -16,6 +16,7 @@
  */
 // Läuft aus dem Repository: `node pruefungen/m549-dokumente-suche.mjs` (braucht dist/; anderer Stand: PN_DIST=…)
 import { fileURLToPath } from 'node:url';
+import { einstBereich } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import http from 'node:http';
@@ -286,13 +287,13 @@ pruefe('E3 pdf.js wird nicht geladen', anfragen.filter((a) => /\/assets\/(pdf|pd
 console.log('\n════ G: Einstellung aus/an ════');
 await P.locator('button[title^="Einstellungen"]').first().click();
 await P.waitForTimeout(600);
-await P.locator('button', { hasText: /^Dienste$/ }).first().click();
+await einstBereich(P, 'suche');   // M563: der Schalter steht im Bereich „Suche"
 await P.waitForSelector('[data-taste="dokument-suche-an"]', { state: 'attached', timeout: 10000 });
 const schalter = await P.$eval('[data-taste="dokument-suche-an"]', (e) => e.checked);
-pruefe('G1 Einstellungen: „Inhalte von Dokumenten durchsuchen" ist an (Vorgabe)', schalter === true);
+pruefe('G1 Einstellungen → Suche: „Inhalte von Dokumenten" ist an (Vorgabe)', schalter === true);
 await P.$eval('[data-taste="dokument-suche-an"]', (e) => e.scrollIntoView({ block: 'center' }));
 if (BILDER) {
-  const box = await P.$eval('[data-taste="dokument-suche-an"]', (e) => { const s = e.closest('.modal-section'); const r = s.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });
+  const box = await P.$eval('[data-taste="dokument-suche-an"]', (e) => { const s = e.closest('.einst-bereich'); const r = s.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });
   await P.screenshot({ path: join(BILDER, 'm549-einstellung.png'), clip: { x: Math.max(0, box.x - 10), y: Math.max(0, box.y - 10), width: box.width + 20, height: box.height + 20 } });
 }
 await P.click('[data-taste="dokument-suche-an"]');

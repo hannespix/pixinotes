@@ -14,6 +14,7 @@
  */
 // Läuft aus dem Repository: `node pruefungen/m443-mcp.mjs`
 import { fileURLToPath } from 'node:url';
+import { syncWeg } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 import { readFileSync, existsSync, mkdirSync, mkdtempSync, writeFileSync, statSync, readdirSync, rmSync } from 'node:fs';
 import os from 'node:os';
@@ -151,8 +152,7 @@ P.on('dialog', (d) => d.accept());
 await P.goto(`http://localhost:${PORT}/`, { waitUntil: 'networkidle' });
 await P.waitForTimeout(1500);
 await P.locator('[data-taste="einstellungen"]').click(); await P.waitForTimeout(400);
-await P.locator('.modal button', { hasText: /^Daten$/ }).first().click(); await P.waitForTimeout(400);
-await P.locator('.modal button', { hasText: 'Sync-Ordner verbinden' }).click(); await P.waitForTimeout(1500);
+await syncWeg(P, 'Ordner'); await P.locator('[data-taste=\"ordner-verbinden\"]').click(); await P.waitForTimeout(1500);
 await P.keyboard.press('Escape'); await P.waitForTimeout(300);
 pruefe('D1 die App schreibt ihren Stand in den Sync-Ordner', existsSync(datei2) && JSON.parse(readFileSync(datei2, 'utf8')).boards?.some((x) => x.id === 'alt'));
 const zustand = () => P.evaluate(() => JSON.parse(localStorage.getItem('pixinotes-board')).state);

@@ -419,7 +419,7 @@ console.log('\n════ J: Telefon → PC über den Sync-Ordner ════
   const verbinden = async (G) => {
     await G.locator('button[title^="Einstellungen"]').click(); await G.waitForTimeout(600);
     await einstBereich(G, 'Daten'); await G.waitForTimeout(500);
-    await G.locator('.modal button', { hasText: 'Sync-Ordner verbinden' }).click(); await G.waitForTimeout(1500);
+    await syncWeg(G, 'Ordner'); await G.locator('[data-taste=\"ordner-verbinden\"]').click(); await G.waitForTimeout(1500);
     await G.keyboard.press('Escape'); await G.waitForTimeout(500);
   };
   const tel = await geraet({ ordner, name: 'telefon' });
