@@ -85,7 +85,7 @@ label.einst-zeile { cursor: pointer; }
 /* ---- Bedienelement 2: Segment (.seg, 32-dialoge) — in den Einstellungen gleich hoch wie Feld und Knopf ---- */
 .einst .seg button { min-height: 30px; padding: 0 11px; font-size: 12.5px; }
 .einst .seg { max-width: 100%; flex-wrap: wrap; }
-.einst .accent-swatches { gap: 10px; }
+.einst .accent-swatches { gap: 10px; flex-wrap: wrap; }
 .einst .accent-swatch { width: 24px; height: 24px; }
 
 /* ---- Bedienelement 3: Auswahlfeld — und das Textfeld der Formulare ---- */
@@ -143,10 +143,15 @@ label.einst-zeile { cursor: pointer; }
 @media (max-width: 560px) {
   .einst { --einst-rand: 16px; }
   .einst-kopfleiste h2 { margin-right: 0; }
-  .einst-suche { flex: 1 1 auto; width: auto; min-width: 0; }
+  /* Wird es eng (große Anzeigegröße), rutscht das Suchfeld unter den Titel, statt zum Symbol zu schrumpfen */
+  .einst-kopfleiste { flex-wrap: wrap; }
+  .einst-suche { flex: 1 1 110px; width: auto; min-width: 0; }
   .einst-inhalt { padding-left: var(--einst-rand); }
   .einst-zeile:is([data-zeile='segment'], [data-zeile='feld'], [data-zeile='auswahl']) { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 0; }
   .einst-zeile:is([data-zeile='segment'], [data-zeile='feld'], [data-zeile='auswahl']) .einst-wert { justify-content: flex-start; flex: none; }
+  /* Zwei Knöpfe in einer Zeile: auch sie rutschen unter den Namen (sonst bleibt dem Text nur ein schmaler Streifen) */
+  .einst-zeile[data-zeile='knopf']:has(.einst-knopf + .einst-knopf) { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 0; }
+  .einst-zeile[data-zeile='knopf']:has(.einst-knopf + .einst-knopf) .einst-wert { justify-content: flex-start; max-width: 100%; }
   .einst-auswahl { max-width: 100%; width: 100%; }
   .einst-kopf-stand { max-width: 46%; }
   .einst-mehr-inhalt { padding-left: 10px; }

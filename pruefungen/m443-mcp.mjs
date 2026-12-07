@@ -14,7 +14,7 @@
  */
 // Läuft aus dem Repository: `node pruefungen/m443-mcp.mjs`
 import { fileURLToPath } from 'node:url';
-import { syncWeg } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
+import { syncWeg, einstBereich } from '../werkzeug/einstellungen-bedienen.mjs';   // M563
 import path from 'node:path';
 import { readFileSync, existsSync, mkdirSync, mkdtempSync, writeFileSync, statSync, readdirSync, rmSync } from 'node:fs';
 import os from 'node:os';
@@ -182,11 +182,11 @@ const inhalt = await P.evaluate(() => document.querySelector('.react-flow')?.inn
 pruefe('D5 ihre Inhalte stehen da (Ticket, Tabelle mit Summe, Vorgang, Sitzung, Idee)', ['Texte schreiben', '2.000', 'Konzept', 'Standup', 'Nova', 'Fertig?'].every((t) => inhalt.includes(t)), inhalt.slice(0, 500));
 await P.keyboard.press('Shift+1'); await P.waitForTimeout(800);
 await P.screenshot({ path: path.join(SD, 'm443-mcp-board.png') });
-// Einrichtung in der App: leise eingeklappt unter Dienste → KI-Assistent
+// Einrichtung in der App: leise eingeklappt im Bereich „KI“ (M563)
 await P.locator('[data-taste="einstellungen"]').click(); await P.waitForTimeout(400);
-await P.locator('.modal button', { hasText: /^Dienste$/ }).first().click(); await P.waitForTimeout(400);
+await einstBereich(P, 'ki'); await P.waitForTimeout(400);
 const mcp = await P.evaluate(() => { const d = document.querySelector('.modal [data-taste="mcp"]'); return d && { offen: d.open, link: d.querySelector('a')?.getAttribute('href'), code: d.querySelector('pre')?.textContent }; });
-pruefe('E2 die Einrichtung steht eingeklappt in den Diensten, mit Download und Eintrag fürs KI-Programm', mcp && !mcp.offen && mcp.link === 'pixinotes-mcp.mjs' && /"--ordner"/.test(mcp.code ?? '') && /mcpServers/.test(mcp.code ?? ''), mcp);
+pruefe('E2 die Einrichtung steht eingeklappt im Bereich „KI“, mit Download und Eintrag fürs KI-Programm', mcp && !mcp.offen && mcp.link === 'pixinotes-mcp.mjs' && /"--ordner"/.test(mcp.code ?? '') && /mcpServers/.test(mcp.code ?? ''), mcp);
 await P.keyboard.press('Escape'); await P.waitForTimeout(300);
 pruefe('keine Seitenfehler', fehler.length === 0, fehler.slice(0, 3).join(' | '));
 {
