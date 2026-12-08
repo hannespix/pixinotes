@@ -118,8 +118,11 @@ async function vortrag(P, art, breite, hoehe) {
   // Auf den Inhalt warten, der nachgeladen bzw. abseits gezeichnet wird
   const warte = { mermaid: '.slide-mermaid .mermaid-svg svg', mermaidLR: '.slide-mermaid .mermaid-svg svg', mermaidHoch: '.slide-mermaid .mermaid-svg svg', pixi: '.slide-pixi .pixi-svg', fluessig: '.slide-fluessig canvas', image: '.presenter-slide img' }[art];
   if (warte) await P.waitForSelector(warte, { timeout: 20000, state: 'attached' });
-  // Schatten sind Schmuck (fallen nach unten), die Kopfzeile des Diagramms ist Bedienung — beides zählt nicht zum Inhalt
-  await P.addStyleTag({ content: '.presenter-slide, .presenter-slide * { box-shadow: none !important; } .presenter-slide .mermaid-head { visibility: hidden !important; }' });
+  // Schatten sind Schmuck (fallen nach unten), die Kopfzeile des Diagramms ist Bedienung — beides zählt nicht zum Inhalt.
+  // Tage des Nachbarmonats sind im Kalender blass (opacity 0.38) und heben sich um weniger als die Mess-Schwelle vom
+  // Grund ab: Endet ein Monat mit einer ganzen Zeile solcher Tage (Dezember 2026), fiel sie aus der Messung und der
+  // Kalender galt als 30 Punkte zu hoch, obwohl er mittig steht. Für die Messung zählen sie voll.
+  await P.addStyleTag({ content: '.presenter-slide, .presenter-slide * { box-shadow: none !important; } .presenter-slide .mermaid-head { visibility: hidden !important; } .presenter-slide .cal-cell.out { opacity: 1 !important; }' });
 }
 /** Folie (ohne Rollbalken-Platz) und Rahmen des Inhalts in ihren Bildpunkten */
 async function messe(P, H) {
