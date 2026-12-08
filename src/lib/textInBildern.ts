@@ -14,31 +14,22 @@
  *   · Die Erkennung selbst läuft im Web Worker von tesseract.js, nicht im Haupt-Thread.
  *   · Der erkannte Text ist abgeleitet (jederzeit neu zu gewinnen): Er wird mit runDerived +
  *     mutedHistory geschrieben — kein Undo-Schritt, kein „lokal bearbeitet" für den Sync-Abgleich.
- *   · Abschaltbar unter Einstellungen → Suche → „Text in Bildern" (eigener localStorage-Schlüssel,
- *     wie eine Vorliebe — kein Board-Inhalt).
+ *   · Abschaltbar unter Einstellungen → Suche → „Bilder und Dokumente durchsuchen" (M564: ein Schalter
+ *     zusammen mit den Inhalten von Dokumenten, lib/inhaltSucheStand.ts — kein Board-Inhalt).
  */
-import { useSyncExternalStore } from 'react';
 import { mutedHistory, runDerived, useBoard } from '../store';
+import { inhaltSucheAn } from './inhaltSucheStand';
 import type { AppNode } from '../types';
 import { loadFile, vorschauArt } from './fileStore';
 
 /* ───────────── Einstellung ───────────── */
 
-const SCHLUESSEL = 'pixinotes-bildtext';
-const hoerer = new Set<() => void>();
+/** M564: Der Stand ist der gemeinsame von „Bilder und Dokumente durchsuchen" */
+export const bildTextAn = inhaltSucheAn;
 
-export function bildTextAn(): boolean {
-  try { return localStorage.getItem(SCHLUESSEL) !== 'aus'; } catch { return true; }
-}
-
-export function setBildTextAn(an: boolean): void {
-  try { localStorage.setItem(SCHLUESSEL, an ? 'an' : 'aus'); } catch { /* privates Fenster */ }
-  hoerer.forEach((f) => f());
+/** M564: Der gemeinsame Schalter wurde umgelegt (lib/inhaltSuche.ts) — an: wartende Bilder im Leerlauf lesen */
+export function bildTextUmgestellt(an: boolean): void {
   if (an) planen(800);
-}
-
-export function useBildTextAn(): boolean {
-  return useSyncExternalStore((f) => { hoerer.add(f); return () => { hoerer.delete(f); }; }, bildTextAn, () => true);
 }
 
 /* ───────────── Welche Karten ───────────── */

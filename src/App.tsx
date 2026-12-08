@@ -361,12 +361,12 @@ export default function App() {
   // beim ersten Start und der Hinweis auf der leeren Fläche sagen dasselbe,
   // und der Toast lag acht Sekunden über den Dock-Menüs.
   // Einmalig nach der Umstellung auf die ruhige Fläche (lib/einstellungen.ts):
-  // sagen, was sich geändert hat und wo es wieder anzuschalten ist.
+  // sagen, was sich geändert hat (M564: ohne Verweis auf einen Schalter — die Bewegung folgt dem System).
   useEffect(() => {
     if (!useBoard.getState().ruheHinweis) return;
     const t = setTimeout(() => {
       useBoard.getState().setRuheHinweis(false);
-      useBoard.getState().showToast('Physik ist jetzt aus. Bewegung beim Ziehen: Einstellungen → Board.', false, 8000);
+      useBoard.getState().showToast('Physik ist jetzt aus. Beim Ziehen heben sich Karten, Nachbarn machen Platz.', false, 8000);
     }, 1500);
     return () => clearTimeout(t);
   }, []);

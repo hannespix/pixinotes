@@ -1,7 +1,7 @@
 // M563: Bereich „Synchronisation" — Status zuerst (womit verbunden, letzter Abgleich, Trennen), der Weg und seine
 // Felder erst nach „Verbinden". Die Wege selbst sind unverändert: Konto (PixiNotes-Konto, Google Drive, OneDrive),
 // Ordner (Cloud-Client), WebDAV (Server), Datei (Dateien-App) — dazu Team-Ordner je Projekt.
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useBoard } from '../../store';
 import { ablageVorab } from '../../store/speicher';
 import { oauthAvailable } from '../../lib/calAccounts';
@@ -28,6 +28,7 @@ import {
   joinProjectFolder, projectHandle, projectStamp, projectSyncMeta, readProjectFile, writeProjectSync,
 } from '../../lib/projectSync';
 import { corsRequestText } from '../../lib/webdavCorsText';
+import { fehltImBau, imBau } from '../../lib/betreiberWerte';
 import { buildInviteMailto, buildInviteText } from '../../lib/projektEinladung';
 import { zahlWort } from '../../lib/sprache';
 import KontoAufraeumen from '../KontoAufraeumen';
@@ -504,10 +505,12 @@ export default function Sync({ ziel, onStand }: BereichProps) {
                   {supabaseKonfiguriert() ? 'OneDrive' : 'Mit Microsoft anmelden'}
                 </Knopf>
               </Zeile>
+              {/* M564: Ein Feld gibt es nur für einen Wert, den der Build nicht mitbringt (lib/betreiberWerte.ts). Bringt er
+                  alle mit, ist alles bekannt und der Aufklapper fehlt. Früher von Hand Eingetragenes gilt weiter. */}
               {(!supabaseKonfiguriert() || !kontoGid.trim() || !kontoMsid.trim()) && (
                 <Mehr titel="Für Betreiber: Konto-Backend und Client-IDs" taste="konto-betreiber" offen={!supabaseKonfiguriert() && !kontoGid.trim() && !kontoMsid.trim()}>
                   <Notiz>
-                    Einmalig, am besten im Build (<code>VITE_SUPABASE_URL</code>, <code>VITE_SUPABASE_ANON_KEY</code>, <code>VITE_GOOGLE_CLIENT_ID</code>, <code>VITE_MS_CLIENT_ID</code>) – oder hier. Dieselben IDs gelten für die Kalender-Konten.
+                    Einmalig, am besten im Build ({fehltImBau().map((v, i) => <Fragment key={v}>{i ? ', ' : ''}<code>{v}</code></Fragment>)}) – oder hier. Dieselben IDs gelten für die Kalender-Konten.
                   </Notiz>
                   {!supabaseKonfiguriert() && (
                     <>
@@ -521,9 +524,13 @@ export default function Sync({ ziel, onStand }: BereichProps) {
                       </Notiz>
                     </>
                   )}
-                  <FeldZeile name="Google Client-ID" platzhalter="xxxxx.apps.googleusercontent.com" wert={kontoGid} onWert={setKontoGid} hinweis={`OAuth-Client „Webanwendung", JavaScript-Quelle ${location.origin}`} />
-                  <FeldZeile name="Microsoft App-ID" platzhalter="00000000-0000-0000-0000-000000000000" wert={kontoMsid} onWert={setKontoMsid} hinweis={`App-Registrierung „Single-Page-Anwendung", Berechtigung Files.ReadWrite.AppFolder`} />
-                  <FeldZeile name="Tenant" platzhalter="common" wert={kontoTenant} onWert={setKontoTenant} />
+                  {!imBau('google') && <FeldZeile name="Google Client-ID" platzhalter="xxxxx.apps.googleusercontent.com" wert={kontoGid} onWert={setKontoGid} taste="konto-gid" hinweis={`OAuth-Client „Webanwendung", JavaScript-Quelle ${location.origin}`} />}
+                  {!imBau('ms') && (
+                    <>
+                      <FeldZeile name="Microsoft App-ID" platzhalter="00000000-0000-0000-0000-000000000000" wert={kontoMsid} onWert={setKontoMsid} taste="konto-msid" hinweis={`App-Registrierung „Single-Page-Anwendung", Berechtigung Files.ReadWrite.AppFolder`} />
+                      <FeldZeile name="Tenant" platzhalter="common" wert={kontoTenant} onWert={setKontoTenant} taste="konto-tenant" />
+                    </>
+                  )}
                 </Mehr>
               )}
             </>

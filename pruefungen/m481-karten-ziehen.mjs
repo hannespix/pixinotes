@@ -11,7 +11,7 @@
  *   C  Ablegen auf dem Nachbarn: Er bleibt ausgewichen (ohne Ruck), EIN Strg+Z nimmt Zug und Ausweichen zurück.
  *   D  Haften: Greift eine Fanglinie, liegt die Karte flach und gerade (Kante = Linie).
  *   E  Landen: Beim Loslassen senkt sie sich über mehrere Bilder, ohne Sprung, und endet exakt am Ziel.
- *   F  Weniger Bewegung: ohne Heben, Neigen und Feder.   G  Schalter „Bewegung beim Ziehen" aus = ruhig.
+ *   F  Weniger Bewegung: ohne Heben, Neigen und Feder.   G  Die Bewegung folgt dem System (M564, kein Schalter mehr).
  *   H  Finger: Ziehen per Touch hebt und legt ab.   I  Flüssig mit 200 Karten.   J  Texte.
  */
 // Läuft aus dem Repository: `node pruefungen/m481-karten-ziehen.mjs`
@@ -198,24 +198,38 @@ const spur = (P, id, n = 40) => P.evaluate(async ([id, n]) => {
     && Math.abs(aEnde.x - (a0.x + (aE.x - aPos0.x) * z)) < 1 && Math.abs(aEnde.y - (a0.y + (aE.y - aPos0.y) * z)) < 1, { aEnde, aE });
   pruefe('E5 nach dem Landen ist die Karte ganz gerade', Math.abs(await drehung(P, 'a')) < 0.01);
 
-  console.log('\n════ G: Schalter „Bewegung beim Ziehen" ════');
+  // M564: „Bewegung beim Ziehen" ist kein Schalter mehr – sie ist an und ruht nur, wenn das System wenig Bewegung
+  // wünscht (prefers-reduced-motion). Gemessen wird dasselbe wie vorher: an = Heben und Neigen, ruhig = keins von
+  // beiden – nur schaltet jetzt die System-Einstellung (hier nachgestellt, mitten im laufenden Programm), nicht der
+  // Schalter. (Ruhig heißt nicht „ohne Funktion": Nachbarn machen weiter Platz, m485 W; gestapelt wird weiter, m504 G.)
+  console.log('\n════ G: Bewegung beim Ziehen folgt dem System (M564) ════');
   await P.locator('[data-taste="einstellungen"]').click();
   await einstBereich(P, 'Darstellung');
   await P.waitForTimeout(300);
-  const schalter = P.locator('[data-taste="zieh-bewegung"]');
-  pruefe('G1 der Schalter steht unter Board und ist an', (await schalter.count()) === 1 && await schalter.isChecked());
+  pruefe('G1 unter Board steht kein Schalter mehr dafür; die Bewegung ist an', (await P.locator('[data-taste="zieh-bewegung"]').count()) === 0 && (await P.locator('.einst-zeile', { hasText: 'Bewegung beim Ziehen' }).count()) === 0 && (await P.locator('.board-wrap[data-zieh]').count()) === 1);
   pruefe('G2 keine eigenen Schalter mehr für Physik oder Werfen', (await P.locator('.einst-zeile', { hasText: /Physik|Werfen|Wurf/ }).count()) === 0);
-  await schalter.uncheck(); await P.keyboard.press('Escape'); await P.waitForTimeout(300);
+  await P.keyboard.press('Escape'); await P.waitForTimeout(300);
+  await P.emulateMedia({ reducedMotion: 'reduce' }); await P.waitForTimeout(300);
   await leer(P);
   g = await griff(P, 'a');
   const aR = await rahmen(P, 'a');
   await P.mouse.move(g[0], g[1]); await P.mouse.down();
   for (let i = 1; i <= 8; i += 1) { await P.mouse.move(g[0] + i * 25, g[1] + i * 5); await P.waitForTimeout(16); }
   const aAus = await rahmen(P, 'a');
-  pruefe('G3 aus: die Karte folgt ohne Heben und Neigen', Math.abs(aAus.w - aR.w) < 0.5 && Math.abs(await drehung(P, 'a')) < 0.01, { w: aAus.w, vorher: aR.w });
+  pruefe('G3 System wünscht wenig Bewegung (zur Laufzeit umgestellt): die Karte folgt ohne Heben und Neigen', Math.abs(aAus.w - aR.w) < 0.5 && Math.abs(await drehung(P, 'a')) < 0.01, { w: aAus.w, vorher: aR.w });
   await P.mouse.up(); await P.waitForTimeout(300);
-  await P.keyboard.press('Alt+o'); await P.waitForTimeout(300);
-  pruefe('G4 Alt+O schaltet die Bewegung wieder ein', await P.evaluate(() => JSON.parse(localStorage.getItem('pixinotes-einstellungen')).ziehBewegung === true));
+  await P.emulateMedia({ reducedMotion: 'no-preference' }); await P.waitForTimeout(300);
+  await P.keyboard.press('Alt+o'); await P.waitForTimeout(300);   // früher der Kurzweg zum Schalter – jetzt ohne Wirkung
+  await leer(P);
+  g = await griff(P, 'a');
+  const aV = await rahmen(P, 'a');
+  await P.mouse.move(g[0], g[1]); await P.mouse.down();
+  await P.mouse.move(g[0] + 4, g[1] + 4, { steps: 2 });
+  await P.mouse.move(g[0] - 200, g[1] - 120, { steps: 14 }); await P.waitForTimeout(120);
+  const aAn = await rahmen(P, 'a');
+  await P.mouse.up(); await P.waitForTimeout(500);
+  pruefe('G4 System wieder ohne Wunsch: die Karte hebt sich beim Ziehen wieder; Alt+O schaltet nichts mehr (kein gespeicherter Wert)', (await P.locator('.board-wrap[data-zieh]').count()) === 1 && aAn.w > aV.w * 1.02
+    && await P.evaluate(() => !('ziehBewegung' in JSON.parse(localStorage.getItem('pixinotes-einstellungen') ?? '{}'))), { vorher: aV.w, gezogen: aAn.w });
   await ctx.close();
 }
 
@@ -301,7 +315,8 @@ console.log('\n════ J: Texte ════');
   const hilfeEn = readFileSync(path.join(__repo, 'src/components/HelpOverlayEn.tsx'), 'utf8');
   const en = JSON.parse(readFileSync(path.join(__repo, 'src/sprache/en.json'), 'utf8'));
   pruefe('J1 Hilfe deutsch und englisch nennen M481', /M481/.test(hilfe) && /M481/.test(hilfeEn));
-  pruefe('J2 der Schalter ist übersetzt', typeof en['Bewegung beim Ziehen'] === 'string');
+  // M564: den Schalter gibt es nicht mehr – übersetzt sein muss der Hinweis, der die Bewegung beim Umstieg erklärt
+  pruefe('J2 der Hinweis zur Bewegung beim Ziehen ist übersetzt', typeof en['Physik ist jetzt aus. Beim Ziehen heben sich Karten, Nachbarn machen Platz.'] === 'string');
   pruefe('J3 Meilenstein-Datei liegt vor', existsSync(path.join(__repo, 'docs/meilensteine/M481-karten-ziehen.md')));
   pruefe('J4 eine gemeinsame Bewegungs-Datei für Übersicht und Board', /ziehGefuehl/.test(readFileSync(path.join(__repo, 'src/components/Overview.tsx'), 'utf8')) && /ziehGefuehl/.test(readFileSync(path.join(__repo, 'src/components/Board.tsx'), 'utf8')) && !existsSync(path.join(__repo, 'src/lib/physics.ts')));
 }

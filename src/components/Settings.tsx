@@ -10,8 +10,8 @@ import { filesSyncStamp } from '../lib/filesSync';
 import { loadCalAccounts } from '../lib/calAccounts';
 import { letzteSicherung } from '../lib/sicherungTakt';
 import { rechtschreibungAn } from '../lib/rechtschreibung';
-import { useBildTextAn } from '../lib/textInBildern';
-import { useDokumentSucheAn } from '../lib/dokumentSucheStand';
+import { browserErkenntHandschrift } from '../lib/handschrift';
+import { useInhaltSucheAn } from '../lib/inhaltSucheStand';
 import { IChevronR, ISearch } from './Icons';
 import { SuchKontext, teile, type BereichProps } from './einstellungen/bausteine';
 import Aussehen, { DESIGNS, THEMEN } from './einstellungen/Aussehen';
@@ -45,9 +45,9 @@ interface BereichDef {
 
 const BEREICHE: BereichDef[] = [
   { id: 'aussehen', titel: 'Aussehen', Inhalt: Aussehen, worte: ['Erscheinungsbild', 'Hell', 'Dunkel', 'Design', 'Akzentfarbe', 'Anzeigegröße', 'Besser lesbar', 'Sprache'] },
-  { id: 'board', titel: 'Board', Inhalt: BoardBereich, worte: ['Hintergrund', 'Einrasten', 'Fanglinien', 'Raster', 'Bewegung beim Ziehen', 'Pfeilschatten'] },
-  { id: 'schreiben', titel: 'Schreiben & Stift', Inhalt: Schreiben, worte: ['Rechtschreibung prüfen', 'Handschrift vorschlagen', 'Handschrift online erkennen', 'KI verbessert Handschrift'] },
-  { id: 'suche', titel: 'Suche', Inhalt: Suche, worte: ['Gehirn', 'Text in Bildern', 'Inhalte von Dokumenten', 'Index'] },
+  { id: 'board', titel: 'Board', Inhalt: BoardBereich, worte: ['Hintergrund', 'Einrasten', 'Fanglinien', 'Raster'] },
+  { id: 'schreiben', titel: 'Schreiben & Stift', Inhalt: Schreiben, worte: ['Rechtschreibung prüfen', 'Handschrift vorschlagen', ...(browserErkenntHandschrift() ? [] : ['Handschrift online erkennen'])] },
+  { id: 'suche', titel: 'Suche', Inhalt: Suche, worte: ['Gehirn', 'Bilder und Dokumente durchsuchen', 'Index'] },
   { id: 'ki', titel: 'KI', Inhalt: Ki, worte: ['KI-Assistent', 'Anbieter', 'Modell', 'API-Schlüssel', 'Ollama', 'KI-Programme von außen (MCP)'] },
   { id: 'sync', titel: 'Synchronisation', Inhalt: Sync, worte: ['Konto', 'Ordner', 'WebDAV', 'Datei', 'Anmelden', 'Projekte im Team teilen', 'Google Drive', 'OneDrive'] },
   { id: 'konten', titel: 'Konten & Kalender', Inhalt: Konten, worte: ['Google', 'Microsoft 365', 'Kalender', 'OneNote'] },
@@ -94,8 +94,7 @@ export function Settings() {
   const boardMuster = useBoard((s) => sichtbaresBoardMuster(s.boardMuster, s.gridSnap));
   const ai = useBoard((s) => s.ai);
   const gehirnAn = useBoard((s) => s.brain.on);
-  const bildTextAn = useBildTextAn();
-  const dokSucheAn = useDokumentSucheAn();
+  const inhaltAn = useInhaltSucheAn();   // M564: Bilder und Dokumente, ein Schalter
   const [ordner, setOrdner] = useState('');
   useEffect(() => {
     if (!open || !syncSupported()) return;
@@ -154,7 +153,7 @@ export function Settings() {
     aussehen: teile(wort(THEMEN, ui.theme), <span translate="no">{wort(DESIGNS, ui.design ?? 'klassisch')}</span>),
     board: teile(wort(MUSTER, boardMuster), wort(EINRASTEN, gridSnap ? 'raster' : fangLinien ? 'fang' : 'aus')),
     schreiben: teile(rechtschreibungAn() ? 'Rechtschreibung an' : 'Rechtschreibung aus'),
-    suche: gehirnAn || bildTextAn || dokSucheAn ? teile(gehirnAn && 'Gehirn', bildTextAn && 'Bilder', dokSucheAn && 'Dokumente') : teile('Nur Text'),
+    suche: gehirnAn || inhaltAn ? teile(gehirnAn && 'Gehirn', inhaltAn && 'Bilder und Dokumente') : teile('Nur Text'),
     ki: teile(ai.provider === 'none' ? 'Aus' : anbieterWort(ai.provider)),
     sync: konto || ordner || loadWebdav() || (!syncSupported() && filesSyncStamp())
       ? teile(konto && kontoLabel(konto), ordner && 'Ordner', loadWebdav() && 'WebDAV', !syncSupported() && filesSyncStamp() && 'Datei')

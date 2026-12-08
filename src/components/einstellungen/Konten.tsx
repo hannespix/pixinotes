@@ -6,7 +6,8 @@ import {
   connectGoogle, connectMicrosoft, disconnect as disconnectCalAccount,
   invalidateAccountEvents, loadCalAccounts, msHasMail, msHasNotes, oauthAvailable, patchCalAccounts, type CalAccounts,
 } from '../../lib/calAccounts';
-import { bekannteClientId, vorgabeClientId } from '../../lib/kontoSync';
+import { bekannteClientId, bekannterTenant } from '../../lib/kontoSync';
+import { imBau } from '../../lib/betreiberWerte';
 import { FeldZeile, Formular, Knoepfe, Knopf, Mehr, Notiz, SchalterZeile, Zeile, teile, useLauf, type BereichProps } from './bausteine';
 
 const MAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -34,7 +35,8 @@ export default function Konten({ onStand }: BereichProps) {
     showToast(`Google verbunden: ${name}`);
   }, 'google');
   const doConnectMs = () => lauf(async () => {
-    const name = await connectMicrosoft(msClientId.trim(), msTenant.trim() || 'common', msMitNotes);
+    // M564: Bringt der Build die App-ID mit, gibt es kein Tenant-Feld — dann gilt der Tenant des Builds
+    const name = await connectMicrosoft(msClientId.trim(), msTenant.trim() || (imBau('ms') ? bekannterTenant() : 'common'), msMitNotes);
     neu(); setMsOffen(false);
     showToast(`Microsoft 365 verbunden: ${name}`);
   }, 'ms');
@@ -87,7 +89,7 @@ export default function Konten({ onStand }: BereichProps) {
               </Knoepfe>
             </Formular>
           )}
-          {!vorgabeClientId('google').trim() && (
+          {!imBau('google') && (
             <Mehr titel="Für Betreiber: Google-Anmeldung einrichten" taste="google-betreiber">
               <FeldZeile name="Client-ID" platzhalter="xxxxx.apps.googleusercontent.com" wert={gClientId} onWert={setGClientId} hinweis={`OAuth-Client „Webanwendung", JavaScript-Quelle ${location.origin}`} />
               <Notiz>Am besten als Repository-Variable <code>VITE_GOOGLE_CLIENT_ID</code> hinterlegen – dann sieht kein Nutzer dieses Feld.</Notiz>
@@ -112,18 +114,27 @@ export default function Konten({ onStand }: BereichProps) {
         </>
       ) : (
         <>
-          <Zeile name="Microsoft 365" hinweis="Nicht verbunden" taste="ms-stand" status>
-            <Knopf onClick={() => setMsOffen((o) => !o)} taste="ms-oeffnen">{msOffen ? 'Schließen' : 'Verbinden'}</Knopf>
+          {/* M564: wie bei Google — für Nutzer ein Knopf; App-ID und Tenant richtet der Betreiber ein (Build), sonst im Aufklapper */}
+          <Zeile
+            name="Microsoft 365" status taste={msClientId.trim() ? 'ms-stand' : 'ms-nicht-eingerichtet'}
+            hinweis={msClientId.trim() ? 'Nicht verbunden' : 'Auf dieser Installation noch nicht eingerichtet – Termine kommen per ICS-Abo.'}
+          >
+            {msClientId.trim() ? <Knopf onClick={() => setMsOffen((o) => !o)} taste="ms-oeffnen">{msOffen ? 'Schließen' : 'Verbinden'}</Knopf> : null}
           </Zeile>
-          {msOffen && (
+          {msOffen && msClientId.trim() && (
             <Formular taste="ms-formular">
               <SchalterZeile name="Auch OneNote lesen" an={msMitNotes} onAn={setMsMitNotes} taste="ms-mit-notes" />
-              <FeldZeile name="App-ID (Client)" platzhalter="00000000-0000-0000-0000-000000000000" wert={msClientId} onWert={setMsClientId} taste="ms-app-id" />
-              <FeldZeile name="Tenant (optional)" platzhalter="common (oder eure Tenant-ID)" wert={msTenant} onWert={setMsTenant} taste="ms-tenant" />
               <Knoepfe>
-                <Knopf art="haupt" disabled={!msClientId.trim() || !oauthAvailable() || busy === 'ms'} laeuft={busy === 'ms'} onClick={doConnectMs} taste="ms-verbinden">Mit Microsoft verbinden</Knopf>
+                <Knopf art="haupt" disabled={!oauthAvailable() || busy === 'ms'} laeuft={busy === 'ms'} onClick={doConnectMs} taste="ms-verbinden">Mit Microsoft verbinden</Knopf>
               </Knoepfe>
             </Formular>
+          )}
+          {!imBau('ms') && (
+            <Mehr titel="Für Betreiber: Microsoft-Anmeldung einrichten" taste="ms-betreiber">
+              <FeldZeile name="App-ID (Client)" platzhalter="00000000-0000-0000-0000-000000000000" wert={msClientId} onWert={setMsClientId} taste="ms-app-id" hinweis={`App-Registrierung „Single-Page-Anwendung", Umleitungs-URI ${location.origin + location.pathname}`} />
+              <FeldZeile name="Tenant (optional)" platzhalter="common (oder eure Tenant-ID)" wert={msTenant} onWert={setMsTenant} taste="ms-tenant" />
+              <Notiz>Am besten als Repository-Variable <code>VITE_MS_CLIENT_ID</code> (und <code>VITE_MS_TENANT</code>) hinterlegen – dann sieht kein Nutzer diese Felder.</Notiz>
+            </Mehr>
           )}
         </>
       )}

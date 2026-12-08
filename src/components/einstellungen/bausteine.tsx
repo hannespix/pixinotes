@@ -78,7 +78,8 @@ export function SegmentZeile<W extends string | number>({ name, hinweis, wert, w
   const nid = useId();
   return (
     <Zeile name={name} hinweis={hinweis} art="segment" nameId={nid}>
-      <span className={`seg ${segKlasse ?? ''}`} role="group" aria-labelledby={nid} data-taste={taste} translate={sprachen ? 'no' : undefined}>
+      {/* data-teile: Am engen Telefon stehen vier Teile als 2 × 2 (47-einstellungen.css, M564) */}
+      <span className={`seg ${segKlasse ?? ''}`} role="group" aria-labelledby={nid} data-taste={taste} data-teile={wahl.length} translate={sprachen ? 'no' : undefined}>
         {wahl.map(([w, label]) => (
           <button
             type="button" key={String(w)} className={wert === w ? 'on' : ''} aria-pressed={wert === w}

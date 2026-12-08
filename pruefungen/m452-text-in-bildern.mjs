@@ -63,7 +63,9 @@ const auf = async (nodes, { aus = false } = {}) => {
   await ctx.addInitScript(([nn, ausSchalten]) => {
     try { if (window !== window.top || localStorage.getItem('pixinotes-onboarded')) return; } catch { return; }
     localStorage.setItem('pixinotes-onboarded', '1'); localStorage.setItem('pixinotes-ohne-emoji', '1');
-    if (ausSchalten) localStorage.setItem('pixinotes-bildtext', 'aus');
+    // M564: ein gemeinsamer Schalter mit den Dokumenten – „aus" heißt: beide Schlüssel stehen auf „aus" (so schreibt ihn
+    // der Schalter; steht nur einer auf „aus", bleibt die Suche an – das misst die Reihe m564)
+    if (ausSchalten) { localStorage.setItem('pixinotes-bildtext', 'aus'); localStorage.setItem('pixinotes-dokumentsuche', 'aus'); }
     localStorage.setItem('pixinotes-board', JSON.stringify({ version: 5, state: {
       boards: [{ id: 'b1', name: 'Belege', edges: [], drawings: [], nodes: nn, comments: [] }],
       spaces: [{ id: 's1', name: 'Arbeit', projects: [{ id: 'p1', name: 'P', boardIds: ['b1'] }] }], activeId: 'b1', view: 'board', cardFocus: false, navLinks: false, clickZoom: false, physicsEnabled: false } }));
@@ -152,11 +154,12 @@ console.log('════ B–E: erkennen, suchen, neu laden, kopieren ═══
   await P.keyboard.press('Escape'); await P.waitForTimeout(200);
   await P.locator('button[title^="Einstellungen"]').first().click(); await P.waitForTimeout(600);
   await einstBereich(P, 'suche'); await P.waitForTimeout(400);   // M563: der Schalter steht im Bereich „Suche"
-  const schalter = P.locator('[data-taste="bild-text-an"]');
-  pruefe('F1 Einstellungen → Suche hat den Schalter „Text in Bildern" (an)', (await schalter.count()) === 1 && await schalter.isChecked());
+  // M564: „Text in Bildern" und „Inhalte von Dokumenten" sind EIN Schalter („Bilder und Dokumente durchsuchen")
+  const schalter = P.locator('input[data-taste="inhalt-suche-an"]');
+  pruefe('F1 Einstellungen → Suche hat den Schalter „Bilder und Dokumente durchsuchen" (an) – keinen eigenen mehr für Bilder', (await schalter.count()) === 1 && await schalter.isChecked() && (await P.locator('[data-taste="bild-text-an"]').count()) === 0);
   if (await schalter.count()) await schalter.uncheck();
-  const wert = await P.evaluate(() => localStorage.getItem('pixinotes-bildtext'));
-  pruefe('F2 … ausgeschaltet bleibt er gespeichert', wert === 'aus', wert);
+  const wert = await P.evaluate(() => [localStorage.getItem('pixinotes-bildtext'), localStorage.getItem('pixinotes-dokumentsuche')].join('/'));
+  pruefe('F2 … ausgeschaltet bleibt er gespeichert', wert === 'aus/aus', wert);
   await ctx.close();
 }
 {

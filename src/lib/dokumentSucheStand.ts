@@ -11,6 +11,7 @@
 import { useSyncExternalStore } from 'react';
 import type { AppNode } from '../types';
 import { vorschauArt } from './fileStore';
+import { inhaltSucheAn, useInhaltSucheAn } from './inhaltSucheStand';
 
 export interface DokumentText {
   /** Fingerabdruck der Datei, aus der der Text stammt */
@@ -30,27 +31,22 @@ export interface DokumentText {
 
 /* ───────────── Einstellung ───────────── */
 
-const SCHLUESSEL = 'pixinotes-dokumentsuche';
 const hoerer = new Set<() => void>();
 const melde = () => hoerer.forEach((f) => f());
 const hoeren = (f: () => void) => { hoerer.add(f); return () => { hoerer.delete(f); }; };
 
-/** Vorgabe: an — wer Strg+K benutzt, erwartet, dass ein Wort aus der eingefügten PDF gefunden wird */
-export function dokumentSucheAn(): boolean {
-  try { return localStorage.getItem(SCHLUESSEL) !== 'aus'; } catch { return true; }
-}
+/** Vorgabe: an — wer Strg+K benutzt, erwartet, dass ein Wort aus der eingefügten PDF gefunden wird.
+ *  M564: Der Stand ist der gemeinsame von „Bilder und Dokumente durchsuchen" (lib/inhaltSucheStand.ts). */
+export const dokumentSucheAn = inhaltSucheAn;
+export const useDokumentSucheAn = useInhaltSucheAn;
 
-/** Aus: nichts mehr auslesen, gespeicherte Texte löschen. An: im Leerlauf (wieder) auslesen. */
-export function setDokumentSucheAn(an: boolean): void {
-  try { localStorage.setItem(SCHLUESSEL, an ? 'an' : 'aus'); } catch { /* privates Fenster */ }
+/** M564: Der gemeinsame Schalter wurde umgelegt (lib/inhaltSuche.ts).
+ *  Aus: nichts mehr auslesen, gespeicherte Texte löschen. An: im Leerlauf (wieder) auslesen. */
+export function dokumentSucheUmgestellt(an: boolean): void {
   if (!an) { DOK.texte.clear(); DOK.falt.clear(); }
   DOK.version += 1;
   melde();
   void import('./dokumentSuche').then((m) => { if (an) m.dokumentSucheStarten(800); else void m.dokumentTexteLoeschen(); }).catch(() => {});
-}
-
-export function useDokumentSucheAn(): boolean {
-  return useSyncExternalStore(hoeren, dokumentSucheAn, () => true);
 }
 
 /* ───────────── Arbeitsspeicher ───────────── */

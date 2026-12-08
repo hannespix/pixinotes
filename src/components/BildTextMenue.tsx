@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useBoard } from '../store';
 import type { AppNode } from '../types';
-import { bildFingerabdruck, bildText, bildTextJetzt, istBildKarte, useBildTextAn } from '../lib/textInBildern';
+import { bildFingerabdruck, bildText, bildTextJetzt, istBildKarte } from '../lib/textInBildern';
+import { useInhaltSucheAn } from '../lib/inhaltSucheStand';
 import { ICopy, IFileText } from './Icons';
 
 /**
@@ -10,7 +11,7 @@ import { ICopy, IFileText } from './Icons';
  * Leerlauf zu warten). Findet die Erkennung nichts, sagt der Eintrag das, statt leer zu kopieren.
  */
 export function BildTextMenue({ node, schliessen }: { node: AppNode; schliessen: () => void }) {
-  const an = useBildTextAn();
+  const an = useInhaltSucheAn();   // M564: ein Schalter für Bilder und Dokumente
   const showToast = useBoard((s) => s.showToast);
   const boardId = useBoard((s) => s.activeId);
   const [laeuft, setLaeuft] = useState(false);

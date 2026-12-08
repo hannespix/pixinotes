@@ -45,10 +45,9 @@ const FELDER = [
   'cardFocus',
   'fokusEinKlick',
   'fokusVollbild',
-  'ziehBewegung',     // M481: Bewegung beim Ziehen (ersetzt physicsEnabled)
   'stiftZeichnet',
   'handschriftOnline', // M320: Handschrift online erkennen (Opt-in)
-  'handschriftAuto', 'handschriftKi', // M324: Vorschlag nach Schreibpause, KI-Korrektur
+  'handschriftAuto', // M324: Vorschlag nach der Schreibpause (M564: die KI-Korrektur folgt der KI-Einrichtung)
   'gridSnap',
   'boardMuster',
   'fangLinien',      // M490: Einrasten an Fanglinien (Aus · Fanglinien · Raster)

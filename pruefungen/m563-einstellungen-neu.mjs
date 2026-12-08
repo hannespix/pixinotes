@@ -105,7 +105,10 @@ console.log('════ A: Aufbau – aufklappbare Bereiche ════');
 
   // Auf- und zuklappen: der Kopf und das Fenster bleiben, wo sie sind
   const fenster = () => P.locator('.einst').boundingBox();
-  const f0 = await fenster();
+  // M564: erst messen, wenn das Fenster steht — unter Last fiel die Messung sonst in den Ausklang des Einblendens
+  // (y 73,002 statt 72) und A6 war zu Unrecht rot. Die Grenze (< 1 px) bleibt.
+  let f0 = await fenster();
+  for (let i = 0; i < 25; i += 1) { await P.waitForTimeout(60); const f = await fenster(); const still = Math.abs(f.y - f0.y) < 0.01 && Math.abs(f.height - f0.height) < 0.01; f0 = f; if (still) break; }
   const sprung = [];
   for (const id of BEREICHE) {
     const kopf = P.locator(`#einst-kopf-${id}`);
@@ -159,7 +162,8 @@ console.log('\n════ B: Ein Zeilenmuster, drei Bedienelemente ═══�
     const titelLinks = [...document.querySelectorAll('.einst-kopf-titel')].map((t) => Math.round(t.getBoundingClientRect().left - body.getBoundingClientRect().left));
     return { n: zeilen.length, links: [...new Set(links)], rechts: [...new Set(rechts)], ohneSatz: [...new Set(ohneSatz)], minMitSatz: Math.min(...mitSatz), titelLinks: [...new Set(titelLinks)] };
   });
-  pruefe(`B1 alle ${m.n} Zeilen beginnen an derselben linken Kante – bündig mit den Titeln der Bereiche`, m.n >= 25 && m.links.length === 1 && m.titelLinks.length === 1 && m.links[0] === m.titelLinks[0], m);
+  // M564: drei Zeilen weniger (Bewegung beim Ziehen, Pfeilschatten, ein Such-Schalter statt zwei) – 23 statt 26
+  pruefe(`B1 alle ${m.n} Zeilen beginnen an derselben linken Kante – bündig mit den Titeln der Bereiche`, m.n >= 22 && m.links.length === 1 && m.titelLinks.length === 1 && m.links[0] === m.titelLinks[0], m);
   pruefe('B2 … und enden an derselben rechten Kante', m.rechts.length === 1, m.rechts);
   pruefe('B3 Zeilen ohne Erklärsatz sind alle gleich hoch; mit Satz nie niedriger', m.ohneSatz.length === 1 && m.minMitSatz >= m.ohneSatz[0], m);
   const arten = await P.evaluate(() => {
@@ -177,7 +181,8 @@ console.log('\n════ B: Ein Zeilenmuster, drei Bedienelemente ═══�
       frueher: document.querySelectorAll('.einst .modal-row, .einst .modal-row-check, .einst .modal-hint, .einst .modal-note, .einst .modal-buttons, .einst .modal-section, .einst .modal-details, .einst .modal-tabs').length,
     };
   });
-  pruefe('B4 an/aus ist immer ein Schalter (role=switch) mit Namen', arten.schalter >= 9 && arten.schalterOhneRolle === 0 && arten.schalterOhneName === 0, arten);
+  // M564: drei Schalter weniger (siehe B1) – sieben statt zehn
+  pruefe('B4 an/aus ist immer ein Schalter (role=switch) mit Namen', arten.schalter >= 7 && arten.schalterOhneRolle === 0 && arten.schalterOhneName === 0, arten);
   pruefe('B5 Alternativen sind Segmente (role=group, benannt, aria-pressed) oder ein Auswahlfeld – sonst nichts', arten.segmente >= 5 && arten.segOhneGruppe === 0 && arten.segOhneName === 0 && arten.segKnopfOhnePressed === 0 && arten.auswahl >= 1 && arten.auswahlFremd === 0 && arten.radio === 0 && arten.felderOhneName === 0, arten);
   pruefe('B6 ein Knopf-Stil; keine Bausteine von früher (modal-row, modal-hint, modal-note, Reiter)', arten.knopfFremd === 0 && arten.frueher === 0, arten);
   // der kleine Aufklapper: höchstens zwei Ebenen
@@ -193,7 +198,10 @@ console.log('\n════ C: Jede Option ist da und wirkt ════');
   await einstOeffnen(P, 'aussehen', 'board', 'schreiben', 'suche');
   const alle = [];
   for (const b of ['aussehen', 'board', 'schreiben', 'suche']) alle.push(...await zeilenNamen(P, b));
-  pruefe('C0 Aussehen · Board · Schreiben & Stift · Suche: alle 16 Zeilen', alle.join('|') === 'Erscheinungsbild|Design|Akzentfarbe|Anzeigegröße|Besser lesbar|Sprache|Hintergrund|Einrasten|Bewegung beim Ziehen|Pfeilschatten|Rechtschreibung prüfen|Handschrift vorschlagen|Handschrift online erkennen|Gehirn|Text in Bildern|Inhalte von Dokumenten', alle.join('|'));
+  // M564: „Bewegung beim Ziehen" und „Pfeilschatten" sind entfallen, „Text in Bildern" + „Inhalte von Dokumenten" sind ein
+  // Schalter; „Handschrift online erkennen" steht nur da, wenn der Browser Schrift nicht selbst erkennt (hier: nicht)
+  const selbst = await P.evaluate(() => typeof navigator.createHandwritingRecognizer === 'function');
+  pruefe(`C0 Aussehen · Board · Schreiben & Stift · Suche: alle ${selbst ? 12 : 13} Zeilen`, alle.join('|') === ['Erscheinungsbild|Design|Akzentfarbe|Anzeigegröße|Besser lesbar|Sprache|Hintergrund|Einrasten|Rechtschreibung prüfen|Handschrift vorschlagen', ...(selbst ? [] : ['Handschrift online erkennen']), 'Gehirn|Bilder und Dokumente durchsuchen'].join('|'), alle.join('|'));
   const html = (name) => P.evaluate((n) => document.documentElement.dataset[n], name);
 
   await P.locator('[data-taste="erscheinungsbild"] button', { hasText: 'Dunkel' }).click();
@@ -222,12 +230,11 @@ console.log('\n════ C: Jede Option ist da und wirkt ════');
   let v = await vorlieben(P);
   pruefe('C7 Einrasten: „Raster" schaltet den Raster-Fang, „Aus" auch die Fanglinien ab', raster && v.gridSnap === false && v.fangLinien === false, { raster, g: v.gridSnap, f: v.fangLinien });
   await P.locator('[data-einrasten="fang"]').click();
-  await P.locator('input[data-taste="zieh-bewegung"]').uncheck();
-  await P.locator('input[data-taste="pfeil-schatten"]').uncheck();
   await P.waitForTimeout(300);
-  await warteBis(P, async () => (await zustand(P)).pfeilSchatten === false);
   v = await vorlieben(P);
-  pruefe('C8 „Bewegung beim Ziehen" und „Pfeilschatten" sind Schalter und schalten ab', v.ziehBewegung === false && (await zustand(P)).pfeilSchatten === false, { z: v.ziehBewegung, p: (await zustand(P)).pfeilSchatten });
+  // M564: beides ist fest – die Bewegung folgt dem System, der Pfeilschatten ist immer an (Wirkung: Reihen m564, m481, m432)
+  pruefe('C8 „Bewegung beim Ziehen" und „Pfeilschatten" sind keine Schalter mehr; Vorlieben und Stand kennen sie nicht (M564)',
+    (await P.locator('[data-taste="zieh-bewegung"], [data-taste="pfeil-schatten"]').count()) === 0 && !('ziehBewegung' in v) && !('pfeilSchatten' in (await zustand(P))) && (await P.locator('.board-wrap[data-zieh]').count()) === 1, { v: Object.keys(v).join(','), p: (await zustand(P)).pfeilSchatten });
 
   await P.locator('input[data-taste="rechtschreibung"]').uncheck();
   pruefe('C9 „Rechtschreibung prüfen" (bei Schreiben & Stift) schaltet ab und steht im Kopf', (await P.evaluate(() => localStorage.getItem('pixinotes-rechtschreibung'))) === '0' && await warteBis(P, async () => /aus/.test(await P.locator('#einst-kopf-schreiben .einst-kopf-stand').innerText())));
@@ -235,12 +242,14 @@ console.log('\n════ C: Jede Option ist da und wirkt ════');
   await P.locator('input[data-taste="handschrift-auto"]').uncheck();
   await P.waitForTimeout(300);
   v = await vorlieben(P);
-  pruefe('C10 Handschrift: „online erkennen" und „vorschlagen" sind Schalter und wirken', v.handschriftOnline === true && v.handschriftAuto === false, { o: v.handschriftOnline, a: v.handschriftAuto });
+  pruefe('C10 Handschrift: „online erkennen" (nur, weil dieser Browser Schrift nicht selbst erkennt – M564) und „vorschlagen" sind Schalter und wirken; kein Schalter für die KI-Verbesserung',
+    (await P.locator('[data-taste="handschrift-ki"]').count()) === 0 && v.handschriftOnline === true && v.handschriftAuto === false, { o: v.handschriftOnline, a: v.handschriftAuto });
 
-  await P.locator('input[data-taste="bild-text-an"]').uncheck();
-  await P.locator('input[data-taste="dokument-suche-an"]').uncheck();
-  const aus = await P.evaluate(() => Object.keys(localStorage).filter((k) => localStorage.getItem(k) === 'aus').length);
-  pruefe('C11 „Text in Bildern" und „Inhalte von Dokumenten" schalten ab; der Kopf sagt „Nur Text"', aus >= 2 && await warteBis(P, async () => /Nur Text/.test(await P.locator('#einst-kopf-suche .einst-kopf-stand').innerText())), String(aus));
+  // M564: ein Schalter für beides – er schreibt beide alten Schlüssel
+  const kopfAn = /Bilder und Dokumente/.test(await P.locator('#einst-kopf-suche .einst-kopf-stand').innerText());
+  await P.locator('input[data-taste="inhalt-suche-an"]').uncheck();
+  const aus = await P.evaluate(() => ['pixinotes-bildtext', 'pixinotes-dokumentsuche'].filter((k) => localStorage.getItem(k) === 'aus').length);
+  pruefe('C11 „Bilder und Dokumente durchsuchen" schaltet beides ab; der Kopf sagt vorher „Bilder und Dokumente", danach „Nur Text"', kopfAn && aus === 2 && (await P.locator('[data-taste="bild-text-an"], [data-taste="dokument-suche-an"]').count()) === 0 && await warteBis(P, async () => /Nur Text/.test(await P.locator('#einst-kopf-suche .einst-kopf-stand').innerText())), String(aus));
   pruefe('C12 Gehirn: aus zeigt keinen Aufklapper', (await P.locator('[data-taste="gehirn-erweitert"]').count()) === 0);
   await P.locator('input[data-taste="gehirn-an"]').check();
   await P.waitForSelector('[data-taste="gehirn-erweitert"]');
@@ -281,8 +290,16 @@ console.log('\n════ C: Jede Option ist da und wirkt ════');
   // Konten & Kalender
   await einstBereich(P, 'konten');
   pruefe('C21 Konten: Google und Microsoft 365 als Statuszeilen', (await zeilenNamen(P, 'konten')).join(',') === 'Google,Microsoft 365');
+  // M564: App-ID und Tenant sind Betreiber-Felder – sie stehen (nur, wenn der Build sie nicht mitbringt) im Aufklapper
+  // „Für Betreiber"; mit bekannter App-ID zeigt „Verbinden" nur noch „Auch OneNote lesen"
+  const msOhne = (await P.locator('[data-taste="ms-nicht-eingerichtet"]').count()) === 1 && (await P.locator('[data-taste="ms-oeffnen"]').count()) === 0;
+  await P.locator('[data-taste="ms-betreiber"] > summary').click();
+  const msFelder = await P.locator('[data-taste="ms-betreiber"] input[data-taste="ms-app-id"], [data-taste="ms-betreiber"] input[data-taste="ms-tenant"]').count();
+  await P.locator('input[data-taste="ms-app-id"]').fill('11111111-2222-3333-4444-555555555555');
   await P.locator('[data-taste="ms-oeffnen"]').click();
-  pruefe('C22 Microsoft „Verbinden" zeigt App-ID, Tenant und „Auch OneNote lesen"', (await P.locator('[data-taste="ms-formular"] [data-taste="ms-app-id"], [data-taste="ms-formular"] [data-taste="ms-tenant"], [data-taste="ms-formular"] input[data-taste="ms-mit-notes"]').count()) === 3);
+  pruefe('C22 Microsoft: ohne App-ID „noch nicht eingerichtet"; App-ID und Tenant unter „Für Betreiber"; danach zeigt „Verbinden" „Auch OneNote lesen"', msOhne && msFelder === 2
+    && (await P.locator('[data-taste="ms-formular"] input[data-taste="ms-mit-notes"]').count()) === 1 && (await P.locator('[data-taste="ms-formular"] [data-taste="ms-verbinden"]').count()) === 1
+    && (await P.locator('[data-taste="ms-formular"] [data-taste="ms-app-id"], [data-taste="ms-formular"] [data-taste="ms-tenant"]').count()) === 0, { msOhne, msFelder });
 
   // Sichern & Export
   await einstBereich(P, 'daten');
@@ -382,7 +399,7 @@ console.log('\n════ D: Entfernte Schalter – festes Verhalten ═══
 
   // die nächste Änderung einer Vorliebe schreibt die Datei neu – ohne die entfallenen Felder
   await einstOeffnen(P, 'board');
-  await P.locator('input[data-taste="zieh-bewegung"]').uncheck();
+  await P.locator('[data-einrasten="aus"]').click();   // M564: „Bewegung beim Ziehen" ist kein Schalter mehr
   await warteBis(P, async () => !('konfetti' in (await vorlieben(P))), 4000);
   const v = await vorlieben(P);
   pruefe('D7 die Vorlieben schreiben die entfallenen Felder nicht mehr', !('wheelZoom' in v) && !('fingerGesten' in v) && !('konfetti' in v), Object.keys(v).join(','));

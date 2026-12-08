@@ -298,7 +298,9 @@ console.log('\n════ H: Schalter in den Diensten ════');
   const { ctx: c2, P: P2 } = await seite({ ki: true });
   await P2.locator('[data-taste="einstellungen"]').click(); await warte(P2, 300);
   await einstBereich(P2, 'Dienste'); await warte(P2, 300);
-  pruefe('H5 mit eingerichteter KI gibt es „KI verbessert die Erkennung" (an)', (await P2.locator('[data-taste="handschrift-ki"]').count()) === 1 && (await P2.locator('[data-taste="handschrift-ki"]').isChecked()));
+  // M564: kein Schalter mehr – die KI verbessert die Erkennung, sobald eine KI eingerichtet ist (Abschnitt C misst das;
+  // dass ein früher gespeichertes „aus" nichts mehr bewirkt, misst die Reihe m564)
+  pruefe('H5 auch mit eingerichteter KI gibt es keinen Schalter „KI verbessert Handschrift" mehr (M564)', (await P2.locator('[data-taste="handschrift-ki"]').count()) === 0 && (await P2.locator('#einst-inhalt-schreiben .einst-zeile', { hasText: 'KI verbessert' }).count()) === 0 && (await P2.locator('[data-taste="handschrift-auto"]').count()) === 1);
   await c2.close();
 }
 

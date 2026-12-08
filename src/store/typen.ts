@@ -536,15 +536,13 @@ export interface BoardState {
   /** Höherer Kontrast: kräftigere Schrift und Ränder, kein Milchglas, keine Textur */
   hoherKontrast: boolean;
   setHoherKontrast: (on: boolean) => void;
-  /** M320: Handschrift online erkennen lassen (Google Input Tools) — Opt-in, Striche verlassen das Gerät */
+  /** M320: Handschrift online erkennen lassen (Google Input Tools) — Opt-in, Striche verlassen das Gerät.
+   *  M564: zählt nur, wenn der Browser Handschrift nicht selbst erkennt (nur dann gibt es den Schalter). */
   handschriftOnline: boolean;
   setHandschriftOnline: (on: boolean) => void;
   /** M324: Nach einer Schreibpause den erkannten Text als Vorschlag anbieten */
   handschriftAuto: boolean;
   setHandschriftAuto: (on: boolean) => void;
-  /** M324: Eine eingerichtete KI verbessert die Erkennung mit dem Kontext der Notiz */
-  handschriftKi: boolean;
-  setHandschriftKi: (on: boolean) => void;
   /** M193: Übersicht — Hierarchie oder Netz. Liegt im Store, damit der
    *  Navigator (und damit JEDE Ansicht) direkt ins Netz springen kann. */
   overviewMode: 'hierarchie' | 'netz';
@@ -604,14 +602,6 @@ export interface BoardState {
   bildExportOpen: boolean;
   setBildExportOpen: (open: boolean) => void;
 
-  /** M481: Bewegung beim Ziehen — die gegriffene Karte hebt und neigt sich, Nachbarn weichen aus, beim Ablegen
-   *  federt sie an ihren Platz (wie die Board-Kacheln der Übersicht, M440). Ersetzt die frühere Verdrängungs-
-   *  und Wurf-Physik (`physicsEnabled`, die jedes Bild in den Stand schrieb). Voreinstellung an. */
-  ziehBewegung: boolean;
-  setZiehBewegung: (on: boolean) => void;
-  /** M434: Weicher Schatten unter Pfeilen — an; ⚙ → Board schaltet ihn ab */
-  pfeilSchatten: boolean;
-  setPfeilSchatten: (on: boolean) => void;
   /** M294: Einmaliger Hinweis nach der Umstellung auf die ruhigen
    *  Voreinstellungen (gesetzt von lib/einstellungen.ts, nicht persistiert) */
   ruheHinweis: boolean;

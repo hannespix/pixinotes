@@ -94,7 +94,9 @@ console.log('════ B: Alter Stand mit Physik an, ohne Marke ════'
   pruefe('B1 Physik wurde ausgeschaltet', l.physik !== true && l.vPhysik !== true, JSON.stringify(l));
   pruefe('B2 Klick-Zoom ist weg (M490: die Option gibt es nicht mehr, der Wert wird verworfen)', l.klickZoom !== true && l.vKlick !== true, JSON.stringify(l));
   pruefe('B3 die Marke ist jetzt gesetzt', l.schliff === 2, String(l.schliff));
-  pruefe('B4 der Hinweis sagt, was passiert ist und wo es einzustellen ist', /Physik ist jetzt aus/.test(l.toast) && /Einstellungen → Board/.test(l.toast), l.toast);
+  // M564: „Bewegung beim Ziehen" ist kein Schalter mehr (sie folgt dem System) – der Hinweis sagt, was passiert ist und
+  // was jetzt gilt, und schickt niemanden mehr zu einer Einstellung, die es nicht gibt
+  pruefe('B4 der Hinweis sagt, was passiert ist und was jetzt gilt – ohne Verweis auf einen Schalter, den es nicht mehr gibt', /Physik ist jetzt aus/.test(l.toast) && /Beim Ziehen heben sich Karten/.test(l.toast) && !/Einstellungen/.test(l.toast), l.toast);
   await P.screenshot({ path: `${SD}/m294-b-umstellung.png` });
   await ctx.close();
 }
@@ -124,13 +126,15 @@ console.log('════ D: Einstellungen → Board (M563: kein Konfetti-Schalt
   await einstBereich(P, 'Darstellung');
   await P.waitForTimeout(300);
   const zeile = (text) => P.locator('.einst-zeile', { hasText: text });
-  pruefe('D1 „Bewegung beim Ziehen" steht unter Board und ist an; kein Konfetti-Schalter mehr', (await P.locator('input[data-taste="zieh-bewegung"]').isChecked()) && (await zeile('Konfetti').count()) === 0);
+  // M564: „Bewegung beim Ziehen" ist fest an (außer das System wünscht wenig Bewegung) – kein Schalter mehr
+  pruefe('D1 die Bewegung beim Ziehen ist an – ohne Schalter (M564); kein Konfetti-Schalter mehr', (await P.locator('.board-wrap[data-zieh]').count()) === 1 && (await P.locator('[data-taste="zieh-bewegung"]').count()) === 0 && (await zeile('Bewegung beim Ziehen').count()) === 0 && (await zeile('Konfetti').count()) === 0);
   pruefe('D2 keine Schalter für Physik und Klick-Zoom', (await zeile('Physik').count()) === 0 && (await zeile('Klick-Zoom').count()) === 0);
   pruefe('D3 keine „Lebendige Fläche" mehr', (await zeile('Lebendige Fläche').count()) === 0);
-  await P.locator('input[data-taste="zieh-bewegung"]').uncheck();
+  // M564: im Bereich „Board" bleibt „Einrasten" – die Auswahl stellt nur sich selbst um
+  await P.locator('[data-taste="einrasten"] button', { hasText: 'Aus' }).click();
   await P.waitForTimeout(600);
   const v = await P.evaluate(() => JSON.parse(localStorage.getItem('pixinotes-einstellungen') ?? '{}'));
-  pruefe('D4 der Schalter stellt nur „Bewegung beim Ziehen" um', v.ziehBewegung === false && v.clickZoom === undefined && v.konfetti === undefined, JSON.stringify(v));
+  pruefe('D4 „Einrasten" stellt nur sich selbst um; die Vorlieben kennen „Bewegung beim Ziehen" nicht mehr', v.gridSnap === false && v.fangLinien === false && !('ziehBewegung' in v) && v.clickZoom === undefined && v.konfetti === undefined, JSON.stringify(v));
   // Ein Satz je Schalter: keine Erklär-Absätze mit mehr als zwei Sätzen
   const lang = await P.evaluate(() => [...document.querySelectorAll('.einst .einst-hinweis, .einst .einst-notiz')]
     .map((el) => el.textContent.trim()).filter((t) => (t.match(/[.!?](\s|$)/g) ?? []).length > 2));
