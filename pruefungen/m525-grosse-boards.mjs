@@ -118,7 +118,8 @@ async function seite({ stand = STAND, html = HTML, ctx = null, pruefbetrieb = tr
     localStorage.setItem('pixinotes-onboarded', '1');
     sessionStorage.setItem('pixinotes-hint-shown', '1');
     localStorage.setItem('pixinotes-einstellungen', JSON.stringify({ schliff: 2, navLinks: false }));
-    localStorage.setItem('pixinotes-bildtext', 'aus');   // die Texterkennung schreibt sonst nebenher in den Stand
+    // die Texterkennung schreibt sonst nebenher in den Stand (M564: ein Schalter mit den Dokumenten – aus nur, wenn beide aus)
+    localStorage.setItem('pixinotes-bildtext', 'aus'); localStorage.setItem('pixinotes-dokumentsuche', 'aus');
     if (pruef) localStorage.setItem('pixinotes-speicher-pruefen', '1');
     localStorage.setItem('pixinotes-board', JSON.stringify({ version: 5, state: st }));
   }, [stand, pruefbetrieb]);

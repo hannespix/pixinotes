@@ -128,7 +128,6 @@ export function DrawingLayer() {
   const activeId = useBoard((s) => s.activeId);
   const boardName = useBoard((s) => selectActiveBoard(s)?.name ?? '');
   const handschriftAuto = useBoard((s) => s.handschriftAuto);
-  const handschriftKi = useBoard((s) => s.handschriftKi);
   const ai = useBoard((s) => s.ai);
   const [erkennt, setErkennt] = useState(false);
   const [staerken, setStaerken] = useState(staerkenLesen);
@@ -1184,7 +1183,7 @@ export function DrawingLayer() {
       let zeilen = fertig ?? [];
       if (zeilen.length === 0) {
         // M388: Das Ergebnis gehört auf das Board, auf dem geschrieben wurde (lib/zielBoard.ts)
-        zeilen = await aufDemselbenBoard(async () => { const e = await schriftErkennen(eigene, handschriftKi && aiReady(ai)); return e.ki ? await e.ki : e.zeilen; });
+        zeilen = await aufDemselbenBoard(async () => { const e = await schriftErkennen(eigene, aiReady(ai)); return e.ki ? await e.ki : e.zeilen; });
       }
       const text = zeilen.map((z) => z.text).join('\n');
       if (!text) { showToast('Keine Schrift erkannt – deutlicher schreiben oder größer.'); return; }
@@ -1222,7 +1221,7 @@ export function DrawingLayer() {
     const lage = { ids, x: box.minX, y: box.maxY, oben: box.minY };
     setVorschlag({ ...lage, text: '', zeilen: [], status: 'erkennt' });
     try {
-      const e = await schriftErkennen(eigene, handschriftKi && aiReady(ai));
+      const e = await schriftErkennen(eigene, aiReady(ai));
       if (lauf !== vorschlagLauf.current) return;
       if (e.zeilen.length === 0) { setVorschlag(null); return; }
       const textVon = (z: ZeileMitArt[]) => z.map((x) => x.text).join('\n');

@@ -287,16 +287,16 @@ pruefe('E3 pdf.js wird nicht geladen', anfragen.filter((a) => /\/assets\/(pdf|pd
 console.log('\n════ G: Einstellung aus/an ════');
 await P.locator('button[title^="Einstellungen"]').first().click();
 await P.waitForTimeout(600);
-await einstBereich(P, 'suche');   // M563: der Schalter steht im Bereich „Suche"
-await P.waitForSelector('[data-taste="dokument-suche-an"]', { state: 'attached', timeout: 10000 });
-const schalter = await P.$eval('[data-taste="dokument-suche-an"]', (e) => e.checked);
-pruefe('G1 Einstellungen → Suche: „Inhalte von Dokumenten" ist an (Vorgabe)', schalter === true);
-await P.$eval('[data-taste="dokument-suche-an"]', (e) => e.scrollIntoView({ block: 'center' }));
+await einstBereich(P, 'suche');   // M563: Bereich „Suche"; M564: ein gemeinsamer Schalter mit „Text in Bildern"
+await P.waitForSelector('input[data-taste="inhalt-suche-an"]', { state: 'attached', timeout: 10000 });
+const schalter = await P.$eval('input[data-taste="inhalt-suche-an"]', (e) => e.checked);
+pruefe('G1 Einstellungen → Suche: „Bilder und Dokumente durchsuchen" ist an (Vorgabe; M564: ein Schalter für beides)', schalter === true);
+await P.$eval('input[data-taste="inhalt-suche-an"]', (e) => e.scrollIntoView({ block: 'center' }));
 if (BILDER) {
-  const box = await P.$eval('[data-taste="dokument-suche-an"]', (e) => { const s = e.closest('.einst-bereich'); const r = s.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });
+  const box = await P.$eval('input[data-taste="inhalt-suche-an"]', (e) => { const s = e.closest('.einst-bereich'); const r = s.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });
   await P.screenshot({ path: join(BILDER, 'm549-einstellung.png'), clip: { x: Math.max(0, box.x - 10), y: Math.max(0, box.y - 10), width: box.width + 20, height: box.height + 20 } });
 }
-await P.click('[data-taste="dokument-suche-an"]');
+await P.click('input[data-taste="inhalt-suche-an"]');
 const leer = await warteBis(P, async () => { const l = await ablage(P); return l && l.length === 0; }, 8000);
 pruefe('G2 Aus: die Ablage ist leer', leer, await ablage(P));
 await P.keyboard.press('Escape');

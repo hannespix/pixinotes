@@ -259,7 +259,6 @@ export const ansichtVormerken = (boardId: string, v: { x: number; y: number; zoo
 
 export function Board() {
   const activeId = useBoard((s) => s.activeId);
-  const ziehBewegung = useBoard((s) => s.ziehBewegung); // M481
   const importEpoch = useBoard((s) => s.importEpoch);
   const nodes = useBoard((s) => selectActiveBoard(s).nodes);
   const edges = useBoard((s) => selectActiveBoard(s).edges);
@@ -953,9 +952,10 @@ export function Board() {
   }, [zgLaden]);
   const ziehBeginnen = useCallback((node: Node) => {
     zieh.current = null;
-    const st = useBoard.getState();
     const wurzel = zoomWrapRef.current;
-    if (!st.ziehBewegung || !wurzel) return;
+    // M564: kein Schalter mehr — der Zug läuft immer; wünscht das System wenig Bewegung, halten ihn `bewegungArm()`
+    // (lib/ziehGefuehl.ts) und der Block `prefers-reduced-motion` in 34-praesentation.css ruhig
+    if (!wurzel) return;
     const starten = (m: typeof import('../lib/ziehGefuehl')) => {
       const b = selectActiveBoard(useBoard.getState());
       const jetzt = b.nodes.find((n) => n.id === node.id);
@@ -1947,7 +1947,7 @@ export function Board() {
     <div
       ref={zoomWrapRef}
       data-weit={weit && !focusCard ? '' : undefined}
-      data-zieh={ziehBewegung ? '' : undefined}
+      data-zieh=""
       className={`board-wrap ${spaceHeld ? 'space-pan' : ''} ${boardBg ? `board-bg-${boardBg}` : ''} ${nurLesen ? 'nur-lesen' : ''}`}
       onDrop={handleDrop}
       onDragOver={(e) => {

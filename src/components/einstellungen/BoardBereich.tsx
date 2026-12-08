@@ -1,7 +1,8 @@
-// M563: Bereich „Board" — die Fläche selbst: Hintergrund, Pfeile, Einrasten, Bewegung.
+// M563: Bereich „Board" — die Fläche selbst: Hintergrund und Einrasten.
+// M564: „Bewegung beim Ziehen" ist immer an und folgt dem System (prefers-reduced-motion), Pfeile tragen immer ihren Schatten.
 import { useBoard } from '../../store';
 import { sichtbaresBoardMuster } from '../../lib/boardMuster';
-import { SchalterZeile, SegmentZeile } from './bausteine';
+import { SegmentZeile } from './bausteine';
 
 export const MUSTER = [['clean', 'Clean'], ['dots', 'Dots'], ['linien', 'Linien'], ['kreuze', 'Kreuze']] as const;
 export const EINRASTEN = [['aus', 'Aus'], ['fang', 'Fanglinien'], ['raster', 'Raster']] as const;
@@ -14,10 +15,6 @@ export default function BoardBereich() {
   const setFangLinien = useBoard((s) => s.setFangLinien);
   const boardMuster = useBoard((s) => sichtbaresBoardMuster(s.boardMuster, s.gridSnap));
   const setBoardMuster = useBoard((s) => s.setBoardMuster);
-  const pfeilSchatten = useBoard((s) => s.pfeilSchatten);
-  const setPfeilSchatten = useBoard((s) => s.setPfeilSchatten);
-  const ziehBewegung = useBoard((s) => s.ziehBewegung);
-  const setZiehBewegung = useBoard((s) => s.setZiehBewegung);
   const einrasten = gridSnap ? 'raster' : fangLinien ? 'fang' : 'aus';
 
   return (
@@ -28,10 +25,6 @@ export default function BoardBereich() {
         wert={einrasten} wahl={EINRASTEN}
         onWahl={(v) => { if (v === 'raster') setGridSnap(true); else { setGridSnap(false); setFangLinien(v === 'fang'); } }}
       />
-      {/* M481: EIN Schalter für das Gefühl beim Ziehen */}
-      <SchalterZeile name="Bewegung beim Ziehen" hinweis="Karten heben sich, Nachbarn weichen aus." an={ziehBewegung} onAn={setZiehBewegung} taste="zieh-bewegung" />
-      {/* M434: Der weiche Schatten unter Pfeilen lässt sich abschalten */}
-      <SchalterZeile name="Pfeilschatten" an={pfeilSchatten} onAn={setPfeilSchatten} taste="pfeil-schatten" />
     </>
   );
 }

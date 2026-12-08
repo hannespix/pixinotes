@@ -84,12 +84,15 @@ console.log('\n════ A: Bereiche ════');
   const z = [...await zeilenNamen(P, 'aussehen'), ...await zeilenNamen(P, 'board'), ...await zeilenNamen(P, 'schreiben')];
   // M563: Vier Schalter sind entfallen (Mausrad zoomt, Konfetti beim Erledigen, Finger-Gesten, Eingehendes im Eingang
   // sammeln) — ihr Verhalten ist fest. Rechtschreibung steht bei „Schreiben & Stift", Hintergrund und Einrasten bei „Board".
-  pruefe('B2 Aussehen sechs, Board vier, Schreiben & Stift drei Zeilen', JSON.stringify(z) === JSON.stringify([
+  // M564: „Bewegung beim Ziehen" (folgt dem System) und „Pfeilschatten" (fest an) sind keine Schalter mehr; „Handschrift
+  // online erkennen" steht nur da, wenn der Browser Schrift nicht selbst erkennt (dieser Prüf-Browser kann es nicht)
+  const selbst = await P.evaluate(() => typeof navigator.createHandwritingRecognizer === 'function');
+  pruefe('B2 Aussehen sechs, Board zwei, Schreiben & Stift zwei oder drei Zeilen', JSON.stringify(z) === JSON.stringify([
     'Erscheinungsbild', 'Design', 'Akzentfarbe', 'Anzeigegröße', 'Besser lesbar', 'Sprache',
-    'Hintergrund', 'Einrasten', 'Bewegung beim Ziehen', 'Pfeilschatten',
-    'Rechtschreibung prüfen', 'Handschrift vorschlagen', 'Handschrift online erkennen']), JSON.stringify(z));
-  pruefe('B3 keine Zeilen mehr für Milchglas, Navigation, Fokus, Physik, Klick-Zoom, Lebendige Fläche, Mausrad, Konfetti, Finger-Gesten, Eingang',
-    !z.some((t) => /Milchglas|Navigation|Fokus|Physik|Klick|Lebendig|Kontrast|lesbare Schrift|Mausrad|Konfetti|Finger|Eingang/.test(t)));
+    'Hintergrund', 'Einrasten',
+    'Rechtschreibung prüfen', 'Handschrift vorschlagen', ...(selbst ? [] : ['Handschrift online erkennen'])]), JSON.stringify(z));
+  pruefe('B3 keine Zeilen mehr für Milchglas, Navigation, Fokus, Physik, Klick-Zoom, Lebendige Fläche, Mausrad, Konfetti, Finger-Gesten, Eingang, Bewegung, Pfeilschatten',
+    !z.some((t) => /Milchglas|Navigation|Fokus|Physik|Klick|Lebendig|Kontrast|lesbare Schrift|Mausrad|Konfetti|Finger|Eingang|Bewegung|Pfeilschatten|KI verbessert/.test(t)));
   const check = (taste) => P.locator(`input[data-taste="${taste}"]`);
   await check('besser-lesbar').check();
   await P.waitForTimeout(600);
@@ -116,8 +119,9 @@ console.log('\n════ A: Bereiche ════');
   console.log('\n════ D: Suche ════');
   await einstBereich(P, 'suche');
   const s = await zeilenNamen(P, 'suche');
-  // M452: Text in Bildern, M549: Inhalte von Dokumenten — seit M563 zusammen mit dem Gehirn im Bereich „Suche"
-  pruefe('D1 Suche: Gehirn · Text in Bildern · Inhalte von Dokumenten', s.join(',') === 'Gehirn,Text in Bildern,Inhalte von Dokumenten', s.join(' | '));
+  // M452: Text in Bildern, M549: Inhalte von Dokumenten — seit M563 zusammen mit dem Gehirn im Bereich „Suche",
+  // seit M564 ein gemeinsamer Schalter
+  pruefe('D1 Suche: Gehirn · Bilder und Dokumente durchsuchen', s.join(',') === 'Gehirn,Bilder und Dokumente durchsuchen', s.join(' | '));
   await P.locator('input[data-taste="gehirn-an"]').check();
   await P.waitForTimeout(500);
   const mehr = P.locator('[data-taste="gehirn-erweitert"]');

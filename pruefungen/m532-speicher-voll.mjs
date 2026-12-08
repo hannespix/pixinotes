@@ -74,11 +74,13 @@ const bildKarte = (id, src, x, y) => ({ id, type: 'image', width: 220, position:
 const notiz = (id, text, x = 0, y = 0) => ({ id, type: 'note', width: 200, position: { x, y }, data: { color: 'yellow', blocks: [{ id: `${id}p`, type: 'paragraph', props: {}, content: [{ type: 'text', text, styles: {} }], children: [] }] } });
 const board = (id, name, nodes) => ({ id, name, edges: [], drawings: [], comments: [], nodes });
 const bilderBoard = (id, name, saat0, anzahl = 8) => board(id, name, Array.from({ length: anzahl }, (_, i) => bildKarte(`${id}i${i}`, svgBild(saat0 + i), (i % 4) * 240, Math.floor(i / 4) * 200)));
-const RUHIG = { ziehBewegung: false, fangLinien: false, gridSnap: false };
+// M564: „Bewegung beim Ziehen" ist kein Schalter mehr. Die Geräte dieser Reihe laufen mit „wenig Bewegung"
+// (reducedMotion im Browser-Kontext: kein Heben, keine Feder); gezogen wird hier nicht. Das Einrasten bleibt abgeschaltet.
+const RUHIG = { fangLinien: false, gridSnap: false };
 
 /** Ein Profil (Browser-Kontext) mit künstlich kleinem localStorage. `stand` wird nur beim allerersten Start gesetzt. */
 async function profil({ grenze, stand, konto, pruefbetrieb = true }) {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, acceptDownloads: true });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, acceptDownloads: true, reducedMotion: 'reduce' });
   if (konto) await dienste(ctx, konto);
   await ctx.addInitScript(({ grenze, st, sb, pruefbetrieb }) => {
     const roh = Storage.prototype.setItem;

@@ -1,20 +1,16 @@
 // M563: Bereich „Schreiben & Stift" — Rechtschreibung beim Tippen, Handschrift mit dem Stift.
 import { useState } from 'react';
 import { useBoard } from '../../store';
-import { aiReady } from '../../lib/ai';
 import { browserErkenntHandschrift } from '../../lib/handschrift';
 import { rechtschreibungAn, setRechtschreibung } from '../../lib/rechtschreibung';
 import { SchalterZeile, type BereichProps } from './bausteine';
 
 export default function Schreiben({ onStand }: BereichProps) {
-  const ai = useBoard((s) => s.ai);
   const [rsAn, setRsAn] = useState(rechtschreibungAn);
   const handschriftOnline = useBoard((s) => s.handschriftOnline);
   const setHandschriftOnline = useBoard((s) => s.setHandschriftOnline);
   const handschriftAuto = useBoard((s) => s.handschriftAuto);
   const setHandschriftAuto = useBoard((s) => s.setHandschriftAuto);
-  const handschriftKi = useBoard((s) => s.handschriftKi);
-  const setHandschriftKi = useBoard((s) => s.setHandschriftKi);
 
   return (
     <>
@@ -28,16 +24,14 @@ export default function Schreiben({ onStand }: BereichProps) {
         name="Handschrift vorschlagen" hinweis="Zeigt nach dem Absetzen den erkannten Text zum Übernehmen." taste="handschrift-auto"
         an={handschriftAuto} onAn={setHandschriftAuto}
       />
-      {/* M320: Opt-in — die Striche verlassen dann das Gerät */}
-      <SchalterZeile
-        name="Handschrift online erkennen" taste="handschrift-online"
-        hinweis={browserErkenntHandschrift() ? 'Dein Browser erkennt Schrift selbst. Als Ersatz gehen die Striche an Google.' : 'Dein Browser erkennt Schrift nicht selbst – die Striche gehen dann an Google.'}
-        an={handschriftOnline} onAn={setHandschriftOnline}
-      />
-      {aiReady(ai) && (
+      {/* M320: Opt-in — die Striche verlassen dann das Gerät. M564: Die Zeile gibt es nur, wo der Browser Schrift nicht
+          selbst erkennt; kann er es, wird die Online-Erkennung nie benutzt (lib/handschrift.ts `handschriftWeg`).
+          Die KI-Korrektur hat keinen Schalter mehr: Sie läuft, sobald eine KI eingerichtet ist. */}
+      {!browserErkenntHandschrift() && (
         <SchalterZeile
-          name="KI verbessert Handschrift" hinweis="Korrigiert Lesefehler mit Namen aus Notiz und Board." taste="handschrift-ki"
-          an={handschriftKi} onAn={setHandschriftKi}
+          name="Handschrift online erkennen" taste="handschrift-online"
+          hinweis="Dein Browser erkennt Schrift nicht selbst – die Striche gehen dann an Google."
+          an={handschriftOnline} onAn={setHandschriftOnline}
         />
       )}
     </>

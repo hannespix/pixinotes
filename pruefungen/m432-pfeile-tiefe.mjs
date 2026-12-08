@@ -39,13 +39,13 @@ const fehler = [];
 const n = (id, x, y, text, color = 'yellow') => ({ id, type: 'note', position: { x, y }, width: 220, data: { color, blocks: [{ type: 'paragraph', content: text }] } });
 const NODES = [n('a', 0, 0, 'Idee'), n('b', 420, 160, 'Prüfen', 'sky'), n('c', 840, 0, 'Umsetzen', 'mint')];
 const EDGES = [{ id: 'e1', source: 'a', target: 'b', type: 'labeled', data: { label: 'weiter' } }, { id: 'e2', source: 'a', target: 'c', type: 'labeled', data: { color: '#e8590c' } }];
-const auf = async (kontrast = false) => {
+const auf = async (kontrast = false, mehr = {}) => {
   const ctx = await browser.newContext({ locale: 'de-DE', viewport: { width: 1400, height: 900 } });
-  await ctx.addInitScript(([ns, es, k]) => {
+  await ctx.addInitScript(([ns, es, k, m]) => {
     if (localStorage.getItem('pixinotes-board')) return;
     localStorage.setItem('pixinotes-onboarded', '1');
-    localStorage.setItem('pixinotes-board', JSON.stringify({ version: 5, state: { boards: [{ id: 'x', name: 'Ablauf', edges: es, drawings: [], nodes: ns }], spaces: [{ id: 's1', name: 'A', projects: [{ id: 'p1', name: 'P', boardIds: ['x'] }] }], activeId: 'x', view: 'board', hoherKontrast: k } }));
-  }, [NODES, EDGES, kontrast]);
+    localStorage.setItem('pixinotes-board', JSON.stringify({ version: 5, state: { boards: [{ id: 'x', name: 'Ablauf', edges: es, drawings: [], nodes: ns }], spaces: [{ id: 's1', name: 'A', projects: [{ id: 'p1', name: 'P', boardIds: ['x'] }] }], activeId: 'x', view: 'board', hoherKontrast: k, ...m } }));
+  }, [NODES, EDGES, kontrast, mehr]);
   const P = await ctx.newPage();
   P.on('pageerror', (e) => fehler.push(e.message));
   await P.goto(`http://localhost:${PORT}/`, { waitUntil: 'networkidle' });
@@ -85,17 +85,21 @@ await P.mouse.click(mitte[0], mitte[1]);
 await P.waitForTimeout(400);
 const gewaehlt = await P.evaluate(() => { const l = document.querySelector('.react-flow__edge[data-id="e2"] .react-flow__edge-path'); return { gewaehlt: document.querySelector('.react-flow__edge[data-id="e2"]').classList.contains('selected'), strich: l.style.stroke }; });
 pruefe('C1 eine gewählte Verbindung steht in voller Kraft (ohne Verlauf)', gewaehlt.gewaehlt && !/url\(/.test(gewaehlt.strich), gewaehlt);
-// M434: ⚙ → Darstellung → „Pfeilschatten" schaltet ihn ab (und gespeichert)
+// M564: Der Schalter „Pfeilschatten" (M434) ist entfallen – der Schatten ist fest an. Einstellungen → Board bietet
+// nichts mehr dazu, und ein früher gespeichertes „aus" bewirkt nichts mehr.
 await P.keyboard.press('Escape');
-await P.locator('[data-taste="einstellungen"]').click(); await einstBereich(P, 'board');   // M563: der Schalter steht im Bereich „Board"
-const schalter = P.locator('[data-taste="pfeil-schatten"]');
-const vorher = await schalter.isChecked();
-await schalter.uncheck(); await P.waitForTimeout(1500);
-const aus = await P.evaluate(() => ({ zahl: document.querySelectorAll('.pn-kante-schatten').length, gespeichert: JSON.parse(localStorage.getItem('pixinotes-board')).state.pfeilSchatten }));
-pruefe('C3 Einstellungen → Darstellung: „Pfeilschatten" aus → keine Schatten, gemerkt', vorher && aus.zahl === 0 && aus.gespeichert === false, { vorher, aus });
-await schalter.check(); await P.waitForTimeout(300);
-pruefe('C4 wieder an → Schatten zurück', (await P.locator('.pn-kante-schatten').count()) === 2);
+await P.locator('[data-taste="einstellungen"]').click(); await einstBereich(P, 'board');
+await P.waitForTimeout(400);
+const ohneSchalter = await P.evaluate(() => ({ schalter: document.querySelectorAll('[data-taste="pfeil-schatten"]').length, zeile: [...document.querySelectorAll('.einst .einst-zeile')].filter((z) => /Pfeilschatten/.test(z.textContent)).length, zahl: document.querySelectorAll('.pn-kante-schatten').length }));
+pruefe('C3 Einstellungen → Board: kein Schalter „Pfeilschatten" mehr, die Schatten stehen (M564)', ohneSchalter.schalter === 0 && ohneSchalter.zeile === 0 && ohneSchalter.zahl === 2, ohneSchalter);
 await ctx.close();
+{
+  const { ctx: c3, P: R } = await auf(false, { pfeilSchatten: false });
+  const alt = await messen(R, 'e1');
+  const nachher = await R.evaluate(() => ({ zahl: document.querySelectorAll('.pn-kante-schatten').length, gespeichert: JSON.parse(localStorage.getItem('pixinotes-board')).state.pfeilSchatten }));
+  pruefe('C4 ein früher gespeichertes „Pfeilschatten aus" bewirkt nichts: beide Pfeile haben ihren Schatten, sichtbar', !!alt && alt.sichtbar && nachher.zahl === 2, { alt, nachher });
+  await c3.close();
+}
 {
   const { ctx: c2, P: Q } = await auf(true);
   const k = await messen(Q, 'e1');

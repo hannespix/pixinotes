@@ -118,6 +118,10 @@ function scanImBrowser([sel, grenze, alle, art = 'text']) {
     }).filter((r) => r.farbe && r.farbe[3] > 0 && r.breite >= 1 && r.unschaerfe <= 1);
   };
   const imBild = (r) => !(r.bottom < 0 || r.right < 0 || r.top > innerHeight || r.left > innerWidth);
+  // M564: Unter einer Anzeigegröße (CSS-zoom am <html>) rastet der Browser Ränder auf ganze Bildpunkte und meldet sie
+  // entsprechend schmaler (1 px bei 175 % = 0.571 px). Gezählt wird deshalb die gezeichnete Breite: mindestens ein
+  // Bildpunkt der Anzeige. Ohne Zoom ändert sich nichts.
+  const randDa = (el, breite) => parseFloat(breite) * (el.currentCSSZoom ?? 1) >= 0.99;
   // M494: Nicht-Text-Kontrast (WCAG 1.4.11) — Ränder von Bedienelementen gegen ihren Grund
   if (art === 'rand') {
     const felder = [wurzel, ...wurzel.querySelectorAll('*')].filter((el) => el.matches(
@@ -141,7 +145,7 @@ function scanImBrowser([sel, grenze, alle, art = 'text']) {
       const flaeche = eigen[3] > 0 ? misch(eigen, aus) : aus;
       let v = kontrast(flaeche, aus); let farbe = hex(flaeche); let quelle = 'Fläche';
       for (const seite of ['Top', 'Right', 'Bottom', 'Left']) {
-        if (parseFloat(s[`border${seite}Width`]) < 1 || s[`border${seite}Style`] === 'none' || s[`border${seite}Style`] === 'hidden') continue;
+        if (!randDa(el, s[`border${seite}Width`]) || s[`border${seite}Style`] === 'none' || s[`border${seite}Style`] === 'hidden') continue;
         const c = rgba(s[`border${seite}Color`]);
         if (c[3] <= 0) continue;
         const rand = misch(c, flaeche);
@@ -184,7 +188,7 @@ function scanImBrowser([sel, grenze, alle, art = 'text']) {
     // Ohne Umriss und Ring zählt ein Rand, der sich vom Grund abhebt (z. B. Rand in Akzentfarbe)
     if (quelle === 'ohne') {
       for (const seite of ['Top', 'Right', 'Bottom', 'Left']) {
-        if (parseFloat(s[`border${seite}Width`]) < 1 || s[`border${seite}Style`] === 'none') continue;
+        if (!randDa(el, s[`border${seite}Width`]) || s[`border${seite}Style`] === 'none') continue;
         const c = rgba(s[`border${seite}Color`]);
         if (c[3] <= 0) continue;
         const w = kontrast(misch(c, flaeche), aus);

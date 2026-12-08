@@ -1,10 +1,10 @@
-// M563: Bereich „Suche" — alles, was die Suche (Strg+K) klüger macht: Gehirn, Text in Bildern, Inhalte von Dokumenten.
+// M563: Bereich „Suche" — alles, was die Suche (Strg+K) klüger macht: Gehirn, Bilder und Dokumente (M564: ein Schalter).
 import { useEffect, useState } from 'react';
 import { useBoard } from '../../store';
 import { zahlWort } from '../../lib/sprache';
 import { brainStatus, rebuildBrainIndex, syncBrainIndex } from '../../lib/brain';
-import { setBildTextAn, useBildTextAn } from '../../lib/textInBildern';
-import { setDokumentSucheAn, useDokumentSucheAn } from '../../lib/dokumentSucheStand';
+import { useInhaltSucheAn } from '../../lib/inhaltSucheStand';
+import { setInhaltSucheAn } from '../../lib/inhaltSuche';
 import { EINBETTUNGS_VORSCHLAEGE, istEinbettungsModell } from '../../lib/ollama';
 import { AuswahlZeile, Eigen, FeldZeile, Gruppe, Knopf, Mehr, Notiz, SchalterZeile, Zeile, teile } from './bausteine';
 import { useLokaleModelle } from './lokaleModelle';
@@ -25,8 +25,7 @@ export default function Suche() {
   const toggleBrainSpace = useBoard((s) => s.toggleBrainSpace);
   const spaces = useBoard((s) => s.spaces);
   const boards = useBoard((s) => s.boards);
-  const bildTextAn = useBildTextAn();   // M452
-  const dokSucheAn = useDokumentSucheAn();   // M549
+  const inhaltAn = useInhaltSucheAn();   // M452 + M549, seit M564 ein Schalter
   const [info, setInfo] = useState(brainStatus());
   useEffect(() => {
     const on = () => setInfo(brainStatus());
@@ -49,18 +48,14 @@ export default function Suche() {
         an={brain.on}
         onAn={(an) => { updateBrain({ on: an }); if (an) setTimeout(() => void syncBrainIndex(), 300); }}
       />
-      {/* M452: Screenshots und Fotos werden durchsuchbar — gelesen, wenn der Rechner ruhig ist */}
+      {/* M452 + M549, M564: ein Schalter — Text in Screenshots und Fotos, Wörter in PDFs, Word-, Excel- und
+          Text-Dateien; gelesen wird auf diesem Gerät, wenn der Rechner ruhig ist */}
       <SchalterZeile
-        name="Text in Bildern" taste="bild-text-an"
+        name="Bilder und Dokumente durchsuchen" taste="inhalt-suche-an"
         hinweis={import.meta.env.MODE === 'single'
-          ? 'Macht Screenshots durchsuchbar. Lädt die Erkennung (8 MB) beim ersten Mal aus dem Netz.'
-          : 'Macht Screenshots und Fotos durchsuchbar – auf diesem Gerät.'}
-        an={bildTextAn} onAn={setBildTextAn}
-      />
-      {/* M549: Wörter in PDFs, Word-, Excel- und Text-Dateien der Karten */}
-      <SchalterZeile
-        name="Inhalte von Dokumenten" hinweis="Findet Wörter in PDFs, Word- und Excel-Dateien, mit Seitenzahl." taste="dokument-suche-an"
-        an={dokSucheAn} onAn={setDokumentSucheAn}
+          ? 'Findet Text in Screenshots, PDFs und Office-Dateien. Lädt die Bild-Erkennung (8 MB) einmal aus dem Netz.'
+          : 'Findet Text in Screenshots, PDFs und Office-Dateien – auf diesem Gerät.'}
+        an={inhaltAn} onAn={setInhaltSucheAn}
       />
       {brain.on && (
         <Mehr titel="Gehirn: Bereiche, Anbieter, Index" taste="gehirn-erweitert">

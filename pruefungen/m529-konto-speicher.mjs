@@ -319,7 +319,10 @@ const board = (id, name, nodes) => ({ id, name, edges: [], drawings: [], comment
 const SPALTEN = 7; const ZEILEN = 5;
 const KARTEN = Array.from({ length: SPALTEN * ZEILEN }, (_, i) => note(`k${String(i).padStart(2, '0')}`, `K${String(i).padStart(2, '0')}`, (i % SPALTEN) * 165, Math.floor(i / SPALTEN) * 125));
 /** Ohne Schwung und Einrasten: Eine gezogene Karte liegt genau dort, wo sie losgelassen wurde, und schiebt keine andere an */
-const RUHIG = { ziehBewegung: false, fangLinien: false, gridSnap: false };
+// M564: „Bewegung beim Ziehen" ist kein Schalter mehr. Die Geräte dieser Reihe laufen mit „wenig Bewegung"
+// (reducedMotion im Browser-Kontext: kein Heben, keine Feder) und ziehen mit gedrückter Alt-Taste (`ziehen`): Mit Alt
+// weicht niemand aus (M504) – das leistete vorher der Schalter. Das Einrasten bleibt hier abgeschaltet.
+const RUHIG = { fangLinien: false, gridSnap: false };
 /** Quelltext eines eigenen Tools (liegt in der Geräte-Ablage, nicht im Board) — zwei Fassungen verschiedener Länge */
 // (mit Umlauten: Die Karte nennt die Länge in Zeichen, die Ablage misst Bytes — daran hing das ständige Neuladen)
 const tool = (fassung, fuell) => `<!doctype html><html><head><meta charset="utf-8"><title>Größenrechner</title></head><body><h1 id="fassung">${fassung}</h1><p>Übersicht für Maße – ${'ä'.repeat(40)}${'x'.repeat(fuell)}</p></body></html>`;
@@ -337,7 +340,7 @@ const standLeer = (n) => ({
   activeId: `leer${n}`, view: 'board', ...RUHIG,
 });
 async function geraet(name, stand) {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
   await dienste(ctx, name);
   await ctx.addInitScript(({ st, konfig }) => {
     if (localStorage.getItem('pixinotes-board')) return;
@@ -433,10 +436,11 @@ async function ziehen(P, id, dx, dy, { schritte = 5, pauseMs = 0 } = {}) {
   const g = await greifpunkt(P, id);
   if (!g) { if (LAUT) console.log(`    ${zeit()} (kein Greifpunkt für ${id}: ${await P.evaluate((k) => { const r = document.querySelector(`.react-flow__node[data-id="${k}"]`)?.getBoundingClientRect(); const el = r ? document.elementFromPoint(r.left + 20, r.top + 7) : null; return r ? `${Math.round(r.left)},${Math.round(r.top)} darüber ${el?.className}` : 'fehlt'; }, id)})`); return null; }
   const vorher = (await lagenVon(P))[id];
-  await P.mouse.move(g[0], g[1]); await P.mouse.down();
+  // M564: mit Alt gezogen – niemand weicht aus (früher: Schalter „Bewegung beim Ziehen" aus)
+  await P.mouse.move(g[0], g[1]); await P.keyboard.down('Alt'); await P.mouse.down();
   await P.mouse.move(g[0] + dx / 2, g[1] + dy / 2, { steps: schritte });
   if (pauseMs) await warte(pauseMs);
-  await P.mouse.move(g[0] + dx, g[1] + dy, { steps: schritte }); await P.mouse.up();
+  await P.mouse.move(g[0] + dx, g[1] + dy, { steps: schritte }); await P.mouse.up(); await P.keyboard.up('Alt');
   await warte(60);
   const neu = (await lagenVon(P))[id];
   if (neu === vorher && LAUT) console.log(`    ${zeit()} (Zug an ${id} ohne Wirkung)`);
@@ -561,7 +565,7 @@ if (will('V')) {
   await ziehen(A.P, 'k05', 20, 10); await leerKlick(A.P);
   await warteBis(A.P, () => protokoll.slice(m2).some((e) => e.geraet === 'A' && e.art === 'patch' && e.status === 200), 12000);
   const vorPatch = protokoll.slice(m2, protokoll.slice(m2).findIndex((e) => e.art === 'patch') + m2).filter((e) => e.geraet === 'A' && e.art === 'kopf');
-  pruefe('V1.5 mit Migration: ein Blick auf den Server vor dem Schreiben genügt (keiner doppelt)', vorPatch.length <= 1, `${vorPatch.length} Mini-Abrufe`);
+  pruefe('V1.5 mit Migration: ein Blick auf den Server vor dem Schreiben genügt (keiner doppelt)', vorPatch.length <= 1, `${vorPatch.length} Mini-Abrufe\n${zeigeProtokoll(protokoll.slice(m2), 14)}`);
 
   console.log('\n════ V2: ohne Migration – wie bisher ════');
   sb.migration = false;

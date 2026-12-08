@@ -175,7 +175,6 @@ export function LabeledEdge({
   const updateEdgeKind = useBoard((s) => s.updateEdgeKind);
   const updateEdgeStyle = useBoard((s) => s.updateEdgeStyle);
   const removeEdge = useBoard((s) => s.removeEdge);
-  const mitSchatten = useBoard((s) => s.pfeilSchatten !== false);
   const anker = useRef<SVGGElement>(null);
   const [ebene, setEbene] = useState<SVGSVGElement | null>(null);
   const [blass, setBlass] = useState(false);
@@ -183,7 +182,6 @@ export function LabeledEdge({
   useLayoutEffect(() => {
     const l = labelZiel(anker.current);
     if (l !== labels) setLabels(l);
-    if (!mitSchatten) return;
     const e = schattenEbene(anker.current);
     if (e !== ebene) setEbene(e);
     // archivierte Verbindungen stehen blass — ihr Schatten (in der gemeinsamen Ebene) mit
@@ -440,7 +438,7 @@ export function LabeledEdge({
           die der Karte folgt, ändert ihre Ausdehnung in jedem Bild. Mit dem (durchsichtigen, nie gemalten) Rahmen im
           selben Abschnitt bleibt die Ausdehnung gleich; Karten verschiebt React Flow ohnehin per `transform`. */}
       <rect className="pn-kante-rahmen" x={-RAHMEN} y={-RAHMEN} width={2 * RAHMEN} height={2 * RAHMEN} />
-      {mitSchatten && ebene && createPortal(
+      {ebene && createPortal(
         <path className={imZug.current ? 'pn-kante-schatten im-zug' : 'pn-kante-schatten'} data-kante={id} d={schatten.d} transform={schatten.t}
           style={{ strokeWidth: width + 5, opacity: blass ? 0.35 : undefined }} />,
         ebene,

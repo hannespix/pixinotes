@@ -169,6 +169,11 @@ console.log('════ E: KI · Suche · Schreiben & Stift · Konten & Kalend
   pruefe('E2 das Gehirn ist ein Schalter, keine Auswahlliste', (await P.locator('input[data-taste="gehirn-an"][role="switch"]').count()) === 1);
   const konten = await zeilenNamen(P, 'konten');
   pruefe('E3 Konten: Google und Microsoft 365', konten.join(',') === 'Google,Microsoft 365', konten.join(','));
+  // M564: App-ID und Tenant stehen wie bei Google unter „Für Betreiber" (nur, wenn der Build sie nicht mitbringt) –
+  // ohne bekannte App-ID gibt es keinen Knopf „Verbinden", mit ihr öffnet er das Formular
+  pruefe('E3b ohne App-ID: Microsoft „noch nicht eingerichtet", kein Knopf „Verbinden"', (await P.locator('[data-taste="ms-nicht-eingerichtet"]').count()) === 1 && (await P.locator('[data-taste="ms-oeffnen"]').count()) === 0);
+  await P.locator('[data-taste="ms-betreiber"] > summary').click();
+  await P.locator('input[data-taste="ms-app-id"]').fill('11111111-2222-3333-4444-555555555555');
   await P.locator('[data-taste="ms-oeffnen"]').click();
   pruefe('E4 Microsoft: OneNote im selben Formular („Auch OneNote lesen")', (await P.locator('[data-taste="ms-formular"] .einst-zeile', { hasText: 'Auch OneNote lesen' }).count()) === 1);
   pruefe('E5 kein Erklärtext hat mehr als zwei Sätze', (await zuLang(P, 'ki', 'suche', 'schreiben', 'konten')).length === 0, JSON.stringify(await zuLang(P, 'ki', 'suche', 'schreiben', 'konten')));

@@ -11,6 +11,9 @@
   width: min(620px, calc(96vw / var(--pn-anz, 1)));
   /* feste Höhe: Auf- und Zuklappen ändert die Fenstergröße nicht — nichts springt */
   height: calc(84vh / var(--pn-anz, 1));
+  /* M564: Das Fenster misst sich selbst — „eng" (Telefon mit großer Anzeigegröße) richtet sich nach seiner
+     tatsächlichen Breite, nicht nach dem Bildschirm: Bei 175 % bleiben von 390 Punkten nur 223 (siehe unten). */
+  container: einst / inline-size;
 }
 .einst-kopfleiste { gap: 12px; }
 .einst-kopfleiste h2 { margin-right: auto; }
@@ -143,18 +146,56 @@ label.einst-zeile { cursor: pointer; }
 @media (max-width: 560px) {
   .einst { --einst-rand: 16px; }
   .einst-kopfleiste h2 { margin-right: 0; }
-  /* Wird es eng (große Anzeigegröße), rutscht das Suchfeld unter den Titel, statt zum Symbol zu schrumpfen */
-  .einst-kopfleiste { flex-wrap: wrap; }
   .einst-suche { flex: 1 1 110px; width: auto; min-width: 0; }
   .einst-inhalt { padding-left: var(--einst-rand); }
   .einst-zeile:is([data-zeile='segment'], [data-zeile='feld'], [data-zeile='auswahl']) { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 0; }
   .einst-zeile:is([data-zeile='segment'], [data-zeile='feld'], [data-zeile='auswahl']) .einst-wert { justify-content: flex-start; flex: none; }
+  /* M564: Das Segment füllt die Zeile wie Auswahlfeld und Textfeld; die Teile sind gleich breit (ein Teil mit einem
+     langen Wort bekommt, was es braucht, die übrigen teilen sich den Rest). Kein Umbruch in eine zweite Zeile. */
+  .einst-zeile[data-zeile='segment'] .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); width: 100%; box-sizing: border-box; }
+  .einst-zeile[data-zeile='segment'] .seg button { padding-inline: 6px; }
   /* Zwei Knöpfe in einer Zeile: auch sie rutschen unter den Namen (sonst bleibt dem Text nur ein schmaler Streifen) */
   .einst-zeile[data-zeile='knopf']:has(.einst-knopf + .einst-knopf) { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 0; }
   .einst-zeile[data-zeile='knopf']:has(.einst-knopf + .einst-knopf) .einst-wert { justify-content: flex-start; max-width: 100%; }
   .einst-auswahl { max-width: 100%; width: 100%; }
-  .einst-kopf-stand { max-width: 46%; }
   .einst-mehr-inhalt { padding-left: 10px; }
+}
+/* ---- Eng (M564): Telefon mit großer Anzeigegröße (390 Punkte bei 130 % = 300, bei 175 % = 223) oder sehr schmales
+   Telefon. Gemessen wird das Fenster selbst. Alles bekommt eine eigene, ruhige Anordnung statt zu quetschen:
+   · Kopf: Titel und Schließen in einer Zeile, das Suchfeld über die volle Breite darunter.
+   · Kopfzeile eines Bereichs: der Stand steht unter dem Titel (statt abgeschnitten daneben).
+   · Segmente mit vier Teilen stehen als 2 × 2; die fünf Farbpunkte teilen sich eine Zeile.
+   · Zeilen mit Knopf: der Knopf rutscht unter den Text (dem Text blieb sonst ein Streifen von drei Wörtern). ---- */
+@container einst (max-width: 320px) {
+  .einst-kopfleiste { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 12px; padding-inline: var(--einst-rand); }   /* Titel und Suchfeld an der Kante der Zeilen */
+  html[data-design='agency'] .einst > .einst-kopfleiste { padding-inline: var(--einst-rand); }   /* Agency setzt dem Kopf einen eigenen Rand (91-…) */
+  .einst-kopfleiste .modal-x { grid-column: 2; grid-row: 1; }
+  .einst-suche { grid-column: 1 / -1; grid-row: 2; width: 100%; }
+  .einst-kopf { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; gap: 1px 10px; padding-block: 9px; }
+  .einst-pfeil { grid-row: 1 / span 2; align-self: center; }
+  .einst-kopf-titel { white-space: normal; }
+  .einst-kopf-stand { grid-column: 2; margin-left: 0; white-space: normal; overflow-wrap: anywhere; }
+  .einst-zeile[data-zeile='segment'] .seg[data-teile='4'] { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .einst-zeile[data-zeile='segment'] .seg[data-teile='4'] button:nth-child(odd) { border-left: none; }
+  .einst-zeile[data-zeile='segment'] .seg[data-teile='4'] button:nth-child(n + 3) { border-top: 1px solid var(--border-soft); }
+  html[data-design='agency'] .einst-zeile[data-zeile='segment'] .seg[data-teile='4'] button { border-top: none; }
+  .einst .accent-swatches { flex-wrap: nowrap; gap: 6px; width: 100%; }
+  .einst .accent-swatches .accent-swatch { flex: 0 1 36px; min-width: 0; min-height: 0; width: auto; height: auto; aspect-ratio: 1; }
+  .einst-zeile[data-zeile='knopf'] { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 0; }
+  .einst-zeile[data-zeile='knopf'] .einst-wert { justify-content: flex-start; max-width: 100%; }
+  .einst-knopf { flex: 0 1 auto; max-width: 100%; white-space: normal; text-align: center; }
+  .einst-formular { padding: 4px 10px 6px; }
+}
+/* Ganz eng (M564): 175 % am Telefon lassen 223 Punkte. Damit drei Teile eines Segments noch gleich breit nebeneinander
+   passen („Aus · Fanglinien · Raster"), wird der Rand der Liste schmaler und die Schrift im Segment eine Spur kleiner —
+   bei dieser Vergrößerung bleibt sie größer als die Schrift der normalen Ansicht. (Ein Behälter kann sich in seiner
+   eigenen Abfrage nicht selbst stellen: der Rand wird deshalb an der Liste gesetzt, nicht an .einst.) */
+@container einst (max-width: 240px) {
+  .einst-liste, .einst-kopfleiste { --einst-rand: 10px; }
+  .einst-zeile[data-zeile='segment'] .seg button { padding-inline: 2px; font-size: 12px; }
+  /* Agency setzt die Teile mit Abstand in eine Schale – hier enger, sonst fehlen drei Teilen zwölf Punkte */
+  html[data-design='agency'] .einst-zeile[data-zeile='segment'] .seg { padding: 2px; gap: 1px; }
+  html[data-design='agency'] .einst-zeile[data-zeile='segment'] .seg button { padding-inline: 1px; }
 }
 /* Am Finger: Ziele mindestens 36 Punkte, Schrift der Felder 16 (sonst zoomt iOS beim Antippen hinein) */
 @media (pointer: coarse) {
