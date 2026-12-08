@@ -1,5 +1,5 @@
 # M564 — Einstellungen, zweite Runde: fünf Optionen weniger, Betreiber-Felder nur wo nötig, 175 % am Telefon
-PR: #PRNUMMER · Prüfreihe: `pruefungen/m564-einstellungen-runde2.mjs` · Datum: 2026-12-08
+PR: #263 · Prüfreihe: `pruefungen/m564-einstellungen-runde2.mjs` · Datum: 2026-12-08
 
 ## Warum
 Entscheidungen des Besitzers nach M563 (dort als Vorschläge für die nächste Runde notiert): Was niemand umstellen
@@ -98,8 +98,9 @@ der Kopfzeilen abgeschnitten).
 - **Texte:** „Was ist neu" (DE/EN) mit M564; die Einträge zu M324, M434, M452, M481, M549 nennen die Schalter nicht mehr.
   `src/sprache/en.json`: 6 neue, 15 entfallene Einträge.
 - **Prüfreihen angepasst** (Aussage geblieben, Weg geändert): m294, m300, m314, m324, m432, m452, m481, m549, m563;
-  m524, m529, m532 (ruhiges Ziehen jetzt über `reducedMotion: 'reduce'` im Browser-Kontext statt über die Vorliebe),
-  m525 (beide Schlüssel „aus").
+  m525 (beide Schlüssel „aus"); m524, m529, m532 laufen mit `reducedMotion: 'reduce'` im Browser-Kontext, m524 und m529
+  ziehen außerdem mit gedrückter Alt-Taste – dort darf keine Karte ausweichen, das leistete vorher die Vorliebe.
+  m563 A6 misst das Fenster erst, wenn es steht (unter Last fiel die Messung in den Ausklang des Einblendens).
 
 ## Grenzen / offen
 - Wer den Schalter „Bewegung beim Ziehen" ausgeschaltet hatte, um Karten frei übereinander zu legen, hat dafür
@@ -108,6 +109,9 @@ der Kopfzeilen abgeschnitten).
   Bewegung" alles ab; m485 W10 und m504 G1 verlangen das Gegenteil, deshalb gilt die ruhige Stufe.
 - Bilder, deren Text schon erkannt ist, behalten nach dem Abschalten „Text im Bild kopieren" und bleiben auffindbar
   (wie vor M564); neu erkannt wird nichts. Ausgelesene Dokument-Texte löscht das Abschalten wie bisher.
+- Unabhängig von M564 rot bzw. wacklig, am unveränderten Hauptzweig nachgemessen (08.12.2026): m545 „calendar:
+  Inhalt mittig" (A und B, dy −31/−30) und m529 V1.5 (zwei von vier Läufen: ein zweiter Mini-Abruf fällt zufällig vor
+  das Schreiben).
 - Drei gleich breite Segment-Teile passen bei 175 % am 390-Punkte-Telefon nur knapp („Fanglinien"); auf einem Gerät mit
   breiterer Schrift bekommt das lange Wort mehr Platz und die Teile sind ungleich breit – ohne Umbruch, ohne Überlauf.
 - Betreiber-Werte lassen sich in der gehosteten App nicht mehr von Hand überschreiben, wenn der Build sie mitbringt
