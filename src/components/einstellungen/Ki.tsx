@@ -6,6 +6,7 @@ import { sprache } from '../../lib/sprache';
 import { VORSCHLAEGE, erlaubnisHilfe, istEinbettungsModell, zeigeGroesse } from '../../lib/ollama';
 import { AuswahlZeile, Eigen, FeldZeile, Formular, Knopf, Knoepfe, Mehr, Notiz, Zeile, teile, type BereichProps } from './bausteine';
 import { useLokaleModelle } from './lokaleModelle';
+import { KiVonAussen } from './KiVonAussen';
 
 const MODELS: Record<string, string[]> = {
   free: ['openai'], // anonym gibt es bei Pollinations aktuell nur dieses Modell
@@ -46,7 +47,7 @@ const mcpKonfig = () => JSON.stringify({ mcpServers: { pixinotes: { command: 'no
   ? ['/path/to/pixinotes-mcp.mjs', '--ordner', '/path/to/sync-folder']
   : ['/Pfad/zu/pixinotes-mcp.mjs', '--ordner', '/Pfad/zum/Sync-Ordner'] } } }, null, 2);
 
-export default function Ki({ ziel }: BereichProps) {
+export default function Ki({ ziel, geheZu }: BereichProps) {
   const ai = useBoard((s) => s.ai);
   const updateAi = useBoard((s) => s.updateAi);
   const showToast = useBoard((s) => s.showToast);
@@ -149,6 +150,8 @@ export default function Ki({ ziel }: BereichProps) {
       )}
       {/* M443: Von außen — KI-Programme legen über den MCP-Server Boards an und füllen sie */}
       <Mehr titel="KI-Programme von außen (MCP)" taste="mcp">
+        {/* M565: zuerst der Weg über das Konto (nur wenn der Betreiber ihn bereitgestellt hat), darunter der über den Sync-Ordner */}
+        <KiVonAussen geheZu={geheZu}>
         <Notiz>Claude, Cursor und andere KI-Programme legen damit Boards an, lesen und füllen sie – über deinen Sync-Ordner.</Notiz>
         <ol className="mcp-schritte">
           <li><a href={MCP_DATEI} download="pixinotes-mcp.mjs">pixinotes-mcp.mjs laden</a> (braucht Node.js 18 oder neuer).</li>
@@ -159,6 +162,7 @@ export default function Ki({ ziel }: BereichProps) {
           <Knopf taste="mcp-kopieren" onClick={() => { void navigator.clipboard?.writeText(mcpKonfig()).then(() => showToast('Eintrag kopiert.'), () => showToast('Kopieren nicht möglich – bitte markieren.')); }}>Eintrag kopieren</Knopf>
         </Knoepfe>
         <Notiz>Ohne Sync-Ordner: statt --ordner das Argument --konto und PIXINOTES_EMAIL/PIXINOTES_PASSWORT als Umgebung.</Notiz>
+        </KiVonAussen>
       </Mehr>
     </>
   );

@@ -23,7 +23,7 @@ Oberfläche, Bedienung erst im Fokus, keine neuen Knöpfe ohne Grund.
 | Meilensteine ab M442 (eine Datei je Meilenstein) | `docs/meilensteine/` |
 | Entwicklungsgeschichte (Phasen, Wendepunkte, Lehren) | `docs/HISTORIE.md` |
 | Arbeitsweise mehrerer Agenten parallel | `docs/AGENTEN.md` |
-| MCP-Server für KI-Programme von außen (`mcp/`, `npm run build:mcp`) | `docs/MCP.md` |
+| MCP-Server für KI-Programme von außen (`mcp/`; lokal `npm run build:mcp`, übers Konto `npm run build:mcp-remote` → Edge Function, M565) | `docs/MCP.md` |
 | Audits (Design, Logik, Code/Security) mit Befund-Listen | `docs/AUDIT.md` |
 | Einrichtung für den Betreiber (Google, Microsoft, Supabase, Variablen) | `docs/EINRICHTUNG.md` |
 | E2E-Prüfreihen (eine je Meilenstein) | `pruefungen/` + `pruefungen/README.md` |

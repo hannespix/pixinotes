@@ -3,22 +3,7 @@
 // schlanken Ersatz mcp/storeShim.ts umgelenkt.
 import { build } from 'esbuild';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const wurzel = fileURLToPath(new URL('..', import.meta.url));
-const storeDatei = path.join(wurzel, 'src', 'store.ts');
-const ersatz = path.join(wurzel, 'mcp', 'storeShim.ts');
-
-const umlenken = {
-  name: 'store-ersatz',
-  setup(b) {
-    b.onResolve({ filter: /store$/ }, (args) => {
-      const ziel = path.resolve(args.resolveDir, args.path);
-      if (ziel === storeDatei.replace(/\.ts$/, '') || ziel === storeDatei) return { path: ersatz };
-      return undefined;
-    });
-  },
-};
+import { importMetaEnv, umlenken, wurzel } from './mcp-gemeinsam.mjs';   // M565: geteilt mit dem Build für draußen
 
 // Was Bibliotheken der App beim Laden vom Browser erwarten (Sprache, Speicher) — im Server leer
 const banner = `
@@ -39,7 +24,7 @@ await build({
   target: 'node18',
   plugins: [umlenken],
   banner: { js: `#!/usr/bin/env node${banner}` },
-  define: { 'import.meta.env': JSON.stringify({ MODE: 'production', DEV: false, PROD: true, BASE_URL: '/' }) },
+  define: { 'import.meta.env': importMetaEnv },
   logLevel: 'warning',
   legalComments: 'none',
 });

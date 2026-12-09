@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>PixiNotes – KI-Programm verbinden</title>
+<!--
+  M565: Zustimmungs-Seite für KI-Programme von außen (MCP über OAuth 2.1).
+  Der Anmelde-Server (Supabase Auth) leitet auf <Seiten-URL>/oauth/consent?authorization_id=… weiter. Die App hat
+  keinen Router; diese Datei liegt deshalb wirklich unter diesem Pfad (GitHub Pages liefert consent.html auch ohne
+  Endung aus) und springt mit der Kennung in die App — dort steht die eigentliche Seite (McpZustimmung.tsx), mit
+  Anmeldung, Sprache und Aussehen der App. Die Kennung wird nur weitergereicht, wenn sie wie eine aussieht.
+-->
+<style>
+  html { color-scheme: light dark; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; font: 15px/1.5 system-ui, sans-serif; }
+  p { margin: 0; padding: 24px; text-align: center; }
+</style>
+</head>
+<body>
+<p id="satz">PixiNotes wird geöffnet …</p>
+<script>
+(function () {
+  var id = new URLSearchParams(location.search).get('authorization_id') || '';
+  var app = new URL('../', location.href);
+  if (/^[A-Za-z0-9_-]{8,128}$/.test(id)) app.searchParams.set('mcp-zustimmung', id);
+  else document.getElementById('satz').textContent = 'Die Anfrage ist unvollständig – starte die Verbindung im KI-Programm noch einmal.';
+  if (app.searchParams.has('mcp-zustimmung')) location.replace(app.href);
+})();
+</script>
+<noscript><p>Für diese Seite braucht es JavaScript.</p></noscript>
+</body>
+</html>

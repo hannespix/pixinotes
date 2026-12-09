@@ -5,3 +5,4 @@ dist
 tsconfig.tsbuildinfo
 .claude/worktrees/
 release/pixinotes-erweiterung.zip
+supabase/functions/pixinotes-mcp/kern.js
