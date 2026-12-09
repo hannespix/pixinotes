@@ -78,3 +78,79 @@ Neue Variable anlegen: <https://github.com/hannespix/pixinotes/settings/variable
 <https://github.com/hannespix/pixinotes/actions/workflows/pages.yml> → „Run workflow" →
 Branch `claude/notes-whiteboard-design-bnwvxj` → „Run workflow". Nach ~2 Minuten ist
 <https://hannespix.github.io/pixinotes/> mit den neuen Werten online (Seite einmal neu laden).
+
+## E. KI-Programme von außen (ChatGPT, Claude) — MCP über das Konto (M565)
+
+Damit Nutzer in ChatGPT oder Claude „@pixinotes erstelle eine Notiz" sagen können, braucht es zweierlei im
+Supabase-Projekt: den **OAuth-Server** (Anmeldung der KI-Programme) und die **Edge Function** `pixinotes-mcp` (der
+MCP-Server). Beides ist bewusst nicht automatisch geschehen — der Code liegt im Repository, eingeschaltet wird hier.
+Hintergrund: [MCP.md](MCP.md) → „Von außen".
+
+### E1. OAuth-Server einschalten
+
+Supabase-Dashboard → Projekt `dckzqvbrffmemdzamtqr` → **Authentication → OAuth Server**:
+
+| Einstellung | Wert |
+|---|---|
+| OAuth 2.1 Server einschalten | **an** (Beta, in allen Tarifen kostenlos) |
+| Authorization Path | `/oauth/consent` |
+| Dynamische Registrierung (Dynamic Client Registration) | **an** — Claude und ChatGPT registrieren sich selbst; ohne sie müsste jedes Programm von Hand unter „OAuth Apps" angelegt werden |
+
+Die **Site URL** (Authentication → URL Configuration) bleibt, wie sie aus Teil A ist:
+`https://hannespix.github.io/pixinotes/`. Supabase hängt den Pfad daran: Nutzer landen zur Zustimmung auf
+`https://hannespix.github.io/pixinotes/oauth/consent?authorization_id=…` — diese Datei liefert GitHub Pages aus
+(`public/oauth/consent.html`), sie springt in die App.
+
+Prüfen: <https://dckzqvbrffmemdzamtqr.supabase.co/.well-known/oauth-authorization-server/auth/v1> zeigt danach JSON
+mit `registration_endpoint`.
+
+### E2. Edge Function bereitstellen
+
+Auf einem Rechner mit dem Repository (Node 18+; Supabase-CLI kommt über `npx`):
+
+```bash
+npm ci
+npm run build:mcp-remote          # baut supabase/functions/pixinotes-mcp/kern.js (~1,5 MB)
+npx supabase login
+npx supabase functions deploy pixinotes-mcp --no-verify-jwt --project-ref dckzqvbrffmemdzamtqr
+```
+
+- `--no-verify-jwt` ist nötig: Das KI-Programm fragt zuerst **ohne** Token an und muss dafür die Antwort
+  `401` mit dem Verweis auf die Anmeldung bekommen; mit eingeschalteter JWT-Prüfung weist schon das Gateway ab, und die
+  Anmeldung kommt nie in Gang. Die Function prüft jedes Token selbst (Aussteller, Rolle, Ablauf, und beim
+  Anmelde-Server nachgefragt).
+- Ohne Docker auf dem Rechner: `--use-api` anhängen (gebündelt wird dann bei Supabase).
+- Umgebungswerte braucht es **keine**: `SUPABASE_URL` und `SUPABASE_ANON_KEY` stellt Supabase jeder Function von
+  selbst. Den Verwaltungs-Schlüssel liest die Function nie. Nur bei einer eigenen Domain für die Function:
+  `npx supabase secrets set PIXINOTES_MCP_URL=https://…` (die öffentliche Adresse des Endpunkts).
+- Alternative ohne CLI: einen Agenten mit dem Supabase-Connector bitten, die beiden Dateien
+  (`index.ts`, `kern.js`) als Function `pixinotes-mcp` mit „Verify JWT: aus" bereitzustellen.
+- Nach jeder Änderung an `mcp/` oder an der Modul-Logik in `src/lib/`: neu bauen und neu bereitstellen.
+
+Prüfen:
+
+```bash
+curl -i -X POST https://dckzqvbrffmemdzamtqr.supabase.co/functions/v1/pixinotes-mcp
+#   → HTTP 401, Kopf: www-authenticate: Bearer resource_metadata="…/pixinotes-mcp/oauth-protected-resource"
+curl https://dckzqvbrffmemdzamtqr.supabase.co/functions/v1/pixinotes-mcp/oauth-protected-resource
+#   → {"resource":"https://dckzqvbrffmemdzamtqr.supabase.co/functions/v1/pixinotes-mcp","authorization_servers":[…]}
+```
+
+Sobald die zweite Adresse antwortet, zeigt die App unter **Einstellungen → KI → KI-Programme von außen (MCP)** von
+selbst den Abschnitt „Über dein PixiNotes-Konto" mit der Adresse — ein neuer Build der App ist dafür nicht nötig.
+
+### E3. Verbinden (jeder Nutzer selbst)
+
+Adresse: `https://dckzqvbrffmemdzamtqr.supabase.co/functions/v1/pixinotes-mcp`
+
+- **Claude:** Einstellungen → Connectors → „Benutzerdefinierten Connector hinzufügen" → Adresse einfügen → Verbinden.
+- **ChatGPT:** Einstellungen → Apps und Connectors → Erweitert → Entwicklermodus einschalten → „Erstellen" → Adresse
+  einfügen, Anmeldung „OAuth".
+
+Beide öffnen danach PixiNotes zur Anmeldung und Zustimmung. Trennen: in PixiNotes an derselben Stelle der Einstellungen.
+
+### E4. Wieder abschalten
+
+OAuth Server im Dashboard ausschalten (keine neuen Anmeldungen) und die Function löschen:
+`npx supabase functions delete pixinotes-mcp --project-ref dckzqvbrffmemdzamtqr`. Die App zeigt den Abschnitt dann nicht
+mehr. An Datenbank und Regeln (RLS) ändert M565 nichts — es gibt keine Migration.

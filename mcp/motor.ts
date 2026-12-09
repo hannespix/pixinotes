@@ -4,16 +4,55 @@ import { GRUND_OPS, planAusfuehren, type AiOp } from '../src/lib/kiPlan';
 import * as km from '../src/lib/kiModule';
 import { textZuBloecken } from '../src/lib/notiz';
 import { CARD_WIDTHS } from '../src/lib/nodes';
+import { computeArrangement, type ArrangeMode } from '../src/lib/arrange';
 import { uid, type AppNode } from '../src/types';
 import { standHolen, standSetzen, useBoard, type BoardDoc, type Space } from './storeShim';
 
-export interface Stand { boards: BoardDoc[]; spaces: Space[]; activeId: string }
+/** `geschrieben` (M565): wann jedes Board zuletzt in der Ablage geschrieben wurde (ms) — kennt nur das Konto */
+export interface Stand { boards: BoardDoc[]; spaces: Space[]; activeId: string; geschrieben?: Record<string, number> }
 
 const ALLE_MODULE = new Set(['note', 'sheet', 'kanban', 'gantt', 'week', 'minutes', 'time', 'bubbles', 'mermaid', 'kontakt']);
 
-/** Ein Board über Kennung oder Namen finden (Groß-/Kleinschreibung egal) */
+/** M565: Wann wurde an einem Board zuletzt inhaltlich gearbeitet? (Stempel der Karten, M453; 0 = unbekannt) */
+const zuletztGeaendert = (b: BoardDoc): number => (b.nodes as Array<{ geaendert?: number; angelegt?: number }>)
+  .reduce((m, n) => Math.max(m, typeof n.geaendert === 'number' ? n.geaendert : 0, typeof n.angelegt === 'number' ? n.angelegt : 0), 0);
+
+/**
+ * M565: „Das aktuelle Board". Der Server sieht nicht, was im Browser offen ist — er schließt es aus der Ablage:
+ *   1. das Board, das zuletzt geschrieben wurde (Zeit der Zeile im Konto: jede Änderung der App, auch ein Verschieben)
+ *      bzw. an dem zuletzt inhaltlich gearbeitet wurde (Stempel der Karten, M453) — dort ist der Mensch gerade;
+ *   2. kennt die Ablage keine Zeiten, das Board, das in der App offen war, als sie ihre Umgebung zuletzt ablegte.
+ * `activeId` allein taugt nicht: Die App schreibt die Umgebung nur bei Änderungen am Aufbau neu; wer das Board
+ * wechselt und dort weiterarbeitet, schreibt nur dieses Board (Prüfreihe m565 C9). Liegen mehrere Boards zeitlich
+ * gleichauf (in einem Zug abgelegt), entscheidet `activeId`. `grund` sagt, welche Angabe es war — die Werkzeuge
+ * nennen immer das Board, auf dem sie gearbeitet haben, damit sich ein Irrtum sofort zeigt.
+ *
+ * Kennt die Ablage die Zeit der Zeilen (Konto), zählt NUR sie: eine Uhr (die des Servers), und „in einem Zug" heißt
+ * dort genau gleich — die Datenbank stempelt alle Zeilen eines Schreibens mit derselben Zeit. Ein Zeitfenster
+ * stattdessen hielt einen schnellen Wechsel (auf Board A geschrieben, zwei Sekunden später auf B) für einen Zug.
+ * Ohne Zeilen-Zeiten (Ordner) bleiben die Stempel der Karten; sie kommen von den Uhren der Geräte, darum dort
+ * ein Fenster von zwei Sekunden.
+ */
+export function aktuellesBoard(stand: Stand): { board: BoardDoc; grund: 'offen' | 'geaendert' } | undefined {
+  const sichtbar = stand.boards.filter((b) => !b.archived);
+  const zeile = (b: BoardDoc): number => stand.geschrieben?.[b.id] ?? 0;
+  const mitZeilen = sichtbar.some((b) => zeile(b) > 0);
+  const zeit = mitZeilen ? zeile : zuletztGeaendert;
+  const offen = sichtbar.find((b) => b.id === stand.activeId);
+  const nachZeit = [...sichtbar].sort((a, b) => zeit(b) - zeit(a) || zuletztGeaendert(b) - zuletztGeaendert(a));
+  const juengstes = nachZeit[0];
+  if (!juengstes) return undefined;
+  if (zeit(juengstes) === 0) return offen ? { board: offen, grund: 'offen' } : { board: juengstes, grund: 'geaendert' };
+  // in einem Zug abgelegt (erstes Hochladen, Sicherung eingespielt): Die Reihenfolge der Zeilen sagt nichts
+  if (offen && zeit(juengstes) - zeit(offen) < (mitZeilen ? 1 : 2000)) return { board: offen, grund: 'offen' };
+  return { board: juengstes, grund: 'geaendert' };
+}
+const MEINT_AKTUELL = /^(aktuell|aktuelles|das aktuelle|aktuelles board|das aktuelle board|current|active|current board|dieses|dieses board)$/i;
+
+/** Ein Board über Kennung oder Namen finden (Groß-/Kleinschreibung egal); „aktuell" meint das Board, an dem zuletzt gearbeitet wurde */
 export function boardFinden(stand: Stand, wer: string): BoardDoc | undefined {
   const w = wer.trim();
+  if (MEINT_AKTUELL.test(w) && !stand.boards.some((b) => b.id === w || b.name.trim().toLowerCase() === w.toLowerCase())) return aktuellesBoard(stand)?.board;
   return stand.boards.find((b) => b.id === w)
     ?? stand.boards.find((b) => b.name.trim().toLowerCase() === w.toLowerCase())
     ?? stand.boards.find((b) => b.name.trim().toLowerCase().includes(w.toLowerCase()));
@@ -68,6 +107,11 @@ export function uebersicht(stand: Stand): string {
   }
   const lose = stand.boards.filter((b) => !zugeordnet.has(b.id) && !b.geteiltVon);
   if (lose.length) { zeilen.push('Ohne Projekt'); for (const b of lose) zeilen.push(`    Board ${beschreibe(b)}`); }
+  // M565: Welches Board „aktuell" meint — als eigene Zeile, damit ein Modell ohne Vorwissen es findet
+  const akt = aktuellesBoard(stand);
+  if (akt && zeilen.length) {
+    zeilen.unshift(`Aktuelles Board (${akt.grund === 'offen' ? 'in der App offen' : 'zuletzt bearbeitet'}): [${akt.board.id}] ${akt.board.name} – als Board-Angabe genügt „aktuell".`, '');
+  }
   return zeilen.length ? zeilen.join('\n') : '(noch keine Boards)';
 }
 
@@ -102,7 +146,6 @@ export function boardAnlegen(stand: Stand, name: string, bereich?: string, proje
 /** Neue Karten legen sich unter den vorhandenen Inhalt, in Reihen zu drei — nichts überdeckt etwas */
 function platzierer(b: BoardDoc) {
   const knoten = b.nodes as AppNode[];
-  const breite = (n: AppNode) => (n.width as number | undefined) ?? n.measured?.width ?? 300;
   const hoehe = (n: AppNode) => (n.height as number | undefined) ?? n.measured?.height ?? 200;
   const x0 = knoten.length ? Math.min(...knoten.map((n) => n.position.x)) : 0;
   let y = knoten.length ? Math.max(...knoten.map((n) => n.position.y + hoehe(n))) + 80 : 0;
@@ -137,12 +180,15 @@ function zusatz(o: AiOp, b: () => BoardDoc): boolean | undefined {
 }
 
 export async function ausfuehren(stand: Stand, boardId: string, ops: AiOp[]): Promise<{ stand: Stand; ergebnis: AusfuehrErgebnis }> {
+  // M565: Erst alles, was warten muss — DANN der Stand in den gemeinsamen Speicher (storeShim) und ohne Pause bis
+  // zum Ende. Der Server für draußen bedient mehrere Nutzer im selben Prozess; läge zwischen Setzen und Lesen ein
+  // `await`, könnte die Anfrage eines anderen Nutzers den Stand dazwischen austauschen.
+  const bloecke = await km.kiVorbereiten(ops as km.KiOp[], mdAsync);
   standSetzen({ ...stand, activeId: boardId });
   const board = () => standHolen().boards.find((x) => x.id === boardId)!;
   const vorher = new Set(board().nodes.map((n) => n.id));
   const place = platzierer(board());
   const ergebnis: AusfuehrErgebnis = { erledigt: 0, neu: [], antworten: [], abgelehnt: [] };
-  const bloecke = await km.kiVorbereiten(ops as km.KiOp[], mdAsync);
   // Einzeln ausführen: So kennt jede Operation die Karten, die die vorigen angelegt haben, und eine abgelehnte
   // Operation lässt sich genau benennen
   for (const o of ops) {
@@ -164,7 +210,115 @@ export async function ausfuehren(stand: Stand, boardId: string, ops: AiOp[]): Pr
   }
   for (const n of board().nodes as AppNode[]) if (!vorher.has(n.id)) ergebnis.neu.push({ id: n.id, type: n.type ?? '?' });
   const z = standHolen();
+  // M565: nichts von diesem Nutzer im gemeinsamen Speicher liegen lassen
+  standSetzen({ boards: [], spaces: [], activeId: '' });
   return { stand: { boards: z.boards, spaces: z.spaces, activeId: stand.activeId || boardId }, ergebnis };
+}
+
+/* ─────────────────────────── Aufräumen (M565) ─────────────────────────── */
+
+/**
+ * Die Arten des Aufräumens — dieselben wie im Menü „Anordnen" der App (lib/arrange.ts rechnet, hier wird nur gewählt).
+ * Bewusst nicht dabei: Stapeln (überdeckt mit Absicht), Kreis-Bündel und Quadrant (legt Rahmen an).
+ */
+export const AUFRAEUM_ARTEN = {
+  fluss: { mode: 'flow', text: 'Fluss von links nach rechts' },
+  fluss_senkrecht: { mode: 'flowV', text: 'Fluss von oben nach unten' },
+  raster: { mode: 'grid', text: 'Raster nach Modulart' },
+  kompakt: { mode: 'compact', text: 'kompakt gepackt' },
+  bahnen: { mode: 'lanes', text: 'Bahnen je Person' },
+  zeitstrahl: { mode: 'timeline', text: 'Zeitstrahl nach Fristen' },
+} as const satisfies Record<string, { mode: ArrangeMode; text: string }>;
+export type AufraeumArt = keyof typeof AUFRAEUM_ARTEN;
+
+const zeichen = (x: unknown): number => (typeof x === 'string' ? x.length : Array.isArray(x) ? x.reduce((s: number, y) => s + zeichen((y as { text?: unknown })?.text ?? y), 0) : 0);
+
+/**
+ * Wie groß eine Karte ist. Der Server zeichnet nichts: Die gemessene Größe (`measured`) kennt nur die App, und im
+ * Konto liegt sie nicht. Fehlt eine feste Höhe, wird sie aus dem Inhalt geschätzt — eher zu groß als zu klein, damit
+ * nach dem Aufräumen in der App nichts übereinander liegt.
+ */
+export function kartenGroesse(n: AppNode): { w: number; h: number } {
+  const d = (n.data ?? {}) as Record<string, unknown>;
+  const w = (typeof n.width === 'number' ? n.width : undefined) ?? n.measured?.width ?? (CARD_WIDTHS as Record<string, number>)[n.type ?? ''] ?? 300;
+  const fest = (typeof n.height === 'number' ? n.height : undefined) ?? n.measured?.height;
+  if (fest) return { w, h: fest };
+  const liste = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
+  let h: number;
+  switch (n.type) {
+    case 'note': {
+      const jeZeile = Math.max(14, Math.floor((w - 36) / 7.2));
+      h = 44;
+      for (const b of liste(d.blocks) as Array<{ type?: string; content?: unknown; children?: unknown[] }>) {
+        const zeilen = Math.max(1, Math.ceil(zeichen(b.content) / jeZeile));
+        h += zeilen * (b.type === 'heading' ? 34 : 25) + 6 + liste(b.children).length * 28;
+      }
+      h = Math.max(120, h);
+      break;
+    }
+    case 'kanban': {
+      const proSpalte = new Map<string, number>();
+      for (const it of liste(d.items) as Array<{ column?: string; col?: string; status?: string }>) { const k = String(it.column ?? it.col ?? it.status ?? ''); proSpalte.set(k, (proSpalte.get(k) ?? 0) + 1); }
+      h = 150 + Math.max(1, ...proSpalte.values()) * 92;
+      break;
+    }
+    case 'sheet': {
+      const zeilenNr = Object.keys((d.cells as Record<string, string>) ?? {}).map((a) => Number(a.replace(/\D+/g, '')) || 0);
+      h = 130 + Math.max(4, typeof d.rows === 'number' ? d.rows : 0, ...zeilenNr) * 30;
+      break;
+    }
+    case 'gantt': h = 170 + liste(d.rows).length * 38; break;
+    case 'minutes': h = 300 + liste(d.entries).length * 260; break;
+    case 'bubbles': h = 320 + Math.ceil(Object.keys((d.ideen as object) ?? {}).length / 3) * 70; break;
+    case 'week': h = 560; break;
+    case 'time': h = 440; break;
+    case 'mermaid': h = 340; break;
+    case 'kontakt': h = 320; break;
+    case 'shape': h = 100; break;
+    case 'calendar': h = 420; break;
+    default: h = 300;
+  }
+  return { w, h: Math.min(2400, Math.round(h)) };
+}
+
+/** Wie viele Paare sichtbarer Karten liegen übereinander? Rahmen zählen nicht (sie umschließen ihre Karten mit Absicht). */
+export function ueberlappungen(nodes: AppNode[]): number {
+  const k = nodes.filter((n) => !n.archived && n.type !== 'frame').map((n) => ({ x: n.position.x, y: n.position.y, ...kartenGroesse(n) }));
+  let zahl = 0;
+  for (let i = 0; i < k.length; i += 1) for (let j = i + 1; j < k.length; j += 1) {
+    const a = k[i]; const b = k[j];
+    if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) zahl += 1;
+  }
+  return zahl;
+}
+
+export interface AufraeumErgebnis { bewegt: number; karten: number; vorher: number; nachher: number; art: AufraeumArt; text: string }
+
+/**
+ * Ein Board aufräumen: Karten ohne Überdeckung neu legen — Verbundenes als Ablauf, der Rest nach Art in Rastern,
+ * Rahmen samt Inhalt als ein Stück (dieselbe Rechnung wie „Anordnen" in der App). Inhalt, Größe und Pfeile bleiben,
+ * archivierte Karten bleiben liegen. Rührt den gemeinsamen Speicher nicht an (rein rechnend).
+ */
+export function aufraeumen(stand: Stand, boardId: string, art: AufraeumArt = 'fluss'): { stand: Stand; ergebnis: AufraeumErgebnis } {
+  const b = stand.boards.find((x) => x.id === boardId)!;
+  const wahl = AUFRAEUM_ARTEN[art] ?? AUFRAEUM_ARTEN.fluss;
+  const alle = b.nodes as AppNode[];
+  const sichtbar = alle.filter((n) => !n.archived);
+  // Die Rechnung liest die gemessene Größe — hier steht an ihrer Stelle die geschätzte
+  const mitGroesse = sichtbar.map((n) => { const g = kartenGroesse(n); return { ...n, measured: { width: g.w, height: g.h } } as AppNode; });
+  const ziele = new Map(computeArrangement(mitGroesse, b.edges as never, wahl.mode).map(([id, x, y]) => [id, { x: Math.round(x), y: Math.round(y) }]));
+  let bewegt = 0;
+  const nodes = alle.map((n) => {
+    const z = ziele.get(n.id);
+    if (!z || (Math.round(n.position.x) === z.x && Math.round(n.position.y) === z.y)) return n;
+    bewegt += 1;
+    return { ...n, position: z } as AppNode;
+  });
+  const neu: BoardDoc = { ...b, nodes };
+  return {
+    stand: { ...stand, boards: stand.boards.map((x) => (x.id === boardId ? neu : x)) },
+    ergebnis: { bewegt, karten: sichtbar.length, vorher: ueberlappungen(alle), nachher: ueberlappungen(nodes), art, text: wahl.text },
+  };
 }
 
 /** Die Operations-Sprache — für die Beschreibung des Werkzeugs */

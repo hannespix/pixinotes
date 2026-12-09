@@ -138,6 +138,17 @@ const sprachHinweisNoetig = ((): boolean => {
   } catch { return false; }
 })();
 
+/**
+ * M565: Zustimmungs-Seite für KI-Programme von außen (MCP). Der Anmelde-Server schickt den Nutzer mit
+ * `…/oauth/consent?authorization_id=…` her (public/oauth/consent.html springt mit `?mcp-zustimmung=…` in die App).
+ * Die Seite lädt nur, wenn so eine Anfrage in der Adresse steht oder — über die Anmeldung hinweg — gemerkt ist; im
+ * Start-Paket bleibt allein dieser Blick.
+ */
+const McpZustimmungLazy = lazy(() => import('./components/McpZustimmung').catch(() => ({ default: () => null })));
+const mcpZustimmungNoetig = ((): boolean => {
+  try { return /[?&](mcp-zustimmung|authorization_id)=/.test(location.search) || localStorage.getItem('pixinotes-mcp-zustimmung') !== null; } catch { return false; }
+})();
+
 /** M516: Die Diagnose „Als App installieren" kommt erst, wenn der Browser kein Angebot gemacht hat und jemand fragt */
 const ladeAppInstallieren = () => import('./components/AppInstallierenFenster').then((m) => ({ default: m.AppInstallierenFenster }));
 const AppInstallierenLazy = nachLazy(ladeAppInstallieren);
@@ -704,6 +715,8 @@ export default function App() {
         <EbeneLoeschenHost />
         {/* M368: anderssprachigen Nutzern sagen, dass der Browser die Oberfläche übersetzen kann */}
         {!presenting && sprachHinweisNoetig && <Suspense fallback={null}><SprachHinweisLazy /></Suspense>}
+        {/* M565: ein KI-Programm von außen bittet um Zugriff auf das Konto — die Zustimmungs-Seite */}
+        {mcpZustimmungNoetig && <Suspense fallback={null}><McpZustimmungLazy /></Suspense>}
         {/* M511: Dauerbänder in EINEM Stapel — am Telefon unter Kopfzeile und Live-Leiste (sie überdeckten dort die
             Reaktionen), am Desktop `display: contents`, also jedes an seinem bisherigen Platz (Dauerbaender.tsx) */}
         <div className={`dauerbaender${presenting ? ' im-vortrag' : ''}`} data-taste="dauerbaender">
