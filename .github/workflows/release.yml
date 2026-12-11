@@ -38,6 +38,11 @@ jobs:
       # M443: der MCP-Server (release/pixinotes-mcp.mjs) teilt die Modul-Logik mit der App — mit nachbauen
       - name: MCP-Server bauen
         run: npm run build:mcp
+      # M565: der Kern des MCP-Servers für draußen (Edge Function) — mit nachbauen. Die Function lädt ihn beim
+      # Bereitstellen über raw.githubusercontent.com von einem festen Commit
+      # (supabase/functions/pixinotes-mcp/einstieg-aus-dem-netz.ts); GitHub Pages nimmt Supabase als Herkunft nicht an.
+      - name: MCP-Kern für die Edge Function bauen
+        run: npm run build:mcp-remote && cp supabase/functions/pixinotes-mcp/kern.js release/pixinotes-mcp-kern.js
       - name: Committen, falls geändert
         run: |
           git config user.name "github-actions[bot]"

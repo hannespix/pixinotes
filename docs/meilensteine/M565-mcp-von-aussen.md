@@ -133,6 +133,10 @@ Function = der gebaute Kern, gesprochen mit dem offiziellen MCP-Client (`@modelc
 ## Nachtrag: Bereitstellen ohne Rechner mit dem Repository
 
 Beim ersten Bereitstellen (Freigabe des Eigentümers) nahm das Verwaltungs-Werkzeug den Kern nicht an: Es erwartet die
-Dateien als Text, und `kern.js` hat auch verkleinert 865 KB. Der Pages-Workflow legt den gebauten Kern deshalb als
-`pixinotes-mcp-kern.js` neben die App; `supabase/functions/pixinotes-mcp/einstieg-aus-dem-netz.ts` lädt ihn von
-dort und wird als einzige Datei bereitgestellt. Der Weg über die CLI (`index.ts` + lokales `kern.js`) bleibt.
+Dateien als Text, und `kern.js` hat auch verkleinert 865 KB. Erster Versuch: den Kern neben die App legen und von
+GitHub Pages laden — der Bündler von Supabase lehnt diese Herkunft ab („Cannot import from hannespix.github.io").
+`raw.githubusercontent.com` nimmt er an (mit einer Adresse geprüft, die es nicht gibt: „Module not found" statt
+„Cannot import"). Deshalb legt der Workflow „Single-File nachbauen" den Kern als `release/pixinotes-mcp-kern.js` ins
+Repository, und `supabase/functions/pixinotes-mcp/einstieg-aus-dem-netz.ts` lädt ihn von einem festen Commit. Gebündelt
+wird beim Bereitstellen: Die Function läuft mit genau diesem Stand, bis sie neu bereitgestellt wird. Der Weg über die
+CLI (`index.ts` + lokales `kern.js`) bleibt.
