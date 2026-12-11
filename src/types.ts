@@ -440,6 +440,10 @@ export interface HtmlAppData {
   url?: string;
   /** M164: true = bewusst live einbetten (Quelle erlaubt kein Kopieren/CORS) */
   live?: boolean;
+  /** M566: Kennzeichen des Quelltexts, gesetzt, wenn ein KI-Programm ihn über die MCP-Schnittstelle schreibt
+   *  (mcp/motor.ts). Der Quelltext steht nicht in der Karte; erst dieses Feld macht eine neue Fassung zu einer
+   *  Änderung der Karte, die der Abgleich bemerkt — mit ihr übernimmt er den mitgereisten Quelltext. */
+  fassung?: string;
   [key: string]: unknown;
 }
 export type HtmlAppNode = Node<HtmlAppData, 'htmlapp'>;

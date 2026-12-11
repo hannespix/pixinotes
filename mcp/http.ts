@@ -30,6 +30,8 @@ export interface FernKonfig {
   fetch?: typeof fetch;
   jetzt?: () => number;
   grenzen?: Partial<Grenzen>;
+  /** M566: wohin abgelehnte Anfragen gemeldet werden (Vorgabe: console.warn — das Protokoll der Laufzeit) */
+  melden?: (zeile: string) => void;
 }
 
 interface Grenzen {
@@ -114,6 +116,29 @@ async function koerperLesen(req: Request, hoechstens: number): Promise<string> {
   return new TextDecoder().decode(bytes);
 }
 
+/**
+ * M566: Eine abgelehnte Anfrage (400, 405, 413) als EINE Zeile für das Protokoll der Laufzeit — Status und Grund.
+ * Anlass: Im Betrieb bekam die erste Anfrage jeder Verbindung eines KI-Programms ein 400, und nirgends stand, warum
+ * (die Ablehnung kann aus diesem Kern kommen oder aus dem MCP-Transport darunter).
+ * Was NIE in die Zeile kommt: das Token, der Inhalt der Anfrage, die Kennung des Nutzers. Was hineinkommt, ist
+ * Protokoll, kein Inhalt: die HTTP-Methode, der Grund der Ablehnung (fester Text des Kerns bzw. die Meldung des
+ * Transports), die JSON-RPC-Methode (nur, wenn sie wie eine aussieht) und die verlangte Protokoll-Version.
+ */
+async function ablehnungZeile(antwort: Response, req: Request, rpc: string): Promise<string> {
+  let grund = '';
+  try {
+    const j = (await antwort.clone().json()) as { error?: unknown; message?: unknown } | null;
+    const f = j?.error;
+    // Der Kern antwortet { error: 'kurz', message: 'Satz' }, der Transport { error: { code, message } } (JSON-RPC)
+    if (typeof f === 'string') grund = `${f}${typeof j?.message === 'string' ? ` – ${j.message}` : ''}`;
+    else if (f && typeof f === 'object') grund = `${String((f as { code?: unknown }).code ?? '')} ${String((f as { message?: unknown }).message ?? '')}`.trim();
+  } catch { /* kein JSON im Körper */ }
+  const sauber = (t: string, max: number) => t.replace(/[^\x20-\x7e\u00a0-\u024f\u2013\u2014]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+  const version = /^[0-9A-Za-z._-]{1,32}$/.exec(req.headers.get('mcp-protocol-version') ?? '')?.[0];
+  return `PixiNotes-MCP: Anfrage abgelehnt – HTTP ${antwort.status} (${req.method})${grund ? `: ${sauber(grund, 240)}` : ''}`
+    + `${rpc ? ` · Methode ${rpc}` : ''}${version ? ` · MCP-Protocol-Version ${version}` : ''}`;
+}
+
 /** Der Kern: eine Funktion `Request → Response` */
 export function httpKern(k: FernKonfig): (req: Request) => Promise<Response> {
   const supabaseUrl = k.supabaseUrl.replace(/\/+$/, '');
@@ -161,7 +186,10 @@ export function httpKern(k: FernKonfig): (req: Request) => Promise<Response> {
     return j && j.id === sub && j.is_anonymous !== true ? 'ja' : 'nein';
   }
 
-  return async (req: Request): Promise<Response> => {
+  const melden = k.melden ?? ((zeile: string) => console.warn(zeile));
+
+  /** `merk.rpc`: die JSON-RPC-Methode der Anfrage, sobald sie gelesen ist — nur für die Meldung einer Ablehnung */
+  const bearbeiten = async (req: Request, merk: { rpc: string }): Promise<Response> => {
     const pfad = new URL(req.url).pathname.replace(/\/+$/, '');
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...cors, 'access-control-max-age': '86400' } });
 
@@ -191,12 +219,15 @@ export function httpKern(k: FernKonfig): (req: Request) => Promise<Response> {
     if (!jeNutzer.nimm(sub, g.jeNutzer, t)) return gebremst();
 
     if (!(req.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json')) return json({ error: 'inhaltstyp', message: 'Erwartet wird application/json.' }, 415);
-    let koerper: unknown;
-    try { koerper = JSON.parse(await koerperLesen(req, g.koerper)); } catch (e) {
+    let koerper: unknown; let roh = '';
+    try { roh = await koerperLesen(req, g.koerper); koerper = JSON.parse(roh); } catch (e) {
       const zuGross = e instanceof Error && e.message === 'zu_gross';
-      return json({ error: zuGross ? 'zu_gross' : 'kein_json', message: zuGross ? 'Die Anfrage ist zu groß.' : 'Die Anfrage ist kein gültiges JSON.' }, zuGross ? 413 : 400);
+      // M566: ein leerer Körper ist ein anderer Fehler des Programms als kaputtes JSON — die Meldung sagt, welcher
+      return json({ error: zuGross ? 'zu_gross' : 'kein_json', message: zuGross ? 'Die Anfrage ist zu groß.' : roh.trim() ? 'Die Anfrage ist kein gültiges JSON.' : 'Die Anfrage hat keinen Inhalt.' }, zuGross ? 413 : 400);
     }
     if (Array.isArray(koerper)) return json({ error: 'stapel', message: 'Bitte eine Nachricht je Anfrage.' }, 400);
+    const methode = (koerper as { method?: unknown } | null)?.method;
+    if (typeof methode === 'string' && /^[A-Za-z_$/.-]{1,64}$/.test(methode)) merk.rpc = methode;
 
     const server = serverBauen(kontoSpeicher({ url: supabaseUrl, key: k.anonKey, anmeldung: { token, userId: sub }, fetch: hole }));
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
@@ -210,5 +241,15 @@ export function httpKern(k: FernKonfig): (req: Request) => Promise<Response> {
     } finally {
       await server.close().catch(() => {});
     }
+  };
+
+  return async (req: Request): Promise<Response> => {
+    const merk = { rpc: '' };
+    const antwort = await bearbeiten(req, merk);
+    // M566: 400, 405 und 413 sind Ablehnungen, deren Grund sonst niemand sieht (401 und 429 erklären sich selbst)
+    if (antwort.status === 400 || antwort.status === 405 || antwort.status === 413) {
+      try { melden(await ablehnungZeile(antwort, req, merk.rpc)); } catch { /* das Melden hält keine Antwort auf */ }
+    }
+    return antwort;
   };
 }

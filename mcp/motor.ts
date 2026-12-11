@@ -3,10 +3,11 @@
 import { GRUND_OPS, planAusfuehren, type AiOp } from '../src/lib/kiPlan';
 import * as km from '../src/lib/kiModule';
 import { textZuBloecken } from '../src/lib/notiz';
-import { CARD_WIDTHS } from '../src/lib/nodes';
+import { CARD_WIDTHS, makeHtmlApp } from '../src/lib/nodes';
 import { computeArrangement, type ArrangeMode } from '../src/lib/arrange';
 import { uid, type AppNode } from '../src/types';
 import { standHolen, standSetzen, useBoard, type BoardDoc, type Space } from './storeShim';
+import { stempel, type Anhang } from './ablage';
 
 /** `geschrieben` (M565): wann jedes Board zuletzt in der Ablage geschrieben wurde (ms) — kennt nur das Konto */
 export interface Stand { boards: BoardDoc[]; spaces: Space[]; activeId: string; geschrieben?: Record<string, number> }
@@ -115,13 +116,67 @@ export function uebersicht(stand: Stand): string {
   return zeilen.length ? zeilen.join('\n') : '(noch keine Boards)';
 }
 
-export function boardLesen(stand: Stand, b: BoardDoc): string {
+/* ─────────────────────────── HTML-App-Karten (M566) ─────────────────────────── */
+
+/** So lang darf der Quelltext einer HTML-App sein, die über die Schnittstelle angelegt oder ersetzt wird (Zeichen) */
+export const HTML_MAX = 400_000;
+/** Beim Lesen eines ganzen Boards: so viel Quelltext je Karte und insgesamt — mehr liefert das Lesen EINER Karte */
+const HTML_LESEN_KARTE = 12_000;
+const HTML_LESEN_BOARD = 40_000;
+
+interface HtmlDaten { name?: string; size?: number; live?: boolean; url?: string; vorlage?: string; fassung?: string }
+const htmlDaten = (n: AppNode): HtmlDaten => (n.data ?? {}) as HtmlDaten;
+const zahl = (n: number): string => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+
+/**
+ * Von welchen HTML-App-Karten soll der Quelltext mitgelesen werden? Er liegt nicht im Board (Anhang, mcp/ablage.ts)
+ * und kann mehrere Megabyte haben (eigene Tools des Nutzers). Beim Lesen eines ganzen Boards darum nur die kurzen,
+ * bis eine Gesamtmenge erreicht ist; gezielt nach EINER Karte gefragt, immer. Live eingebettete Adressen haben keinen.
+ */
+export function quelltextWunsch(b: BoardDoc, karte?: string): string[] {
+  const apps = (b.nodes as AppNode[]).filter((n) => n.type === 'htmlapp' && !htmlDaten(n).live);
+  if (karte) return apps.filter((n) => n.id === karte).map((n) => n.id);
+  const ids: string[] = []; let summe = 0;
+  for (const n of apps) {
+    const g = htmlDaten(n).size ?? 0;
+    if (g > HTML_LESEN_KARTE || summe + g > HTML_LESEN_BOARD) continue;
+    ids.push(n.id); summe += g;
+  }
+  return ids;
+}
+
+/** Eine HTML-App-Karte für das Modell: Name, Länge und — soweit mitgelesen — der Quelltext */
+function htmlAppLesen(n: AppNode, quelltexte: Map<string, string | null> | undefined, ganz: boolean): string {
+  const d = htmlDaten(n);
+  const kopf = `HTML-App „${d.name ?? ''}"`;
+  if (d.live) return `${kopf} · live eingebettet von ${d.url ?? '?'} (kein Quelltext in PixiNotes)`;
+  if (!quelltexte?.has(n.id)) return `${kopf} · ${zahl(d.size ?? 0)} Zeichen\nQuelltext hier nicht mitgelesen (zu lang für die Übersicht des Boards) – vollständig: pixinotes_board_lesen mit karte "${n.id}".`;
+  const roh = quelltexte.get(n.id);
+  if (roh == null) return `${kopf} · ${zahl(d.size ?? 0)} Zeichen\nDer Quelltext liegt in dieser Ablage nicht vor (er wurde auf einem Gerät angelegt und noch nicht hochgeladen).`;
+  const text = roh.replace(/\s+$/, '');
+  const grenze = ganz ? HTML_MAX : HTML_LESEN_KARTE;
+  const art = d.vorlage ? ' · Präsentation (Vibe Studio), nur in der App zu bearbeiten' : '';
+  if (text.length <= grenze) return `${kopf} · ${zahl(text.length)} Zeichen${art}\nQuelltext:\n${text}`;
+  return `${kopf} · ${zahl(text.length)} Zeichen${art}\nQuelltext (gekürzt: die ersten ${zahl(grenze)} von ${zahl(text.length)} Zeichen${ganz ? ' – länger, als sich über die Schnittstelle ersetzen lässt' : ` – vollständig: pixinotes_board_lesen mit karte "${n.id}"`}):\n${text.slice(0, grenze)}`;
+}
+
+/**
+ * `quelltexte` (M566): Karten-Kennung → Quelltext der HTML-App (null = liegt in der Ablage nicht vor); `karte` = nur
+ * diese eine Karte, dann ungekürzt.
+ */
+export function boardLesen(stand: Stand, b: BoardDoc, opt: { quelltexte?: Map<string, string | null>; karte?: string } = {}): string {
   const umfeld = { alle: b.nodes as AppNode[], boards: stand.boards.map((x) => ({ id: x.id, name: x.name })) };
-  const karten = (b.nodes as AppNode[]).map((n) => {
+  const eine = (n: AppNode) => {
     const w = Math.round((n.width as number | undefined) ?? (n.measured?.width ?? 0));
     const h = Math.round((n.height as number | undefined) ?? (n.measured?.height ?? 0));
-    return `── Karte [${n.id}] · ${n.type} · pos ${Math.round(n.position.x)},${Math.round(n.position.y)}${w ? ` · ${w}×${h}` : ''}\n${km.kiLesen(n, umfeld)}`;
-  });
+    const inhalt = n.type === 'htmlapp' ? htmlAppLesen(n, opt.quelltexte, !!opt.karte) : km.kiLesen(n, umfeld);
+    return `── Karte [${n.id}] · ${n.type} · pos ${Math.round(n.position.x)},${Math.round(n.position.y)}${w ? ` · ${w}×${h}` : ''}\n${inhalt}`;
+  };
+  if (opt.karte) {
+    const n = (b.nodes as AppNode[]).find((k) => k.id === opt.karte);
+    return n ? `Board „${b.name}" [${b.id}]\n\n${eine(n)}` : '';
+  }
+  const karten = (b.nodes as AppNode[]).map(eine);
   const titel = new Map((b.nodes as AppNode[]).map((n) => [n.id, km.kiKurz(n, umfeld, 60).split('\n')[0]]));
   const pfeile = b.edges.map((e) => `[${e.source}] ${titel.get(e.source) ?? ''} → [${e.target}] ${titel.get(e.target) ?? ''}${(e.data as { label?: string } | undefined)?.label ? ` („${(e.data as { label: string }).label}")` : ''}`);
   return `Board „${b.name}" [${b.id}] · ${b.nodes.length} Karten · ${b.edges.length} Pfeile\n\n${karten.join('\n\n') || '(leer)'}${pfeile.length ? `\n\nPfeile:\n${pfeile.join('\n')}` : ''}`;
@@ -161,25 +216,86 @@ function platzierer(b: BoardDoc) {
 
 export interface AusfuehrErgebnis { erledigt: number; neu: Array<{ id: string; type: string }>; antworten: string[]; abgelehnt: string[] }
 
-/** Zusätzliche Operationen, die es nur hier gibt: Karte verschieben, Größe, Board umbenennen */
-function zusatz(o: AiOp, b: () => BoardDoc): boolean | undefined {
+/** M566: Den Quelltext prüfen, der von außen kommt — wie die Datei, die ein Nutzer als App auf das Board zieht */
+function quelltextPruefen(html: unknown): { html: string } | { grund: string } {
+  if (typeof html !== 'string' || !html.trim()) return { grund: 'der Quelltext fehlt ("html": ein vollständiges HTML-Dokument)' };
+  if (html.length > HTML_MAX) return { grund: `der Quelltext ist zu lang (${zahl(html.length)} Zeichen, erlaubt sind ${zahl(HTML_MAX)})` };
+  if (!/<[a-z!]/i.test(html)) return { grund: 'das ist kein HTML (erwartet wird ein vollständiges HTML-Dokument)' };
+  return { html };
+}
+const appName = (v: unknown): string => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, 80) : '');
+/** Der Name des Anhangs — wie ihn die App aus der Karte bildet (lib/syncFolder.ts anhangKarte) */
+const dateiName = (name: string): string => (/\.html?$/i.test(name) ? name : `${name}.html`);
+/**
+ * Die Kennung einer neuen HTML-App-Karte je Operation. Schreibt inzwischen jemand anderes, führt der Server dieselben
+ * Operationen noch einmal auf dem frischen Stand aus (werkzeuge.ts `aendern`) — die Karte behält dann ihre Kennung,
+ * und der schon abgelegte Quelltext liegt weiter an ihrem Platz, statt als Waise im Dateispeicher zu bleiben.
+ */
+const appKennung = new WeakMap<object, string>();
+
+/**
+ * Zusätzliche Operationen, die es nur hier gibt: Karte verschieben, Größe — und (M566) HTML-App-Karten anlegen und
+ * ändern. Die eingebaute KI der App kennt sie nicht (lib/kiPlan.ts): Fremden Code auf ein Board zu legen, hat der
+ * Besitzer nur für Programme erlaubt, die er selbst über die Schnittstelle verbunden hat.
+ * Rückgabe: true = ausgeführt, Text = abgelehnt mit Grund, undefined = keine dieser Operationen.
+ */
+function zusatz(o: AiOp, b: () => BoardDoc, place: (h: number) => { x: number; y: number }, anhaenge: Map<string, Anhang>): true | string | undefined {
   const st = useBoard.getState();
+  if (o.op === 'htmlapp') {
+    const p = quelltextPruefen(o.html);
+    if ('grund' in p) return p.grund;
+    const name = appName(o.name) || appName(o.title) || 'HTML-App';
+    const node = makeHtmlApp(place(440), { name, size: p.html.length });
+    // `fassung`: Kennzeichen des Quelltexts an der Karte. Der Quelltext selbst steht nicht in der Karte — ohne dieses
+    // Feld sähe der Abgleich der App nach einer gleich langen Änderung eine unveränderte Karte (Zeitstempel zählen
+    // dort nicht, lib/abgleichZeiten.ts) und nähme den mitgereisten neuen Quelltext nicht in seine Ablage.
+    (node.data as HtmlDaten).fassung = stempel(p.html);
+    node.id = appKennung.get(o) ?? node.id;
+    appKennung.set(o, node.id);
+    const von = typeof o.from === 'string' && b().nodes.some((k) => k.id === o.from) ? o.from : '';
+    st.addNode(node);
+    if (von) st.addLabeledEdge(von, node.id, '');
+    anhaenge.set(node.id, { name: dateiName(name), mime: 'text/html', text: p.html });
+    return true;
+  }
+  if (o.op === 'edit_htmlapp') {
+    const n = (b().nodes as AppNode[]).find((k) => k.id === o.id);
+    if (!n || n.type !== 'htmlapp') return 'keine HTML-App-Karte mit dieser Kennung';
+    const d = htmlDaten(n);
+    if (d.live) return 'diese Karte bettet eine Internet-Adresse live ein – ihr Quelltext liegt nicht in PixiNotes';
+    const name = appName(o.name);
+    if (o.html === undefined && !name) return '"html" (neuer Quelltext) oder "name" angeben';
+    const patch: Record<string, unknown> = {};
+    if (name) patch.name = name;
+    if (o.html !== undefined) {
+      // Der Entwurf einer Präsentation liegt im Speicherstand der Karte, nicht im Quelltext — ihn zu ersetzen, änderte nichts
+      if (d.vorlage) return 'Präsentationen (Vibe Studio) lassen sich nur in der App bearbeiten';
+      const p = quelltextPruefen(o.html);
+      if ('grund' in p) return p.grund;
+      patch.size = p.html.length;
+      patch.fassung = stempel(p.html);
+      anhaenge.set(n.id, { name: dateiName(name || d.name || 'HTML-App'), mime: 'text/html', text: p.html });
+    }
+    st.updateNodeData(n.id, patch);
+    return true;
+  }
   if (o.op === 'move') {
     const n = (b().nodes as AppNode[]).find((k) => k.id === o.id);
-    if (!n || typeof o.x !== 'number' || typeof o.y !== 'number') return false;
+    if (!n || typeof o.x !== 'number' || typeof o.y !== 'number') return 'ungültig (id/x/y prüfen)';
     useBoard.setState({ boards: st.boards.map((x) => (x.id === st.activeId ? { ...x, nodes: x.nodes.map((k) => (k.id === n.id ? { ...k, position: { x: o.x as number, y: o.y as number } } : k)) } : x)) });
     return true;
   }
   if (o.op === 'resize') {
     const n = (b().nodes as AppNode[]).find((k) => k.id === o.id);
-    if (!n || typeof o.width !== 'number' || typeof o.height !== 'number') return false;
+    if (!n || typeof o.width !== 'number' || typeof o.height !== 'number') return 'ungültig (id/width/height prüfen)';
     st.resizeNode(n.id, Math.max(80, Math.min(2400, o.width as number)), Math.max(60, Math.min(2400, o.height as number)));
     return true;
   }
   return undefined;
 }
 
-export async function ausfuehren(stand: Stand, boardId: string, ops: AiOp[]): Promise<{ stand: Stand; ergebnis: AusfuehrErgebnis }> {
+/** `anhaenge` (M566): Quelltexte neuer oder geänderter HTML-App-Karten — die Ablage legt sie mit dem Stand ab */
+export async function ausfuehren(stand: Stand, boardId: string, ops: AiOp[]): Promise<{ stand: Stand; ergebnis: AusfuehrErgebnis; anhaenge: Map<string, Anhang> }> {
   // M565: Erst alles, was warten muss — DANN der Stand in den gemeinsamen Speicher (storeShim) und ohne Pause bis
   // zum Ende. Der Server für draußen bedient mehrere Nutzer im selben Prozess; läge zwischen Setzen und Lesen ein
   // `await`, könnte die Anfrage eines anderen Nutzers den Stand dazwischen austauschen.
@@ -189,12 +305,13 @@ export async function ausfuehren(stand: Stand, boardId: string, ops: AiOp[]): Pr
   const vorher = new Set(board().nodes.map((n) => n.id));
   const place = platzierer(board());
   const ergebnis: AusfuehrErgebnis = { erledigt: 0, neu: [], antworten: [], abgelehnt: [] };
+  const anhaenge = new Map<string, Anhang>();
   // Einzeln ausführen: So kennt jede Operation die Karten, die die vorigen angelegt haben, und eine abgelehnte
   // Operation lässt sich genau benennen
   for (const o of ops) {
     if (!o || typeof o.op !== 'string') { ergebnis.abgelehnt.push(JSON.stringify(o).slice(0, 120)); continue; }
-    const z = zusatz(o, board);
-    if (z !== undefined) { if (z) ergebnis.erledigt += 1; else ergebnis.abgelehnt.push(`${o.op}: ungültig (id/x/y/width/height prüfen)`); continue; }
+    const z = zusatz(o, board, place, anhaenge);
+    if (z !== undefined) { if (z === true) ergebnis.erledigt += 1; else ergebnis.abgelehnt.push(`${o.op}${typeof o.id === 'string' ? ` (${o.id})` : ''}: ${z}`); continue; }
     const known = new Map((board().nodes as AppNode[]).map((n) => [n.id, n]));
     const preBlocks = new Map<AiOp, unknown[]>();
     if (o.op === 'note') {
@@ -209,10 +326,13 @@ export async function ausfuehren(stand: Stand, boardId: string, ops: AiOp[]): Pr
     if (!r.done && o.op !== 'answer') ergebnis.abgelehnt.push(`${o.op}${o.id ? ` (${o.id})` : ''}: nicht ausgeführt – Kennungen und Pflichtfelder prüfen`);
   }
   for (const n of board().nodes as AppNode[]) if (!vorher.has(n.id)) ergebnis.neu.push({ id: n.id, type: n.type ?? '?' });
+  // M566: Eine Karte, die im selben Zug wieder gelöscht wurde, braucht keinen Quelltext
+  const noch = new Set(board().nodes.map((n) => n.id));
+  for (const id of [...anhaenge.keys()]) if (!noch.has(id)) anhaenge.delete(id);
   const z = standHolen();
   // M565: nichts von diesem Nutzer im gemeinsamen Speicher liegen lassen
   standSetzen({ boards: [], spaces: [], activeId: '' });
-  return { stand: { boards: z.boards, spaces: z.spaces, activeId: stand.activeId || boardId }, ergebnis };
+  return { stand: { boards: z.boards, spaces: z.spaces, activeId: stand.activeId || boardId }, ergebnis, anhaenge };
 }
 
 /* ─────────────────────────── Aufräumen (M565) ─────────────────────────── */
@@ -323,5 +443,8 @@ export function aufraeumen(stand: Stand, boardId: string, art: AufraeumArt = 'fl
 
 /** Die Operations-Sprache — für die Beschreibung des Werkzeugs */
 export function opsBeschreibung(): string {
-  return `${GRUND_OPS}\n${km.kiOpsText(ALLE_MODULE)}\n{"op":"move","id":"<Karten-id>","x":0,"y":0} (Karte an eine Stelle der Leinwand legen; x nach rechts, y nach unten)\n{"op":"resize","id":"<Karten-id>","width":400,"height":300} (Größe einer Karte)`;
+  return `${GRUND_OPS}\n${km.kiOpsText(ALLE_MODULE)}\n{"op":"move","id":"<Karten-id>","x":0,"y":0} (Karte an eine Stelle der Leinwand legen; x nach rechts, y nach unten)\n{"op":"resize","id":"<Karten-id>","width":400,"height":300} (Größe einer Karte)`
+    // M566
+    + `\n{"op":"htmlapp","name":"...","html":"<!doctype html>… ein VOLLSTÄNDIGES HTML-Dokument in einer Datei, CSS und Skripte eingebettet","from":"<optional>"} (HTML-App-Karte für Animationen, Canvas und kleine interaktive Werkzeuge; läuft abgeschottet in einem Rahmen; höchstens ${HTML_MAX} Zeichen; Karte 560×440, anders mit resize)`
+    + '\n{"op":"edit_htmlapp","id":"<HTML-App-id>","html":"KOMPLETTER neuer Quelltext","name":"<optional: neuer Name>"} (Quelltext und/oder Name einer HTML-App ersetzen; den jetzigen Quelltext liefert pixinotes_board_lesen, bei langen Apps mit "karte")';
 }
