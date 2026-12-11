@@ -124,12 +124,12 @@ npx supabase functions deploy pixinotes-mcp --no-verify-jwt --project-ref dckzqv
   selbst. Den Verwaltungs-Schlüssel liest die Function nie. Nur bei einer eigenen Domain für die Function:
   `npx supabase secrets set PIXINOTES_MCP_URL=https://…` (die öffentliche Adresse des Endpunkts).
 - Alternative ohne CLI (ein Agent mit dem Supabase-Connector): `kern.js` ist zu groß, um als Text mitgegeben zu
-  werden. Der Pages-Workflow legt den gebauten Kern deshalb neben die App
-  (`https://hannespix.github.io/pixinotes/pixinotes-mcp-kern.js`); bereitgestellt wird nur
-  `supabase/functions/pixinotes-mcp/einstieg-aus-dem-netz.ts` als `index.ts` der Function `pixinotes-mcp`, mit
-  „Verify JWT: aus". Vorher die veröffentlichte Datei mit dem eigenen Bau vergleichen
-  (`sha256sum supabase/functions/pixinotes-mcp/kern.js` gegen den Abruf der Adresse). Die Function hängt damit beim
-  Bündeln an der veröffentlichten Datei; wer das nicht will, nimmt den Weg über die CLI.
+  werden. Der Workflow „Single-File nachbauen" legt den gebauten Kern deshalb als `release/pixinotes-mcp-kern.js` ins
+  Repository; bereitgestellt wird nur `supabase/functions/pixinotes-mcp/einstieg-aus-dem-netz.ts` als `index.ts` der
+  Function `pixinotes-mcp`, mit „Verify JWT: aus" — darin `COMMIT` durch die Kennung des gewünschten Commits ersetzen.
+  Supabase holt die Datei einmal beim Bereitstellen von `raw.githubusercontent.com` und bündelt sie ein; die Function
+  läuft danach mit genau diesem Stand. Vorher vergleichen: `sha256sum supabase/functions/pixinotes-mcp/kern.js` (eigener
+  Bau desselben Commits) gegen den Abruf der Adresse. (Von GitHub Pages lädt der Bündler nichts.)
 - Nach jeder Änderung an `mcp/` oder an der Modul-Logik in `src/lib/`: neu bauen und neu bereitstellen.
 
 Prüfen:
