@@ -123,8 +123,13 @@ npx supabase functions deploy pixinotes-mcp --no-verify-jwt --project-ref dckzqv
 - Umgebungswerte braucht es **keine**: `SUPABASE_URL` und `SUPABASE_ANON_KEY` stellt Supabase jeder Function von
   selbst. Den Verwaltungs-Schlüssel liest die Function nie. Nur bei einer eigenen Domain für die Function:
   `npx supabase secrets set PIXINOTES_MCP_URL=https://…` (die öffentliche Adresse des Endpunkts).
-- Alternative ohne CLI: einen Agenten mit dem Supabase-Connector bitten, die beiden Dateien
-  (`index.ts`, `kern.js`) als Function `pixinotes-mcp` mit „Verify JWT: aus" bereitzustellen.
+- Alternative ohne CLI (ein Agent mit dem Supabase-Connector): `kern.js` ist zu groß, um als Text mitgegeben zu
+  werden. Der Pages-Workflow legt den gebauten Kern deshalb neben die App
+  (`https://hannespix.github.io/pixinotes/pixinotes-mcp-kern.js`); bereitgestellt wird nur
+  `supabase/functions/pixinotes-mcp/einstieg-aus-dem-netz.ts` als `index.ts` der Function `pixinotes-mcp`, mit
+  „Verify JWT: aus". Vorher die veröffentlichte Datei mit dem eigenen Bau vergleichen
+  (`sha256sum supabase/functions/pixinotes-mcp/kern.js` gegen den Abruf der Adresse). Die Function hängt damit beim
+  Bündeln an der veröffentlichten Datei; wer das nicht will, nimmt den Weg über die CLI.
 - Nach jeder Änderung an `mcp/` oder an der Modul-Logik in `src/lib/`: neu bauen und neu bereitstellen.
 
 Prüfen:
