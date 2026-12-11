@@ -96,10 +96,19 @@ Supabase-Dashboard → Projekt `dckzqvbrffmemdzamtqr` → **Authentication → O
 | Authorization Path | `/oauth/consent` |
 | Dynamische Registrierung (Dynamic Client Registration) | **an** — Claude und ChatGPT registrieren sich selbst; ohne sie müsste jedes Programm von Hand unter „OAuth Apps" angelegt werden |
 
-Die **Site URL** (Authentication → URL Configuration) bleibt, wie sie aus Teil A ist:
-`https://hannespix.github.io/pixinotes/`. Supabase hängt den Pfad daran: Nutzer landen zur Zustimmung auf
+Die **Site URL** (Authentication → URL Configuration,
+<https://supabase.com/dashboard/project/dckzqvbrffmemdzamtqr/auth/url-configuration>) **muss**
+`https://hannespix.github.io/pixinotes` sein. Supabase hängt den Pfad daran (ein Schrägstrich am Ende wird
+abgeschnitten): Nutzer landen zur Zustimmung auf
 `https://hannespix.github.io/pixinotes/oauth/consent?authorization_id=…` — diese Datei liefert GitHub Pages aus
 (`public/oauth/consent.html`), sie springt in die App.
+
+**Unbedingt nachsehen:** Steht dort noch der Standardwert `http://localhost:3000`, scheitert jede Verbindung — so beim
+ersten echten Versuch mit Claude (11.12.2026). Im Protokoll sieht das so aus: Das KI-Programm registriert sich
+(`POST /auth/v1/oauth/clients/register` → 201), der Anmelde-Start antwortet 302, danach kommt nichts mehr; der Browser
+steht auf `http://localhost:3000/oauth/consent?…`. Prüfen ohne Dashboard: Die Zeile `location:` der Antwort auf
+`GET /auth/v1/oauth/authorize?…` zeigt das Ziel. Die Zustimmungs-Abfrage der App prüft Supabase zusätzlich gegen die
+Herkunft: Sie muss von der Site URL (oder einer Adresse der „Redirect URLs") kommen.
 
 Prüfen: <https://dckzqvbrffmemdzamtqr.supabase.co/.well-known/oauth-authorization-server/auth/v1> zeigt danach JSON
 mit `registration_endpoint`.
