@@ -13,11 +13,14 @@ export const SYNC_DATEI = 'pixinotes-daten.json';
 
 // M565: Typen, Stempel und die Konto-Ablage liegen in eigenen Dateien ohne Node-Module (ablage.ts, kontoSpeicher.ts) —
 // der Server für draußen läuft in Deno und darf das Dateisystem nicht mitziehen.
-export { Konflikt, stempel, type Speicher } from './ablage';
+export { Konflikt, stempel, type Anhang, type Speicher } from './ablage';
 export { kontoSpeicher } from './kontoSpeicher';
 import { Konflikt, type Speicher } from './ablage';
 
 /* ─────────────────────────── Ordner / Datei ─────────────────────────── */
+
+/** M566: Der Beipack der Sync-Datei (M269) — Inhalte, die neben den Boards reisen, je Karten-Kennung */
+type Beipack = Record<string, { name: string; mime?: string; b64: string }>;
 
 export function dateiSpeicher(ort: string): Speicher {
   let pfad = ort;
@@ -43,9 +46,20 @@ export function dateiSpeicher(ort: string): Speicher {
         throw e;
       }
     },
-    async sichern(stand) {
+    // M566: Der Quelltext einer HTML-App liegt im Beipack der Datei (`dateien`), wie ihn die App dort ablegt
+    async anhangLesen(id) {
+      const d = (rest.dateien as Beipack | undefined)?.[id];
+      return d && typeof d.b64 === 'string' ? Buffer.from(d.b64, 'base64').toString('utf8') : null;
+    },
+    async sichern(stand, _geaendert, anhaenge) {
       // Hat die App (oder der Cloud-Client) die Datei inzwischen geschrieben? Dann zuerst deren Stand einarbeiten
       try { if ((await fs.stat(pfad)).mtimeMs !== gelesen && gelesen !== 0) throw new Konflikt('Die Datei wurde inzwischen geändert.'); } catch (e) { if (e instanceof Konflikt) throw e; }
+      // Die App nimmt den Beipack in ihre Ablage, sobald sie die Datei einarbeitet (lib/syncFolder.ts uebernimmDateien)
+      if (anhaenge?.size) {
+        const dateien: Beipack = { ...((rest.dateien as Beipack | undefined) ?? {}) };
+        for (const [id, a] of anhaenge) dateien[id] = { name: a.name, mime: a.mime, b64: Buffer.from(a.text.replace(/\s+$/, ''), 'utf8').toString('base64') };
+        rest = { ...rest, dateien };
+      }
       const payload = { app: 'pixinotes', version: 2, ...rest, savedAt: new Date().toISOString(), boards: stand.boards, spaces: stand.spaces, activeId: stand.activeId };
       const tmp = `${pfad}.mcp-${process.pid}.tmp`;
       await fs.writeFile(tmp, JSON.stringify(payload), 'utf8');

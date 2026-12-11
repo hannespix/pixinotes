@@ -113,7 +113,7 @@ const GESTALT: Record<string, { felder: Record<string, FeldArt>; eintraege?: Rec
     eintraege: { entries: mitListen(satzMit(['id', 'date']), { blocks: block, decisions: satzMit(['id', 'text']), infoTops: nurText }), agenda: nurText, personenAbgelehnt: nurText },
   },
   time: { felder: { title: 'text', segs: 'liste' }, eintraege: { segs: satzMit(['id', 'date'], ['start']) } },
-  htmlapp: { felder: { name: 'text', size: 'zahl' } },
+  htmlapp: { felder: { name: 'text', size: 'zahl', fassung: 'textOpt' } },   // M566: fassung = Kennzeichen des Quelltexts (mcp/motor.ts)
   bubbles: { felder: { title: 'textOpt', frage: 'textOpt', ideen: 'objektOpt', stimmen: 'objektOpt', gruppen: 'objektOpt', abstimmung: 'objektOpt', regeln: 'objektOpt', ki: 'objektOpt' } },   // M543: ki = „KI gruppiert gerade"
   kontakt: { felder: { name: 'text', telefone: 'liste', emails: 'liste', funktion: 'textOpt', firma: 'textOpt', adresse: 'textOpt', web: 'textOpt', notiz: 'textOpt' }, eintraege: { telefone: satzMit(['nummer']), emails: nurText } },
   fluessig: { felder: { text: 'text' } },

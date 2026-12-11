@@ -48,7 +48,7 @@ Schreibt die App (oder ein anderes Gerät) zwischen Lesen und Schreiben, liest d
 | Werkzeug | Zweck |
 | --- | --- |
 | `pixinotes_uebersicht` | Bereiche → Projekte → Boards mit Kennung, Kartenzahl und Modularten |
-| `pixinotes_board_lesen` | Inhalt eines Boards: jede Karte mit Kennung, Art, Lage und Inhalt (Tabellen mit Zellen, Formeln und Ergebnissen, Kanban mit Tickets, Zeitplan mit Vorgängen …) und die Pfeile |
+| `pixinotes_board_lesen` | Inhalt eines Boards: jede Karte mit Kennung, Art, Lage und Inhalt (Tabellen mit Zellen, Formeln und Ergebnissen, Kanban mit Tickets, Zeitplan mit Vorgängen, HTML-Apps mit Quelltext …) und die Pfeile. Mit `karte` (M566) nur diese eine Karte – eine HTML-App dann mit ungekürztem Quelltext |
 | `pixinotes_board_anlegen` | Neues Board, optional in Bereich und Projekt (werden angelegt, wenn nötig) |
 | `pixinotes_bearbeiten` | Eine Liste von Operationen in einem Zug: Karten und Module anlegen, füllen, ändern, verschieben, verbinden, löschen |
 | `pixinotes_aufraeumen` | Board aufräumen (M565): Karten ohne Überdeckung neu legen – Verbundenes als Ablauf, der Rest nach Art in Rastern, Rahmen samt Inhalt als ein Stück. Dieselbe Rechnung wie „Anordnen" in der App (`src/lib/arrange.ts`). `art`: `fluss` (Vorgabe), `fluss_senkrecht`, `raster`, `kompakt`, `bahnen`, `zeitstrahl`. Ändert nur die Lage, nie den Inhalt. |
@@ -92,6 +92,47 @@ nicht an. In der App gehen die Karten als vCard (.vcf) hinaus – einzeln oder m
 ]
 ```
 
+### HTML-App-Karten (M566)
+
+Ein verbundenes KI-Programm kann eigenen HTML- und Skript-Code als Karte auf ein Board legen – für Animationen
+(Canvas, CSS), kleine Rechner, Zeitmesser, Visualisierungen. Der Besitzer hat dem zugestimmt; die eingebaute KI der
+App kann es weiterhin nicht (`src/lib/kiPlan.ts` kennt die Operationen nicht).
+
+```json
+[
+  { "op": "htmlapp", "name": "Sonnensystem", "html": "<!doctype html><html>…</html>", "from": "<optional: Kennung>" },
+  { "op": "resize", "id": "<Kennung>", "width": 720, "height": 520 },
+  { "op": "edit_htmlapp", "id": "<Kennung>", "html": "<!doctype html>… kompletter neuer Quelltext", "name": "<optional>" }
+]
+```
+
+- `htmlapp` legt die Karte an (560×440; Größe mit `resize`, Lage mit `move`), `from` zieht einen Pfeil von einer
+  vorhandenen Karte. `edit_htmlapp` ersetzt den **ganzen** Quelltext und/oder den Namen; nur `name` geht auch.
+- **Grenzen:** höchstens 400 000 Zeichen je Karte (`HTML_MAX` in `mcp/motor.ts`), der Server nimmt je Anfrage höchstens
+  2 MB. Leerer Text, kein HTML, zu lang, unbekannte Kennung, eine live eingebettete Adresse oder eine Präsentation aus
+  dem Vibe Studio: Die Operation steht mit Grund in `abgelehnt`, der Rest des Zugs läuft weiter.
+- **Lesen:** `pixinotes_board_lesen` zeigt je HTML-App Name, Länge in Zeichen und den Quelltext – beim ganzen Board
+  nur für Apps bis 12 000 Zeichen und zusammen 40 000 (sonst ein Hinweis), mit `karte` immer ungekürzt.
+- **Rahmen:** Die Karte läuft in der App im selben abgeschotteten Rahmen wie eine hochgeladene HTML-Datei (`SANDBOX` in
+  `src/components/nodes/HtmlAppCard.tsx`, unverändert): kein Zugriff auf das Board, das Konto oder den Speicher der App.
+  Der Server sagt dem Modell: alles in eine Datei, keine fremden Skripte oder Schriften, kein Netz voraussetzen, in
+  Hell und Dunkel lesbar (der Rahmen ist weiß hinterlegt). Die Karte startet nicht von selbst – der Nutzer drückt den
+  Start-Knopf; eine laufende Karte zeigt eine neue Fassung nach Anhalten und Starten.
+
+**Wo der Quelltext liegt.** Nicht in der Karte: `HtmlAppData` trägt nur Name, Länge und (neu) `fassung`. Der Quelltext
+ist ein Anhang – genau dort, wo ihn auch die App ablegt, darum ohne Änderung an der Datenbank:
+
+| Weg | Ablage | Wie die App ihn bekommt |
+| --- | --- | --- |
+| Konto (`mcp/kontoSpeicher.ts`) | Dateispeicher des Kontos: Supabase Storage, Bucket `pixinotes`, `<Nutzer>/datei-<Karten-Kennung>`, geschrieben mit dem Token des Nutzers (die Storage-Regeln lassen nur den eigenen Ordner zu). Gültig wird die Datei erst, wenn die Umgebung sie in `dateien[<Kennung>] = { name, mime, groesse, am }` nennt – beides schreibt der Server in dieser Reihenfolge (M371). | Der Konto-Abgleich (`src/lib/kontoSync.ts`) lädt, was die Umgebung nennt und lokal fehlt, und legt es über `uebernimmDateien` in die IndexedDB des Geräts (`happ:<Kennung>`, `src/lib/htmlStore.ts`). |
+| Sync-Ordner / Datei (`mcp/speicher.ts`) | Beipack der Daten-Datei: `dateien[<Kennung>] = { name, mime, b64 }` (M269) | Der Ordner-Abgleich übernimmt das Beipack wie bei einer Karte von einem anderen Gerät. |
+
+Zwei Kleinigkeiten sorgen dafür, dass auch eine **geänderte** Fassung ankommt: Die App hält ein Tool nur dann für
+veraltet, wenn sich die Größe der Datei in der Umgebung ändert (M524) – `quelltextBytes` (`mcp/ablage.ts`) hängt darum
+0–60 Zeilenenden an, abgeleitet aus dem Inhalt, nie dieselbe Größe wie die Vorgängerin. Und der Abgleich übernimmt
+Anhänge nur, wenn sich am Board etwas ändert – darum trägt die Karte `fassung` (Kennzeichen des Quelltexts, in
+`GESTALT` eingetragen), sonst sähe er nach einer gleich langen Änderung eine unveränderte Karte.
+
 ## Von außen (ChatGPT, Claude)
 
 „@pixinotes erstelle eine neue Notiz", „räume das aktuelle Board auf" – direkt aus ChatGPT oder Claude im Browser.
@@ -121,7 +162,7 @@ Gerät, in einem Sync-Ordner, auf WebDAV, Google Drive oder OneDrive liegen, sie
 | --- | --- | --- |
 | Kern | `mcp/http.ts` | `Request → Response` nach Web-Standard (Node ≥ 18, Deno). Streamable HTTP, zustandslos: je Anfrage ein frischer MCP-Server. Prüft das Token, bremst, setzt CORS. |
 | Werkzeuge | `mcp/werkzeuge.ts` | Die eine Beschreibung aller Werkzeuge – der lokale Server (`mcp/server.ts`) und der Kern bauen beide darauf. |
-| Ablage | `mcp/kontoSpeicher.ts` | Liest und schreibt `konto_dateien` **mit dem Token des Nutzers**, also unter Row Level Security. Geschrieben wird in einem Zug über `konto_schreiben` (wie die App), nur wenn die Umgebung noch den gelesenen Stand hat; sonst neu lesen und wiederholen. |
+| Ablage | `mcp/kontoSpeicher.ts` | Liest und schreibt `konto_dateien` **mit dem Token des Nutzers**, also unter Row Level Security. Geschrieben wird in einem Zug über `konto_schreiben` (wie die App), nur wenn die Umgebung noch den gelesenen Stand hat; sonst neu lesen und wiederholen. Quelltexte von HTML-Apps (M566) gehen vorher in den Dateispeicher des Kontos. |
 | Edge Function | `supabase/functions/pixinotes-mcp/index.ts` | Ein paar Zeilen: Umgebung lesen, `Deno.serve(kern)`. Daneben `kern.js`, gebaut mit `npm run build:mcp-remote` (nicht eingecheckt). |
 | Anmeldung | Supabase Auth als OAuth-2.1-Server | Dynamische Registrierung der Programme, Zustimmung, Tokens. Der Server selbst stellt keine Tokens aus. |
 | Zustimmungs-Seite | `public/oauth/consent.html` → `src/components/McpZustimmung.tsx` | Supabase schickt den Nutzer nach `<Seiten-URL>/oauth/consent?authorization_id=…`; die kleine Datei springt in die App, dort stehen Programm, Konto, Rechte, „Erlauben" / „Ablehnen". |
@@ -143,6 +184,12 @@ des Projekts). Zieht Supabase eine Sitzung zurück, endet der Zugriff mit dem n�
 **Keine eigenen Rechte.** Der Server kennt nur den öffentlichen Schlüssel des Projekts; ein Verwaltungs-Schlüssel wird
 beim Start abgewiesen. Alles, was er liest und schreibt, läuft mit dem Token des Nutzers – die Datenbank entscheidet
 (RLS), nicht der Server.
+
+**Abgelehnte Anfragen im Protokoll (M566).** Antwortet der Endpunkt mit 400, 405 oder 413 – aus dem Kern oder aus
+dem MCP-Transport –, schreibt er eine Zeile ins Protokoll der Funktion:
+`PixiNotes-MCP: Anfrage abgelehnt – HTTP 400 (POST): <Grund> · Methode <JSON-RPC-Methode> · MCP-Protocol-Version <…>`.
+Nie darin: Token, Inhalt der Anfrage, Nutzer. Anlass: Die erste Anfrage jeder Claude-Verbindung bekam 400, und nichts
+sagte warum (im Dashboard unter Edge Functions → pixinotes-mcp → Logs nachsehen).
 
 **Bremse.** 180 Anfragen je Nutzer und Minute, 3000 insgesamt, 300 abgewiesene Tokens je Minute, Anfragen bis 2 MB.
 Gezählt wird im Speicher des Prozesses: Eine Edge Function läuft in mehreren kurzlebigen Prozessen, die Grenze gilt
