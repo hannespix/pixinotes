@@ -129,3 +129,10 @@ Function = der gebaute Kern, gesprochen mit dem offiziellen MCP-Client (`@modelc
   Aufräumen größere Lücken haben als in der App.
 - **Kein Rückgängig für Änderungen von außen** in der App (wie bei jedem anderen Gerät); „Versionen" hilft.
 - Die Function muss nach Änderungen an `mcp/` oder der Modul-Logik neu gebaut und bereitgestellt werden — von Hand.
+
+## Nachtrag: Bereitstellen ohne Rechner mit dem Repository
+
+Beim ersten Bereitstellen (Freigabe des Eigentümers) nahm das Verwaltungs-Werkzeug den Kern nicht an: Es erwartet die
+Dateien als Text, und `kern.js` hat auch verkleinert 865 KB. Der Pages-Workflow legt den gebauten Kern deshalb als
+`pixinotes-mcp-kern.js` neben die App; `supabase/functions/pixinotes-mcp/einstieg-aus-dem-netz.ts` lädt ihn von
+dort und wird als einzige Datei bereitgestellt. Der Weg über die CLI (`index.ts` + lokales `kern.js`) bleibt.
