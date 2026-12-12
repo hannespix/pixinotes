@@ -441,11 +441,30 @@ export interface TimeSeg {
   kind: 'arbeit' | 'pause';
   note?: string;
 }
+/**
+ * M574: Fokus-Runde der Zeiterfassung (25 oder 50 Minuten an einer Sache) und die kurze Pause danach. Gespeichert wird
+ * das ENDE als Zeitpunkt — die Restzeit rechnet jedes Gerät selbst aus, so übersteht die Runde Neuladen und Abgleich.
+ * Die Runde ist gewöhnliche Arbeitszeit: gebucht wird wie immer über die Abschnitte (`segs`), nichts davon schreibt
+ * eine Uhr von selbst. Kein Zeitfeld im Sinn von lib/abgleichZeiten.ts: Nur wer die Runde startet, setzt sie.
+ */
+export interface TimeFokus {
+  art: 'fokus' | 'pause';
+  /** Ende als Zeitpunkt (ms seit 1970) */
+  bis: number;
+  /** geplante Länge in Minuten */
+  min: number;
+  /** woran gearbeitet wird — steht auch als Bemerkung am Abschnitt */
+  aufgabe?: string;
+  /** nur in der Pause: Länge der Runde davor — „Nächste Runde" nimmt sie wieder */
+  runde?: number;
+}
 export interface TimeData {
   title: string;
   segs: TimeSeg[];
   /** Ansicht (M161): Tag = editierbares Protokoll, sonst verdichtete Summen */
   view?: 'tag' | 'woche' | 'monat' | 'jahr';
+  /** M574: laufende Fokus-Runde oder Pause (fehlt ⇒ keine) */
+  fokus?: TimeFokus;
   [key: string]: unknown;
 }
 export type TimeNode = Node<TimeData, 'time'>;

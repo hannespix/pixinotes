@@ -14,6 +14,7 @@ import { fmtHM, linkedOfType, timeSums } from '../../lib/moduleFeeds';
 import { nodeToText } from '../../lib/serialize';
 import { AUTO_ARCHIV_STANDARD_TAGE, archiviere, autoArchivLauf, holeZurueck } from '../../lib/ticketArchiv';
 import { IArchive, IArchiveRestore, ICalendar, IChevronL, IChevronR, ICompact, IDownload, IFolder, IMore, IPlus, IRedo, ISearch, ISettings, IX, ILock, ILink, ITimer, IPerson, IGriff } from '../Icons';
+import { arbeitMelden } from '../../lib/arbeitsEreignis';
 import { CardShell } from './CardShell';
 import { insBild } from '../EbenenMenu';
 import { DragTitle } from './DragTitle';
@@ -468,6 +469,9 @@ export function KanbanBody({ id, data }: { id: string; data: KanbanData }) {
       setItems(at === undefined ? moved : spliceIntoCol(moved, item.id, col, at));
       writeBackToSource(item, col);
     });
+    // M574: Geschafft — Mops, Boxer und Pixi freuen sich mit. Nur hier, wo der Nutzer das Ticket selbst nach „Erledigt"
+    // bringt (Ziehen, Pfeil, Auswahl im Ticket); Abgleich, Live-Team und Rückgängig kommen hier nicht vorbei.
+    if (col === done && item.col < done) arbeitMelden('erledigt');
   };
 
   /** Reihenfolge innerhalb EINER Spalte ändern (kein Spaltenwechsel, keine
@@ -1555,7 +1559,7 @@ export function KanbanBody({ id, data }: { id: string; data: KanbanData }) {
                       type="checkbox"
                       checked={!!s.done}
                       aria-label={`Erledigt: ${s.text}`}
-                      onChange={() => patchItem(it.id, { subs: subs.map((x) => (x.id === s.id ? { ...x, done: !x.done } : x)) })}
+                      onChange={() => { patchItem(it.id, { subs: subs.map((x) => (x.id === s.id ? { ...x, done: !x.done } : x)) }); if (!s.done) arbeitMelden('erledigt', true); }}
                     />
                     <input
                       className={`ticket-sub-text${s.done ? ' done' : ''}`}
