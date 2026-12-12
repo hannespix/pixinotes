@@ -128,6 +128,13 @@ Prüfreihe m569 mit nachgebautem Konto (Gerüst aus m524) und zwei Geräten:
 - **Derselbe Absatz auf zwei Geräten ohne Verbindung geändert:** Für diesen Absatz gilt eine Fassung (die des
   Geräts, das zusammenführt); das Gerät sagt es nur, wenn der Abgleich ohnehin einen Hinweis zeigt. Eine Tabelle ist
   EIN Absatz. Zeichenweises Mischen gibt es nur live im Team (Yjs).
+- **Geräte mit einer älteren Fassung der App am selben Konto:** Sie zeigen die Word-Notiz als gewöhnliche Notiz
+  (der Text bleibt, `data.word` bleibt beim Bearbeiten stehen), kennen sie aber nicht als Karte mit Anhang. Schreibt
+  so ein Gerät ins Konto, räumt es `datei-<id>` dort als verwaist ab (`kontoSync.ts`, Schritt „verwaiste weg"); das
+  Gerät mit der neuen Fassung, auf dem das Original liegt, reicht es beim nächsten Schreiben nach (M529). Verloren
+  geht dabei nichts, solange das Original auf einem Gerät liegt – aber bis alle Geräte neu geladen sind, kann das
+  Original im Konto zeitweise fehlen („Das Original liegt nicht auf diesem Gerät …"). Nicht gemessen, aus dem Code
+  gelesen. Abhilfe: die anderen Geräte einmal neu laden; eine Versions-Schranke im Abgleich gibt es nicht.
 - **Keine Datei auf der Festplatte:** Die Word-Datei entsteht beim Herunterladen. Ein Ordner-Abgleich legt das
   Original in den Beipack, nicht die aktuelle Fassung als `.docx` neben die Board-Datei.
 - **Team-Ordner-Spiegel** (`pixinotes-anlagen/`, `ref`): zeigt weiter das Original; die aktuelle Fassung wird dort
