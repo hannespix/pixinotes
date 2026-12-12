@@ -1,5 +1,5 @@
 # M579 — Pfeile lesen mit KI genauer
-PR: #… · Prüfreihe: `pruefungen/m579-pfeil-ki.mjs` (Port 5579) · Datum: 2026-12-12
+PR: #283 · Prüfreihe: `pruefungen/m579-pfeil-ki.mjs` (Port 5579) · Datum: 2026-12-12
 
 ## Warum
 M577/M578 haben Pfeile zwischen Modulen Daten tragen lassen — mit Regeln auf dem Gerät (Marke, @Person, „bis …",
