@@ -16,7 +16,7 @@
 import { loadFile, saveFile } from './fileStore';
 import { dataUrlZuBlob, triggerDownload } from './download';
 import { kontoDateiHolen } from './syncStart';
-import { canEmbed } from './nodes';
+import { canEmbed, einbettenBereit } from './nodes';
 import { noteTitle } from './notiz';
 import { notizEditoren } from './notizEditoren';
 import { wordVon, WORD_FRAGE, WORD_MIME } from './wordBezug';
@@ -58,6 +58,7 @@ export async function wordPruefen(id: string): Promise<WordPruefung | null> {
   let blocks: unknown[] = g.blocks;
   const verluste = g.verluste.map((v) => (v.zahl ? `${v.art}:${v.zahl}` : v.art));
   // Bilder stehen als Daten im Text der Notiz. Passen sie nicht mehr in den Stand, bleiben sie weg — und das steht in der Liste
+  if (g.bildZeichen > 0) await einbettenBereit();   // M576
   if (g.bildZeichen > 0 && !canEmbed(JSON.stringify(blocks).length)) {
     const o = ohneBilder(blocks);
     blocks = o.bloecke;

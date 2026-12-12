@@ -30,7 +30,7 @@ import { DOKUMENT_BEFEHL, SEITEN_EREIGNIS, seiteVon } from '../lib/pdfSeiten';
 import { frameMembers, sizeOf } from '../lib/arrange';
 import { RAHMEN_MIN, rahmenAuto, rahmenWachsen } from '../lib/frameOps';
 import { bildMasse, imageFileToDataUrl } from '../lib/image';
-import { canEmbed, makeImage, makeNote } from '../lib/nodes';
+import { canEmbed, einbettenBereit, makeImage, makeNote } from '../lib/nodes';
 import { textZuBloecken } from '../lib/notiz';
 import { importFilesToBoard } from '../lib/importSpaet';
 import type { AppNode } from '../types';
@@ -1919,6 +1919,7 @@ export function Board() {
 
       let placed = 0;
       let ausgewichen = 0;
+      await einbettenBereit();   // M576: canEmbed rechnet dann mit der Geräte-Ablage
       for (const file of files) {
         try {
           const src = await imageFileToDataUrl(file);

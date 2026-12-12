@@ -9,7 +9,7 @@ import { nachLazy } from '../lib/nachLazy';
 import { Suspense, useEffect, useState } from 'react';
 import { karteFest, mutedHistory, selectActiveBoard, selectNurLesen, useBoard } from '../store';
 import { loadFile, saveFile, vorschauArt } from '../lib/fileStore';
-import { canEmbed } from '../lib/nodes';
+import { canEmbed, einbettenBereit, einbettenPruefen } from '../lib/nodes';
 import { MAX_EMBED_BYTES } from '../lib/parseEmail';
 import { uid, type AppNode } from '../types';
 import type { BildErgebnis } from './BildEditor';
@@ -93,8 +93,12 @@ export function BildEditorHost() {
     if (n.type === 'image') {
       const d = n.data as { src: string; name?: string };
       const src = await blobAlsDataUrl(e.blob);
-      if (src.length > d.src.length && !canEmbed(src.length - d.src.length)) {
-        showToast('Speicher fast voll – das bearbeitete Bild ist größer als vorher und passt nicht mehr ins Board.', false, 7000);
+      await einbettenBereit();   // M576
+      const platz = src.length > d.src.length ? einbettenPruefen(src.length - d.src.length) : 'ok';
+      if (platz !== 'ok') {
+        showToast(platz === 'board'
+          ? 'Dieses Board ist zu groß für den Abgleich (über 5 MB) – das bearbeitete Bild ist größer als vorher und passt nicht mehr hinein.'
+          : 'Speicher fast voll – das bearbeitete Bild ist größer als vorher und passt nicht mehr ins Board.', false, 7000);
         return;
       }
       st.bildErsetzen(offen.id, { src, ...(d.name ? { name: nameMitEndung(d.name, e.mime) } : {}) }, verhaeltnis);
@@ -106,6 +110,7 @@ export function BildEditorHost() {
       let dataUrl: string | undefined;
       if (e.blob.size <= MAX_EMBED_BYTES) {
         const kandidat = await blobAlsDataUrl(e.blob);
+        await einbettenBereit();
         if (canEmbed(Math.max(0, kandidat.length - (d.dataUrl?.length ?? 0)))) dataUrl = kandidat;
       }
       st.bildErsetzen(offen.id, { name: nameMitEndung(d.name, e.mime), mime: e.mime, size: e.blob.size, lokal: true, dataUrl, ref: undefined }, verhaeltnis, neu);

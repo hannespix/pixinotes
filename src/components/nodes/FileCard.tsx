@@ -7,7 +7,7 @@ import type { FileNode } from '../../types';
 import { formatBytes, MAX_EMBED_BYTES } from '../../lib/parseEmail';
 import { triggerDownload } from '../../lib/download';
 import { readFileAsDataUrl } from '../../lib/image';
-import { canEmbed } from '../../lib/nodes';
+import { canEmbed, einbettenBereit } from '../../lib/nodes';
 import { loadAttachment } from '../../lib/attachments';
 import { BOARD_ZOOM, zoomStufe } from '../../lib/boardZoom';
 import { pdfSeiteMasse, pdfSeiteText, renderPdfPage } from '../../lib/pdf';
@@ -174,6 +174,7 @@ export function FileCard({ id, data, selected }: NodeProps<FileNode>) {
        */
       await saveFile(id, f);
       const dataUrl = f.size <= MAX_EMBED_BYTES ? await readFileAsDataUrl(f) : '';
+      if (dataUrl) await einbettenBereit();   // M576
       // ohne Undo-Schritt — das Nachladen ist keine inhaltliche Bearbeitung
       mutedHistory(() => useBoard.getState().updateNodeData(id, {
         size: f.size, lokal: true,
