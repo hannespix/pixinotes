@@ -918,7 +918,9 @@ if (will('K')) {
   const r = await motor.ausfuehren(stand, b.id, [{ op: 'edit_note', id: kid, text: '## Angebot Nordhafen\n\nVon außen neu gefasst: VON-AUSSEN-EINS\n\n- Punkt eins\n- Punkt zwei' }]);
   const nn = r.stand.boards.find((x) => x.id === b.id).nodes.find((n) => n.id === kid);
   pruefe('K3 eine Änderung von außen (edit_note) ersetzt den Text und lässt den Word-Bezug stehen – die Karte bleibt ein Word-Dokument', r.ergebnis.erledigt === 1 && nn.type === 'note' && JSON.stringify(nn.data.blocks).includes('VON-AUSSEN-EINS') && nn.data.word?.name === 'm569-angebot.docx' && nn.data.word.size === EINFACH.length, [r.ergebnis, nn?.data?.word]);
-  pruefe('K4 der Server-Code kennt die Word-Notiz nicht eigens (kein Zweig, der neu ausgerollt werden müsste)', !/wordVon|data\.word|WordBezug/.test(['mcp/motor.ts', 'mcp/werkzeuge.ts', 'mcp/server.ts', 'mcp/http.ts', 'mcp/hochladen.ts'].map(lies).join('\n')));
+  // M573: Seit dem Abrufen kennt der Server die Word-Notiz — er NENNT sie beim Lesen und errechnet ihre Datei (mcp/abruf.ts, derselbe
+  // Schreiber wie die App). Ändern tut er sie weiter wie jede Notiz: kein eigener Zweig beim Bearbeiten, der Bezug bleibt stehen (K3).
+  pruefe('K4 der Server nennt die Word-Notiz beim Lesen (M573) und ändert sie wie jede Notiz: kein eigener Zweig beim Bearbeiten, Hochladen oder in den beiden Servern', /^Word-Notiz – entstand aus der Datei „m569-angebot\.docx"/m.test(gelesen) && (lies('mcp/motor.ts').match(/wordVon\(/g) ?? []).length === 1 && !/wordVon|data\.word|WordBezug/.test(['mcp/server.ts', 'mcp/http.ts', 'mcp/hochladen.ts'].map(lies).join('\n')));
 }
 
 // ══ M: Absatzweises Zusammenführen – die Regel selbst, ohne Browser ═════
