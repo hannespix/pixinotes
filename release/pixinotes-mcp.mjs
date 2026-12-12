@@ -41395,7 +41395,10 @@ function kontaktDaten(d) {
     notiz: text3(d?.notiz),
     telefone,
     emails,
-    foto: kontaktBild(d?.foto) ?? void 0
+    foto: kontaktBild(d?.foto) ?? void 0,
+    // M575: die Visitenkarte (Bild) — geprüft wie das Foto; sie geht nicht in die vCard (kein Feld dafür, PHOTO ist das Porträt)
+    karteVorne: kontaktBild(d?.karteVorne) ?? void 0,
+    karteHinten: kontaktBild(d?.karteHinten) ?? void 0
   };
 }
 
@@ -41524,8 +41527,9 @@ ${bubblesAlsText(n.data)}`;
     case "shape":
       return `Form (${n.data.shape}): ${n.data.text || ""}`;
     // M450: Kontakt-Karte — die Felder als Zeilen (Name, Funktion · Firma, Tel., E-Mail, Anschrift …)
+    // M575: Die Visitenkarte selbst (Bild) geht nie als Text hinaus — nur der Hinweis, dass es sie gibt
     case "kontakt":
-      return `Kontakt
+      return `Kontakt${typeof n.data.karteVorne === "string" && n.data.karteVorne ? " (mit Visitenkarte als Bild)" : ""}
 ${nodeToText(n)}`;
     // M500: Flüssige Schrift — die KI liest den Text (die Flüssigkeit ist nur Darstellung)
     case "fluessig":
