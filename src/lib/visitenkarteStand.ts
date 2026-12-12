@@ -9,11 +9,15 @@ export const vkFeldName = (f: VkVorschlag['feld']): string => FELD_LABEL[f];
 
 export interface VkStand {
   /** liest gerade (Seite oder KI) — die Karte zeigt „wird gelesen" */
-  liest?: 'vorne' | 'hinten' | 'ki' | 'bild';
+  liest?: 'vorne' | 'hinten' | 'ki' | 'bild' | 'pfeil';
   /** eben aus der Visitenkarte gefüllte Felder (leise markiert, bis man sie ansieht) */
   neu?: string[];
   /** Felder, in denen schon etwas stand: Vorschlag statt Überschreiben */
   vorschlaege?: VkVorschlag[];
+  /** M577: Woher die Vorschläge kommen („der Notiz"); ohne: von der Visitenkarte */
+  quelle?: string;
+  /** M577: Mehrere Personen in der verbundenen Karte — welche gehört hierher? (lib/pfeilUebernahme.ts `wahlTreffen`) */
+  wahl?: { titel: string; kandidaten: Array<{ label: string; unter?: string }> };
   /** letzter Hinweis (z. B. „nichts erkannt") */
   hinweis?: string;
 }

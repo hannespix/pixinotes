@@ -41,6 +41,7 @@ import { zahlWort } from '../lib/sprache';
 import { rahmenReiseStarten } from '../lib/rahmenReise';
 import { richtung } from '../lib/kartenFolge';
 import { taste } from '../lib/tasten';
+import { QUELLE_NAME, verbundeneQuellArten } from '../lib/pfeilUebernahmeArten';
 
 /**
  * Aktionsleiste, die direkt über der Selektion schwebt (NodeToolbar):
@@ -974,6 +975,26 @@ export function SelectionToolbar() {
                     <IPerson size={14} /> Absender als Kontakt
                   </button>
                 )}
+                {/* M577: Kontakt mit Pfeil zu einer Notiz (Mail, Bild) — Daten noch einmal übernehmen, z. B. nachdem die
+                    Notiz ergänzt wurde. Nie von selbst: spätere Änderungen an der Notiz übernimmt nur dieser Griff. */}
+                {single?.type === 'kontakt' && board.geteiltRolle !== 'lesen' && (() => {
+                  const arten = verbundeneQuellArten(board.nodes, board.edges, single.id, single.type);
+                  if (!arten.length) return null;
+                  const kontaktId = single.id;
+                  return (
+                    <button
+                      data-taste="aus-verbundener"
+                      title="Kontaktdaten aus der verbundenen Karte lesen – leere Felder füllen, Abweichendes als Vorschlag"
+                      onClick={() => {
+                        setMenu(null);
+                        const boardId = useBoard.getState().activeId;
+                        void import('../lib/pfeilUebernahme').then((m) => m.ausVerbundener(boardId, kontaktId));
+                      }}
+                    >
+                      <IPerson size={14} /> {arten.length === 1 ? QUELLE_NAME[arten[0]]?.menue ?? 'Aus verbundener Karte übernehmen' : 'Aus verbundenen Karten übernehmen'}
+                    </button>
+                  );
+                })()}
                 {/* M374: Bilder liegen rahmenlos auf dem Board — hier kommt die Karte mit Rand zurück (und wieder weg) */}
                 {selected.every((n) => n.type === 'image' || (n.type === 'file' && vorschauArt(String((n.data as { name?: string }).name ?? ''), (n.data as { mime?: string }).mime) === 'bild')) && (() => {
                   const alleMit = selected.every((n) => (n.data as { rahmen?: boolean }).rahmen === true);

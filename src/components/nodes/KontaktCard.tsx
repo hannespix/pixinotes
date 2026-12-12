@@ -295,7 +295,7 @@ export function KontaktCard({ id, data, selected }: NodeProps<KontaktNode>) {
               )}
             </div>
           )}
-          {(vkStand.liest || vkStand.hinweis || !!vkStand.vorschlaege?.length) && <Suspense fallback={null}><VkHinweise id={id} darf={!nurLesen} /></Suspense>}
+          {(vkStand.liest || vkStand.hinweis || !!vkStand.vorschlaege?.length || !!vkStand.wahl) && <Suspense fallback={null}><VkHinweise id={id} darf={!nurLesen} /></Suspense>}
         </div>
         {vk && (
           <div className="kontakt-seite kontakt-vk" aria-hidden={!gedreht || undefined}>

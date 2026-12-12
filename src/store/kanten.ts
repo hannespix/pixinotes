@@ -6,6 +6,7 @@
 import { addEdge, applyEdgeChanges } from '@xyflow/react';
 import { uid } from '../types';
 import type { BoardState, Setzen, Holen, AufsOffene } from './typen';
+import { pfeilUebernahmePaar } from '../lib/pfeilUebernahmeArten';
 
 
 /** M480: Teil des Board-Speichers – Verbindungen (Kanten) */
@@ -30,6 +31,14 @@ export function kantenScheibe(_set: Setzen, get: Holen, patchActive: AufsOffene)
       const b = get().boards.find((x) => x.id === get().activeId);
       const t1 = b?.nodes.find((n) => n.id === connection.source)?.type;
       const t2 = b?.nodes.find((n) => n.id === connection.target)?.type;
+      // M577: Pfeil zwischen Karten, die Daten tragen (Notiz → Kontakt …): Daten übernehmen. NUR hier — onConnect ist
+      // die eigene Handlung des Nutzers; Pfeile aus Abgleich, Live-Team, Rückgängig, Import oder MCP kommen nie hier
+      // vorbei. Die Arbeit lädt erst nach, wenn das Paar passt (lib/pfeilUebernahme.ts).
+      const boardId = get().activeId;
+      if (b?.geteiltRolle !== 'lesen' && pfeilUebernahmePaar(t1, t2)) {
+        void import('../lib/pfeilUebernahme').then((m) => m.nachEigenemPfeil(boardId, connection.source, connection.target));
+        return;
+      }
       const src = new Set(['note', 'kanban', 'gantt']);
       const pair = (consumer: string, sources: Set<string> | string = src) =>
         (t1 === consumer && (typeof sources === 'string' ? t2 === sources : sources.has(t2 ?? '')))
