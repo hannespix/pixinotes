@@ -71,7 +71,7 @@ console.log('\n════ A: Eine Palette ════');
   await oeffne(P);
   pruefe('A1 genau eine Palette, kein „Weitere Module"', (await P.locator('.dock-menu.modul-palette').count()) === 1 && (await P.locator('.dock-menu-mehr').count()) === 0);
   const gruppen = await P.locator('.modul-palette .modul-gruppe .dock-menu-label').allTextContents();
-  pruefe('A2 Gruppen: Notieren & Rechnen · Planen · Ablauf · Einfügen · Ordnen · Vorlagen', gruppen.join(' · ') === 'Notieren & Rechnen · Planen · Ablauf · Einfügen · Ordnen · Vorlagen', gruppen.join(' · '));
+  pruefe('A2 Gruppen: Notieren & Rechnen · Planen · Ablauf · Einfügen · Ordnen · Gute Laune (M570) · Vorlagen', gruppen.join(' · ') === 'Notieren & Rechnen · Planen · Ablauf · Einfügen · Ordnen · Gute Laune · Vorlagen', gruppen.join(' · '));
   const n = await kacheln(P).count();
   const namen = await kacheln(P).locator('> span:first-of-type').allTextContents();
   pruefe('A3 28 Modul-Kacheln mit eindeutigen Namen (M466 Outlook, M500 Flüssige Schrift, M501 Pixi, M570 Mops und Boxer)', n === 28 && new Set(namen).size === 28, `${n}: ${namen.join(', ')}`);

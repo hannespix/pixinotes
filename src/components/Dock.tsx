@@ -379,7 +379,7 @@ export function Dock() {
 
   /**
    * M316: Die Modul-Palette. Jedes Modul hat genau einen Platz in einer von
-   * fünf Gruppen — nach dem, was man damit TUT, nicht nach Technik. Die Suche
+   * sechs Gruppen (M570: „Gute Laune“ dazu) — nach dem, was man damit TUT, nicht nach Technik. Die Suche
    * findet über Name, Hinweis und Stichwörter (z. B. „Excel" → Rechen-Tabelle).
    */
   type Modul = { id: string; name: string; gruppe: string; hinweis?: string; suchwort?: string; icon: JSX.Element; tun: () => void };
@@ -429,18 +429,19 @@ export function Dock() {
     // M466: Mails aus Microsoft 365 holen — das Fenster lädt erst beim Klick
     { id: 'outlook', gruppe: 'Einfügen', name: 'Outlook', hinweis: 'Mails aus Microsoft 365 als E-Mail-Karte aufs Board holen', suchwort: 'mail mails e-mail email postfach posteingang microsoft 365 exchange', icon: <IMail size={18} />, tun: () => { setAddMenu(false); window.dispatchEvent(new CustomEvent('pixinotes:outlook')); } },
     { id: 'rahmen', gruppe: 'Ordnen', name: 'Rahmen', hinweis: 'Benannter Rahmen auf dem Board, nimmt seine Karten mit – nicht der Bereich in der Übersicht', suchwort: 'gruppe bereich zusammenfassen', icon: <IFrame size={18} />, tun: () => add(() => makeFrame(centerPos(640, 420))) },
-    // M450: Kontakt-Karte — in „Ordnen“, dort ist noch Platz in der Zeile (die anderen Gruppen sind mit fünf voll)
+    // M450: Kontakt-Karte — in „Ordnen“ (Zeilen zu fünf Kacheln; „Ordnen“ hat seit M570 nur noch drei)
     { id: 'kontakt', gruppe: 'Ordnen', name: 'Kontakt', hinweis: 'Visitenkarte mit Rufnummer, E-Mail und Anschrift – auch aus einer .vcf-Datei', suchwort: 'person adresse telefon visitenkarte vcard vcf adressbuch ansprechpartner', icon: <IPerson size={18} />, tun: () => add(() => { const n = makeKontakt(centerPos(300, 180)); alsEbenAngelegt(n.id); return n; }) },
-    // M500: Flüssige Schrift (Liquid Type) — ein Blickfang als Überschrift eines Boards, darum bei „Ordnen“
-    { id: 'fluessig', gruppe: 'Ordnen', name: 'Flüssige Schrift', hinweis: 'Ein kurzer Text als Flüssigkeit – mit der Maus schubsen, gedrückt halten lässt sie platzen', suchwort: 'liquid type flüssig tropfen schrift überschrift titel animation blickfang', icon: <IFluessig size={18} />, tun: () => add(() => makeFluessig(centerPos(440, 220))) },
-    // M501: Pixi, das Maskottchen — in „Ordnen“, dort ist noch Platz (es ordnet nichts, aber es hält gute Laune auf dem Board)
-    { id: 'pixi', gruppe: 'Ordnen', name: 'Pixi', hinweis: 'Kleines Maskottchen: schaut dem Zeiger nach und hat immer etwas vor', suchwort: 'maskottchen figur pixel freund spass deko augen', icon: <IPixi size={18} />, tun: () => add(() => makePixi(centerPos(192, 192))) },
-    // M570: Mops und Boxer aus der Rückläufer-Liste — einzeln, neben Pixi (gute Laune, ordnet nichts)
-    { id: 'mops', gruppe: 'Ordnen', name: 'Mops', hinweis: 'Pixel-Mops: schielt, niest, bettelt, folgt dem Zeiger mit den Augen und schnarcht nach langer Ruhe', suchwort: 'hund mops maskottchen figur pixel tier deko augen', icon: <IHund size={18} />, tun: () => add(() => makeHund(centerPos(168, 222), 'mops')) },
-    { id: 'boxer', gruppe: 'Ordnen', name: 'Boxer', hinweis: 'Pixel-Boxer: boxt, sabbert, wackelt, folgt dem Zeiger mit den Augen und schnarcht nach langer Ruhe', suchwort: 'hund boxer maskottchen figur pixel tier deko augen', icon: <IHund size={18} />, tun: () => add(() => makeHund(centerPos(216, 318), 'boxer')) },
     { id: 'portal', gruppe: 'Ordnen', name: 'Portal', hinweis: 'Portal zu einem anderen Board', suchwort: 'link verweis board sprung', icon: <IFolder size={18} />, tun: () => { add(() => makePortal(centerPos(200, 140))); showToast('Portal: verlinke ein anderes Board.'); } },
+    // M570: „Gute Laune“ — eigene, letzte Gruppe für alles, was nur Freude macht und nichts ordnet (Wunsch des
+    // Eigentümers: „Was hält einen bei der Arbeit bei Laune?“). „Ordnen“ behält Rahmen, Kontakt und Portal.
+    // M501: Pixi, das Maskottchen — es ordnet nichts, es hält gute Laune auf dem Board (seit M570 eigene Gruppe)
+    { id: 'pixi', gruppe: 'Gute Laune', name: 'Pixi', hinweis: 'Kleines Maskottchen: schaut dem Zeiger nach und hat immer etwas vor', suchwort: 'maskottchen figur pixel freund augen gute laune spass spaß fun deko', icon: <IPixi size={18} />, tun: () => add(() => makePixi(centerPos(192, 192))) },
+    { id: 'mops', gruppe: 'Gute Laune', name: 'Mops', hinweis: 'Pixel-Mops: schielt, niest, bettelt, folgt dem Zeiger mit den Augen und schnarcht nach langer Ruhe', suchwort: 'hund mops maskottchen figur pixel tier augen gute laune spass spaß fun deko', icon: <IHund size={18} />, tun: () => add(() => makeHund(centerPos(168, 222), 'mops')) },
+    { id: 'boxer', gruppe: 'Gute Laune', name: 'Boxer', hinweis: 'Pixel-Boxer: boxt, sabbert, wackelt, folgt dem Zeiger mit den Augen und schnarcht nach langer Ruhe', suchwort: 'hund boxer maskottchen figur pixel tier augen gute laune spass spaß fun deko', icon: <IHund size={18} />, tun: () => add(() => makeHund(centerPos(216, 318), 'boxer')) },
+    // M500: Flüssige Schrift (Liquid Type) — ein Blickfang, der nichts ordnet; seit M570 bei „Gute Laune“
+    { id: 'fluessig', gruppe: 'Gute Laune', name: 'Flüssige Schrift', hinweis: 'Ein kurzer Text als Flüssigkeit – mit der Maus schubsen, gedrückt halten lässt sie platzen', suchwort: 'liquid type flüssig tropfen schrift überschrift titel animation blickfang gute laune spass spaß fun deko', icon: <IFluessig size={18} />, tun: () => add(() => makeFluessig(centerPos(440, 220))) },
   ];
-  const GRUPPEN = ['Notieren & Rechnen', 'Planen', 'Ablauf', 'Einfügen', 'Ordnen'];
+  const GRUPPEN = ['Notieren & Rechnen', 'Planen', 'Ablauf', 'Einfügen', 'Ordnen', 'Gute Laune'];
   const q = suche.trim().toLowerCase();
   // M381: auf Englisch findet die Suche auch die englischen Namen und Suchwörter
   const passt = (m: Modul) => !q || `${m.name} ${m.hinweis ?? ''} ${m.suchwort ?? ''} ${t(m.name)} ${t(m.hinweis ?? '')} ${t(m.suchwort ?? '')}`.toLowerCase().includes(q);
