@@ -1,5 +1,5 @@
 # M577 — Pfeil von der Notiz zum Kontakt übernimmt die Kontaktdaten
-PR: #… · Prüfreihe: `pruefungen/m577-notiz-zu-kontakt.mjs` (Port 5577) · Datum: 2026-12-12
+PR: #281 · Prüfreihe: `pruefungen/m577-notiz-zu-kontakt.mjs` (Port 5577) · Datum: 2026-12-12
 
 ## Warum
 Nutzerwunsch: „Wenn in einer Notiz Kontaktdaten zu finden sind, soll man diese mit einem Pfeil zu einer Kontaktkarte
