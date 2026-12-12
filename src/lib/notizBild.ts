@@ -1,6 +1,7 @@
 import { useBoard } from '../store';
 import { imageFileToDataUrl } from './image';
-import { canEmbed } from './nodes';
+import { einbettenPruefen } from './nodes';
+import { einbettenBereit } from './einbetten';
 
 /**
  * M289: Bilder gehören auch IN die Notiz — nicht nur als eigene Karte daneben.
@@ -40,8 +41,10 @@ export async function notizBildHochladen(file: File, stillBeiBudget = false): Pr
     showToast('Dieses Bildformat kann der Browser nicht lesen – als Datei-Karte aufs Board ziehen.');
     throw new Error('Format nicht lesbar');
   }
-  if (!canEmbed(src.length)) {
-    if (!stillBeiBudget) showToast('Speicher fast voll – Bild nicht eingebettet. Exportiere in den Datenordner (Einstellungen).');
+  await einbettenBereit();   // M576
+  const platz = einbettenPruefen(src.length);
+  if (platz !== 'ok') {
+    if (!stillBeiBudget) showToast(platz === 'board' ? 'Dieses Board ist zu groß für den Abgleich (über 5 MB) – Bild nicht eingebettet. Als Karte auf ein anderes Board legen.' : 'Speicher fast voll – Bild nicht eingebettet. Exportiere in den Datenordner (Einstellungen).');
     throw new Error('Speicherbudget');
   }
   return src;

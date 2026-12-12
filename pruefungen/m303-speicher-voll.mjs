@@ -53,11 +53,12 @@ async function seite(voll) {
         data: { color: 'yellow', blocks: [{ id: 'p1', type: 'paragraph', props: {},
           content: [{ type: 'text', text: 'Aktenvermerk', styles: {} }], children: [] }] } }] }];
     if (voll) {
-      // Budget 4.000.000 Zeichen — dieser Stand lässt ~20 KB Luft, jedes echte Bild sprengt ihn
+      // Budget 4.000.000 Zeichen — dieser Stand füllt es ganz (M576: mit der Geräte-Ablage kostet ein Bild nur seinen
+      // Verweis von gut 50 Zeichen; voll ist der Speicher deshalb erst, wenn Text das Budget ausschöpft)
       boards.push({ id: 'b1', name: 'Ballast', edges: [], drawings: [], comments: [], nodes: [
         { id: 'n9', type: 'note', position: { x: 0, y: 0 }, width: 320, height: 240,
           data: { color: 'yellow', blocks: [{ id: 'p9', type: 'paragraph', props: {},
-            content: [{ type: 'text', text: 'x'.repeat(3_978_000), styles: {} }], children: [] }] } }] });
+            content: [{ type: 'text', text: 'x'.repeat(4_000_000), styles: {} }], children: [] }] } }] });
     }
     localStorage.setItem('pixinotes-board', JSON.stringify({ version: 5, state: {
       boards,

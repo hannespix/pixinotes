@@ -9,7 +9,8 @@
 import { mutedHistory, useBoard, selectActiveBoard } from '../store';
 import { guessMime, MAX_EMBED_BYTES, parseEml, parseMsg } from './parseEmail';
 import { bildMasse, imageFileToDataUrl, readFileAsDataUrl } from './image';
-import { canEmbed, makeCalendar, makeEmail, makeFile, makeHtmlApp, makeImage, makeKontakt, makeNote, makeSheet } from './nodes';
+import { canEmbed, einbettenPruefen, makeCalendar, makeEmail, makeFile, makeHtmlApp, makeImage, makeKontakt, makeNote, makeSheet } from './nodes';
+import { einbettenBereit } from './einbetten';
 // M184: statisch importiert (kein dynamic import) — vite-plugin-singlefile
 // backt alles in EINE Datei; ein nachgeladener Zusatz-Brocken wäre dort nach
 // dem Deploy nicht auffindbar (dieselbe Falle wie beim Mermaid-Modul, M90).
@@ -133,7 +134,8 @@ export async function importHtmlAppFromUrl(rawUrl: string, pos: { x: number; y: 
 }
 
 /** M392: „Speicher fast voll" wird je Sitzung einmal gesagt, nicht bei jedem Foto */
-let vollGemeldet = false;
+/** M576: je Grund einmal je Sitzung gemeldet ('voll' = Browser-Speicher, 'board' = Board zu groß für den Abgleich) */
+const vollGemeldet = new Set<string>();
 
 /** Dateien importieren; gibt die Zahl der angelegten/verarbeiteten Karten zurück */
 export async function importFilesToBoard(
@@ -149,6 +151,8 @@ export async function importFilesToBoard(
   const mirrorNote = { done: false };
   let offset = 0;
   let placed = 0;
+  // M576: Rechnet canEmbed schon mit der Geräte-Ablage? (Sonst zählten Bilder mit, die gar nicht im localStorage liegen)
+  await einbettenBereit();
 
   for (const file of files) {
     const pos = { x: basePos.x + offset, y: basePos.y + offset };
@@ -357,7 +361,8 @@ export async function importFilesToBoard(
           placed++;
           continue;
         }
-        if (!canEmbed(src.length)) {
+        const platz = einbettenPruefen(src.length);
+        if (platz !== 'ok') {
           // M303: Zu groß fürs Board — als Datei-Karte in der Geräte-Ablage
           // (IndexedDB, M259), NICHT als Base64 im Stand: Der hätte danach
           // jeden Speichervorgang scheitern lassen, genau das, was canEmbed
@@ -372,7 +377,12 @@ export async function importFilesToBoard(
           }
           addNode(node);
           // M392: Das Bild erscheint wie jedes andere (rahmenlos) — der Hinweis nennt nur noch den Zustand, einmal je Sitzung
-          if (!vollGemeldet) { vollGemeldet = true; showToast('Speicher fast voll – neue Bilder liegen ab jetzt in der Geräte-Ablage statt im Board.', false, 7000); }
+          if (!vollGemeldet.has(platz)) {
+            vollGemeldet.add(platz);
+            showToast(platz === 'board'
+              ? 'Dieses Board ist zu groß für den Abgleich (über 5 MB) – neue Bilder liegen hier ab jetzt in der Geräte-Ablage statt im Board.'
+              : 'Speicher fast voll – neue Bilder liegen ab jetzt in der Geräte-Ablage statt im Board.', false, 7000);
+          }
           spiegeln(file, node.id, mirrorNote);
         } else {
           const node = makeImage(pos, src, file.name, await bildMasse(src));

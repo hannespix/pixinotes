@@ -21,16 +21,31 @@ import {
  * plus das neue Asset ein sicheres Budget überschreiten würde, wird das Asset
  * NICHT eingebettet — sonst scheitern ab da alle localStorage-Writes und der
  * gesamte Board-Stand ginge beim Reload verloren. ~4 MB lässt Luft zum ~5-MB-Limit.
+ *
+ * M576: Seit M532 liegen große data-URLs (Bilder) nicht mehr im localStorage, sondern in der Geräte-Ablage
+ * (IndexedDB); dort steht nur ein Verweis. Die alte Rechnung maß trotzdem alle Bilder im Arbeitsspeicher mit — wer
+ * viele Bilder hatte, bekam bei JEDER Visitenkarte „Speicher fast voll", obwohl der localStorage fast leer war. Läuft
+ * die Ablage nachweislich (store/ablageIdb.ts → einbettenBereit), setzt sie hier ihre Rechnung ein: was wirklich in
+ * den localStorage geht — und getrennt davon, ob das Board noch durch den Abgleich passt. Ohne Ablage (keine
+ * IndexedDB) gilt die alte, strenge Rechnung.
  */
 const EMBED_BUDGET = 4_000_000;
-export function canEmbed(dataUrlLength: number): boolean {
+/** 'ok' · 'voll' (der gespeicherte Stand wäre zu groß) · 'board' (das Board wäre zu groß für den Abgleich, M576) */
+export type EinbettenGrund = 'ok' | 'voll' | 'board';
+export function einbettenPruefen(dataUrlLength: number, boardId?: string): EinbettenGrund {
   try {
-    const used = JSON.stringify(useBoard.getState().boards).length;
-    return used + dataUrlLength < EMBED_BUDGET;
+    const f = einbettenMass.f;
+    if (f) return f(dataUrlLength, boardId);
+    return JSON.stringify(useBoard.getState().boards).length + dataUrlLength < EMBED_BUDGET ? 'ok' : 'voll';
   } catch {
-    return true;
+    return 'ok';
   }
 }
+export const canEmbed = (dataUrlLength: number, boardId?: string): boolean => einbettenPruefen(dataUrlLength, boardId) === 'ok';
+/** M576: Die Rechnung der Ablage (store/ablageIdb.ts setzt sie, sobald sie nachweislich schreibt). Bewusst ohne Import der
+ *  Ablage: lib/nodes.ts steckt auch im MCP-Server (mcp/motor.ts), der keinen Browser-Speicher kennt. Abwarten:
+ *  lib/einbetten.ts → einbettenBereit. */
+export const einbettenMass: { f?: (neu: number, boardId?: string) => EinbettenGrund } = {};
 
 export const CARD_WIDTHS = {
   note: 270,

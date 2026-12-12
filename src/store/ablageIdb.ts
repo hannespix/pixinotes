@@ -7,6 +7,7 @@
  */
 import { A, AUSLAGERN_AB, VERWEIS_MUSTER, ablageErsetzer, abarbeiten as planeLauf, alsGesichertMerken, planen, pruefsumme } from './ablage';
 import { reserve, RESERVE_MARKE, runDerived, speicherAuswahl, vollText } from './speicher';
+import { einbettenMass } from '../lib/nodes';
 import { t } from '../lib/sprache';
 import type { BoardDoc, BoardState, Space } from './typen';
 import { useBoard } from '../store';
@@ -194,6 +195,82 @@ export async function verweiseReparieren<T extends { boards: BoardDoc[] }>(p: T)
   }
   return boards === p.boards ? p : { ...p, boards };
 }
+
+/* ───── M576: Wie viel kostet ein neues Bild wirklich? ─────
+   lib/nodes.ts → canEmbed fragt vor jedem Einbetten. Die alte Rechnung (alle Boards samt Bildern < 4 Mio. Zeichen) maß
+   Bilder mit, die seit M532 gar nicht mehr im localStorage liegen. Hier zählen deshalb zwei getrennte Grenzen:
+   1. Der gespeicherte Stand (localStorage, rund 5 Mio. Zeichen je Herkunft): große data-URLs zählen nur mit der Länge
+      ihres Verweises — sie gehen in die Ablage, auch die noch nicht gesicherten (das erledigt der Leerlauf). Budget wie
+      bisher 4 Mio. Zeichen.
+   2. Das Board, wie es reist (Konto, Freigabe, Gast-Link: eine Zeile `board-<id>.json` je Board, die Datenbank nimmt
+      höchstens 6 MiB Zeichen — supabase/migrations/20261106120000_konto_dateien.sql, `konto_dateien_groesse`; Google
+      Drive lädt Boards in einem Stück hoch): mit allen Bildern höchstens BOARD_BUDGET. Vorher sorgte die alte Bremse
+      nebenbei dafür, dass kein Board je so groß wurde; ohne diese zweite Grenze schlüge sonst der ganze Konto-Abgleich
+      fehl (alle Boards eines Zugs gehen in einer Transaktion).
+   Gemessen wird nur beim Einbetten, nie je Änderung (M525); je Board-Objekt merkt sich die Rechnung ihr Ergebnis — ein
+   unverändertes Board kostet beim nächsten Bild nichts. */
+const SPEICHER_BUDGET = 4_000_000;
+export const BOARD_BUDGET = 5_000_000;
+/** Länge eines Verweises (pixinotes-ablage:<11>-<11>-<Länge>) — nach oben gerundet */
+const VERWEIS_LAENGE = 52;
+const ERSATZ = 'x'.repeat(VERWEIS_LAENGE);
+const massVon = new WeakMap<object, { gespeichert: number; reist: number }>();
+const auslagerbar = (v: unknown): v is string => typeof v === 'string' && v.length >= AUSLAGERN_AB && v.startsWith('data:');
+/** Text-Länge eines Werts mit Verweisen statt großer data-URLs — und dazu, um wie viel er auf der Reise länger ist */
+function messe(wert: unknown): { gespeichert: number; reist: number } {
+  let mehr = 0;
+  const gespeichert = (JSON.stringify(wert, (_k, v) => {
+    if (!auslagerbar(v)) return v;
+    mehr += v.length - VERWEIS_LAENGE;
+    return ERSATZ;
+  }) ?? '').length;
+  return { gespeichert, reist: gespeichert + mehr };
+}
+const boardMass = (b: BoardDoc): { gespeichert: number; reist: number } => {
+  let m = massVon.get(b);
+  if (!m) { m = messe(b); massVon.set(b, m); }
+  return m;
+};
+/** Rechnung für canEmbed (wird in speicher.ts → einbettenMass eingesetzt, sobald die Ablage nachweislich schreibt) */
+export function einbettenMessen(neu: number, boardId?: string): 'ok' | 'voll' | 'board' {
+  // Schreibt die Ablage seit der Probe nicht mehr (Platte voll, gesperrt), bleiben neue Bilder im Text: streng rechnen
+  if (A.zaehler.fehler > fehlerBeiProbe) {
+    return JSON.stringify(useBoard.getState().boards).length + neu < SPEICHER_BUDGET ? 'ok' : 'voll';
+  }
+  const s = useBoard.getState();
+  const { boards: _b, ...rest } = speicherAuswahl(s);
+  let gespeichert = messe(rest).gespeichert;
+  for (const b of s.boards) gespeichert += boardMass(b).gespeichert;
+  const neuGespeichert = neu >= AUSLAGERN_AB ? VERWEIS_LAENGE : neu;
+  if (gespeichert + neuGespeichert >= SPEICHER_BUDGET) return 'voll';
+  const ziel = s.boards.find((b) => b.id === (boardId ?? s.activeId));
+  if (ziel && boardMass(ziel).reist + neu >= BOARD_BUDGET) return 'board';
+  return 'ok';
+}
+let probe: Promise<boolean> | null = null;
+let fehlerBeiProbe = 0;
+/** Schreibt die Ablage auf diesem Gerät? (ein Probeeintrag, im selben Zug wieder gelöscht) — dann gilt einbettenMessen */
+export function einbettenBereit(): Promise<boolean> {
+  probe ??= (async () => {
+    try {
+      const d = await db();
+      const ok = await new Promise<boolean>((resolve) => {
+        const tx = d.transaction('kv', 'readwrite');
+        const kv = tx.objectStore('kv');
+        kv.put('x', 'pixinotes-ablage-probe');
+        kv.delete('pixinotes-ablage-probe');
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+        tx.onabort = () => resolve(false);
+      });
+      if (ok) { fehlerBeiProbe = A.zaehler.fehler; einbettenMass.f = einbettenMessen; }
+      return ok;
+    } catch { return false; }
+  })();
+  return probe;
+}
+// Sobald die Ablage geladen ist (Stand mit Bildern), gilt die Rechnung auch für Wege, die nicht warten (Einfügen)
+void einbettenBereit();
 
 let dauerhaftGefragt = false;
 /** Alles Offene sichern, eins nach dem anderen (ein großer Schub würde die IndexedDB für Sekunden belegen). Läuft als A.lauf. */

@@ -15,7 +15,8 @@ import { mutedHistory, runDerived, useBoard, type BoardDoc } from '../store';
 import type { AppNode, KontaktData } from '../types';
 import { kontaktBild, kontaktVonAussen, textVonAussen } from './sicher';
 import { kontaktDaten } from './vcard';
-import { canEmbed, makeKontakt } from './nodes';
+import { einbettenPruefen, makeKontakt } from './nodes';
+import { einbettenBereit } from './einbetten';
 import { findFreeSpot, sizeOf } from './arrange';
 import { visitenkarteVorbereiten, type VkBild } from './visitenkarteBild';
 import { visitenkarteLesen, vkZusammenfuehren, type VkGelesen, type VkZeile } from './visitenkarteText';
@@ -132,9 +133,12 @@ export async function visitenkarteAnhaengen(boardId: string, id: string, quelle:
       toast('Dieses Bild lässt sich nicht als Visitenkarte verwenden (Format nicht lesbar).');
       return;
     }
+    // M576: Die Ablage erst bereit machen — sonst rechnete das erste Bild einer Sitzung mit allen Bildern im Arbeitsspeicher
+    await einbettenBereit();
     const n = karte(boardId, id);
     if (!n || n.type !== 'kontakt') { vkSetzen(id, null); return; }
-    if (!canEmbed(bild.dataUrl.length)) { vkSetzen(id, null); toast('Speicher fast voll – die Visitenkarte passt nicht mehr ins Board.', false, 7000); return; }
+    const platz = einbettenPruefen(bild.dataUrl.length, boardId);
+    if (platz !== 'ok') { vkSetzen(id, null); toast(platz === 'board' ? 'Dieses Board ist zu groß für den Abgleich (über 5 MB, meist Bilder) – die Visitenkarte passt nicht mehr hinein. Bilder hier löschen oder den Kontakt auf ein anderes Board legen.' : 'Browser-Speicher fast voll – die Visitenkarte passt nicht mehr hinein. Nicht mehr gebrauchte Boards löschen (vorher Einstellungen → Sichern & Export → „Alles sichern“).', false, 9000); return; }
     schritt(boardId, () => useBoard.getState().updateNodeDataOnBoard(boardId, id, { [FELD[seite]]: bild.dataUrl }));
     const d = karte(boardId, id)?.data as Partial<KontaktData> | undefined;
     if (!d) { vkSetzen(id, null); return; }
@@ -253,6 +257,7 @@ export async function bildAlsKontakt(boardId: string, bildId: string): Promise<{
     vkSetzen(bildId, null);
     return nein('Das Bild ließ sich nicht lesen – Texterkennung nicht verfügbar oder Format nicht lesbar.');
   } finally { vkSetzen(bildId, null); }
+  await einbettenBereit();   // M576: vor dem Blick aufs Board — danach wartet nichts mehr
   const gelesen = visitenkarteLesen(r.zeilen);
   letzte({ zeilen: r.zeilen, gelesen });
   const felder = kontaktVonAussen(gelesen.felder);
@@ -279,7 +284,8 @@ export async function bildAlsKontakt(boardId: string, bildId: string): Promise<{
     const m = uebernehmen(boardId, vorhanden.id, gelesen);
     return { text: `„${anzeige}" steht schon als Kontakt auf dem Board${hatKarte ? '' : ' – Visitenkarte angehängt'}. ${m.text}`, geaendert: m.geaendert || !hatKarte || pfeilWar };
   }
-  if (!canEmbed(bild.dataUrl.length)) return nein('Speicher fast voll – die Visitenkarte passt nicht mehr ins Board.');
+  const platz = einbettenPruefen(bild.dataUrl.length, boardId);
+  if (platz !== 'ok') return nein(platz === 'board' ? 'Dieses Board ist zu groß für den Abgleich (über 5 MB, meist Bilder) – die Visitenkarte passt nicht mehr hinein. Bilder hier löschen oder den Kontakt auf ein anderes Board legen.' : 'Browser-Speicher fast voll – die Visitenkarte passt nicht mehr hinein. Nicht mehr gebrauchte Boards löschen (vorher Einstellungen → Sichern & Export → „Alles sichern“).');
   const unsicher = gelesen.unsicher.map((z) => textVonAussen(z, 160)).filter(Boolean);
   const pos = findFreeSpot(b.nodes, { x: bildJetzt.position.x + sizeOf(bildJetzt).w + 60, y: bildJetzt.position.y }, { w: 300, h: 240 });
   const neu = makeKontakt(pos, { ...dk, ...(unsicher.length ? { notiz: unsicher.join('\n') } : {}), karteVorne: bild.dataUrl });

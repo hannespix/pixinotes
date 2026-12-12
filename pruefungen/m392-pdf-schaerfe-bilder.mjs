@@ -255,9 +255,10 @@ console.log('\n════ C: Fotos ohne Rahmen ════');
     localStorage.setItem('pixinotes-onboarded', '1');
     localStorage.setItem('pixinotes-einstellungen', JSON.stringify({ schliff: 2, navLinks: false }));
     const notiz = (id, text) => ({ id, type: 'note', width: 260, position: { x: 60, y: 60 }, data: { color: 'yellow', blocks: [{ id: `${id}p`, type: 'paragraph', props: {}, content: [{ type: 'text', text, styles: {} }], children: [] }] } });
-    // Budget 4.000.000 Zeichen: Der Ballast liegt in einem zweiten, nie gezeigten Board
+    // Budget 4.000.000 Zeichen: Der Ballast liegt in einem zweiten, nie gezeigten Board und füllt es ganz (M576: mit der
+    // Geräte-Ablage kostet ein Bild nur seinen Verweis)
     localStorage.setItem('pixinotes-board', JSON.stringify({ version: 5, state: {
-      boards: [{ id: 'b1', name: 'Voll', edges: [], drawings: [], comments: [], nodes: [notiz('n1', 'Aktenvermerk')] }, { id: 'b9', name: 'Ballast', edges: [], drawings: [], comments: [], nodes: [notiz('n9', 'x'.repeat(3_975_000))] }],
+      boards: [{ id: 'b1', name: 'Voll', edges: [], drawings: [], comments: [], nodes: [notiz('n1', 'Aktenvermerk')] }, { id: 'b9', name: 'Ballast', edges: [], drawings: [], comments: [], nodes: [notiz('n9', 'x'.repeat(4_000_000))] }],
       spaces: [{ id: 's1', name: 'Arbeit', projects: [{ id: 'p1', name: 'Allgemein', boardIds: ['b1', 'b9'] }] }], activeId: 'b1', view: 'board' } }));
   });
   const P = await ctx.newPage();
