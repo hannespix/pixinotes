@@ -130,6 +130,37 @@ html[data-alles-zeigen] .frame-head { scale: none; max-width: calc(100% - 16px);
   margin-left: auto;
 }
 .time-stop:disabled { opacity: 0.35; cursor: default; }
+/* M574: Fokus-Runde — ein Knopf in der Erfassungs-Leiste, die Wahl (Aufgabe, 25/50 min) klappt in derselben Leiste auf
+   (damit gilt für sie „Bedienung nur im Fokus" der Leiste, M421). Die Restzeit steht im Kopf und bleibt immer. */
+.time-fokus-knopf { color: var(--ink); }
+.time-fokus-knopf.on { background: var(--zeit-arbeit); border-color: var(--zeit-arbeit); }
+.time-fokus-rest { font-variant-numeric: tabular-nums; }
+.time-fokus-wahl { flex: 1 0 100%; display: flex; align-items: center; gap: 5px; }
+.time-fokus-aufgabe {
+  flex: 1; min-width: 0; border: 1px solid var(--feld-rand); border-radius: var(--r-sm); background: var(--surface);
+  color: var(--ink); font-family: inherit; font-size: 12px; padding: 5px 8px;
+}
+.time-fokus-wahl button, .time-fokus-ende button {
+  border: 1.5px solid var(--border-soft); background: var(--surface-dim); color: var(--ink); cursor: pointer;
+  font-family: inherit; font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: var(--r-pill); white-space: nowrap;
+}
+.time-fokus-wahl button:hover, .time-fokus-ende button:hover { border-color: var(--feld-rand); }
+/* Der Vorschlag nach der Runde: ein Zustand, der bleibt, bis gewählt ist — ruhig, ohne Blinken */
+.time-fokus-ende {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 7px 9px; border-radius: var(--r-sm);
+  background: var(--surface-dim); border-left: 3px solid var(--zeit-pause); font-size: 12px;
+}
+.time-fokus-ende[data-art='pause'] { border-left-color: var(--zeit-arbeit); }
+.time-fokus-text { flex: 1 1 150px; min-width: 0; color: var(--ink); }
+.time-fokus-ende .time-fokus-ja { background: var(--zeit-arbeit); border-color: var(--zeit-arbeit); color: var(--auf-farbe-hell); }
+.time-fokus:not([data-laeuft]) { animation: none; }
+/* Im weiten Zoom (Karte = Griff, M527) behält die Restzeit ihre Bildschirm-Größe: Sie ist das Einzige, was man von
+   einer laufenden Runde aus der Ferne wissen will. Wächst um die rechte Kante des Kopfes, mit Grund, damit sie lesbar bleibt. */
+[data-weit] .time-fokus[data-laeuft] {
+  transform-origin: 100% 0; scale: var(--pn-inv, 1); animation: none;
+  background: var(--surface); border-radius: var(--r-sm); padding: 1px 5px; position: relative; z-index: 2;
+}
+html[data-alles-zeigen] [data-weit] .time-fokus[data-laeuft] { scale: none; }
 .time-nav { display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
 .time-nav button {
   border: none; background: var(--surface-dim); border-radius: var(--r-sm); cursor: pointer;

@@ -8,6 +8,7 @@ import {
 } from '../../lib/pixiVerhalten';
 import { zeigerAbonnieren } from '../../lib/pixiZeiger';
 import { istHell } from '../../lib/lesbareSchrift';
+import { ARBEIT_EREIGNIS, type ArbeitDetail } from '../../lib/arbeitsEreignis';
 import { CardShell } from './CardShell';
 import { DragTitle } from './DragTitle';
 import { IMond } from '../Icons';
@@ -134,6 +135,15 @@ function beleben(wurzel: HTMLElement, svg: SVGSVGElement, blickG: SVGGElement, s
   const bewegungWechsel = () => hirn.optionen({ ...hirn.opt, reduziert: !!mq?.matches });
   mq?.addEventListener?.('change', bewegungWechsel);
 
+  // M574: Ein Ticket ist erledigt (eigene Handlung, lib/arbeitsEreignis.ts) — Pixi freut sich mit. Ein Listener je
+  // Pixi, nur solange er auf dem Board steht; schläft er oder gilt „Bewegung reduzieren", bleibt er ruhig.
+  const arbeit = (e: Event) => {
+    const d = (e as CustomEvent<ArbeitDetail>).detail;
+    if (d?.anlass !== 'erledigt' || d.klein || !aktiv()) return;
+    if (hirn.jubeln()) { gestenAb = performance.now() + (hirn.def?.dauer ?? 0); plane(); }
+  };
+  window.addEventListener(ARBEIT_EREIGNIS, arbeit);
+
   zeigen();
   plane();
 
@@ -147,6 +157,7 @@ function beleben(wurzel: HTMLElement, svg: SVGSVGElement, blickG: SVGGElement, s
     optionen: (schlafenNeu) => { hirn.optionen({ ...hirn.opt, schlafen: schlafenNeu }); plane(); },
     weg: () => {
       abmelden();
+      window.removeEventListener(ARBEIT_EREIGNIS, arbeit);
       io?.disconnect();
       document.removeEventListener('visibilitychange', sichtWechsel);
       mq?.removeEventListener?.('change', bewegungWechsel);

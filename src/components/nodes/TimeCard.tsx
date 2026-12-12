@@ -1,5 +1,5 @@
 import { tagLokal } from '../../lib/tag';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { NodeProps } from '@xyflow/react';
 import { useBoard } from '../../store';
 import { useKartenAnsicht } from '../../lib/kartenAnsicht';
@@ -9,6 +9,12 @@ import { CardShell } from './CardShell';
 import { DragTitle } from './DragTitle';
 import { IChevronL, IChevronR, IPlus, IX } from '../Icons';
 import { kwText, t as uebersetze } from '../../lib/sprache';
+import {
+  FOKUS_LAENGEN, PAUSE_MIN, fokusMerken, fokusStand, fokusStarten, karteGibtEs, laufendenSchliessen, pauseStarten, phaseSeit, restText,
+  uhrzeit, weiterArbeiten,
+} from '../../lib/fokusRunde';
+import { phaseMelden } from '../../lib/arbeitsEreignis';
+import { nachZug, zugLaeuft } from '../../lib/zugAnzeige';
 
 /** Erfassungs-Arten: [Schlüssel, Label, Farbe]. Seit M171 bewusst nur noch
  *  Arbeit & Pause — Besonderheiten (Fahrzeit, Ortstermin …) gehören in die
@@ -123,35 +129,55 @@ export function TimeBody({ id, data: daten }: { id: string; data: TimeData }) {
   const patchSeg = (sid: string, p: Partial<TimeSeg>) =>
     patch(segs.map((s) => (s.id === sid ? { ...s, ...p } : s)));
 
-  /** Laufenden Abschnitt beenden (falls über Mitternacht vergessen: bei 23:59) */
-  const closeRunning = (list: TimeSeg[]): TimeSeg[] =>
-    list.flatMap((s) => {
-      if (s.end !== undefined) return [s];
-      if (s.date === todayIso()) return [{ ...s, end: Math.max(s.start, nowMin()) }];
-      // M390: Über Mitternacht gearbeitet — der Abschnitt endet um Mitternacht, und die Zeit seither steht als
-      // eigener Abschnitt am heutigen Tag. Vorher fiel alles nach 0 Uhr weg (22:00–01:00 ergab 1:59 statt 3:00).
-      // Älter als gestern heißt „vergessen": Dann bleibt es beim Ende des Tages.
-      if (laeuftSeitGestern(s)) {
-        return [{ ...s, end: 1440 }, ...(nowMin() > 0 ? [{ id: uid(), date: todayIso(), start: 0, end: nowMin(), kind: s.kind }] : [])];
-      }
-      return [{ ...s, end: 1439 }];
-    });
+  /** Laufenden Abschnitt beenden (falls über Mitternacht vergessen: bei 23:59) — M574: lib/fokusRunde.ts, auch die Fokus-Runde bucht so */
+  const closeRunning = (list: TimeSeg[]): TimeSeg[] => laufendenSchliessen(list);
 
   /** Art anklicken: laufende Art nochmal = Stop, sonst nahtlos umschalten */
   const record = (kind: TimeSeg['kind']) => {
     if (running && running.kind === kind) { stop(); return; }
     const next = closeRunning(segs);
     next.push({ id: uid(), date: todayIso(), start: nowMin(), kind });
-    patch(next);
+    // M574: Wer von Hand umschaltet, beendet damit die Fokus-Runde bzw. die vorgeschlagene Pause
+    if (data.fokus) updateNodeData(id, { segs: next, fokus: undefined }); else patch(next);
     setDay(todayIso());
     if (!running) showToast(`${kindLabel(kind)} läuft – Stop oder andere Art beendet den Eintrag.`);
   };
 
   const stop = () => {
     if (!running) return;
-    patch(closeRunning(segs));
+    if (data.fokus) updateNodeData(id, { segs: closeRunning(segs), fokus: undefined }); else patch(closeRunning(segs));
     showToast(`${kindLabel(running.kind)} beendet (${fmtDur(durOf(running))}).`);
   };
+
+  // ---------- M574: Fokus-Runde (lib/fokusRunde.ts) ----------
+  const stand = fokusStand(data);
+  const [wahl, setWahl] = useState(false);
+  const [aufgabe, setAufgabe] = useState('');
+  const starteFokus = (min: number) => {
+    updateNodeData(id, fokusStarten(data, min, aufgabe));
+    setWahl(false); setAufgabe(''); setDay(todayIso());
+    showToast(aufgabe.trim() ? `Fokus-Runde läuft: ${min} Minuten an „${aufgabe.trim()}“.` : `Fokus-Runde läuft: ${min} Minuten.`);
+  };
+  const fokusKnopf = () => {
+    if (!stand) { setWahl((w) => !w); return; }
+    updateNodeData(id, { fokus: undefined });
+    if (stand.laeuft) showToast(stand.fokus.art === 'pause' ? 'Pausen-Uhr beendet – die Pause läuft weiter, bis du umschaltest.' : 'Fokus-Runde beendet – die Zeit läuft weiter.');
+  };
+  // Der Wecker (ein Zeitgeber für alle Runden) erfährt die Runde von der Karte — auch von der eines anderen Geräts,
+  // sobald der Abgleich sie bringt. Er bleibt gestellt, wenn die Karte aus dem Bild geht (Board gewechselt).
+  const fokusBis = stand?.fokus.bis; const fokusArt = stand?.fokus.art;
+  useEffect(() => { fokusMerken(id, stand?.fokus ?? null); }, [id, fokusBis, fokusArt]);
+  // Am Ende der Runde neu zeichnen (aus der Restzeit wird der Vorschlag) — sonst zeichnet hier nichts im Sekundentakt
+  useEffect(() => {
+    if (!fokusBis || fokusBis <= Date.now()) return;
+    const t = window.setTimeout(() => tick((n) => n + 1), Math.min(2_000_000_000, fokusBis - Date.now() + 60));
+    return () => window.clearTimeout(t);
+  }, [fokusBis]);
+  // Seit wann ohne Pause gearbeitet wird — für „nach 50 Minuten bettelt der Mops" (lib/hundeTakt.ts). Nur eine Zahl in
+  // einem Merker; ohne Hund auf dem Board hört niemand zu.
+  const phase = phaseSeit(segs);
+  useEffect(() => { phaseMelden(id, phase); }, [id, phase]);
+  useEffect(() => () => { if (!karteGibtEs(id)) { phaseMelden(id, null); fokusMerken(id, null); } }, [id]);
 
   /** Nacherfassen: neue Zeile nach dem letzten Eintrag des angezeigten Tages */
   const addManual = () => {
@@ -228,12 +254,43 @@ export function TimeBody({ id, data: daten }: { id: string; data: TimeData }) {
             onChange={(v) => updateNodeData(id, { title: v })}
             placeholder="Zeiterfassung"
           />
-          {running && (
+          {stand ? (
+            /* M574: In der Fokus-Runde zählt die Restzeit — „Arbeit seit …" steht solange im Hinweis am Zeiger */
+            <span
+              className="time-live time-fokus"
+              data-art={stand.fokus.art}
+              data-laeuft={stand.laeuft ? '' : undefined}
+              style={{ color: schrift(kindColor(stand.fokus.art === 'pause' ? 'pause' : 'arbeit')) }}
+              title={!stand.laeuft ? undefined : stand.fokus.art === 'pause' ? `Pause bis ${uhrzeit(stand.fokus.bis)} Uhr` : `Fokus-Runde bis ${uhrzeit(stand.fokus.bis)} Uhr`}
+            >
+              ● {stand.fokus.art === 'pause' ? 'Pause' : 'Fokus'}{stand.laeuft ? <> · <FokusRest bis={stand.fokus.bis} /></> : null}
+            </span>
+          ) : running && (
             <span className="time-live" style={{ color: schrift(kindColor(running.kind)) }}>
               ● {kindLabel(running.kind)} · seit {toHM(running.start)} · {fmtDur(durOf(running))}
             </span>
           )}
         </div>
+        {stand && !stand.laeuft && (
+          /* M574: Die Runde ist zu Ende — ein Vorschlag, kein Zwang. Bleibt sichtbar (ein Zustand, M421), bis gewählt ist */
+          <div className="time-fokus-ende nodrag" data-art={stand.fokus.art} role="status">
+            <span className="time-fokus-text">
+              {stand.fokus.art === 'pause'
+                ? 'Die Pause ist vorbei.'
+                : stand.fokus.aufgabe ? `${stand.fokus.min} Minuten an „${stand.fokus.aufgabe}“ geschafft. Zeit für eine kurze Pause.` : `Fokus-Runde geschafft: ${stand.fokus.min} Minuten. Zeit für eine kurze Pause.`}
+            </span>
+            {stand.fokus.art === 'fokus' && (
+              <button className="time-fokus-ja" title={`Arbeit beenden und ${PAUSE_MIN} Minuten Pause erfassen`} onClick={() => updateNodeData(id, pauseStarten(data))}>{`${PAUSE_MIN} Minuten Pause`}</button>
+            )}
+            {stand.fokus.art === 'pause' && (
+              <button className="time-fokus-ja" title={`Pause beenden und die nächste Fokus-Runde starten: ${stand.fokus.runde ?? FOKUS_LAENGEN[0]} Minuten`} onClick={() => updateNodeData(id, weiterArbeiten(data, new Date(), stand.fokus.runde ?? FOKUS_LAENGEN[0]))}>Nächste Runde</button>
+            )}
+            <button
+              title={stand.fokus.art === 'pause' ? 'Pause beenden, Arbeit läuft wieder' : 'Ohne Pause weiterarbeiten – die Zeit läuft weiter'}
+              onClick={() => updateNodeData(id, weiterArbeiten(data))}
+            >Weiter arbeiten</button>
+          </div>
+        )}
         {/* Live-Erfassung: in JEDER Ansicht verfügbar — die laufende Art ist gefüllt */}
         <div className="time-rec nodrag">
           {KINDS.map(([k, label, color]) => (
@@ -247,9 +304,35 @@ export function TimeBody({ id, data: daten }: { id: string; data: TimeData }) {
               {label}
             </button>
           ))}
+          {/* M574: Fokus-Runde — ein Knopf; Länge und Aufgabe erst, wenn man ihn drückt */}
+          <button
+            className={`time-kind time-fokus-knopf ${stand ? 'on' : ''}`}
+            aria-expanded={stand ? undefined : wahl}
+            title={stand ? (stand.laeuft ? 'Fokus-Runde läuft – Klick beendet sie (die Zeit läuft weiter)' : 'Vorschlag schließen') : 'Fokus-Runde: 25 oder 50 Minuten an einer Sache, danach ein Pausenhinweis'}
+            onClick={fokusKnopf}
+          >
+            Fokus
+          </button>
           <button className="time-stop" disabled={!running} title="Laufenden Eintrag beenden" onClick={stop}>
             Stop
           </button>
+          {wahl && !stand && (
+            <form className="time-fokus-wahl" onSubmit={(e) => { e.preventDefault(); starteFokus(FOKUS_LAENGEN[0]); }}>
+              <input
+                className="time-fokus-aufgabe"
+                autoFocus
+                placeholder="Woran arbeitest du? (optional)"
+                aria-label="Aufgabe der Fokus-Runde"
+                value={aufgabe}
+                maxLength={200}
+                onChange={(e) => setAufgabe(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setWahl(false); } }}
+              />
+              {FOKUS_LAENGEN.map((min) => (
+                <button type="button" key={min} title={`Fokus-Runde starten: ${min} Minuten`} onClick={() => starteFokus(min)}>{`${min} min`}</button>
+              ))}
+            </form>
+          )}
         </div>
         {/* Navigation + Ansichts-Umschalter */}
         <div className="time-nav nodrag">
@@ -414,4 +497,36 @@ export function TimeBody({ id, data: daten }: { id: string; data: TimeData }) {
       </div>
     </>
   );
+}
+
+/**
+ * M574: Restzeit der Fokus-Runde als mm:ss. Tickt selbst und schreibt nur den Text dieses einen Knotens — die Karte
+ * zeichnet dafür nicht neu. Ruht im verdeckten Tab und während eine Karte gezogen wird (M491/M535); gestellt wird
+ * immer genau auf den nächsten Sekundenwechsel, gerechnet wird aus dem gespeicherten Ende (nichts zählt herunter).
+ */
+function FokusRest({ bis }: { bis: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    // EIN Textknoten bleibt, nur sein Inhalt wechselt (kein Ein- und Aushängen im Sekundentakt)
+    const text = document.createTextNode(restText(bis - Date.now()));
+    el.replaceChildren(text);
+    let timer = 0;
+    let weg = false;
+    const plane = () => {
+      window.clearTimeout(timer); timer = 0;
+      if (weg) return;
+      const rest = bis - Date.now();
+      const neu = restText(rest);
+      if (text.data !== neu) text.data = neu;
+      if (rest <= 0 || document.hidden) return;
+      if (zugLaeuft()) { nachZug(plane); return; }
+      timer = window.setTimeout(plane, (rest % 1000 || 1000) + 20);
+    };
+    plane();
+    document.addEventListener('visibilitychange', plane);
+    return () => { weg = true; window.clearTimeout(timer); document.removeEventListener('visibilitychange', plane); };
+  }, [bis]);
+  return <span ref={ref} className="time-fokus-rest" translate="no" />;
 }
