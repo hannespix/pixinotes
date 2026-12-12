@@ -40227,6 +40227,11 @@ init_types();
 
 // src/lib/tasks.ts
 init_define_import_meta_env();
+
+// src/lib/arbeitsEreignis.ts
+init_define_import_meta_env();
+
+// src/lib/tasks.ts
 init_types();
 
 // src/lib/dates.ts
