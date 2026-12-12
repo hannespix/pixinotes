@@ -1,5 +1,5 @@
 # M575 — Visitenkarte am Kontakt: fotografieren, lesen, schön zeigen
-PR: #… · Prüfreihe: `pruefungen/m575-visitenkarte.mjs` (Port 5575) · Datum: 2026-12-12
+PR: #279 · Prüfreihe: `pruefungen/m575-visitenkarte.mjs` (Port 5575) · Datum: 2026-12-12
 
 ## Warum
 Nutzerwunsch: „Könnte man beim Kontaktmodul auch eine Visitenkarte abfotografieren und anzeigen und diese dann per OCR
