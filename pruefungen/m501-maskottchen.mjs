@@ -55,10 +55,11 @@ async function seite(nodes, { uhr = false, dunkel = false, reduziert = false, to
   const ctx = await browser.newContext({ locale: 'de-DE', viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1, reducedMotion: reduziert ? 'reduce' : 'no-preference', colorScheme: dunkel ? 'dark' : 'light', hasTouch: touch });
   await ctx.addInitScript(([st, dunkel, raf]) => {
     if (raf) {
-      // Jeder requestAnimationFrame aus dem Pixi-Teil (Chunk „PixiCard-…") wird gezählt
+      // Jeder requestAnimationFrame aus dem Pixi-Teil (Chunk „PixiCard-…") wird gezählt — seit M570 teilen Pixi und die
+      // Hunde den Zeiger-Beobachter, er liegt darum in einem eigenen Chunk „pixiZeiger-…"
       const orig = window.requestAnimationFrame.bind(window);
       window.__pixiRaf = 0;
-      window.requestAnimationFrame = (cb) => { if (/PixiCard/.test(new Error().stack ?? '')) window.__pixiRaf += 1; return orig(cb); };
+      window.requestAnimationFrame = (cb) => { if (/PixiCard|pixiZeiger/.test(new Error().stack ?? '')) window.__pixiRaf += 1; return orig(cb); };
     }
     try { if (window !== window.top || localStorage.getItem('pixinotes-board')) return; } catch { return; }
     localStorage.setItem('pixinotes-onboarded', '1');
