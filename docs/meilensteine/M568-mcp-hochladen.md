@@ -1,5 +1,5 @@
 # M568 — KI-Programme legen Bilder und Dateien aufs Board (MCP)
-PR: siehe Merge · Prüfreihe: `pruefungen/m568-mcp-hochladen.mjs` · Datum: 2026-12-12
+PR: #271 · Prüfreihe: `pruefungen/m568-mcp-hochladen.mjs` · Datum: 2026-12-12
 
 ## Warum
 Wunsch des Eigentümers: „Baue ein PixiNotes-Werkzeug, das das Hochladen von Bildern und Dateien erlaubt – per MCP von
