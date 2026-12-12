@@ -1,5 +1,5 @@
 # M573 — KI-Programme holen Dateien ab (auch die aktuelle Word-Datei) und setzen Pixi, Mops und Boxer (MCP)
-PR: #PRNUMMER · Prüfreihe: `pruefungen/m573-mcp-gute-laune-und-dateien.mjs` · Datum: 2026-12-12
+PR: #276 · Prüfreihe: `pruefungen/m573-mcp-gute-laune-und-dateien.mjs` · Datum: 2026-12-12
 
 ## Warum
 Zwei Wünsche aus dem Gebrauch der Schnittstelle (M443, M565, M566, M568):
