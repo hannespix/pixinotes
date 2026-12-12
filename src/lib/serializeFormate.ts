@@ -7,6 +7,7 @@ import { fluessigText } from './fluessigDaten';
 import { EDITOR_GRUND, EDITOR_SCHRIFT } from './editorFarben';
 import { formatBytes } from './parseEmail';
 import { esc, inlineText, kontaktZeilen, nodeToText, rechenBlockZeilen, sheetZeilen, type AnyBlock } from './serialize';
+import { kontaktBild } from './sicher';
 /* M340: Farben der Notiz (BlockNote-Namen) als feste Werte — Outlook, Word und das PDF kennen die Namen nicht.
    M499: die kräftigeren Hellstufen aus lib/editorFarben.ts — dieselben wie im Editor im hellen Modus */
 const TEXT_FARBE = EDITOR_SCHRIFT;
@@ -328,7 +329,10 @@ export function nodeToHtml(node: AppNode): string {
     }
     case 'kontakt': {
       const [kopf, ...rest] = kontaktZeilen(node.data);
-      return `<h3>${esc(kopf)}</h3>${rest.map((z) => `<p style="margin:2px 0;white-space:pre-wrap">${esc(z)}</p>`).join('')}`;
+      // M575: die Visitenkarte als Bild (Druck, PDF, Outlook-Einfügen) — nur eingebettete Rasterbilder (lib/sicher.ts)
+      const vk = (['karteVorne', 'karteHinten'] as const).map((f) => kontaktBild(node.data[f])).filter((x): x is string => !!x)
+        .map((src, i) => `<img src="${src}" alt="${esc(`Visitenkarte ${kopf}${i ? ' – Rückseite' : ''}`)}" style="max-width:340px;width:100%;height:auto;border-radius:6px;margin:6px 8px 0 0;border:1px solid #ddd" />`).join('');
+      return `<h3>${esc(kopf)}</h3>${rest.map((z) => `<p style="margin:2px 0;white-space:pre-wrap">${esc(z)}</p>`).join('')}${vk ? `<p>${vk}</p>` : ''}`;
     }
     case 'htmlapp':
       return `<p>Eigene App: <b>${esc(node.data.name)}</b> (${formatBytes(node.data.size)}) – läuft nur live auf dem Board.</p>`;

@@ -9,7 +9,6 @@
 // Steht schon ein Kontakt mit derselben E-Mail auf dem Board, wird er ERGÄNZT statt doppelt angelegt: nur leere
 // Felder werden gefüllt – was jemand von Hand eingetragen hat, bleibt. Alles ist ein Schritt im Verlauf.
 // Alles, was aus der Mail (oder von der KI) kommt, läuft durch `kontaktVonAussen` in lib/sicher.ts.
-import { findPhoneNumbersInText } from 'libphonenumber-js';
 import { mutedHistory, selectActiveBoard, useBoard } from '../store';
 import type { AppNode, EmailData, KontaktData, KontaktTelefon } from '../types';
 import { aiReady } from './ai';
@@ -18,6 +17,7 @@ import { findFreeSpot, sizeOf } from './arrange';
 import { makeKontakt } from './nodes';
 import { kontaktVonAussen } from './sicher';
 import { kontaktDaten } from './vcard';
+import { FIRMA_RE, LAND_RE, MAIL_RE, PLZ_ORT_RE, STRASSE_RE, WEB_RE, istName, kurz, nameNormal, rufnummern, ziffern } from './kontaktMuster';
 
 /** Beginn eines zitierten Verlaufs: ab hier spricht nicht mehr der Absender */
 const ZITAT_RE = [
@@ -31,25 +31,6 @@ const ZITAT_RE = [
 const GRUSS_RE = /^(mit\s+(den\s+)?(besten|freundlichen|herzlichen|sonnigen|kollegialen)\s+gr(ü|ue)(ß|ss)en|(mit\s+)?freundliche[nm]?\s+gr(ü|ue)(ß|ss)(e|en)|(viele|beste|liebe|herzliche|sonnige|schöne|freundliche)\s+gr(ü|ue)(ß|ss)e|gr(ü|ue)(ß|ss)e(\s+aus\s+.+)?|(mit\s+)?gru(ß|ss)|mfg|lg|vg|(best|kind|warm|warmest)\s+regards|regards|best\s+wishes|best|cheers|sincerely(\s+yours)?|yours\s+sincerely|yours\s+truly|thanks|thank\s+you|many\s+thanks|vielen\s+dank|danke)\s*[,.!]?\s*$/i;
 /** Ab hier Rechtliches, Werbung, Umwelthinweis – gehört nicht mehr zum Kontakt */
 const DISCLAIMER_RE = /^(diese\s+(e-?mail|nachricht)|this\s+(e-?mail|message|communication)|the\s+information\s+(contained|in\s+this)|confidential|vertraulich|disclaimer|haftungsausschluss|rechtlicher\s+hinweis|datenschutz(hinweis|erklärung)?\s*:|privacy\s+notice|please\s+consider\s+the\s+environment|bitte\s+denken\s+sie\s+an\s+die\s+umwelt|bitte\s+prüfen\s+sie|sitz\s+der\s+gesellschaft|registergericht|handelsregister|amtsgericht|geschäftsführ(er|ung)\s*:|ust-?id|vat\s+(no|id)|registered\s+(office|in)|gesendet\s+von|von\s+meinem\s+\S+\s+gesendet|sent\s+from\s+my)/i;
-/** Rechtsformen und Behörden: diese Zeile ist die Firma */
-const FIRMA_RE = /\b(GmbH|gGmbH|AG|KG|KGaA|OHG|GbR|UG|SE|e\.\s?V\.|eG|mbH|Co\.|Ltd\.?|Limited|LLC|LLP|Inc\.?|Corp\.?|Corporation|plc|S\.A\.|S\.à\s?r\.l\.|B\.V\.|N\.V\.|Sàrl|Stiftung|Verband|Verein|Amt|Behörde|Ministerium|Regierungspräsidium|Landratsamt|Landesamt|Stadtverwaltung|Gemeinde|Universität|Hochschule|University|College|Kanzlei|Praxis|Klinik|Klinikum|Bank|Sparkasse|Versicherung|Holding|Group|Gruppe)\b/;
-/** Bezeichnungen vor Rufnummern → Art auf der Kontakt-Karte */
-const TEL_ART: Array<[RegExp, string]> = [
-  [/^(mobil|mobile|handy|cell|cellphone|mob|m)\b\.?/i, 'Mobil'],
-  [/^(fax|telefax|f)\b\.?/i, 'Fax'],
-  [/^(tel|telefon|fon|phone|ph|t|direkt|direct|durchwahl|office|büro|zentrale|switchboard|p)\b\.?/i, 'Dienstlich'],
-];
-const MAIL_RE = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
-const WEB_RE = /\b(?:https?:\/\/[^\s<>"'|]+|www\.[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/[^\s<>"'|]*)?)/i;
-/** PLZ + Ort: Deutschland (5 Ziffern), Österreich und Schweiz (4 Ziffern), mit oder ohne Länderkürzel */
-const PLZ_ORT_RE = /^(?:(?:D|DE|A|AT|CH)\s?-\s?)?\d{4,5}\s+\p{Lu}[\p{L} .'()/-]+$/u;
-const LAND_RE = /^(deutschland|germany|österreich|oesterreich|austria|schweiz|switzerland|suisse|svizzera)$/i;
-const STRASSE_RE = /(stra(ß|ss)e|str\.|weg|platz|allee|gasse|ring|damm|ufer|markt|steig|pfad|chaussee|postfach|p\.?\s?o\.?\s?box|street|road|avenue|lane)\b|\d+\s?[a-z]?$/i;
-
-const kurz = (s: string): string => s.replace(/\s+/g, ' ').trim();
-const ziffern = (s: string): string => s.replace(/\D/g, '');
-const nameNormal = (s: string): string => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z\u00df ]/g, ' ').replace(/\s+/g, ' ').trim();
-
 /** Teil der Mail, der vom Absender selbst stammt: alles vor dem ersten Zitat */
 export function ohneZitat(text: string): string[] {
   const zeilen = (text ?? '').replace(/\r\n?/g, '\n').split('\n');
@@ -89,32 +70,6 @@ export function absenderName(fromName: string | undefined, fromAddress: string |
   const m = /^([^,]+),\s*([^,]+)$/.exec(n);
   if (m && !FIRMA_RE.test(n)) n = `${m[2].trim()} ${m[1].trim()}`;
   return n;
-}
-
-/** Sieht die Zeile wie ein Personenname aus? 2–4 Wörter mit großen Anfangsbuchstaben, keine Ziffern */
-const istName = (z: string): boolean => {
-  const w = z.replace(/^(dr\.|prof\.|dipl\.-?\S*|mag\.|ing\.)\s*/gi, '').split(/\s+/).filter(Boolean);
-  return w.length >= 2 && w.length <= 4 && !/\d|@/.test(z) && w.every((x) => /^\p{Lu}[\p{L}'.-]*$/u.test(x));
-};
-
-/** Rufnummern einer Zeile samt Art (aus der Bezeichnung davor) */
-function rufnummern(teil: string): KontaktTelefon[] {
-  const label = /^([\p{L}.]+)\s*[:.]?\s*/u.exec(teil);
-  const art = label ? TEL_ART.find(([re]) => re.test(label[1]))?.[1] : undefined;
-  const aus: KontaktTelefon[] = [];
-  try {
-    for (const p of findPhoneNumbersInText(teil, 'DE')) {
-      const nummer = kurz(teil.slice(p.startsAt, p.endsAt));
-      if (ziffern(nummer).length < 6) continue;
-      aus.push({ nummer, ...(art ? { art } : {}) });
-    }
-  } catch { /* Erkennung ist Komfort */ }
-  // Eine benannte Nummer, die libphonenumber nicht nimmt (Durchwahl mit Bindestrich, Fax-Kurzform) – Ziffernmuster
-  if (!aus.length && art) {
-    const m = /\+?\(?\d[\d\s()/.-]{5,}\d/.exec(teil.slice(label![0].length));
-    if (m && ziffern(m[0]).length >= 6) aus.push({ nummer: kurz(m[0]), art });
-  }
-  return aus;
 }
 
 /**
@@ -237,7 +192,7 @@ export function kontaktErgaenzen(alt: KontaktData, neu: Partial<KontaktData>, op
 }
 
 /** Ein Kontakt auf dem Board, der eine dieser Adressen trägt */
-function kontaktMitAdresse(nodes: AppNode[], emails: string[]): AppNode | undefined {
+export function kontaktMitAdresse(nodes: AppNode[], emails: string[]): AppNode | undefined {
   const gesucht = new Set(emails.map((m) => m.trim().toLowerCase()).filter(Boolean));
   return nodes.find((n) => n.type === 'kontakt' && !n.archived && kontaktDaten(n.data as Partial<KontaktData>).emails.some((m) => gesucht.has(m.trim().toLowerCase())));
 }
@@ -259,7 +214,7 @@ export function personSchluessel(name: string): string {
 }
 
 /** M463: Ein Kontakt auf dem Board mit demselben Namen (normalisiert) */
-function kontaktMitNamen(nodes: AppNode[], name: string): AppNode | undefined {
+export function kontaktMitNamen(nodes: AppNode[], name: string): AppNode | undefined {
   const gesucht = personSchluessel(name);
   if (!gesucht) return undefined;
   return nodes.find((n) => n.type === 'kontakt' && !n.archived && personSchluessel(kontaktDaten(n.data as Partial<KontaktData>).name) === gesucht);

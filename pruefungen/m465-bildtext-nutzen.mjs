@@ -132,7 +132,7 @@ console.log('════ A: Angaben aus dem Bildtext ════');
   pruefe('A2 Markiert: Rufnummer als tel:-Verweis (international)', tel?.href === 'tel:+497612081356', chips);
   pruefe('A3 … E-Mail-Adresse als mailto:', mail?.href === 'mailto:info@stadtwerke-beispiel.de', chips);
   pruefe('A4 … Web-Adresse ohne Schema als https:-Verweis im neuen Tab, ohne Verweiser', web?.href === 'https://www.stadtwerke-beispiel.de/antrag' && web?.target === '_blank' && /noopener/.test(web?.rel ?? '') && /noreferrer/.test(web?.rel ?? ''), web);
-  const frist = P.locator('.react-flow__node[data-id="plakat"] .bildtext-chips button.due-chip:not(.bildtext-aufgabe)');
+  const frist = P.locator('.react-flow__node[data-id="plakat"] .bildtext-chips button.due-chip:not(.bildtext-aufgabe):not(.bildtext-kontakt)');
   pruefe('A5 … und die Frist als Chip (15.12.)', (await frist.count()) === 1 && /15\.12\./.test(await frist.first().textContent()), await frist.count());
   const lage = await P.evaluate(() => {
     const n = document.querySelector('.react-flow__node[data-id="plakat"]');
