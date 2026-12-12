@@ -40042,6 +40042,10 @@ ${g.rows.map((r) => `  ${r.start === r.end ? "\u25C6" : "\u25AC"} ${r.name}: ${r
       return bubblesAlsText(node2.data);
     case "pixi":
       return `Maskottchen Pixi${typeof node2.data.name === "string" && node2.data.name.trim() ? ` \u201E${node2.data.name.trim()}\u201C` : ""}`;
+    case "hund": {
+      const name = typeof node2.data.name === "string" ? node2.data.name.trim() : "";
+      return `Hund (${node2.data.rasse === "boxer" ? "Boxer" : "Mops"})${name ? ` \u201E${name}\u201C` : ""}`;
+    }
     case "kontakt":
       return kontaktZeilen(node2.data).join("\n");
     case "fluessig":
@@ -40295,6 +40299,9 @@ ${nodeToText(n)}`;
       return `Fl\xFCssige Schrift (Schmuck-\xDCberschrift): ${nodeToText(n)}`;
     // M501: Maskottchen — nur Schmuck, nichts zu lesen oder zu bedienen
     case "pixi":
+      return `${nodeToText(n)} \u2013 Schmuck ohne Inhalt`;
+    // M570: Mops und Boxer — ebenso nur Schmuck
+    case "hund":
       return `${nodeToText(n)} \u2013 Schmuck ohne Inhalt`;
     // M452: Bilder (auch als Datei abgelegte) mit dem Text, den die Erkennung darin gefunden hat — so kann die
     // KI aus Screenshots zusammenfassen und Aufgaben ziehen. Bewusst ohne Import aus textInBildern (MCP-Server).
@@ -41068,7 +41075,8 @@ var TYP_WORTE = [
   [/idee|bubble|brainstorm/i, "bubbles"],
   [/bild|foto|screenshot/i, "image"],
   [/kontakt|telefon|anruf|ansprechpartner|adresse|visitenkarte/i, "kontakt"],
-  [/maskottchen|pixi/i, "pixi"]
+  [/maskottchen|pixi/i, "pixi"],
+  [/hund|mops|boxer/i, "hund"]
 ];
 function kiRang(wunsch, karten, zuletzt, naehe) {
   const worte = [...new Set(wunsch.toLowerCase().split(/[^a-zäöüß0-9]+/i).filter((w) => w.length >= 4))];
