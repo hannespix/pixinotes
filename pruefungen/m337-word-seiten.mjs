@@ -207,6 +207,12 @@ console.log('\n════ G: Als Notiz übernehmen ════');
 await P.locator('.react-flow__node-file .file-kopf').click({ position: { x: 6, y: 6 } }); await P.waitForTimeout(500);
 await P.evaluate(() => [...document.querySelectorAll('.sel-toolbar button')].find((x) => x.getAttribute('aria-label') === 'Mehr')?.click()); await P.waitForTimeout(400);
 const knopf = await P.evaluate(() => { const x = document.querySelector('[data-taste="als-notiz"]'); x?.click(); return x?.textContent ?? null; });
+// M569: Die Karte trägt einen Stift-Strich auf Seite 2 – in einer Notiz gibt es keine Seiten. Deshalb fragt die Karte
+// erst nach (der Strich bleibt am Original); „Trotzdem bearbeiten" wandelt um.
+const fragt = await warteBis(P, async () => (await P.locator('[data-word-frage]').count()) > 0, 8000);
+const gruende = fragt ? await P.locator('[data-word-frage] li').allTextContents() : [];
+pruefe('G0 (M569) die Karte nennt vorher die Stift-Anmerkung auf der Seite, die in der Notiz nicht zu sehen wäre', fragt && gruende.some((g) => /Stift-Anmerkungen auf den Seiten/.test(g)), JSON.stringify(gruende));
+if (fragt) await P.locator('[data-taste="word-trotzdem"]').click();
 await P.waitForTimeout(1500);
 b = await knoten(P);
 const notiz = b.nodes.find((n) => n.type === 'note');

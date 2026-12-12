@@ -10,7 +10,31 @@ export interface NoteData {
   hex?: string;
   /** BlockNote-Dokument (Block[] als JSON) */
   blocks?: unknown[];
+  /** M569: Diese Notiz ist ein Word-Dokument (lib/wordBezug.ts) */
+  word?: WordBezug;
   [key: string]: unknown;
+}
+
+/**
+ * M569: Notiz mit Word-Anbindung. Die Notiz ist die Wahrheit über den Text; die Word-Datei, aus der sie entstand,
+ * bleibt unverändert als Anhang der Karte liegen (Geräte-Ablage `file:<Karten-id>`, reist wie der Inhalt einer
+ * Datei-Karte). Die AKTUELLE Word-Datei wird aus den Blöcken errechnet (lib/wordSchreiben.ts) — auf jedem Gerät
+ * dieselben Bytes, deshalb wird sie nirgends gespeichert und nie abgeglichen.
+ */
+export interface WordBezug {
+  /** Dateiname des Originals — unter ihm wird auch die aktuelle Fassung heruntergeladen */
+  name: string;
+  /** Größe des Originals in Bytes (Anhang-Verwaltung: Obergrenzen, „ersetzt?") */
+  size: number;
+  mime?: string;
+  /** Was das Original enthält und die Notiz nicht tragen kann — Kürzel wie „kopf", „fussnoten:3" (lib/wordVerlust.ts) */
+  verluste?: string[];
+  /** Seitenmaße, Ränder und Grundschrift des Originals — damit die aktuelle Fassung auf dasselbe Papier passt */
+  layout?: { seite?: [number, number]; rand?: [number, number, number, number]; schrift?: string; groesse?: number };
+  /** Kopie des Originals im Team-Ordner (wie FileData.ref) */
+  ref?: string;
+  /** Eigener Titel der Datei-Karte (FileData.titel) — kommt mit „Original wiederherstellen" zurück */
+  titel?: string;
 }
 
 export interface ParsedAttachment {

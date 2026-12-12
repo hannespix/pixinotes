@@ -33,6 +33,7 @@ import type { AppNode } from '../types';
 import { inhaltGeaendert } from './kartenZeit';
 import { nachZug, zugLaeuft } from './zugAnzeige';
 import type { Edge } from '@xyflow/react';
+import { wordVon } from './wordBezug';
 
 export type VersionGrund = 'verlassen' | 'automatisch' | 'sitzung' | 'manuell' | 'abgleich' | 'import' | 'ki' | 'wiederherstellen' | 'team';
 
@@ -233,7 +234,8 @@ export function versionSichern(b: BoardDoc | undefined, grund: VersionGrund, abs
         karten: stand.nodes.length, pfeile: stand.edges.length, sig,
         bytes: json.length - [...blobs.values()].reduce((s, x) => s + x.length, 0),
         blobs: [...blobs.keys()],
-        anhaenge: stand.nodes.filter((n) => ANHANG_TYPEN.has(n.type ?? '')).map((n) => n.id),
+        // M569: … und Notizen aus einer Word-Datei (ihr Original liegt wie bei der Datei-Karte in der Geräte-Ablage)
+        anhaenge: stand.nodes.filter((n) => ANHANG_TYPEN.has(n.type ?? '') || !!wordVon(n)).map((n) => n.id),
       };
       const bleibt = ausduennen([...liste, info], jetzt);
       await idbSet(IX(b.id), bleibt);

@@ -1056,6 +1056,16 @@ export function SelectionToolbar() {
                 >
                   <IGlobe size={14} /> Nachschlagen (Wikipedia &amp; Web)
                 </button>
+                {/* M569: Eine Notiz als Word-Datei – bei einer Notiz aus einer Word-Datei ist das ihre aktuelle Fassung */}
+                {single?.type === 'note' && (
+                  <button
+                    data-taste="notiz-als-word"
+                    onClick={() => { setMenu(null); void import('../lib/wordNotiz').then((m) => m.wordHerunterladen(single.id)); }}
+                    title="Die Notiz als Word-Datei (.docx) herunterladen – Überschriften, Listen, Tabellen und Bilder bleiben"
+                  >
+                    <IDownload size={14} /> Als Word-Datei (.docx)
+                  </button>
+                )}
                 {/* M454: Kontakte der Auswahl als EINE .vcf – fürs Adressbuch (Outlook, Telefon) */}
                 {selected.some((n) => n.type === 'kontakt') && (() => {
                   const zahl = selected.filter((n) => n.type === 'kontakt').length;

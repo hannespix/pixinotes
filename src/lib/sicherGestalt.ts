@@ -92,7 +92,7 @@ const block: Richten = (x) => {
  * `cols: 10000000` ließ sonst nicht die Karte ausfallen, sondern die Seite hängen.
  */
 const GESTALT: Record<string, { felder: Record<string, FeldArt>; eintraege?: Record<string, Richten>; bereich?: Record<string, [number, number]> }> = {
-  note: { felder: { blocks: 'listeOpt', hex: 'textOpt' }, eintraege: { blocks: block } },
+  note: { felder: { blocks: 'listeOpt', hex: 'textOpt', word: 'objektOpt' }, eintraege: { blocks: block } },   // M569: word = Bezug zur Word-Datei
   email: { felder: { subject: 'text', fromName: 'text', fromAddress: 'textOpt', date: 'textOpt', text: 'text', attachments: 'liste' }, eintraege: { attachments: satzMit(['name'], ['size']) } },
   image: { felder: { src: 'text', name: 'textOpt', titel: 'textOpt' } },
   file: { felder: { name: 'text', size: 'zahl', mime: 'textOpt', titel: 'textOpt' } },

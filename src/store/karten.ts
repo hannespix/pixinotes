@@ -18,12 +18,13 @@ import type { BoardState, Setzen, Holen, AufsOffene } from './typen';
 import { selectActiveBoard } from './selektoren';
 import { snapBoards, HISTORY_LIMIT, historyMuted, mutedHistory, lastEditKey, lastEditAt, tippBuendelEnde, tippBuendelMerken, EDIT_COALESCE_MS } from './verlauf';
 import { runDerived, inDerived } from './speicher';
+import { wordVon } from '../lib/wordBezug';
 
 const VORLAGEN_MAX = 40;
 
 /** M388: Inhalte im Gerätespeicher (große Dateien, Tool-Quelltexte) zu den Karten einer Kopie mitnehmen */
 export function anhaengeMitnehmen(nodes: AppNode[], karte: Map<string, string>): void {
-  const paare = nodes.filter((n) => n.type === 'file' || n.type === 'htmlapp' || (n.type === 'sheet' && !!(n.data as { datei?: string }).datei)).map((n) => [n.id, karte.get(n.id) as string] as [string, string]);
+  const paare = nodes.filter((n) => n.type === 'file' || n.type === 'htmlapp' || (n.type === 'sheet' && !!(n.data as { datei?: string }).datei) || !!wordVon(n)).map((n) => [n.id, karte.get(n.id) as string] as [string, string]);
   if (paare.length) void import('../lib/anhangKopie').then((m) => m.anhaengeKopieren(paare)).catch(() => {});
 }
 
@@ -415,6 +416,18 @@ export function kartenScheibe(set: Setzen, get: Holen, patchActive: AufsOffene) 
         `${moving.length === 1 ? 'Karte' : `${moving.length} Karten`} nach „${tgt.name}" verschoben – Strg+Z holt alles zurück.`,
         'schritt',   // M388: „Rückgängig" nimmt das Verschieben zurück (vorher: stellte irgendein früher Gelöschtes wieder her)
       );
+    },
+
+    // M569: Eine Karte an Ort und Stelle durch eine andere ersetzen (Word-Datei ↔ Notiz): dieselbe Kennung, also
+    // bleiben Verbindungen, Kommentare und der Anhang in der Geräte-Ablage, wo sie sind. EIN Rückgängig-Schritt.
+    karteErsetzen: (id, bauen) => {
+      const alt = get().boards.find((b) => b.id === get().activeId)?.nodes.find((n) => n.id === id);
+      if (!alt) return false;
+      const neu = bauen(alt);
+      if (!neu || neu.id !== id) return false;
+      get().pushHistory();
+      patchActive((b) => ({ nodes: b.nodes.map((n) => (n.id === id ? ({ ...neu, geaendert: Date.now() } as AppNode) : n)) }));
+      return get().boards.find((b) => b.id === get().activeId)?.nodes.find((n) => n.id === id)?.type === neu.type;
     },
 
     touchNode: (id) => {

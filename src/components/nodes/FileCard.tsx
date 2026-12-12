@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { nachLazy } from '../../lib/nachLazy';
 import type { NodeProps } from '@xyflow/react';
 import { wordEntschaerfen } from '../../lib/sicher';
 import { mutedHistory, runDerived, selectActiveBoard, useBoard, useKarteFest } from '../../store';
@@ -22,6 +23,9 @@ import { bildBearbeiten } from '../BildEditorHost';
 
 import { DateiSymbol } from '../KartenSymbol';
 import { kontoDateiHolen } from '../../lib/syncStart';
+
+/** M569: „Bearbeiten" an der Word-Karte samt der Frage davor — erst da, wenn es eine Word-Karte gibt */
+const WordFrage = nachLazy(() => import('./WordFrage'));
 
 /**
  * Datei als Karte. PDFs zeigen die erste Seite als Mini-Vorschau direkt auf
@@ -309,6 +313,8 @@ export function FileCard({ id, data, selected }: NodeProps<FileNode>) {
           </button>
         </>
       )}
+      {/* M569: Word-Datei bearbeiten — wird zur Notiz, das Original bleibt an der Karte */}
+      {isWord && !fest && <Suspense fallback={null}><WordFrage id={id} /></Suspense>}
       {isPdf && offen && (
         <PdfSeite id={id} dataUrl={quelle!} onSeiten={setSeitenZahl} onDownload={download}
           zuklappen={imFokus ? undefined : () => { setGezeigt(false); aufklappen(false); }} />

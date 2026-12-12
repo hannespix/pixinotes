@@ -57,6 +57,7 @@ import { sprache, zahlWort } from './lib/sprache';
 import { EINGANG_OEFFNEN, eingangWaechter } from './lib/eingang';
 import { importLaden } from './lib/importSpaet';
 import { seitenBreitenReparieren } from './lib/seitenBreiten'; // M355: zu dick gespeicherte Seitenstriche (M354-Fehler) einmal richten
+import { wordVon } from './lib/wordBezug';
 
 /**
  * M377: Die Hilfe ist der größte Textblock der App (gut 100 KB) und wird selten geöffnet — sie lädt erst, wenn
@@ -337,7 +338,8 @@ export default function App() {
         // M388: … und der Tool-Karten: Ein Quelltext, der per Ordner/WebDAV kam, liegt bis zum ersten Öffnen der Karte
         // noch unter der Datei-Kennung — das Aufräumen löschte ihn sonst, bevor er je gezeigt wurde
         // M406: … und der Rechen-Tabellen aus einer Excel-Datei – ihr Original liegt unter der Kennung der Karte
-        [...useBoard.getState().boards.flatMap((b) => b.nodes.filter((n) => n.type === 'file' || n.type === 'htmlapp' || n.type === 'sheet').map((n) => n.id)),
+        // M569: … und der Notizen aus einer Word-Datei – ebenso
+        [...useBoard.getState().boards.flatMap((b) => b.nodes.filter((n) => n.type === 'file' || n.type === 'htmlapp' || n.type === 'sheet' || !!wordVon(n)).map((n) => n.id)),
           ...useBoard.getState().templates.filter((t) => t.node.type === 'file' || t.node.type === 'htmlapp' || t.node.type === 'sheet').map((t) => t.node.id), ...ausVersionen],
       );
       void cleanupOrphanFiles(dateiIds);
