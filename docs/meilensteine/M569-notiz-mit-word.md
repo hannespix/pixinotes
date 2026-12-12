@@ -1,5 +1,5 @@
 # M569 — Word-Dateien als Notiz bearbeiten, mit aktueller Word-Datei auf Abruf
-PR: #PRNR · Prüfreihe: `pruefungen/m569-notiz-mit-word.mjs` · Datum: 2026-12-12
+PR: #272 · Prüfreihe: `pruefungen/m569-notiz-mit-word.mjs` · Datum: 2026-12-12
 
 ## Warum
 Frage des Eigentümers: Lassen sich Word-Dateien so einbinden, dass man sie bearbeiten kann (nicht nur ansehen) und die
