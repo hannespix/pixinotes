@@ -1,5 +1,5 @@
 # M570 — Mops und Boxer als Karten: alle Animationen, Augen folgen dem Zeiger
-PR: #… · Prüfreihe: `pruefungen/m570-hunde.mjs` (Port 5570) · Datum: 2026-12-12
+PR: #273 (Nachprüfung im Folge-PR) · Prüfreihe: `pruefungen/m570-hunde.mjs` (Port 5570) · Datum: 2026-12-12
 
 ## Warum
 Nutzerwunsch: „In dem Chat mit dem zentralen E-Mail-Verwaltungs-Workflow haben wir zwei richtig cool animierte Hunde
@@ -9,7 +9,7 @@ Boxer“ in `pets.js`, „8 Raum, Schatten, Zusammenspiel“ in `room.js`), Stan
 Herkunft steht im Kopf von `lib/hundeMotor.ts`.
 
 ## Was
-- Zwei Einträge unter ＋ → **Ordnen → Mops** und **Ordnen → Boxer** (Suchwörter u. a. „hund“, „mops“, „boxer“,
+- Zwei Einträge unter ＋ → **Gute Laune → Mops** und **Gute Laune → Boxer** (Suchwörter u. a. „hund“, „mops“, „boxer“,
   „maskottchen“). Ein Kartentyp `hund` mit `data.rasse`. Rahmenlos wie Pixi (M501), Schatten auf dem Board-Grund,
   an den Griffen skalierbar mit festem Seitenverhältnis; die Figur steht immer in einem ganzen Vielfachen
   (`image-rendering: pixelated`), auch auf einer größeren Karte.
@@ -30,6 +30,14 @@ Herkunft steht im Kopf von `lib/hundeMotor.ts`.
 - Präsentation: der Hund lebt auf der Folie (`slide-hund`). Export (HTML, Zwischenablage, E-Mail, Drucken): Standbild
   als PNG aus dem gerade gezeichneten Bild, dreifach vergrößert und `pixelated`; ohne Board ein Platzhalter
   „[Mops]“/„[Boxer]“. Text/Suche/KI lesen „Hund (Mops) „Name““.
+
+### Gruppe „Gute Laune“ im ＋-Menü (Nachprüf-PR)
+Wunsch des Eigentümers: „Vielleicht könnte man die Hunde und den Pixi und so weiter in eine extra Kategorie im Menü
+packen … Was hält einen bei der Arbeit bei Laune?“ Neue, letzte Modul-Gruppe **Gute Laune** (englisch „Good vibes“)
+in `Dock.tsx` mit **Pixi, Mops, Boxer, Flüssige Schrift** — alles, was nur Freude macht und nichts ordnet. „Ordnen“
+behält Rahmen, Kontakt, Portal. Suchwörter der vier um „gute laune“, „spass“, „spaß“, „fun“, „deko“ ergänzt (englisch
+„good vibes“, „mood“, „fun“, „decoration“). Hilfe (beide Sprachen) nennt die Gruppe; die Wege in den Modul-Einträgen
+heißen jetzt „＋ → Gute Laune → …“. Prüfreihe m570 P, angepasst m316 (A2 Gruppen) und m296 (sechs Gruppen).
 
 ### Ereignisse aus PixiNotes (statt der Werkzeug-Ereignisse)
 | Original (`petReact`) | PixiNotes | Reaktion |
@@ -93,6 +101,22 @@ Klick (Ecke ohne, Mitte mit Reaktion), Tipp; Einnicken nach 2 min, Schnarchblase
 außerhalb des Bildes und im verdeckten Tab, Malen nur bei Änderung; reduzierte Bewegung; Hell/Dunkel mit
 Kontrasten; Skalieren scharf; Stand nur mit Optionen; Drucken mit PNG, Präsentation; zehn Hunde beim Ziehen;
 Datei-Ereignisse; Start-Paket ohne Hund-Code. Alte Reihen m501, m550, m475, m397, m299, m491, m525, m535, m502.
+
+## Messwerte
+- Start-Paket (Skripte aus `index.html`, statisch gemessen): 2 050 955 B → 2 052 532 B (+1 577 B für Registrierung,
+  Dock-Einträge, Symbol, Gestalt-Prüfung). Start-CSS: +2 991 B (Datei 80 und Tokens). Grenze aus M502: 2 065 000 B.
+- Hund-Code nachgeladen: Chunk `HundCard-…` ≈ 25 KB, `pixiZeiger-…` (mit Pixi geteilt) 0,6 KB.
+- Zehn Hunde, Karte im Zug (Prüfreihe M, 1440×900, Bildpunkt 1): Bildzeit Median 16,7 ms ohne und mit Hunden,
+  90 %-Wert 16,7 / 16,7 ms; im Zug 0 Hund-Schritte, 0 Malvorgänge, 0 DOM-Einhängungen.
+- Takt ohne Zug: etwa 10 Schritte je Sekunde und Hund im Bild, gemalt nur bei geänderten Pixeln (weniger Malvorgänge als
+  Schritte); außerhalb des Bildes und im verdeckten Tab 0.
+
+## Nebenbefund
+Während eines Zugs meldet ein MutationObserver auf `<html>` (Filter `data-theme`, `data-design`, `data-lesbar`) etwa
+eine Änderung je Mausbewegung, obwohl sich das Aussehen nicht ändert — welches der drei Attribute neu gesetzt wird, ist
+nicht ermittelt (Kandidaten: `App.tsx` setzt `dataset.theme`/`design` in einem Effekt, `lib/anzeige.ts` `dataset.lesbar`). Für die
+Hunde ist das abgefangen (Vergleich vor dem Umfärben); andere Beobachter dieser Attribute (z. B. `lib/lesbareSchrift.ts`,
+`lib/designAttr.ts`) bekämen die Meldungen weiter — nicht in diesem Meilenstein geändert.
 
 ## Grenzen
 - Effekte (Herzen, Z) können bei sehr schmalen Karten noch an den Rand stoßen; die 10 Zeilen Luft reichen für die

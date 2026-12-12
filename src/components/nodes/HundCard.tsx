@@ -60,8 +60,12 @@ function beleben(id: string | undefined, rasse: Rasse, wurzel: HTMLDivElement, c
   let blaseTimer = 0;
   let blickBis = -Infinity;
   let blick: { x: number; y: number } | null = null;
+  // M570/M491: EIN Textknoten bleibt in der Blase, nur sein Inhalt wechselt — textContent würde den Knoten jedes Mal
+  // aus- und einhängen (childList-Mutation, auch mitten im Zug).
+  const blaseText = document.createTextNode(blase.textContent ?? '');
+  blase.replaceChildren(blaseText);
   const sagen = (text: string) => {
-    blase.textContent = text;
+    if (blaseText.data !== text) blaseText.data = text;
     blase.dataset.an = '';
     window.clearTimeout(blaseTimer);
     blaseTimer = window.setTimeout(() => { delete blase.dataset.an; }, 1400);

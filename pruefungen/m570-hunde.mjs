@@ -20,6 +20,7 @@
  *      lässt ihn aufhorchen, abgelegt auf ihm hopst der Mops.
  *   N  Ereignisse: Datei ins Fenster ziehen → achtung, ablegen → freuen.
  *   O  Start-Paket: die Hunde sind nicht im Start, Start-JS unter der Grenze aus M502.
+ *   P  Gruppe „Gute Laune“ im ＋-Menü: Pixi, Mops, Boxer, Flüssige Schrift; Suchwörter; Einfügen von dort; englisch „Good vibes“.
  */
 // Läuft aus dem Repository: `node pruefungen/m570-hunde.mjs`  (PN_BILDER=<ordner> kopiert die Bilder zusätzlich dorthin)
 import { fileURLToPath } from 'node:url';
@@ -555,6 +556,43 @@ console.log('N  Datei ins Fenster ziehen und ablegen');
   await P.waitForTimeout(400);
   const ab = [await hund(P, 'm'), await hund(P, 'b')].map((z) => z.aktion);
   pruefe('N2 abgelegt: beide freuen sich', ab.every((a) => a === 'freuen'), ab);
+  await ctx.close();
+}
+
+/* ═══════════════════════ P: Gruppe „Gute Laune“ im ＋-Menü ═══════════════════════ */
+console.log('P  Gruppe „Gute Laune“');
+{
+  const { ctx, P } = await seite([NOTIZ('n1', -400, -200)]);
+  const oeffnen = async () => {
+    if (!(await P.locator('.modul-suche input').count())) { await P.locator('.dock .dock-add-wrap').nth(0).locator('button').first().click(); await P.waitForSelector('.modul-suche input'); }
+  };
+  const gruppen = () => P.evaluate(() => Object.fromEntries([...document.querySelectorAll('.modul-palette .modul-gruppe')]
+    .map((g) => [g.querySelector('.dock-menu-label')?.textContent ?? '', [...g.querySelectorAll('.modul-kachel')].map((k) => k.dataset.modul)])));
+  await oeffnen();
+  const g = await gruppen();
+  const namen = Object.keys(g);
+  pruefe('P1 „Gute Laune“ ist die letzte Modul-Gruppe (vor den Vorlagen)', namen.filter((n) => n !== 'Vorlagen').at(-1) === 'Gute Laune', namen);
+  pruefe('P2 darin Pixi, Mops, Boxer, Flüssige Schrift', JSON.stringify(g['Gute Laune']) === JSON.stringify(['pixi', 'mops', 'boxer', 'fluessig']), g['Gute Laune']);
+  pruefe('P3 „Ordnen“ behält Rahmen, Kontakt, Portal', JSON.stringify(g.Ordnen) === JSON.stringify(['rahmen', 'kontakt', 'portal']), g.Ordnen);
+  for (const wort of ['gute laune', 'spaß', 'spass', 'fun', 'deko']) {
+    await P.fill('.modul-suche input', wort); await P.waitForTimeout(150);
+    const t = await gruppen();
+    pruefe(`P4 Suche „${wort}“ findet genau die vier`, Object.keys(t).filter((n) => n !== 'Vorlagen').join() === 'Gute Laune' && t['Gute Laune'].length === 4, t);
+  }
+  await P.fill('.modul-suche input', ''); await P.waitForTimeout(150);
+  // alle vier aus der Gruppe einfügen
+  for (const id of ['pixi', 'mops', 'boxer', 'fluessig']) {
+    await oeffnen();
+    await P.locator(`.modul-palette .modul-gruppe:has(.dock-menu-label:text-is("Gute Laune")) .modul-kachel[data-modul="${id}"]`).click();
+    await P.waitForTimeout(300);
+  }
+  const typen = await warteBis(P, async () => {
+    const st = await P.evaluate(() => JSON.parse(localStorage.getItem('pixinotes-board')).state.boards[0].nodes.map((n) => n.type + (n.data?.rasse ? ':' + n.data.rasse : '')).sort());
+    return st.length >= 5 ? st : null;
+  }, 8000);
+  pruefe('P5 aus „Gute Laune“ eingefügt: Pixi, Mops, Boxer, Flüssige Schrift', JSON.stringify(typen) === JSON.stringify(['fluessig', 'hund:boxer', 'hund:mops', 'note', 'pixi']), typen);
+  const en = JSON.parse(readFileSync(path.join(__repo, 'src/sprache/en.json'), 'utf8'));
+  pruefe('P6 englisch: „Good vibes“', en['Gute Laune'] === 'Good vibes');
   await ctx.close();
 }
 
