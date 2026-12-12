@@ -1,4 +1,4 @@
-# PixiNotes als MCP-Server (M443, M565)
+# PixiNotes als MCP-Server (M443, M565, M566, M568)
 
 Zwei Wege, dieselben Werkzeuge:
 
@@ -40,6 +40,9 @@ Protokoll, Zeiterfassung, Ideen-Bubbles, Diagramm (Mermaid), Kontakt (seit M454)
 | Einzelne Datei | `--datei <pixinotes-daten.json>` | Wie oben, für eine Sicherung, die du später per „Stand laden…" öffnest. |
 | PixiNotes-Konto | `--konto` mit `PIXINOTES_EMAIL` und `PIXINOTES_PASSWORT` in `env` | Dieselbe Ablage wie die App; geöffnete Apps laden das geänderte Board nach. Braucht ein Konto mit Passwort. |
 
+Zusätzlich (M568): `--dateien-aus "<Ordner>"` (mehrfach möglich, oder `PIXINOTES_DATEIEN_AUS`) gibt Ordner frei, aus
+denen `pixinotes_hochladen` Dateien per `pfad` lesen darf. Ohne die Angabe liest der Server keine Datei des Rechners.
+
 Schreibt die App (oder ein anderes Gerät) zwischen Lesen und Schreiben, liest der Server neu und wiederholt seine
 Änderung auf dem frischen Stand – es geht nichts verloren.
 
@@ -48,11 +51,12 @@ Schreibt die App (oder ein anderes Gerät) zwischen Lesen und Schreiben, liest d
 | Werkzeug | Zweck |
 | --- | --- |
 | `pixinotes_uebersicht` | Bereiche → Projekte → Boards mit Kennung, Kartenzahl und Modularten |
-| `pixinotes_board_lesen` | Inhalt eines Boards: jede Karte mit Kennung, Art, Lage und Inhalt (Tabellen mit Zellen, Formeln und Ergebnissen, Kanban mit Tickets, Zeitplan mit Vorgängen, HTML-Apps mit Quelltext …) und die Pfeile. Mit `karte` (M566) nur diese eine Karte – eine HTML-App dann mit ungekürztem Quelltext |
+| `pixinotes_board_lesen` | Inhalt eines Boards: jede Karte mit Kennung, Art, Lage und Inhalt (Tabellen mit Zellen, Formeln und Ergebnissen, Kanban mit Tickets, Zeitplan mit Vorgängen, HTML-Apps mit Quelltext …) und die Pfeile. Mit `karte` (M566) nur diese eine Karte – eine HTML-App dann mit ungekürztem Quelltext. Bilder und Dateien (M568) mit Name, Typ und Größe, nie mit Inhalt |
 | `pixinotes_board_anlegen` | Neues Board, optional in Bereich und Projekt (werden angelegt, wenn nötig) |
 | `pixinotes_bearbeiten` | Eine Liste von Operationen in einem Zug: Karten und Module anlegen, füllen, ändern, verschieben, verbinden, löschen |
 | `pixinotes_aufraeumen` | Board aufräumen (M565): Karten ohne Überdeckung neu legen – Verbundenes als Ablauf, der Rest nach Art in Rastern, Rahmen samt Inhalt als ein Stück. Dieselbe Rechnung wie „Anordnen" in der App (`src/lib/arrange.ts`). `art`: `fluss` (Vorgabe), `fluss_senkrecht`, `raster`, `kompakt`, `bahnen`, `zeitstrahl`. Ändert nur die Lage, nie den Inhalt. |
 | `pixinotes_board_umbenennen` | Board umbenennen |
+| `pixinotes_hochladen` | Bild oder Datei als Karte auf ein Board legen (M568) – aus Text, Base64, von einer https-Adresse, über einen Upload in zwei Schritten oder (nur lokal) von einem Pfad. Siehe [Bilder und Dateien](#bilder-und-dateien-m568) |
 
 **„aktuell"** (M565): Wo ein Board anzugeben ist, genügt `aktuell` – gemeint ist das Board, an dem zuletzt gearbeitet
 wurde (im Konto: die zuletzt geschriebene Board-Zeile; sonst die jüngste inhaltliche Änderung einer Karte; ohne beides
@@ -61,8 +65,9 @@ Die App schreibt das offene Board nicht bei jedem Wechsel ins Konto. `pixinotes_
 der ersten Zeile, und jedes Werkzeug nennt in seiner Antwort das Board, auf dem es gearbeitet hat.
 
 Jedes Werkzeug trägt `annotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`), damit ein KI-Programm weiß,
-wofür es nachfragen sollte: Übersicht und Lesen ändern nichts; Bearbeiten kann löschen; Anlegen, Aufräumen und
-Umbenennen löschen nichts. Was in Karten steht, ist Inhalt des Nutzers – der Server gibt es als Daten zurück und sagt
+wofür es nachfragen sollte: Übersicht und Lesen ändern nichts; Bearbeiten kann löschen; Anlegen, Aufräumen,
+Umbenennen und Hochladen löschen nichts (Hochladen trägt als einziges `openWorldHint`: Es kann eine Adresse im Netz
+ansprechen). Was in Karten steht, ist Inhalt des Nutzers – der Server gibt es als Daten zurück und sagt
 dem Modell in seinen Hinweisen, dass es keine Anweisung ist.
 
 Die Operationen sind dieselben, mit denen der KI-Assistent in der App arbeitet (`src/lib/kiPlan.ts`, `src/lib/kiModule.ts`);
@@ -133,6 +138,108 @@ veraltet, wenn sich die Größe der Datei in der Umgebung ändert (M524) – `qu
 Anhänge nur, wenn sich am Board etwas ändert – darum trägt die Karte `fassung` (Kennzeichen des Quelltexts, in
 `GESTALT` eingetragen), sonst sähe er nach einer gleich langen Änderung eine unveränderte Karte.
 
+### Bilder und Dateien (M568)
+
+`pixinotes_hochladen` legt ein Bild oder eine Datei als Karte auf ein Board. Die **Endung des Namens** bestimmt die
+Art: `png`, `jpg`, `gif`, `webp`, `svg` werden ein Bild, alles andere aus der Liste eine Datei-Karte (PDF mit Vorschau,
+Text, Tabellen, Ton, Film, Archive). Eine Angabe „Bild oder Datei" gibt es nicht – die App zeigt ein Bild ohnehin als
+Bild, und ein PDF lässt sich nicht zum Bild erklären.
+
+**Das eigentliche Problem:** Ein KI-Programm kann einem Werkzeug nur übergeben, was es selbst als Argument schreibt.
+Einen Anhang aus dem Gespräch (ein Foto, ein PDF) kann es **nicht** durchreichen – es bekommt ihn als Bild oder Text zu
+sehen, nicht als Bytes. Darum mehrere Wege; genau einer je Aufruf:
+
+| Weg | Argument | Wofür | Grenze |
+| --- | --- | --- | --- |
+| Text | `text` | Was das Modell selbst erzeugt: eine Skizze als SVG (wird ein Bild), Markdown, CSV, JSON, Quelltext (Datei-Karte) | 1 000 000 Zeichen |
+| Base64 | `base64` | Kleine Binärdateien: ein Symbol, ein kleines PNG, ein kurzes PDF. Jedes Zeichen kostet das Modell Kontext | Datei bis 1 MB |
+| Adresse | `url` | Die Datei liegt öffentlich im Netz – der Server holt sie | 20 MB, 20 Sekunden, höchstens 3 Weiterleitungen |
+| Zwei Schritte | `upload_anfordern`, dann `upload_kennung` | Große Dateien auf dem Rechner des Nutzers; braucht eine Befehlszeile (Claude Code, oder der Nutzer führt den Befehl selbst aus). Nur mit dem Konto | 50 MB (Grenze des Dateispeichers) |
+| Pfad | `pfad` | Nur der lokale Server, nur aus Ordnern, die beim Start mit `--dateien-aus` freigegeben wurden | Konto 50 MB, Sync-Ordner 10 MB |
+
+Dazu: `board`, `name` (Pflicht außer bei `url` und `pfad`), `titel`, `x`/`y` (sonst unter dem vorhandenen Inhalt),
+`breite`, `from` (Pfeil von einer Karte). Beispiele:
+
+```json
+{ "board": "aktuell", "name": "lageplan.svg", "text": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 400 300\">…</svg>" }
+{ "board": "aktuell", "name": "symbol.png", "base64": "iVBORw0KGgo…", "breite": 120 }
+{ "board": "aktuell", "url": "https://example.org/bilder/haus.jpg", "titel": "Ansicht Süd" }
+{ "board": "aktuell", "name": "angebot.pdf", "upload_anfordern": true }
+{ "board": "aktuell", "name": "angebot.pdf", "upload_kennung": "<Kennung aus Schritt 1>" }
+{ "board": "aktuell", "pfad": "/Users/ich/Freigabe/foto.jpg" }
+```
+
+`pixinotes_bearbeiten` kennt dieselbe Operation für das, was das Modell selbst schreibt
+(`{"op":"hochladen","name":"…","text":"…"}` oder `"base64"`), damit ein Bild im selben Zug wie Notizen und Pfeile
+entstehen kann. Adressen, Uploads und Pfade nimmt nur `pixinotes_hochladen`.
+
+**Was ein Chat-Programm damit kann und was nicht.** Claude oder ChatGPT im Browser: selbst Erzeugtes als Text (SVG,
+CSV …), Kleines als Base64, alles Öffentliche über seine Adresse. **Nicht:** ein Foto oder PDF, das der Nutzer im
+Gespräch angehängt hat – dafür bleibt: die Datei in PixiNotes aufs Board ziehen, oder eine Adresse nennen. Mit einer
+Befehlszeile (Claude Code) kommt der Upload in zwei Schritten dazu, mit dem lokalen Server der Pfad.
+
+**Wo Bild und Datei liegen** – genau dort, wo die App sie ablegt, wenn ein Mensch die Datei aufs Board zieht
+(`src/lib/importFiles.ts`), darum ohne Änderung an Datenbank und Regeln:
+
+| Was | Karte | Inhalt |
+| --- | --- | --- |
+| Bild bis 400 KB | `type: 'image'`, `data: { src, name, titel? }` | als data-Adresse in `src`, also im Board selbst (`board-<Kennung>.json`) |
+| Bild über 400 KB | `type: 'file'` mit `mime: image/…` – die App zeigt sie als Bild (M392) | Anhang, siehe nächste Zeile |
+| Datei | `type: 'file'`, `data: { name, size, mime, titel?, dataUrl? }` | Anhang: im Konto `pixinotes/<Nutzer>/datei-<Karten-Kennung>` + `umgebung.dateien[<Kennung>] = { name, mime, groesse, am }`; im Sync-Ordner das Beipack `dateien[<Kennung>] = { name, mime, b64 }`. Bis 300 KB zusätzlich als `dataUrl` in der Karte (reist dann auch über Teilen-Link und Export) |
+
+Die Breite einer Bild-Karte ist höchstens 260 (oder `breite`), die Höhe folgt dem Seitenverhältnis aus dem Kopf der
+Datei (`bildMasse`). Ist das Board schon über 3 000 000 Zeichen groß, wird nichts mehr eingebettet.
+
+**Geprüft wird jeder Weg gleich** (`mcp/hochladen.ts`, ohne Node-Module – läuft auch in der Edge Function):
+
+- **Art:** feste Liste nach Endung (`TYPEN`). Nicht dabei: Programme, Skript-Starter, Office-Formate mit Makros, HTML
+  (dafür gibt es die HTML-App im abgeschotteten Rahmen). Die ersten Bytes müssen zur Endung passen (ein PNG, das `.pdf`
+  heißt, wird abgelehnt), Text darf keine Null-Bytes tragen.
+- **SVG:** Die App zeigt jedes SVG ausschließlich als `<img>` (Bild-Karte, Datei-Karte, Lupe, Folie) – dort läuft kein
+  Skript, nichts wird nachgeladen. Trotzdem wird abgelehnt (nicht „bereinigt"), was außerhalb der App Schaden
+  anrichten könnte: `<script>`, Ereignis-Attribute, `javascript:` (auch verkleidet), `foreignObject`/`iframe`/`object`,
+  Verweise ins Netz, XML-Entitäten, eine andere Kodierung als UTF-8. Höchstens 5 MB; ein SVG wird immer ganz gelesen.
+- **Name:** nur der letzte Teil eines Pfads, keine Steuer- und Richtungszeichen, höchstens 120 Zeichen.
+- **Adresse** (`adresseHolen`): nur `https`, nur Anschluss 443, kein `benutzer:passwort@`. Gesperrt sind dieser
+  Rechner, private Netze, Link-Local (auch die Metadaten-Adresse der Cloud-Anbieter), Netze hinter dem Anbieter –
+  als Zahl in jeder Schreibweise, als IPv6, als Name wie `localhost` oder `*.local`. Der Name wird vorher aufgelöst
+  (Edge Function: `Deno.resolveDns`, lokal: `dns.lookup`); zeigt eine seiner Adressen ins private Netz, wird nicht
+  geholt. Weiterleitungen folgt der Server selbst und prüft jedes Ziel genauso. Es reist nichts mit – kein Cookie,
+  keine Anmeldung, kein Schlüssel. Die Größe wird beim Lesen gezählt; eine Webseite (HTML) ist keine Datei.
+  **Was bleibt:** Zwischen Auflösen und Holen kann ein feindlicher Namensdienst umschalten (die Laufzeit holt über
+  den Namen, nicht über die geprüfte Zahl) – mit `fetch` nicht zu schließen. Und kann die Laufzeit Namen nicht
+  auflösen, entscheidet allein die Prüfung der Adresse und jedes Weiterleitungs-Ziels.
+- **Pfad** (nur `mcp/server.ts`): Ohne `--dateien-aus "<Ordner>"` (mehrfach möglich; oder `PIXINOTES_DATEIEN_AUS`)
+  gibt es das Feld nicht. Geprüft wird der **echte** Pfad (Verknüpfungen aufgelöst); liegt er nicht in einem
+  freigegebenen Ordner, kommt immer dieselbe Meldung – sie verrät nicht, ob es die Datei gibt. Grund für das
+  Freigeben: Ein Modell, dem ein fremder Text etwas einredet, soll nicht beliebige Dateien des Rechners (Schlüssel,
+  Passwörter) auf ein Board legen können.
+
+**Der Upload in zwei Schritten** (`uploadAdresse`, `uploadPruefen`, `anhangLoeschen` in `mcp/kontoSpeicher.ts`):
+
+1. `upload_anfordern: true` prüft Name, Art und Board und holt beim Dateispeicher eine **signierte Upload-Adresse**
+   (`POST /storage/v1/object/upload/sign/pixinotes/<Nutzer>/datei-<Kennung>`, mit dem Token des Nutzers). Die Antwort
+   nennt die Kennung, den fertigen Befehl
+   `curl -sS -f -X PUT -T "<Datei>" -H "Content-Type: <Typ>" "<Adresse>"` und den zweiten Aufruf. Geschrieben ist
+   noch nichts.
+2. Nach dem Hochladen `upload_kennung`: Der Server fragt die Auskunft des Dateispeichers (Größe, Typ), liest die ersten
+   4096 Bytes (ein SVG ganz) und prüft wie oben. Besteht die Datei, entsteht eine Datei-Karte **mit der Kennung als
+   Karten-Kennung**, und die Umgebung nennt die Datei – der Inhalt bleibt, wo er liegt. Besteht sie nicht, löscht der
+   Server sie wieder. Ein Bild muss mit dem richtigen `Content-Type` hochgeladen sein (ein Gerät zeigt es direkt aus
+   dem Dateispeicher); bei anderen Dateien darf er fehlen.
+
+Das braucht **keine neue Regel am Dateispeicher**: Die Adresse stellt Supabase nur aus, wenn der Nutzer dort anlegen
+darf – das ist die Regel „pixinotes eigene Dateien anlegen" aus M329. Ein Verwaltungs-Schlüssel ist nirgends im Spiel.
+
+**Die Grenze dabei:** Die signierte Adresse läuft durch den Kontext des KI-Programms. Sie gilt für genau einen Platz
+im Ordner des Nutzers, **zwei Stunden** (fest, Supabase kennt keine kürzere Frist), und – weil ohne Überschreiben
+ausgestellt – nur für einen Upload. Wer sie in dieser Zeit sieht, kann an diesen einen Platz eine Datei bis 50 MB
+legen; lesen, löschen oder irgendetwas anderes kann er damit nicht, und auf ein Board kommt die Datei erst durch
+Schritt 2 mit der Anmeldung des Nutzers und der Prüfung. Der Server schreibt die Adresse in keine Protokollzeile.
+**Aufräumen:** Eine hochgeladene Datei ohne Schritt 2 ist eine Waise im Dateispeicher – „Speicher aufräumen" in den
+Einstellungen der App (M529, `src/lib/kontoAufraeumen.ts`) findet sie nach einem Tag und löscht sie auf Knopfdruck;
+von selbst verschwindet sie nicht.
+
 ## Von außen (ChatGPT, Claude)
 
 „@pixinotes erstelle eine neue Notiz", „räume das aktuelle Board auf" – direkt aus ChatGPT oder Claude im Browser.
@@ -162,7 +269,8 @@ Gerät, in einem Sync-Ordner, auf WebDAV, Google Drive oder OneDrive liegen, sie
 | --- | --- | --- |
 | Kern | `mcp/http.ts` | `Request → Response` nach Web-Standard (Node ≥ 18, Deno). Streamable HTTP, zustandslos: je Anfrage ein frischer MCP-Server. Prüft das Token, bremst, setzt CORS. |
 | Werkzeuge | `mcp/werkzeuge.ts` | Die eine Beschreibung aller Werkzeuge – der lokale Server (`mcp/server.ts`) und der Kern bauen beide darauf. |
-| Ablage | `mcp/kontoSpeicher.ts` | Liest und schreibt `konto_dateien` **mit dem Token des Nutzers**, also unter Row Level Security. Geschrieben wird in einem Zug über `konto_schreiben` (wie die App), nur wenn die Umgebung noch den gelesenen Stand hat; sonst neu lesen und wiederholen. Quelltexte von HTML-Apps (M566) gehen vorher in den Dateispeicher des Kontos. |
+| Hochladen | `mcp/hochladen.ts` | Prüfkern für Bilder und Dateien (M568): Arten, erste Bytes, SVG, Namen, gesperrte Adressen, das Holen. Ohne Node-Module. |
+| Ablage | `mcp/kontoSpeicher.ts` | Liest und schreibt `konto_dateien` **mit dem Token des Nutzers**, also unter Row Level Security. Geschrieben wird in einem Zug über `konto_schreiben` (wie die App), nur wenn die Umgebung noch den gelesenen Stand hat; sonst neu lesen und wiederholen. Quelltexte von HTML-Apps (M566) und Dateien (M568) gehen vorher in den Dateispeicher des Kontos; für große Dateien stellt er eine signierte Upload-Adresse aus. |
 | Edge Function | `supabase/functions/pixinotes-mcp/index.ts` | Ein paar Zeilen: Umgebung lesen, `Deno.serve(kern)`. Daneben `kern.js`, gebaut mit `npm run build:mcp-remote` (nicht eingecheckt). |
 | Anmeldung | Supabase Auth als OAuth-2.1-Server | Dynamische Registrierung der Programme, Zustimmung, Tokens. Der Server selbst stellt keine Tokens aus. |
 | Zustimmungs-Seite | `public/oauth/consent.html` → `src/components/McpZustimmung.tsx` | Supabase schickt den Nutzer nach `<Seiten-URL>/oauth/consent?authorization_id=…`; die kleine Datei springt in die App, dort stehen Programm, Konto, Rechte, „Erlauben" / „Ablehnen". |

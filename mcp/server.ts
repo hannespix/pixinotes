@@ -7,9 +7,18 @@
 //
 // M565: Die Werkzeuge selbst stehen in mcp/werkzeuge.ts — dieselben bedient der Server für draußen (mcp/http.ts).
 // Hier bleibt, was nur der lokale Server braucht: Aufruf-Argumente, Ablage wählen, stdio.
+//
+// M568: Bilder und Dateien — zusätzlich darf der lokale Server Dateien vom Rechner lesen, aber nur aus Ordnern, die
+// der Nutzer beim Start ausdrücklich freigibt:  --dateien-aus "<Ordner>"  (mehrfach möglich; oder PIXINOTES_DATEIEN_AUS,
+// mehrere getrennt wie PATH). Ohne die Angabe gibt es den Weg nicht: Ein Modell, dem ein fremder Text etwas einredet,
+// soll nicht beliebige Dateien des Rechners (Schlüssel, Passwörter) auf ein Board legen können.
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { promises as fs } from 'node:fs';
+import { lookup } from 'node:dns/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { dateiSpeicher, kontoSpeicher, type Speicher } from './speicher';
-import { VERSION, serverBauen } from './werkzeuge';
+import { VERSION, serverBauen, type ServerOptionen } from './werkzeuge';
 
 /** Öffentliche Kennung des gehosteten PixiNotes-Kontos (wie in der App; der Schlüssel ist öffentlich, die Daten schützt RLS) */
 const KONTO_URL = 'https://dckzqvbrffmemdzamtqr.supabase.co';
@@ -27,11 +36,53 @@ function speicherAusArgumenten(argv: string[], env: NodeJS.ProcessEnv): Speicher
   throw new Error('Wohin schreiben? --ordner "<Sync-Ordner>" (Datei pixinotes-daten.json) oder --konto mit PIXINOTES_EMAIL/PIXINOTES_PASSWORT.');
 }
 
+/** M568: die freigegebenen Ordner — als echte Pfade (Verknüpfungen aufgelöst); was es nicht gibt, fällt weg */
+async function freigegebeneOrdner(argv: string[], env: NodeJS.ProcessEnv): Promise<string[]> {
+  const roh: string[] = [];
+  argv.forEach((a, i) => { if (a === '--dateien-aus' && argv[i + 1]) roh.push(argv[i + 1]); });
+  if (env.PIXINOTES_DATEIEN_AUS) roh.push(...env.PIXINOTES_DATEIEN_AUS.split(path.delimiter).filter(Boolean));
+  const echt: string[] = [];
+  for (const r of roh) {
+    try {
+      const p = await fs.realpath(path.resolve(r.replace(/^~(?=$|[\\/])/, os.homedir())));
+      if ((await fs.stat(p)).isDirectory() && !echt.includes(p)) echt.push(p);
+    } catch { process.stderr.write(`PixiNotes-MCP: --dateien-aus „${r}" gibt es nicht – übergangen\n`); }
+  }
+  return echt;
+}
+
+/**
+ * M568: Eine Datei vom Rechner lesen — nur, wenn ihr ECHTER Pfad (Verknüpfungen aufgelöst) in einem freigegebenen
+ * Ordner liegt. Die Meldung verrät nicht, ob es eine Datei außerhalb gibt.
+ */
+function pfadLeser(ordner: string[]): NonNullable<ServerOptionen['pfadLesen']> {
+  const nein = { grund: 'diese Datei gibt es nicht, oder sie liegt nicht in einem freigegebenen Ordner (--dateien-aus)' };
+  return async (roh, max) => {
+    try {
+      const wunsch = roh.trim().replace(/^~(?=$|[\\/])/, os.homedir());
+      if (!wunsch || wunsch.includes('\0')) return nein;
+      // ein Pfad ohne Wurzel meint den ersten freigegebenen Ordner
+      const echt = await fs.realpath(path.isAbsolute(wunsch) ? wunsch : path.join(ordner[0], wunsch));
+      if (!ordner.some((o) => echt.startsWith(o.endsWith(path.sep) ? o : o + path.sep))) return nein;
+      const st = await fs.stat(echt);
+      if (!st.isFile()) return nein;
+      if (st.size > max) return { grund: `die Datei ist zu groß (${Math.round(st.size / 1024 / 1024)} MB, erlaubt sind ${Math.round(max / 1024 / 1024)} MB)` };
+      return { bytes: new Uint8Array(await fs.readFile(echt)), name: path.basename(echt) };
+    } catch { return nein; }
+  };
+}
+
 async function start() {
-  const sp = speicherAusArgumenten(process.argv.slice(2), process.env);
-  const server = serverBauen(sp);
+  const argv = process.argv.slice(2);
+  const sp = speicherAusArgumenten(argv, process.env);
+  const ordner = await freigegebeneOrdner(argv, process.env);
+  const server = serverBauen(sp, {
+    // Namen auflösen, bevor eine Adresse geholt wird: zeigt einer ins eigene Netz, bleibt sie ungeholt
+    aufloesen: async (host) => (await lookup(host, { all: true })).map((a) => a.address),
+    ...(ordner.length ? { pfadLesen: pfadLeser(ordner) } : {}),
+  });
   await server.connect(new StdioServerTransport());
-  process.stderr.write(`PixiNotes-MCP ${VERSION} bereit – ${sp.name}\n`);
+  process.stderr.write(`PixiNotes-MCP ${VERSION} bereit – ${sp.name}${ordner.length ? ` – Dateien aus: ${ordner.join(', ')}` : ''}\n`);
 }
 
 start().catch((e) => { process.stderr.write(`PixiNotes-MCP: ${(e as Error).message}\n`); process.exit(1); });

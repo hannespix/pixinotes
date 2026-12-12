@@ -321,9 +321,9 @@ if (will('A')) {
   const bearbeiten = werkzeuge.find((w) => w.name === 'pixinotes_bearbeiten');
   const lesenW = werkzeuge.find((w) => w.name === 'pixinotes_board_lesen');
   const hinweis = c.getInstructions() ?? '';
-  pruefe('A1 das Bearbeiten-Werkzeug beschreibt die beiden Operationen samt Grenze; Lesen kennt „karte"; es bleiben sechs Werkzeuge',
+  pruefe('A1 das Bearbeiten-Werkzeug beschreibt die beiden Operationen samt Grenze; Lesen kennt „karte"; sieben Werkzeuge (seit M568 mit pixinotes_hochladen)',
     /"op":"htmlapp"/.test(bearbeiten?.description ?? '') && /"op":"edit_htmlapp"/.test(bearbeiten?.description ?? '') && /400000 Zeichen/.test(bearbeiten?.description ?? '')
-    && !!lesenW?.inputSchema?.properties?.karte && !(lesenW?.inputSchema?.required ?? []).includes('karte') && werkzeuge.length === 6, werkzeuge.map((w) => w.name));
+    && !!lesenW?.inputSchema?.properties?.karte && !(lesenW?.inputSchema?.required ?? []).includes('karte') && werkzeuge.length === 7, werkzeuge.map((w) => w.name));
   pruefe('A2 die Hinweise an das Modell: wofür eine HTML-App taugt, abgeschotteter Rahmen, kein Netz voraussetzen, in Hell und Dunkel lesbar',
     /HTML-App/.test(hinweis) && /Animation/.test(hinweis) && /abgeschottet/.test(hinweis) && /kein Netz/.test(hinweis) && /hellen wie im dunklen/.test(hinweis), hinweis.slice(-600));
 
@@ -773,7 +773,7 @@ if (will('G')) {
     !/"op":"htmlapp"|edit_htmlapp/.test(plan) && /o\.op === 'htmlapp'/.test(lies('mcp/motor.ts')));
   const lokal = lies('mcp/server.ts'); const fern = lies('mcp/http.ts');
   pruefe('G3 eine Quelle für beide Server: weder der lokale noch der für draußen beschreibt ein Werkzeug oder eine Operation selbst',
-    !/registerTool|htmlapp/.test(lokal) && !/registerTool|htmlapp/.test(fern) && (lies('mcp/werkzeuge.ts').match(/registerTool\(/g) ?? []).length === 6);
+    !/registerTool|htmlapp/.test(lokal) && !/registerTool|htmlapp/.test(fern) && (lies('mcp/werkzeuge.ts').match(/registerTool\(/g) ?? []).length === 7);   // M568: dazu pixinotes_hochladen
   const konto = lies('mcp/kontoSpeicher.ts');
   pruefe('G4 der Quelltext geht mit dem Token des Nutzers in dessen eigenen Ordner – kein Verwaltungs-Schlüssel, keine neue Tabelle, keine Migration',
     /storage\/v1\/object/.test(konto) && /encodeURIComponent\(userId\)/.test(konto) && !/service_role|SERVICE_ROLE|sb_secret/.test(konto + lies('mcp/motor.ts') + lies('mcp/werkzeuge.ts'))

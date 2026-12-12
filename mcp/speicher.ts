@@ -46,6 +46,9 @@ export function dateiSpeicher(ort: string): Speicher {
         throw e;
       }
     },
+    // M568: Im Beipack reist alles als Base64 in EINER Datei, die jeder Abgleich ganz liest und schreibt — darum hier
+    // eine engere Grenze als im Konto (die App packt in der Vorgabe 25 MB für alle Dateien zusammen)
+    anhangMax: 10 * 1024 * 1024,
     // M566: Der Quelltext einer HTML-App liegt im Beipack der Datei (`dateien`), wie ihn die App dort ablegt
     async anhangLesen(id) {
       const d = (rest.dateien as Beipack | undefined)?.[id];
@@ -57,7 +60,8 @@ export function dateiSpeicher(ort: string): Speicher {
       // Die App nimmt den Beipack in ihre Ablage, sobald sie die Datei einarbeitet (lib/syncFolder.ts uebernimmDateien)
       if (anhaenge?.size) {
         const dateien: Beipack = { ...((rest.dateien as Beipack | undefined) ?? {}) };
-        for (const [id, a] of anhaenge) dateien[id] = { name: a.name, mime: a.mime, b64: Buffer.from(a.text.replace(/\s+$/, ''), 'utf8').toString('base64') };
+        // M568: Inhalt einer Datei-Karte (`bytes`) Byte für Byte, Quelltext einer HTML-App (`text`) wie bisher
+        for (const [id, a] of anhaenge) dateien[id] = { name: a.name, mime: a.mime, b64: (a.bytes ? Buffer.from(a.bytes) : Buffer.from((a.text ?? '').replace(/\s+$/, ''), 'utf8')).toString('base64') };
         rest = { ...rest, dateien };
       }
       const payload = { app: 'pixinotes', version: 2, ...rest, savedAt: new Date().toISOString(), boards: stand.boards, spaces: stand.spaces, activeId: stand.activeId };

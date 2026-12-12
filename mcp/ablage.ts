@@ -6,8 +6,14 @@ import type { Stand } from './motor';
  * M566: Was neben dem Board reist — der Quelltext einer HTML-App-Karte. Er steht nicht in der Karte (dort nur Name
  * und Größe), sondern als Anhang unter der Kennung der Karte: im Konto im Dateispeicher (`datei-<Kennung>`, genannt
  * in der Umgebung), im Sync-Ordner im Beipack der Datei (`dateien`). Auf demselben Weg legt ihn die App ab (M371).
+ *
+ * M568: Auf demselben Weg reist der Inhalt einer Datei-Karte (lib/syncFolder.ts anhangKarte). Genau eines der drei:
+ *   · `text`  — Quelltext einer HTML-App (wie bisher; die Ablage hängt Zeilenenden an, siehe quelltextBytes)
+ *   · `bytes` — Inhalt einer Datei, Byte für Byte
+ *   · `liegt` — die Datei liegt schon im Dateispeicher (Upload in zwei Schritten); hier steht nur ihre Größe in Bytes,
+ *               die Ablage muss sie nur noch nennen
  */
-export interface Anhang { name: string; mime: string; text: string }
+export interface Anhang { name: string; mime: string; text?: string; bytes?: Uint8Array; liegt?: number }
 
 export interface Speicher {
   /** Kurz, für Meldungen: wohin geschrieben wird */
@@ -19,6 +25,19 @@ export interface Speicher {
   sichern(stand: Stand, geaendert: Set<string>, anhaenge?: Map<string, Anhang>): Promise<void>;
   /** M566: Den Anhang einer Karte als Text lesen (Quelltext einer HTML-App) — `null`, wenn er hier nicht liegt */
   anhangLesen(id: string): Promise<string | null>;
+  /** M568: größter Anhang, den diese Ablage nimmt (Bytes) */
+  anhangMax: number;
+  /**
+   * M568, nur Konto — Upload in zwei Schritten für Dateien, die ein KI-Programm nicht als Argument schreiben kann:
+   * eine Adresse, an die GENAU DIESE eine Datei (Platz `datei-<id>` im Ordner des Nutzers) ohne weitere Anmeldung
+   * geschickt werden kann. Erzeugt mit dem Token des Nutzers; die Regeln des Dateispeichers entscheiden.
+   */
+  uploadAdresse?(id: string): Promise<string>;
+  /** M568: Was liegt nach dem Upload unter dieser Kennung? Größe, Typ und die ersten `bis` Bytes. `null` = nichts;
+   *  'vergeben' = die Umgebung nennt die Datei schon (sie gehört zu einer Karte) */
+  uploadPruefen?(id: string, bis: number): Promise<{ groesse: number; mime: string; kopf: Uint8Array } | null | 'vergeben'>;
+  /** M568: Eine hochgeladene Datei entfernen, die zu keiner Karte gehört (nie eine, die die Umgebung nennt) */
+  anhangLoeschen?(id: string): Promise<void>;
 }
 
 export class Konflikt extends Error {}

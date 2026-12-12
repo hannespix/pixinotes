@@ -17,6 +17,12 @@
 // Umgebung nennt und was ihnen fehlt, und holen ein Tool neu, wenn sich dessen Größe geändert hat (M524).
 // Auch das läuft mit dem Token des Nutzers: Die Regeln des Dateispeichers lassen jeden nur in seinen eigenen Ordner.
 //
+// M568: Auf demselben Weg liegt der Inhalt einer Datei-Karte (Bilder, PDFs, Tabellen …). Für Dateien, die ein
+// KI-Programm nicht als Argument schreiben kann, stellt der Dateispeicher eine „signed upload URL" aus: eine Adresse
+// für GENAU EIN Objekt im Ordner des Nutzers, zwei Stunden gültig (fest, der Dienst kennt keine kürzere Frist), ohne
+// weitere Anmeldung zu benutzen. Ausgestellt wird sie mit dem Token des Nutzers — der Dienst prüft dabei, ob dieser
+// Nutzer dort anlegen darf (die Regel „eigene Dateien anlegen" aus 20261106120000, keine neue).
+//
 // Ohne Node-Module (läuft auch in Deno).
 import { Konflikt, quelltextBytes, stempel, type Speicher } from './ablage';
 import type { Stand } from './motor';
@@ -28,6 +34,25 @@ interface Umgebung {
 }
 /** Der Dateispeicher des Kontos (wie in der App, lib/kontoSync.ts) */
 const BUCKET = 'pixinotes';
+/** M568: So groß darf eine Datei im Dateispeicher sein — die Grenze des Buckets (Migration 20261106120000) und der App (DATEI_MAX_BYTES_KONTO) */
+export const KONTO_DATEI_MAX = 50 * 1024 * 1024;
+
+/** M568: Höchstens `bis` Bytes vom Anfang einer Antwort lesen, den Rest nicht abholen */
+async function anfangLesen(res: Response, bis: number): Promise<Uint8Array> {
+  const leser = res.body?.getReader();
+  if (!leser) return new Uint8Array(0);
+  const teile: Uint8Array[] = []; let groesse = 0;
+  try {
+    while (groesse < bis) {
+      const { value, done } = await leser.read();
+      if (done) break;
+      teile.push(value); groesse += value.byteLength;
+    }
+  } finally { await leser.cancel().catch(() => {}); }
+  const alles = new Uint8Array(groesse); let ab = 0;
+  for (const t of teile) { alles.set(t, ab); ab += t.byteLength; }
+  return alles.subarray(0, Math.min(groesse, bis));
+}
 
 export interface KontoZugang {
   url: string;
@@ -96,6 +121,49 @@ export function kontoSpeicher(o: KontoZugang): Speicher {
       if (!res.ok) throw new Error(`PixiNotes-Konto: HTTP ${res.status}`);
       return res.text();
     },
+    anhangMax: KONTO_DATEI_MAX,
+    // M568: Upload in zwei Schritten. Ohne „x-upsert": Liegt unter der Kennung schon etwas, weist der Dienst einen
+    // zweiten Upload an dieselbe Adresse ab — die Adresse taugt damit für genau eine Datei, genau einmal.
+    async uploadAdresse(id) {
+      await anmelden();
+      const res = await hole(`${url}/storage/v1/object/upload/sign/${BUCKET}/${encodeURIComponent(userId)}/${encodeURIComponent(`datei-${id}`)}`, {
+        method: 'POST', headers: { apikey: o.key, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: '{}',
+      });
+      if (!res.ok) throw new Error(`PixiNotes-Konto: Der Dateispeicher stellt keine Upload-Adresse aus (HTTP ${res.status}).`);
+      const j = (await res.json().catch(() => null)) as { url?: unknown } | null;
+      // Der Dienst antwortet mit einem Pfad samt Token („/object/upload/sign/<bucket>/<pfad>?token=…")
+      const pfad = typeof j?.url === 'string' ? j.url : '';
+      if (!pfad.startsWith(`/object/upload/sign/${BUCKET}/`) || !/[?&]token=[^&]+/.test(pfad)) throw new Error('PixiNotes-Konto: Der Dateispeicher hat keine brauchbare Upload-Adresse geliefert.');
+      return `${url}/storage/v1${pfad}`;
+    },
+    async uploadPruefen(id, bis) {
+      await anmelden();
+      if (umgebung?.dateien?.[id]) return 'vergeben';
+      const kopfzeilen = { apikey: o.key, Authorization: `Bearer ${token}` };
+      // Größe und Typ nennt die Auskunft des Dateispeichers (dieselbe Anfrage stellt die App, lib/kontoSync.ts objektDa)
+      const auskunft = await hole(`${url}/storage/v1/object/info/authenticated/${BUCKET}/${encodeURIComponent(userId)}/${encodeURIComponent(`datei-${id}`)}`, { headers: kopfzeilen });
+      if (auskunft.status === 400 || auskunft.status === 404) return null;
+      if (!auskunft.ok) throw new Error(`HTTP ${auskunft.status}`);
+      const j = ((await auskunft.json().catch(() => null)) ?? {}) as { size?: unknown; content_type?: unknown; contentType?: unknown; metadata?: { size?: unknown; mimetype?: unknown; contentLength?: unknown } | null };
+      const zahl = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : NaN);
+      let groesse = [j.size, j.metadata?.size, j.metadata?.contentLength].map(zahl).find((z) => !Number.isNaN(z)) ?? NaN;
+      let mime = [j.content_type, j.contentType, j.metadata?.mimetype].find((v): v is string => typeof v === 'string' && !!v) ?? '';
+      // … und der Anfang der Datei (ein Teil-Abruf; liefert der Dienst trotzdem alles, wird nur der Anfang gelesen)
+      const res = await hole(objekt(id, true), { headers: { ...kopfzeilen, Range: `bytes=0-${Math.max(0, bis - 1)}` } });
+      if (res.status === 400 || res.status === 404) return null;
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (Number.isNaN(groesse)) groesse = zahl(/\/(\d+)$/.exec(res.headers.get('content-range') ?? '')?.[1] ?? (res.status === 200 ? res.headers.get('content-length') : null));
+      if (!mime) mime = res.headers.get('content-type') ?? '';
+      const kopf = await anfangLesen(res, bis);
+      if (Number.isNaN(groesse)) throw new Error('die Größe der Datei ist nicht feststellbar');
+      return { groesse, mime, kopf };
+    },
+    async anhangLoeschen(id) {
+      await anmelden();
+      // nie eine Datei, die zu einer Karte gehört
+      if (umgebung?.dateien?.[id]) return;
+      await hole(objekt(id), { method: 'DELETE', headers: { apikey: o.key, Authorization: `Bearer ${token}` } });
+    },
     async sichern(stand, geaendert, anhaenge) {
       await anmelden();
       const dateien: Array<{ name: string; inhalt: string; mime: string; groesse: number }> = [];
@@ -111,9 +179,14 @@ export function kontoSpeicher(o: KontoZugang): Speicher {
       // Scheitert danach das Schreiben der Umgebung (Konflikt), wird wiederholt: dieselbe Kennung, derselbe Platz.
       const neueDateien: Record<string, { name: string; mime: string; groesse: number; am: number }> = {};
       for (const [id, a] of anhaenge ?? []) {
-        const bytes = quelltextBytes(a.text, (alt?.dateien?.[id] as { groesse?: number } | undefined)?.groesse);
-        const res = await hole(objekt(id), { method: 'POST', headers: { apikey: o.key, Authorization: `Bearer ${token}`, 'Content-Type': a.mime, 'x-upsert': 'true' }, body: bytes });
-        if (!res.ok) throw new Error(`PixiNotes-Konto: Der Quelltext ließ sich nicht im Dateispeicher ablegen (HTTP ${res.status}).`);
+        // M568: Die Datei liegt schon dort (Upload in zwei Schritten) — nur noch nennen
+        if (a.liegt !== undefined) { neueDateien[id] = { name: a.name, mime: a.mime, groesse: a.liegt, am: Date.now() }; continue; }
+        // M568: Inhalt einer Datei-Karte Byte für Byte; der Quelltext einer HTML-App wie bisher (M566)
+        const bytes = a.bytes ?? quelltextBytes(a.text ?? '', (alt?.dateien?.[id] as { groesse?: number } | undefined)?.groesse);
+        // Der Typ, mit dem die Datei abgelegt wird, ist der, mit dem die App sie zurückbekommt (ein SVG zeigt ein <img> nur als image/svg+xml)
+        const typ = a.bytes && /^text\//.test(a.mime) ? `${a.mime}; charset=utf-8` : a.mime;
+        const res = await hole(objekt(id), { method: 'POST', headers: { apikey: o.key, Authorization: `Bearer ${token}`, 'Content-Type': typ, 'x-upsert': 'true' }, body: bytes });
+        if (!res.ok) throw new Error(`PixiNotes-Konto: ${a.bytes ? 'Die Datei' : 'Der Quelltext'} ließ sich nicht im Dateispeicher ablegen (HTTP ${res.status}).`);
         neueDateien[id] = { name: a.name, mime: a.mime, groesse: bytes.byteLength, am: Date.now() };
       }
       // Die Reihe der Umgebung bleibt, wie sie war — neue Boards kommen ans Ende. Ein Board, das sich gerade nicht

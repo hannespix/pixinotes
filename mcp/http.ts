@@ -32,6 +32,23 @@ export interface FernKonfig {
   grenzen?: Partial<Grenzen>;
   /** M566: wohin abgelehnte Anfragen gemeldet werden (Vorgabe: console.warn — das Protokoll der Laufzeit) */
   melden?: (zeile: string) => void;
+  /**
+   * M568: womit das Werkzeug pixinotes_hochladen eine Adresse holt (Vorgabe: das `fetch` der Laufzeit) — getrennt
+   * von `fetch` oben, das mit dem Konto spricht: An eine fremde Adresse reist nie ein Schlüssel oder eine Anmeldung.
+   */
+  holen?: typeof fetch;
+  /** M568: Namen auflösen (Vorgabe: Deno.resolveDns, wo es das gibt) — ein Name, der ins private Netz zeigt, wird nicht geholt */
+  aufloesen?: (host: string) => Promise<string[]>;
+}
+
+/**
+ * M568: Namen auflösen, wo die Laufzeit es kann (Deno). Gibt es das nicht, oder lässt sich ein Name nicht auflösen,
+ * entscheidet das Holen selbst — geprüft sind dann die Adresse und jedes Weiterleitungs-Ziel, nicht der Namensdienst.
+ */
+function laufzeitAufloesen(): ((host: string) => Promise<string[]>) | undefined {
+  const deno = (globalThis as { Deno?: { resolveDns?: (name: string, art: 'A' | 'AAAA') => Promise<string[]> } }).Deno;
+  if (typeof deno?.resolveDns !== 'function') return undefined;
+  return async (host) => (await Promise.all((['A', 'AAAA'] as const).map((art) => deno.resolveDns!(host, art).catch(() => [] as string[])))).flat();
 }
 
 interface Grenzen {
@@ -146,6 +163,7 @@ export function httpKern(k: FernKonfig): (req: Request) => Promise<Response> {
   if (!/^https?:\/\//.test(supabaseUrl) || !/^https?:\/\//.test(resource)) throw new Error('PixiNotes-MCP: Adresse des Projekts oder des Endpunkts fehlt.');
   schluesselPruefen(k.anonKey);
   const hole: typeof fetch = k.fetch ?? ((...a) => fetch(...a));
+  const aufloesen = k.aufloesen ?? laufzeitAufloesen();
   const jetzt = k.jetzt ?? (() => Date.now());
   const g: Grenzen = { ...VORGABE, ...(k.grenzen ?? {}) };
   const metadatenAdresse = `${resource}/oauth-protected-resource`;
@@ -229,7 +247,7 @@ export function httpKern(k: FernKonfig): (req: Request) => Promise<Response> {
     const methode = (koerper as { method?: unknown } | null)?.method;
     if (typeof methode === 'string' && /^[A-Za-z_$/.-]{1,64}$/.test(methode)) merk.rpc = methode;
 
-    const server = serverBauen(kontoSpeicher({ url: supabaseUrl, key: k.anonKey, anmeldung: { token, userId: sub }, fetch: hole }));
+    const server = serverBauen(kontoSpeicher({ url: supabaseUrl, key: k.anonKey, anmeldung: { token, userId: sub }, fetch: hole }), { holen: k.holen, aufloesen });
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     try {
       await server.connect(transport);

@@ -3,11 +3,12 @@
 import { GRUND_OPS, planAusfuehren, type AiOp } from '../src/lib/kiPlan';
 import * as km from '../src/lib/kiModule';
 import { textZuBloecken } from '../src/lib/notiz';
-import { CARD_WIDTHS, makeHtmlApp } from '../src/lib/nodes';
+import { CARD_WIDTHS, makeFile, makeHtmlApp, makeImage } from '../src/lib/nodes';
 import { computeArrangement, type ArrangeMode } from '../src/lib/arrange';
 import { uid, type AppNode } from '../src/types';
 import { standHolen, standSetzen, useBoard, type BoardDoc, type Space } from './storeShim';
 import { stempel, type Anhang } from './ablage';
+import { BILD_EINBETTEN_MAX, BOARD_EINBETTEN_MAX, BASE64_MAX, DATEI_EINBETTEN_MAX, TEXT_MAX, bytesZuB64, groesseText, quelleLesen, titelSaeubern, type Geprueft, type Hilfen } from './hochladen';
 
 /** `geschrieben` (M565): wann jedes Board zuletzt in der Ablage geschrieben wurde (ms) — kennt nur das Konto */
 export interface Stand { boards: BoardDoc[]; spaces: Space[]; activeId: string; geschrieben?: Record<string, number> }
@@ -160,6 +161,29 @@ function htmlAppLesen(n: AppNode, quelltexte: Map<string, string | null> | undef
   return `${kopf} · ${zahl(text.length)} Zeichen${art}\nQuelltext (gekürzt: die ersten ${zahl(grenze)} von ${zahl(text.length)} Zeichen${ganz ? ' – länger, als sich über die Schnittstelle ersetzen lässt' : ` – vollständig: pixinotes_board_lesen mit karte "${n.id}"`}):\n${text.slice(0, grenze)}`;
 }
 
+/* ─────────────────────────── Bild- und Datei-Karten lesen (M568) ─────────────────────────── */
+
+/**
+ * Eine Bild- oder Datei-Karte für das Modell: Name, Typ, Größe — und der Text, den die Erkennung der App im Bild
+ * gefunden hat (M452). Der Inhalt selbst (data-Adresse, Bytes) geht NIE hinaus: Er wäre für das Modell nur Rauschen
+ * und füllte seinen Kontext.
+ */
+function bildOderDateiLesen(n: AppNode): string {
+  const d = (n.data ?? {}) as { src?: unknown; name?: unknown; titel?: unknown; size?: unknown; mime?: unknown; dataUrl?: unknown; ocrText?: unknown };
+  const name = typeof d.name === 'string' && d.name ? d.name : n.type === 'image' ? 'Bild' : 'Datei';
+  const titel = typeof d.titel === 'string' && d.titel.trim() && d.titel.trim() !== name ? ` · Titel „${d.titel.trim()}"` : '';
+  const ocr = typeof d.ocrText === 'string' && d.ocrText.trim() ? `\nText im Bild (automatisch erkannt):\n${d.ocrText.trim().slice(0, 4000)}` : '';
+  if (n.type === 'image') {
+    const src = typeof d.src === 'string' ? d.src : '';
+    const kopf = /^data:([^;,]+)[^,]*,/i.exec(src.slice(0, 200));
+    const wo = kopf ? `${kopf[1]} · etwa ${groesseText(Math.round((src.length - kopf[0].length) * (/;base64/i.test(kopf[0]) ? 0.75 : 1)))} (im Board eingebettet)`
+      : /^https?:/i.test(src) ? 'von einer Internet-Adresse eingebunden' : 'ohne Inhalt';
+    return `Bild „${name}"${titel} · ${wo}${ocr}`;
+  }
+  const groesse = typeof d.size === 'number' && Number.isFinite(d.size) ? ` · ${groesseText(d.size)}` : '';
+  return `Datei „${name}"${titel}${typeof d.mime === 'string' && d.mime ? ` · ${d.mime}` : ''}${groesse}${ocr}`;
+}
+
 /**
  * `quelltexte` (M566): Karten-Kennung → Quelltext der HTML-App (null = liegt in der Ablage nicht vor); `karte` = nur
  * diese eine Karte, dann ungekürzt.
@@ -169,7 +193,9 @@ export function boardLesen(stand: Stand, b: BoardDoc, opt: { quelltexte?: Map<st
   const eine = (n: AppNode) => {
     const w = Math.round((n.width as number | undefined) ?? (n.measured?.width ?? 0));
     const h = Math.round((n.height as number | undefined) ?? (n.measured?.height ?? 0));
-    const inhalt = n.type === 'htmlapp' ? htmlAppLesen(n, opt.quelltexte, !!opt.karte) : km.kiLesen(n, umfeld);
+    const inhalt = n.type === 'htmlapp' ? htmlAppLesen(n, opt.quelltexte, !!opt.karte)
+      : n.type === 'image' || n.type === 'file' ? bildOderDateiLesen(n)   // M568
+      : km.kiLesen(n, umfeld);
     return `── Karte [${n.id}] · ${n.type} · pos ${Math.round(n.position.x)},${Math.round(n.position.y)}${w ? ` · ${w}×${h}` : ''}\n${inhalt}`;
   };
   if (opt.karte) {
@@ -233,14 +259,77 @@ const dateiName = (name: string): string => (/\.html?$/i.test(name) ? name : `${
  */
 const appKennung = new WeakMap<object, string>();
 
+/* ─────────────────────────── Bilder und Dateien (M568) ─────────────────────────── */
+
+/**
+ * Je Operation „hochladen": der gelesene und geprüfte Inhalt (oder der Grund der Ablehnung). Gelesen wird VOR dem
+ * synchronen Teil von `ausfuehren` (eine Adresse zu holen, dauert) und nur einmal — wiederholt der Server den Zug nach
+ * einem gleichzeitigen Schreiben (werkzeuge.ts `aendern`), holt er die Datei kein zweites Mal.
+ */
+const geprueft = new WeakMap<object, Geprueft>();
+
+/**
+ * Aus einem geprüften Inhalt wird eine Karte — genau die, die die App anlegt, wenn ein Mensch die Datei aufs Board
+ * zieht (lib/importFiles.ts):
+ *   · ein Bild (png, jpeg, gif, webp, svg) bis 400 KB → Bild-Karte, das Bild als data-Adresse im Board (`src`);
+ *   · alles andere → Datei-Karte (Name, Größe, Typ), der Inhalt als Anhang (Konto: Dateispeicher `datei-<Kennung>` +
+ *     Eintrag in der Umgebung; Sync-Ordner: Beipack) — kleine Dateien zusätzlich im Board (`dataUrl`), damit sie auch
+ *     über Teilen-Link und Export mitreisen. Ein großes Bild wird so eine Datei-Karte, die das Bild zeigt (M392).
+ */
+function hochladen(o: AiOp, b: () => BoardDoc, place: (h: number) => { x: number; y: number }, anhaenge: Map<string, Anhang>, melde: (zeile: string) => void): true | string {
+  const st = useBoard.getState();
+  const g = geprueft.get(o);
+  if (!g) return 'die Quelle fehlt ("text" oder "base64")';
+  if ('grund' in g) return g.grund;
+  const i = g.inhalt;
+  // Upload in zwei Schritten: Die Karte heißt wie der Platz im Dateispeicher — den darf es noch auf keinem Board geben
+  if (i.kennung && standHolen().boards.some((x) => x.nodes.some((k) => k.id === i.kennung))) return 'diese Upload-Kennung gehört schon zu einer Karte';
+  const breiteWunsch = typeof o.breite === 'number' && Number.isFinite(o.breite) ? Math.max(24, Math.min(2400, Math.round(o.breite))) : undefined;
+  const hoeheZu = (w: number) => (i.masse ? Math.max(8, Math.round(w * i.masse.h / i.masse.w)) : undefined);
+  const platz = (h: number) => (typeof o.x === 'number' && typeof o.y === 'number' && Number.isFinite(o.x) && Number.isFinite(o.y) ? { x: o.x, y: o.y } : place(h));
+  const boardZeichen = JSON.stringify(b()).length;
+  const dataUrl = () => `data:${i.mime};base64,${bytesZuB64(i.bytes!)}`;
+  const titel = titelSaeubern(o.titel);
+  let node: AppNode; let was: string;
+  if (i.bild && i.bytes && i.bytes.byteLength <= BILD_EINBETTEN_MAX && boardZeichen + i.bytes.byteLength * 1.34 <= BOARD_EINBETTEN_MAX) {
+    const w = breiteWunsch ?? (i.masse ? Math.max(24, Math.min(CARD_WIDTHS.image, i.masse.w)) : CARD_WIDTHS.image);
+    const h = hoeheZu(w);
+    node = makeImage(platz(h ?? 200), dataUrl(), i.name, null);
+    node.width = w;
+    // Die Höhe folgt dem Seitenverhältnis des Bildes (die App legt sie beim Laden an, M374) — so stimmt die Lage
+    // der nächsten Karten auch, bevor ein Gerät das Bild gezeichnet hat
+    if (h) node.height = h;
+    was = 'Bild-Karte';
+  } else {
+    const w = breiteWunsch ?? CARD_WIDTHS.file;
+    const h = i.bild ? hoeheZu(w) : undefined;
+    const klein = !!i.bytes && i.bytes.byteLength <= DATEI_EINBETTEN_MAX && boardZeichen + i.bytes.byteLength * 1.34 <= BOARD_EINBETTEN_MAX;
+    node = makeFile(platz(h ?? 160), { name: i.name, size: i.groesse, mime: i.mime, ...(klein ? { dataUrl: dataUrl() } : {}) });
+    node.width = w;
+    if (h) node.height = h;
+    was = i.bild ? 'Datei-Karte, die das Bild zeigt' : 'Datei-Karte';
+  }
+  if (titel && titel !== i.name) (node.data as { titel?: string }).titel = titel;
+  // dieselbe Kennung bei einer Wiederholung des Zugs (siehe appKennung) — der Anhang liegt dann weiter an seinem Platz
+  node.id = i.kennung ?? appKennung.get(o) ?? node.id;
+  appKennung.set(o, node.id);
+  const von = typeof o.from === 'string' && b().nodes.some((k) => k.id === o.from) ? o.from : '';
+  st.addNode(node);
+  if (von) st.addLabeledEdge(von, node.id, '');
+  if (node.type === 'file') anhaenge.set(node.id, i.liegt !== undefined ? { name: i.name, mime: i.mime, liegt: i.liegt } : { name: i.name, mime: i.mime, bytes: i.bytes! });
+  melde(`„${i.name}" (${i.mime}, ${groesseText(i.groesse)}${i.masse ? `, ${i.masse.w}×${i.masse.h}` : ''}) liegt als ${was} [${node.id}] auf dem Board.`);
+  return true;
+}
+
 /**
  * Zusätzliche Operationen, die es nur hier gibt: Karte verschieben, Größe — und (M566) HTML-App-Karten anlegen und
  * ändern. Die eingebaute KI der App kennt sie nicht (lib/kiPlan.ts): Fremden Code auf ein Board zu legen, hat der
  * Besitzer nur für Programme erlaubt, die er selbst über die Schnittstelle verbunden hat.
  * Rückgabe: true = ausgeführt, Text = abgelehnt mit Grund, undefined = keine dieser Operationen.
  */
-function zusatz(o: AiOp, b: () => BoardDoc, place: (h: number) => { x: number; y: number }, anhaenge: Map<string, Anhang>): true | string | undefined {
+function zusatz(o: AiOp, b: () => BoardDoc, place: (h: number) => { x: number; y: number }, anhaenge: Map<string, Anhang>, melde: (zeile: string) => void): true | string | undefined {
   const st = useBoard.getState();
+  if (o.op === 'hochladen') return hochladen(o, b, place, anhaenge, melde);   // M568
   if (o.op === 'htmlapp') {
     const p = quelltextPruefen(o.html);
     if ('grund' in p) return p.grund;
@@ -294,12 +383,18 @@ function zusatz(o: AiOp, b: () => BoardDoc, place: (h: number) => { x: number; y
   return undefined;
 }
 
-/** `anhaenge` (M566): Quelltexte neuer oder geänderter HTML-App-Karten — die Ablage legt sie mit dem Stand ab */
-export async function ausfuehren(stand: Stand, boardId: string, ops: AiOp[]): Promise<{ stand: Stand; ergebnis: AusfuehrErgebnis; anhaenge: Map<string, Anhang> }> {
+/**
+ * `anhaenge` (M566): Quelltexte neuer oder geänderter HTML-App-Karten — die Ablage legt sie mit dem Stand ab.
+ * `hilfen` (M568): womit eine Operation „hochladen" ihre Quelle liest (Adresse holen, Pfad, Upload prüfen) — ohne
+ * sie gehen nur die Quellen, die das Modell selbst schreibt (Text, Base64).
+ */
+export async function ausfuehren(stand: Stand, boardId: string, ops: AiOp[], hilfen: Hilfen = {}): Promise<{ stand: Stand; ergebnis: AusfuehrErgebnis; anhaenge: Map<string, Anhang> }> {
   // M565: Erst alles, was warten muss — DANN der Stand in den gemeinsamen Speicher (storeShim) und ohne Pause bis
   // zum Ende. Der Server für draußen bedient mehrere Nutzer im selben Prozess; läge zwischen Setzen und Lesen ein
   // `await`, könnte die Anfrage eines anderen Nutzers den Stand dazwischen austauschen.
   const bloecke = await km.kiVorbereiten(ops as km.KiOp[], mdAsync);
+  // M568: Quellen lesen und prüfen (kann dauern: eine Adresse holen) — auch das VOR dem gemeinsamen Speicher
+  for (const o of ops) if (o && o.op === 'hochladen' && !geprueft.has(o)) geprueft.set(o, await quelleLesen(o, hilfen));
   standSetzen({ ...stand, activeId: boardId });
   const board = () => standHolen().boards.find((x) => x.id === boardId)!;
   const vorher = new Set(board().nodes.map((n) => n.id));
@@ -310,7 +405,7 @@ export async function ausfuehren(stand: Stand, boardId: string, ops: AiOp[]): Pr
   // Operation lässt sich genau benennen
   for (const o of ops) {
     if (!o || typeof o.op !== 'string') { ergebnis.abgelehnt.push(JSON.stringify(o).slice(0, 120)); continue; }
-    const z = zusatz(o, board, place, anhaenge);
+    const z = zusatz(o, board, place, anhaenge, (zeile) => ergebnis.antworten.push(zeile));
     if (z !== undefined) { if (z === true) ergebnis.erledigt += 1; else ergebnis.abgelehnt.push(`${o.op}${typeof o.id === 'string' ? ` (${o.id})` : ''}: ${z}`); continue; }
     const known = new Map((board().nodes as AppNode[]).map((n) => [n.id, n]));
     const preBlocks = new Map<AiOp, unknown[]>();
@@ -446,5 +541,7 @@ export function opsBeschreibung(): string {
   return `${GRUND_OPS}\n${km.kiOpsText(ALLE_MODULE)}\n{"op":"move","id":"<Karten-id>","x":0,"y":0} (Karte an eine Stelle der Leinwand legen; x nach rechts, y nach unten)\n{"op":"resize","id":"<Karten-id>","width":400,"height":300} (Größe einer Karte)`
     // M566
     + `\n{"op":"htmlapp","name":"...","html":"<!doctype html>… ein VOLLSTÄNDIGES HTML-Dokument in einer Datei, CSS und Skripte eingebettet","from":"<optional>"} (HTML-App-Karte für Animationen, Canvas und kleine interaktive Werkzeuge; läuft abgeschottet in einem Rahmen; höchstens ${HTML_MAX} Zeichen; Karte 560×440, anders mit resize)`
-    + '\n{"op":"edit_htmlapp","id":"<HTML-App-id>","html":"KOMPLETTER neuer Quelltext","name":"<optional: neuer Name>"} (Quelltext und/oder Name einer HTML-App ersetzen; den jetzigen Quelltext liefert pixinotes_board_lesen, bei langen Apps mit "karte")';
+    + '\n{"op":"edit_htmlapp","id":"<HTML-App-id>","html":"KOMPLETTER neuer Quelltext","name":"<optional: neuer Name>"} (Quelltext und/oder Name einer HTML-App ersetzen; den jetzigen Quelltext liefert pixinotes_board_lesen, bei langen Apps mit "karte")'
+    // M568
+    + `\n{"op":"hochladen","name":"skizze.svg","text":"<svg xmlns=\\"http://www.w3.org/2000/svg\\" viewBox=\\"0 0 400 300\\">…</svg>","titel":"<optional>","breite":480,"from":"<optional>"} (Bild oder Datei als Karte: "text" = Inhalt, den du selbst schreibst – ein SVG wird ein Bild, CSV/JSON/Text eine Datei-Karte, bis ${TEXT_MAX} Zeichen; statt "text" auch "base64" für kleine Binärdateien bis ${groesseText(BASE64_MAX)}; die Endung des Namens bestimmt die Art; SVG ohne Skript und ohne Verweise ins Netz. Adressen und große Dateien: Werkzeug pixinotes_hochladen)`;
 }
