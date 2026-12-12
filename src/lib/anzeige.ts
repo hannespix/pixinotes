@@ -44,16 +44,36 @@ export function wurzelZoom(): number {
   return Number.isFinite(z) && z > 0 ? z : 1;
 }
 
-export function initAnzeige(): () => void {
+/**
+ * M571: Attribut am Wurzelelement nur schreiben, wenn sich der Wert ändert (`null` = entfernen).
+ *
+ * Ein `dataset.x = wert` meldet jedem MutationObserver eine Änderung, AUCH wenn der Wert derselbe ist. Wer am
+ * <html> auf `data-theme`, `data-design`, `data-lesbar` hört (Flüssige Schrift, Hunde, Diagramme, Wortmarke),
+ * arbeitet dann umsonst. (Den Stil macht ein gleicher Wert in Chromium nicht ungültig — gemessen, siehe
+ * docs/meilensteine/M571: es geht um die Beobachter, nicht um den Stil.)
+ */
+export function wurzelAttr(name: string, wert: string | null): void {
   const root = document.documentElement;
+  if (wert === null) { if (root.hasAttribute(name)) root.removeAttribute(name); return; }
+  if (root.getAttribute(name) !== wert) root.setAttribute(name, wert);
+}
+
+/** M571: dasselbe für eine Stil-Eigenschaft am Wurzelelement (jede Zuweisung meldet `style`, auch mit gleichem Wert) */
+export function wurzelStil(name: string, wert: string | null): void {
+  const st = document.documentElement.style;
+  if (wert === null) { if (st.getPropertyValue(name)) st.removeProperty(name); return; }
+  if (st.getPropertyValue(name) !== wert) st.setProperty(name, wert);
+}
+
+export function initAnzeige(): () => void {
   /** M314: Milchglas ist keine Option mehr — an, außer das System wünscht
    *  weniger Transparenz (der Kontrast-Modus schaltet es ohnehin ab). */
-  const glasAuto = () => !(window.matchMedia?.('(prefers-reduced-transparency: reduce)').matches ?? false);
+  const wenigerGlas = window.matchMedia?.('(prefers-reduced-transparency: reduce)');
+  const glasAuto = () => !(wenigerGlas?.matches ?? false);
   const apply = (z: number, lesbar: boolean, kontrast: boolean, glas: boolean) => {
     // 1 = aus. Die Eigenschaft ganz zu entfernen ist sauberer, als "1" zu
     // setzen: Manche Browser legen sonst grundlos eine eigene Ebene an.
-    if (z > 1.001) root.style.setProperty('zoom', String(z));
-    else root.style.removeProperty('zoom');
+    wurzelStil('zoom', z > 1.001 ? String(z) : null);
     /**
      * M268: Der Faktor UND sein Kehrwert stehen als CSS-Variablen bereit.
      *
@@ -73,18 +93,30 @@ export function initAnzeige(): () => void {
      * Was innerhalb der Leinwand trotzdem groß sein soll (Zoom-Knöpfe,
      * Übersichtskarte …), holt sich `--pn-anz` zurück.
      */
-    root.style.setProperty('--pn-anz', String(z));
-    root.style.setProperty('--pn-gegen', String(1 / z));
-    root.dataset.lesbar = lesbar ? 'an' : 'aus';
-    root.dataset.kontrast = kontrast ? 'hoch' : 'normal';
+    wurzelStil('--pn-anz', String(z));
+    wurzelStil('--pn-gegen', String(1 / z));
+    wurzelAttr('data-lesbar', lesbar ? 'an' : 'aus');
+    wurzelAttr('data-kontrast', kontrast ? 'hoch' : 'normal');
     // M246: Milchglas als eigener Schalter. „Mehr Kontrast" schaltet es
     // weiterhin mit ab — wer Kontrast braucht, braucht kein durchscheinendes
     // Menü —, aber nicht mehr umgekehrt.
-    root.dataset.glas = glas && !kontrast ? 'an' : 'aus';
+    wurzelAttr('data-glas', glas && !kontrast ? 'an' : 'aus');
   };
-  const s0 = useBoard.getState();
-  apply(s0.anzeige ?? 1, !!s0.lesbareSchrift, !!s0.hoherKontrast, glasAuto());
-  return useBoard.subscribe((s) => {
+  // M571: Der Store meldet JEDE Änderung — beim Ziehen einer Karte eine je Mausbewegung. Bis hierher schrieb das
+  // Abo dabei jedes Mal alle drei Attribute mit demselben Wert neu: drei Meldungen je Bewegung an jeden Beobachter
+  // des <html> (die Flüssige Schrift las davon je Bewegung Farbe und Schriftform neu, die Hunde malten neu, bis
+  // M570 es dort abfing). Jetzt läuft `apply` nur, wenn sich eine der drei Store-Angaben ändert, und schreibt auch
+  // dann nur, was abweicht; die System-Einstellung „weniger Transparenz" meldet sich selbst (vorher erst mit der
+  // nächsten Store-Änderung).
+  const anwenden = () => {
+    const s = useBoard.getState();
     apply(s.anzeige ?? 1, !!s.lesbareSchrift, !!s.hoherKontrast, glasAuto());
+  };
+  anwenden();
+  const ab = useBoard.subscribe((s, vor) => {
+    if (s.anzeige === vor.anzeige && s.lesbareSchrift === vor.lesbareSchrift && s.hoherKontrast === vor.hoherKontrast) return;
+    anwenden();
   });
+  wenigerGlas?.addEventListener?.('change', anwenden);
+  return () => { ab(); wenigerGlas?.removeEventListener?.('change', anwenden); };
 }
