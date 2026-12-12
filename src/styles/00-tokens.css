@@ -170,6 +170,16 @@
   --pixi-arm: #0f380f;
   --pixi-effekt: #306230;
   --pixi-schatten: rgba(15, 56, 15, 0.16);
+  /* M570: Mops und Boxer — Fell, Maske und Kontur bleiben wie im Original; was auf dem Board-Grund steht (Schatten,
+     Herzen, Z und Fragezeichen, Sabber und Pfütze), wechselt mit Hell/Dunkel. Die Sprechblase bleibt hell mit dunkler
+     Schrift und dunklem Pixelrand (in beiden Erscheinungsbildern lesbar). */
+  --hund-schatten: rgba(28, 28, 48, 0.24);
+  --hund-herz: #d93a62;
+  --hund-effekt: #2c6a99;
+  --hund-sabber: #4f93c6;
+  --hund-blase-grund: #fffdf7;
+  --hund-blase-schrift: #26233a;
+  --hund-blase-rand: #26233a;
   --zeiger-fadenkreuz: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M12 2v7M12 15v7M2 12h7M15 12h7' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M12 2v7M12 15v7M2 12h7M15 12h7' stroke='%23111' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='12' r='1.7' fill='%23111' stroke='%23fff' stroke-width='1.2'/%3E%3C/svg%3E") 12 12, crosshair;
 }
 
@@ -230,6 +240,14 @@
   --pixi-arm: #d4ef78;
   --pixi-effekt: #d4ef78;
   --pixi-schatten: rgba(0, 0, 0, 0.45);
+  /* M570: Effekte der Hunde hell auf dem dunklen Grund; die Sprechblase bleibt hell (Rand dunkel, Schrift dunkel) */
+  --hund-schatten: rgba(0, 0, 0, 0.5);
+  --hund-herz: #ff7a95;
+  --hund-effekt: #8fd0f7;
+  --hund-sabber: #cfeaff;
+  --hund-blase-grund: #f4efe4;
+  --hund-blase-schrift: #26233a;
+  --hund-blase-rand: #a29eb4;   /* Pixelrand der Blase: ≥ 3:1 zum dunklen Grund, die Spitze bleibt sichtbar */
 }
 [data-theme='dark'][data-accent='gruen'] { --accent-strong: #5fcf93; }
 [data-theme='dark'][data-accent='violett'] { --accent-strong: #ab98ff; }

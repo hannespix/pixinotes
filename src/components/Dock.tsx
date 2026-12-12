@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useOutsideClose } from '../lib/useOutsideClose';
 import { useReactFlow } from '@xyflow/react';
 import { anhaengeMitnehmen, mutedHistory, useBoard } from '../store';
-import { makeBubbles, makeCalendar, makeFluessig, makeFrame, makeGantt, makeKanban, makeKontakt, makeMermaid, makeMinutes, makeNote, makePixi, makePortal, makeShape, alsEbenAngelegt, makeSheet, makeTime, makeWeek } from '../lib/nodes';
+import { makeBubbles, makeCalendar, makeFluessig, makeFrame, makeGantt, makeKanban, makeKontakt, makeMermaid, makeMinutes, makeHund, makeNote, makePixi, makePortal, makeShape, alsEbenAngelegt, makeSheet, makeTime, makeWeek } from '../lib/nodes';
 import { importFilesToBoard, importHtmlAppFromUrl, praesentationAnlegen } from '../lib/importSpaet';
 import { punkteModusSetzen } from '../lib/punkte';
 import { aiReady, kiAbbruchZuruecksetzen } from '../lib/ai';
@@ -24,7 +24,7 @@ import {
   IAppWindow, IArrange, IInstallieren, IBookmark, ICalendar, ICircles, ICompact, IDiagram, IDiamond, IDownload, IEraser, IFlowH, IFlowV,
   IFolder, IFrame, IGantt, IGridLayout, IGridSnap, IHighlighter, IKanban, ILanes, IMinutes, IMore, IMousePointer, INote,
   ICopy, IImage, IMail, IPaperclip, IPen, IPill, IPlay, IPlus, IQuadrant, ISearch, ISigma, ISquare, IStack, ITimelineIcon, ITimer, IWand, IWeek, IX,
- IBubbles , IUsers, IArchive, IFolien, IUhr, IPerson, IFluessig, IPixi
+ IBubbles , IUsers, IArchive, IFolien, IUhr, IPerson, IFluessig, IPixi, IHund
 } from './Icons';
 import { ablageNehmen, ablageVerwerfen } from '../lib/kontextmenue';
 import { t, zahlWort } from '../lib/sprache';
@@ -435,6 +435,9 @@ export function Dock() {
     { id: 'fluessig', gruppe: 'Ordnen', name: 'Flüssige Schrift', hinweis: 'Ein kurzer Text als Flüssigkeit – mit der Maus schubsen, gedrückt halten lässt sie platzen', suchwort: 'liquid type flüssig tropfen schrift überschrift titel animation blickfang', icon: <IFluessig size={18} />, tun: () => add(() => makeFluessig(centerPos(440, 220))) },
     // M501: Pixi, das Maskottchen — in „Ordnen“, dort ist noch Platz (es ordnet nichts, aber es hält gute Laune auf dem Board)
     { id: 'pixi', gruppe: 'Ordnen', name: 'Pixi', hinweis: 'Kleines Maskottchen: schaut dem Zeiger nach und hat immer etwas vor', suchwort: 'maskottchen figur pixel freund spass deko augen', icon: <IPixi size={18} />, tun: () => add(() => makePixi(centerPos(192, 192))) },
+    // M570: Mops und Boxer aus der Rückläufer-Liste — einzeln, neben Pixi (gute Laune, ordnet nichts)
+    { id: 'mops', gruppe: 'Ordnen', name: 'Mops', hinweis: 'Pixel-Mops: schielt, niest, bettelt, folgt dem Zeiger mit den Augen und schnarcht nach langer Ruhe', suchwort: 'hund mops maskottchen figur pixel tier deko augen', icon: <IHund size={18} />, tun: () => add(() => makeHund(centerPos(168, 222), 'mops')) },
+    { id: 'boxer', gruppe: 'Ordnen', name: 'Boxer', hinweis: 'Pixel-Boxer: boxt, sabbert, wackelt, folgt dem Zeiger mit den Augen und schnarcht nach langer Ruhe', suchwort: 'hund boxer maskottchen figur pixel tier deko augen', icon: <IHund size={18} />, tun: () => add(() => makeHund(centerPos(216, 318), 'boxer')) },
     { id: 'portal', gruppe: 'Ordnen', name: 'Portal', hinweis: 'Portal zu einem anderen Board', suchwort: 'link verweis board sprung', icon: <IFolder size={18} />, tun: () => { add(() => makePortal(centerPos(200, 140))); showToast('Portal: verlinke ein anderes Board.'); } },
   ];
   const GRUPPEN = ['Notieren & Rechnen', 'Planen', 'Ablauf', 'Einfügen', 'Ordnen'];

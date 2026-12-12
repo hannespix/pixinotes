@@ -118,6 +118,7 @@ const GESTALT: Record<string, { felder: Record<string, FeldArt>; eintraege?: Rec
   kontakt: { felder: { name: 'text', telefone: 'liste', emails: 'liste', funktion: 'textOpt', firma: 'textOpt', adresse: 'textOpt', web: 'textOpt', notiz: 'textOpt' }, eintraege: { telefone: satzMit(['nummer']), emails: nurText } },
   fluessig: { felder: { text: 'text' } },
   pixi: { felder: { name: 'textOpt' } },
+  hund: { felder: { name: 'textOpt', rasse: 'textOpt' } },   // M570: rasse prüft lib/sicher.ts (nur mops/boxer)
 };
 /**
  * M522: Inhalt einer Karte in die Gestalt ihrer Art bringen (siehe oben). Unbekannte Arten und Felder bleiben, wie sie

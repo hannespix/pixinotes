@@ -132,6 +132,8 @@ const KARTEN_LADER = {
   // M500: die Karte selbst ist klein — die Engine (WebGL2) holt sie erst, wenn sie sichtbar wird
   fluessig: () => import('./nodes/FluessigCard').then((m) => m.FluessigCard),
   pixi: () => import('./nodes/PixiCard').then((m) => m.PixiCard),
+  // M570: Mops und Boxer — Zeichnung und Verhalten kommen erst mit der Karte
+  hund: () => import('./nodes/HundCard').then((m) => m.HundCard),
 } satisfies Record<string, () => Promise<React.ComponentType<any>>>;
 
 /**
@@ -181,6 +183,7 @@ const nodeTypes: NodeTypes = {
   kontakt: guard(spaet(KARTEN_LADER.kontakt)),
   fluessig: guard(spaet(KARTEN_LADER.fluessig)),
   pixi: guard(spaet(KARTEN_LADER.pixi)),
+  hund: guard(spaet(KARTEN_LADER.hund)),
 };
 
 const edgeTypes: EdgeTypes = { labeled: LabeledEdge };
@@ -1028,7 +1031,7 @@ export function Board() {
    * mit Raster-Fang rastet React Flow selbst aufs Raster. React Flow rechnet jeden Schritt aus dem Zeigerweg seit dem
    * Greifen (Einrasten sammelt sich also nicht an); seine letzte Meldung (resizing: false) trägt wieder die rohe Größe
    * und bekommt deshalb die zuletzt gefangene. Rahmen fangen nicht an ihrem eigenen Inhalt. Karten mit festem
-   * Seitenverhältnis (Bild, Datei, Pixi) bleiben frei — eine Kante allein bräche das Verhältnis.
+   * Seitenverhältnis (Bild, Datei, Pixi, Hund) bleiben frei — eine Kante allein bräche das Verhältnis.
    */
   const groesseImZug = useCallback((changes: NodeChange[]): 'laeuft' | 'ende' | null => {
     const rz = changes.find((c): c is Extract<NodeChange, { type: 'dimensions' }> => c.type === 'dimensions' && typeof c.resizing === 'boolean' && !!c.dimensions);
@@ -1054,7 +1057,7 @@ export function Board() {
         id: n.id, start: { x: n.position.x, y: n.position.y, w, h },
         mit: new Set(rahmen ? frameMembers(n, alle, true, true).map((m) => m.id) : []),
         min: rahmen ? RAHMEN_MIN : { w: 60, h: 40 },
-        fest: n.type === 'file' || n.type === 'pixi' || (n.type === 'image' && !(n.data as { rahmen?: boolean }).rahmen),
+        fest: n.type === 'file' || n.type === 'pixi' || n.type === 'hund' || (n.type === 'image' && !(n.data as { rahmen?: boolean }).rahmen),
         letzte: null,
       };
       groesseZug.current = g;

@@ -18,7 +18,7 @@
     .minutes-setup-btn, .minutes-new, .pr-werkzeuge, .pr-person-neu:placeholder-shown, .pr-person-weg, .pr-runde:not(:has(.pr-person)), .minutes-decision-add:placeholder-shown, .minutes-decisions:not(:has(.minutes-decision)), .pr-aeltere, .pr-vorschlag, .pr-top-stand, .pr-beschluss-top.leer,
     .sheet-tools, .sheet-fuss:not(:has(.sheet-filter-weg)),
     .happ-size, .happ-head .happ-btn,
-    .kontakt-tools, .pixi-tools,
+    .kontakt-tools, .pixi-tools, .hund-tools,
     .fl-werkzeuge,
     .bildtext-chips,
     .word-bearbeiten, .word-kopf-knoepfe:not(:has([aria-expanded='true']))
@@ -33,7 +33,7 @@
     .minutes-setup-btn, .minutes-new, .pr-werkzeuge, .pr-person-neu:placeholder-shown, .pr-person-weg, .pr-runde:not(:has(.pr-person)), .minutes-decision-add:placeholder-shown, .minutes-decisions:not(:has(.minutes-decision)), .pr-aeltere, .pr-vorschlag, .pr-top-stand, .pr-beschluss-top.leer,
     .sheet-tools, .sheet-fuss:not(:has(.sheet-filter-weg)),
     .happ-size, .happ-head .happ-btn,
-    .kontakt-tools, .pixi-tools,
+    .kontakt-tools, .pixi-tools, .hund-tools,
     .fl-werkzeuge,
     .bildtext-chips,
     .word-bearbeiten, .word-kopf-knoepfe:not(:has([aria-expanded='true']))
@@ -49,7 +49,7 @@
     .minutes-setup-btn, .minutes-new, .pr-werkzeuge, .pr-person-neu:placeholder-shown, .pr-person-weg, .pr-runde:not(:has(.pr-person)), .minutes-decision-add:placeholder-shown, .minutes-decisions:not(:has(.minutes-decision)), .pr-aeltere, .pr-vorschlag, .pr-top-stand, .pr-beschluss-top.leer,
     .sheet-tools, .sheet-fuss:not(:has(.sheet-filter-weg)),
     .happ-size, .happ-head .happ-btn,
-    .kontakt-tools, .pixi-tools,
+    .kontakt-tools, .pixi-tools, .hund-tools,
     .fl-werkzeuge,
     .bildtext-chips,
     .word-bearbeiten, .word-kopf-knoepfe:not(:has([aria-expanded='true']))
@@ -66,7 +66,7 @@
     .minutes-setup-btn, .minutes-new, .pr-werkzeuge, .pr-person-neu:placeholder-shown, .pr-person-weg, .pr-runde:not(:has(.pr-person)), .minutes-decision-add:placeholder-shown, .minutes-decisions:not(:has(.minutes-decision)), .pr-aeltere, .pr-vorschlag, .pr-top-stand, .pr-beschluss-top.leer,
     .sheet-tools, .sheet-fuss:not(:has(.sheet-filter-weg)),
     .happ-size, .happ-head .happ-btn,
-    .kontakt-tools, .pixi-tools,
+    .kontakt-tools, .pixi-tools, .hund-tools,
     .fl-werkzeuge,
     .bildtext-chips,
     .word-bearbeiten, .word-kopf-knoepfe:not(:has([aria-expanded='true']))
@@ -83,7 +83,7 @@ html[data-nur-board] .react-flow__node :is(
     .minutes-setup-btn, .minutes-new, .pr-werkzeuge, .pr-person-neu:placeholder-shown, .pr-person-weg, .pr-runde:not(:has(.pr-person)), .minutes-decision-add:placeholder-shown, .minutes-decisions:not(:has(.minutes-decision)), .pr-aeltere, .pr-vorschlag, .pr-top-stand, .pr-beschluss-top.leer,
     .sheet-tools, .sheet-fuss:not(:has(.sheet-filter-weg)),
     .happ-size, .happ-head .happ-btn,
-    .kontakt-tools, .pixi-tools,
+    .kontakt-tools, .pixi-tools, .hund-tools,
     .fl-werkzeuge,
     .bildtext-chips,
     .word-bearbeiten, .word-kopf-knoepfe:not(:has([aria-expanded='true']))

@@ -520,8 +520,20 @@ export interface PixiData {
 }
 export type PixiNode = Node<PixiData, 'pixi'>;
 
+/** M570: Mops oder Boxer (lib/hundeMotor.ts) — gespeichert werden nur die Optionen, nie der Zustand (Blick, Aktion) */
+export interface HundData {
+  /** welcher Hund (unbekannt: Mops, lib/sicher.ts) */
+  rasse: 'mops' | 'boxer';
+  /** Name unter der Figur (leer: keiner) */
+  name?: string;
+  /** false: nickt nie ein */
+  schlafen?: boolean;
+  [key: string]: unknown;
+}
+export type HundNode = Node<HundData, 'hund'>;
+
 export type AppNode =
-  (| NoteNode | EmailNode | ImageNode | FileNode | KanbanNode | PortalNode | ShapeNode | MermaidNode | GanttNode | CalendarNode | FrameNode | WeekNode | TimeNode | HtmlAppNode | MinutesNode | SheetNode | BubblesNode | KontaktNode | FluessigNode | PixiNode)
+  (| NoteNode | EmailNode | ImageNode | FileNode | KanbanNode | PortalNode | ShapeNode | MermaidNode | GanttNode | CalendarNode | FrameNode | WeekNode | TimeNode | HtmlAppNode | MinutesNode | SheetNode | BubblesNode | KontaktNode | FluessigNode | PixiNode | HundNode)
   // Archiv (M87): Karten jedes Typs lassen sich als Ganzes „erledigt" ablegen —
   // deshalb ein gemeinsames Flag auf Node-Ebene statt in jedem data-Interface.
   // autoFit (M103): Auto-Größe — die Karte wächst mit ihrem Inhalt, bis der
