@@ -56,3 +56,6 @@ export function verbundeneQuellArten(nodes: ReadonlyArray<{ id: string; type?: s
   const ids = new Set(edges.flatMap((e) => (e.source === zielId ? [e.target] : e.target === zielId ? [e.source] : [])));
   return [...new Set(nodes.filter((n) => ids.has(n.id) && arten.has(n.type ?? '') && !n.archived).map((n) => n.type as string))];
 }
+
+/** M579: Quellen mit Text — dort kann die eingerichtete KI genauer lesen (in der Tabelle: die Einträge mit `ki`) */
+export const PFEIL_KI_QUELLEN: ReadonlySet<string> = new Set(['note', 'email', 'minutes', 'file', 'image']);

@@ -28,9 +28,11 @@
 //   · Der Pfeil bekommt eine Beschriftung („3 Aufgaben") — im selben Rückgängig-Schritt wie die Übernahme, und nur,
 //     wenn er leer ist oder eine solche Zahl trägt (eine eigene Beschriftung bleibt).
 //
-// KI (noch nicht gebaut, Schnittstelle steht): Ein Eintrag kann neben dem Leser auf dem Gerät einen `ki`-Leser tragen.
-// Er läuft nie von selbst, sondern nur über einen eigenen Menüpunkt NACH einer Rückfrage, die `dienst()` nennt
-// („… gehen an OpenAI") — wie M575 „Mit KI genauer lesen". Seine Kandidaten laufen durch dieselbe Wahl und Übernahme.
+// M579 KI: Jeder Eintrag mit Text-Quelle (Notiz, Mail, Protokoll, Datei, Bild mit erkanntem Text) trägt neben dem Leser
+// auf dem Gerät einen `ki`-Leser (Arbeit in lib/pfeilKi.ts, nachgeladen). Er läuft nie von selbst — nur über „Mit KI
+// genauer lesen" in der Vorschau, in der Box „nichts gefunden" und im Menü am Ziel, jedes Mal NACH einer Rückfrage, die
+// `dienst()` und den Text nennt (wie M575). Seine Funde laufen durch dieselbe Prüfung (`sichten`), dieselbe Vorschau,
+// dieselbe Übernahme (ein Schritt, Herkunft) — beim Kontakt durch dieselbe Wahl und Übernahme wie die Regeln.
 import { mutedHistory, useBoard, type BoardDoc } from '../store';
 import type { AppNode, EmailData } from '../types';
 import { blocksToText } from './serialize';
@@ -39,6 +41,11 @@ import { pfeilUebernahmePaar, verbundeneQuellArten, QUELLE_NAME } from './pfeilU
 import { kontaktZiel } from './kontaktUebernahme';
 import { zahlWort } from './sprache';
 import type { ListenZiel } from './pfeilListenZiele';
+import { aiReady, kiAbbruchZuruecksetzen } from './ai';
+import { gleichePerson } from './kontaktAusText';
+import { personSchluessel } from './kontaktAusMail';
+import type { KiAngebot } from '../components/PfeilVorschau';
+import type { KiVorlage } from './pfeilKi';
 
 /** Ein möglicher Datensatz aus der Quelle (z. B. eine Person aus der Notiz) */
 export interface PfeilKandidat {
@@ -56,6 +63,10 @@ export interface PfeilKandidat {
   eindeutig?: boolean;
   /** M578: in der Vorschau angehakt? (Vorgabe ja; Personen für Tickets: nein — die wählt man) */
   vorgewaehlt?: boolean;
+  /** M579: von der KI gefunden (Marke „KI" in der Vorschau) */
+  ki?: boolean;
+  /** M579: Fund der KI, der so nicht im Text steht — nicht vorgewählt, Marke „KI · prüfen" */
+  unsicher?: boolean;
 }
 
 /** Liest Kandidaten aus einer Quelle. `art: 'geraet'` läuft auf dem Gerät, ohne Netz und ohne Rückfrage */
@@ -150,23 +161,55 @@ const personLeser: PfeilLeser = {
 /** Vom Abo erwartete Punkte je Quelle>Ziel (vor dem Lesen gezählt, lib/pfeilLeser.ts `vomAboNoch`) */
 const selbstZahl = new Map<string, number>();
 
+/* M579: KI — wem die Daten geschickt werden (steht in der Rückfrage) */
+const host = (u: string): string => { try { return new URL(u).host; } catch { return String(u ?? '').replace(/^https?:\/\//, '').split('/')[0]; } };
+const lokal = (u: string): boolean => /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|0\.0\.0\.0)(:\d+)?$/i.test(host(u));
+
+/** „OpenAI (Modell …)", „Ollama auf diesem Rechner (Modell …)" — nennt Anbieter, Ort und Modell, nie einen Schlüssel */
+export function kiDienst(): string {
+  const ai = useBoard.getState().ai;
+  const m = String(ai.model ?? '').replace(/[\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const modell = m ? ` (Modell ${m})` : '';
+  switch (ai.provider) {
+    case 'openai': return `OpenAI${modell}`;
+    case 'anthropic': return `Anthropic${modell}`;
+    case 'openrouter': return `OpenRouter${modell}`;
+    case 'free': return 'den Gratis-KI-Dienst Pollinations.ai';
+    case 'ollama': return lokal(ai.baseUrl) ? `Ollama auf diesem Rechner${modell}` : `Ollama auf ${host(ai.baseUrl)}${modell}`;
+    case 'custom': return `den KI-Server ${host(ai.baseUrl)}${modell}`;
+    default: return 'den eingerichteten KI-Dienst';
+  }
+}
+
+/** M579: Leser über die eingerichtete KI — nur nach der Rückfrage (der Ablauf unten ruft lib/pfeilKi.ts selbst) */
+const kiLeser: PfeilLeser = {
+  art: 'ki',
+  dienst: kiDienst,
+  lesen: async (q, z, boardId) => {
+    const m = await import('./pfeilKi');
+    const art = m.kiZielVon(z.type);
+    const v = art ? await m.kiVorlage(q, art, boardId) : null;
+    return v ? (await m.kiLesen(v)).kandidaten.map((k) => ({ ...k, quelleId: q.id })) : [];
+  },
+};
+
 /** Die Tabelle. Neue Paare auch in lib/pfeilUebernahmeArten.ts eintragen (der Store lädt nur für diese nach). */
 export const EINTRAEGE: PfeilEintrag[] = [
-  { quelle: 'note', ziel: 'kontakt', leser: notizLeser },
-  { quelle: 'email', ziel: 'kontakt', leser: mailLeser },
-  { quelle: 'image', ziel: 'kontakt', leser: bildLeser },
-  // M578: Aufgaben und Termine
-  { quelle: 'note', ziel: 'kanban', leser: aufgabenLeser },
-  { quelle: 'email', ziel: 'kanban', leser: aufgabenLeser },
-  { quelle: 'minutes', ziel: 'kanban', leser: aufgabenLeser },
-  { quelle: 'file', ziel: 'kanban', leser: aufgabenLeser },
+  { quelle: 'note', ziel: 'kontakt', leser: notizLeser, ki: kiLeser },
+  { quelle: 'email', ziel: 'kontakt', leser: mailLeser, ki: kiLeser },
+  { quelle: 'image', ziel: 'kontakt', leser: bildLeser, ki: kiLeser },
+  // M578: Aufgaben und Termine (M579: mit KI-Leser, wo die Quelle Text hat — Ideen, Kanban und Kontakt sind schon Listen)
+  { quelle: 'note', ziel: 'kanban', leser: aufgabenLeser, ki: kiLeser },
+  { quelle: 'email', ziel: 'kanban', leser: aufgabenLeser, ki: kiLeser },
+  { quelle: 'minutes', ziel: 'kanban', leser: aufgabenLeser, ki: kiLeser },
+  { quelle: 'file', ziel: 'kanban', leser: aufgabenLeser, ki: kiLeser },
   { quelle: 'bubbles', ziel: 'kanban', leser: aufgabenLeser },
-  { quelle: 'note', ziel: 'calendar', leser: terminLeser },
-  { quelle: 'email', ziel: 'calendar', leser: terminLeser },
-  { quelle: 'minutes', ziel: 'calendar', leser: terminLeser },
-  { quelle: 'note', ziel: 'week', leser: terminLeser },
-  { quelle: 'email', ziel: 'week', leser: terminLeser },
-  { quelle: 'minutes', ziel: 'week', leser: terminLeser },
+  { quelle: 'note', ziel: 'calendar', leser: terminLeser, ki: kiLeser },
+  { quelle: 'email', ziel: 'calendar', leser: terminLeser, ki: kiLeser },
+  { quelle: 'minutes', ziel: 'calendar', leser: terminLeser, ki: kiLeser },
+  { quelle: 'note', ziel: 'week', leser: terminLeser, ki: kiLeser },
+  { quelle: 'email', ziel: 'week', leser: terminLeser, ki: kiLeser },
+  { quelle: 'minutes', ziel: 'week', leser: terminLeser, ki: kiLeser },
   { quelle: 'kanban', ziel: 'gantt', leser: vorgangLeser },
   { quelle: 'kontakt', ziel: 'kanban', leser: personLeser },
   { quelle: 'kontakt', ziel: 'gantt', leser: personLeser },
@@ -186,12 +229,12 @@ const dativ = (art: string) => QUELLE_NAME[art]?.dativ ?? 'der Karte';
 /** Offene Wahl je Ziel (nur auf diesem Gerät, bis gewählt oder verworfen) */
 const offeneWahl = new Map<string, { boardId: string; kandidaten: Array<PfeilKandidat & { aus: string }> }>();
 
-async function uebernahme(boardId: string, zielId: string, quellIds: string[], anlass: 'pfeil' | 'menue'): Promise<void> {
+async function uebernahme(boardId: string, zielId: string, quellIds: string[], anlass: 'pfeil' | 'menue', mitKi = false): Promise<void> {
   const b = board(boardId);
   const z = b?.nodes.find((n) => n.id === zielId);
   if (!b || !z || b.geteiltRolle === 'lesen') return;
   const lz = await listenZiel(z.type ?? '');
-  if (lz) { await listenUebernahme(boardId, z, quellIds, anlass, lz); return; }
+  if (lz) { await listenUebernahme(boardId, z, quellIds, anlass, lz, mitKi); return; }
   const ziel = ZIELE[z.type ?? ''];
   if (!ziel) return;
   const quellen = quellIds.map((id) => b.nodes.find((n) => n.id === id)).filter((n): n is AppNode => !!n && !!eintrag(n.type, z.type));
@@ -212,12 +255,23 @@ async function uebernahme(boardId: string, zielId: string, quellIds: string[], a
   // Das Ziel kann inzwischen weg sein (gelöscht, Board gewechselt und zurück — dann gilt es weiter)
   const zJetzt = board(boardId)?.nodes.find((n) => n.id === zielId);
   if (!zJetzt) return;
+  const kiQ = kiQuellen(z.type, quellen);
+  // M579: Menüpunkt „Mit KI genauer lesen …" — erst die Rückfrage, dann Regeln + KI zusammen als EIN Schritt
+  if (mitKi && kiQ.length) { kontaktKiZeigen(boardId, zielId, quellen, kiQ, kandidaten, ziel, anlass, 'Kontaktdaten mit KI genauer lesen', true); return; }
   if (!kandidaten.length) {
     const was = quellen.length === 1 ? dativ(quellen[0].type ?? '') : 'den verbundenen Karten';
-    toast(leerText && quellen.length === 1 ? leerText
-      : anlass === 'pfeil' ? `In ${was} stehen keine ${ziel.datenWort} – der Pfeil bleibt.` : `In ${was} stehen keine ${ziel.datenWort}.`, undefined, 4500);
+    const text = leerText && quellen.length === 1 ? leerText
+      : anlass === 'pfeil' ? `In ${was} stehen keine ${ziel.datenWort} – der Pfeil bleibt.` : `In ${was} stehen keine ${ziel.datenWort}.`;
+    // M579: Mit eingerichteter KI kein flüchtiger Hinweis, sondern eine kleine Box mit „Mit KI genauer lesen …"
+    if (kiQ.length) kontaktKiZeigen(boardId, zielId, quellen, kiQ, [], ziel, anlass, text, false);
+    else toast(text, undefined, 4500);
     return;
   }
+  kontaktAnwenden(boardId, zielId, quellen, kandidaten, ziel, zJetzt);
+}
+
+/** Kontakt: passenden Kandidaten wählen (oder fragen) und übernehmen — gemeinsam für Regeln und KI */
+function kontaktAnwenden(boardId: string, zielId: string, quellen: AppNode[], kandidaten: Array<PfeilKandidat & { aus: string }>, ziel: PfeilZiel, zJetzt: AppNode): void {
   const w = ziel.waehlen(zJetzt, kandidaten);
   if (w === 'frage') {
     offeneWahl.set(zielId, { boardId, kandidaten });
@@ -229,6 +283,118 @@ async function uebernahme(boardId: string, zielId: string, quellIds: string[], a
   const k = kandidaten[w];
   const m = ziel.uebernehmen(boardId, zielId, k, k.aus);
   toast(m.text, m.geaendert ? 'schritt' : undefined, 6000);
+}
+
+/* ───────────── M579: KI ───────────── */
+
+/** Quellen, die mit der KI gelesen werden können — nur bei eingerichteter KI */
+function kiQuellen(zielArt: string | undefined, quellen: AppNode[]): AppNode[] {
+  if (!aiReady(useBoard.getState().ai)) return [];
+  return quellen.filter((q) => !!eintrag(q.type, zielArt)?.ki);
+}
+
+/** Gilt eine Vorschau noch? Ziel da, Board offen; nach einem eigenen Pfeil: solange der Pfeil steht */
+function giltFuer(boardId: string, zielId: string, quellIds: string[], anlass: 'pfeil' | 'menue'): () => boolean {
+  return () => {
+    const b2 = board(boardId);
+    if (!b2 || useBoard.getState().activeId !== boardId || !b2.nodes.some((n) => n.id === zielId)) return false;
+    return anlass === 'menue' || b2.edges.some((e) => (quellIds.includes(e.source) && e.target === zielId) || (quellIds.includes(e.target) && e.source === zielId));
+  };
+}
+
+/** Texte der Quellen vorbereiten (auf dem Gerät) — eine Zeile je Quelle für die Rückfrage */
+async function kiVorbereiten(boardId: string, kiQ: AppNode[], zielArt: string | undefined, aus: string): Promise<{ vorlagen: KiVorlage[]; was: string[] } | { leer: string }> {
+  const m = await import('./pfeilKi');
+  const art = m.kiZielVon(zielArt);
+  if (!art) return { leer: 'Für diese Karte gibt es kein Lesen mit KI.' };
+  const vorlagen = (await Promise.all(kiQ.map((q) => m.kiVorlage(q, art, boardId).catch(() => null)))).filter((v): v is KiVorlage => !!v);
+  if (!vorlagen.length) return { leer: `In ${aus} steht kein Text, den die KI lesen könnte.` };
+  return { vorlagen, was: vorlagen.map(m.vorlageText) };
+}
+
+/** Alle Quellen mit der KI lesen (eine Anfrage je Quelle) */
+async function kiAlleLesen(vorlagen: KiVorlage[]): Promise<{ funde: PfeilKandidat[]; verworfen: number; vergangen: number }> {
+  kiAbbruchZuruecksetzen();
+  const m = await import('./pfeilKi');
+  const funde: PfeilKandidat[] = [];
+  let verworfen = 0; let vergangen = 0;
+  for (const v of vorlagen) {
+    const r = await m.kiLesen(v);
+    funde.push(...r.kandidaten.map((k) => ({ ...k, quelleId: v.quelleId })));
+    verworfen += r.verworfen; vergangen += r.vergangen;
+  }
+  return { funde, verworfen, vergangen };
+}
+
+/** Kontakt: kleine Box mit Rückfrage; nach „Senden" Regeln + KI zusammenführen und wie immer übernehmen (ein Schritt) */
+function kontaktKiZeigen(boardId: string, zielId: string, quellen: AppNode[], kiQ: AppNode[], regeln: Array<PfeilKandidat & { aus: string }>, ziel: PfeilZiel, anlass: 'pfeil' | 'menue', titel: string, sofort: boolean): void {
+  const aus = quellen.length === 1 ? dativ(quellen[0].type ?? '') : 'den verbundenen Karten';
+  let vorlagen: KiVorlage[] = [];
+  const ki: KiAngebot = {
+    dienst: kiDienst(), sofort,
+    vorbereiten: () => kiVorbereiten(boardId, kiQ, 'kontakt', aus).then((r) => { if ('vorlagen' in r) vorlagen = r.vorlagen; return r; }),
+    senden: async () => {
+      const { funde, verworfen } = await kiAlleLesen(vorlagen);
+      const m = await import('./pfeilKi');
+      const kiAus = `${aus} (KI)`;
+      const alle = m.kontakteZusammen(regeln, funde.map((k) => ({ ...k, aus: kiAus })), (a, b) => gleichePerson(a, b, personSchluessel))
+        .map((k) => ({ ...k, aus: k.ki ? kiAus : (k as { aus?: string }).aus ?? aus }));
+      const z = board(boardId)?.nodes.find((n) => n.id === zielId);
+      if (!z) throw new Error('Der Kontakt ist nicht mehr da');
+      if (!alle.length) {
+        return { kandidaten: [], hinweise: [`Auch die KI hat in ${aus} keine Kontaktdaten gefunden.${verworfen ? ` ${zahlWort(verworfen, 'Eintrag', 'Einträge')} der Antwort verworfen (nicht im Text belegt oder ungültig).` : ''}`] };
+      }
+      kontaktAnwenden(boardId, zielId, quellen, alle, ziel, z);
+      return 'fertig';
+    },
+    regeln: () => (regeln.length
+      ? `die Regeln haben ${zahlWort(regeln.length, 'Person', 'Personen')} gefunden – „Aus verbundener … übernehmen" nimmt sie ohne KI`
+      : 'die Regeln haben keine Kontaktdaten gefunden'),
+  };
+  void import('../components/PfeilVorschau').then(({ vorschauZeigen }) => vorschauZeigen({
+    zielId, titel, hinweise: [], kandidaten: [], aktion: 'uebernehmen', annehmen: () => {},
+    gilt: giltFuer(boardId, zielId, quellen.map((q) => q.id), anlass), ki,
+  }));
+}
+
+/** Listen-Ziel: KI-Angebot für die Vorschau. `basis` = Funde der Regeln, die schon in der Vorschau stehen */
+function listenKi(boardId: string, zielId: string, kiQ: AppNode[], ziel: ListenZiel, basis: PfeilKandidat[], aus: string, sofort: boolean): KiAngebot {
+  let vorlagen: KiVorlage[] = [];
+  const zielArt = board(boardId)?.nodes.find((n) => n.id === zielId)?.type;
+  return {
+    dienst: kiDienst(), sofort,
+    vorbereiten: () => kiVorbereiten(boardId, kiQ, zielArt, aus).then((r) => { if ('vorlagen' in r) vorlagen = r.vorlagen; return r; }),
+    senden: async () => {
+      const { funde, verworfen, vergangen } = await kiAlleLesen(vorlagen);
+      const z = board(boardId)?.nodes.find((n) => n.id === zielId);
+      if (!z) throw new Error('Das Ziel ist nicht mehr da');
+      const m = await import('./pfeilKi');
+      // Dieselbe Prüfung wie die Regeln (Herkunft, gleicher Inhalt, Platz im Wochenplan), dazu fast gleiche Texte
+      const { neu, schon, hinweise } = ziel.sichten(z, funde);
+      const { neu: dazu, doppelt } = m.ohneAehnliche(neu, basis, z);
+      const h: string[] = [dazu.length
+        ? `KI: ${zahlWort(dazu.length, 'weiterer Fund', 'weitere Funde')} – mit „KI" markiert${dazu.some((k) => k.unsicher) ? '; was so nicht im Text steht, ist nicht vorgewählt' : ''}.`
+        : 'Die KI hat nichts Neues gefunden.'];
+      if (schon + doppelt) h.push(`KI: ${zahlWort(schon + doppelt, ziel.einzahl, ziel.mehrzahl)} schon da (in dieser Liste oder ${ziel.imZiel}).`);
+      if (vergangen) h.push(`KI: ${zahlWort(vergangen, 'Termin', 'Termine')} in der Vergangenheit nicht übernommen.`);
+      if (verworfen) h.push(`KI: ${zahlWort(verworfen, 'Eintrag', 'Einträge')} der Antwort verworfen (unvollständig oder ungültig).`);
+      for (const x of hinweise) h.push(`KI: ${x}`);
+      const gesamt = basis.length + dazu.length;
+      return { kandidaten: dazu, hinweise: h, ...(gesamt && dazu.length ? { titel: `Aus ${aus}: ${zahlWort(gesamt, ziel.einzahl, ziel.mehrzahl)} gefunden – übernehmen?` } : {}) };
+    },
+    regeln: () => (basis.length ? `die Regeln haben ${zahlWort(basis.length, ziel.einzahl, ziel.mehrzahl)} gefunden` : 'die Regeln haben nichts Neues gefunden'),
+  };
+}
+
+/** Menüpunkt „Mit KI genauer lesen …" am Ziel — Regeln wie immer, dazu gleich die Rückfrage für die KI */
+export async function kiAusVerbundener(boardId: string, zielId: string): Promise<void> {
+  const bd = board(boardId);
+  if (!bd) return;
+  if (!aiReady(useBoard.getState().ai)) { toast('Keine KI eingerichtet – unter Einstellungen → KI einen Dienst wählen.'); return; }
+  const quellen = verbundeneQuellen(bd, zielId);
+  const z = bd.nodes.find((n) => n.id === zielId);
+  if (!quellen.length || !kiQuellen(z?.type, quellen).length) { toast('Mit dieser Karte ist nichts verbunden, das sich mit KI lesen ließe.'); return; }
+  await uebernahme(boardId, zielId, quellen.map((q) => q.id), 'menue', true);
 }
 
 /** Vom Store nach einem eigenen Pfeil (store/kanten.ts `onConnect`) — sucht Quelle und Ziel und übernimmt */
@@ -314,10 +480,11 @@ function listeAnwenden(boardId: string, zielId: string, quellen: AppNode[], ziel
   });
   const was = zahlWort(wahl.length, person ? (ziel.art === 'gantt' ? 'Vorgang' : 'Ticket') : ziel.einzahl, person ? (ziel.art === 'gantt' ? 'Vorgänge' : 'Tickets') : ziel.mehrzahl);
   const name = person ? String((wahl[0].felder as { person?: string }).person ?? '') : '';
-  toast(person ? `${name} eingetragen: ${was}` : `${ziel.wohin} übernommen: ${was} (aus ${aus})`, 'schritt', 6000);
+  const perKi = wahl.filter((k) => k.ki).length;
+  toast(person ? `${name} eingetragen: ${was}` : `${ziel.wohin} übernommen: ${was} (aus ${aus}${perKi ? `, ${perKi} per KI` : ''})`, 'schritt', 6000);
 }
 
-async function listenUebernahme(boardId: string, z: AppNode, quellIds: string[], anlass: 'pfeil' | 'menue', ziel: ListenZiel): Promise<void> {
+async function listenUebernahme(boardId: string, z: AppNode, quellIds: string[], anlass: 'pfeil' | 'menue', ziel: ListenZiel, mitKi = false): Promise<void> {
   const bd = board(boardId)!;
   const quellen = quellIds.map((id) => bd.nodes.find((n) => n.id === id)).filter((n): n is AppNode => !!n && !!eintrag(n.type, z.type));
   if (!quellen.length) return;
@@ -346,40 +513,52 @@ async function listenUebernahme(boardId: string, z: AppNode, quellIds: string[],
   const sofort = neu.filter((k) => k.eindeutig);
   const zeigen = neu.filter((k) => !k.eindeutig);
   if (sofort.length) listeAnwenden(boardId, z.id, quellen, ziel, sofort, aus);
-  if (zeigen.length) {
+  // M579: KI nur auf Wunsch — der Knopf steht in der Vorschau bzw. der Box „nichts gefunden"; der Menüpunkt beginnt mit der Rückfrage
+  const kiQ = kiQuellen(z.type, quellen);
+  const quellIdsJetzt = quellen.map((q) => q.id);
+  const gilt = giltFuer(boardId, z.id, quellIdsJetzt, anlass);
+  const annehmen = (wahl: PfeilKandidat[]) => listeAnwenden(boardId, z.id, quellen, ziel, wahl, aus);
+  if (zeigen.length || (mitKi && kiQ.length)) {
     const { vorschauZeigen } = await import('../components/PfeilVorschau');
-    const person = zeigen.every((k) => (k.felder as { art?: string }).art === 'person');
+    const person = zeigen.length > 0 && zeigen.every((k) => (k.felder as { art?: string }).art === 'person');
     const name = person ? String((zeigen[0].felder as { person?: string }).person ?? '') : '';
     const titel = person
       ? `${name} als Person eintragen – bei welchen ${ziel.art === 'gantt' ? 'Vorgängen' : 'Tickets'}?`
-      : `Aus ${aus}: ${zahlWort(zeigen.length, ziel.einzahl, ziel.mehrzahl)} gefunden – übernehmen?`;
+      : zeigen.length ? `Aus ${aus}: ${zahlWort(zeigen.length, ziel.einzahl, ziel.mehrzahl)} gefunden – übernehmen?`
+        : `Mit KI genauer lesen: ${ziel.mehrzahl} aus ${aus}`;
     if (schon) hinweise.push(`Schon ${ziel.imZiel}: ${zahlWort(schon, ziel.einzahl, ziel.mehrzahl)}.`);
-    const quellIdsJetzt = quellen.map((q) => q.id);
+    if (!zeigen.length) hinweise.unshift(selbst ? `Die Regeln finden nichts Neues; die Verbindung holt ${zahlWort(selbst, 'Checklisten-Punkt', 'Checklisten-Punkte')} von selbst.` : 'Die Regeln finden nichts Neues.');
     vorschauZeigen({
-      zielId: z.id, titel, hinweise, kandidaten: zeigen, aktion: person ? 'eintragen' : 'uebernehmen',
-      annehmen: (wahl) => listeAnwenden(boardId, z.id, quellen, ziel, wahl, aus),
-      gilt: () => {
-        const b2 = board(boardId);
-        if (!b2 || useBoard.getState().activeId !== boardId || !b2.nodes.some((n) => n.id === z.id)) return false;
-        // Nach einem eigenen Pfeil gilt die Vorschau, solange der Pfeil steht (Strg+Z nimmt ihn — dann ist sie weg)
-        return anlass === 'menue' || b2.edges.some((e) => (quellIdsJetzt.includes(e.source) && e.target === z.id) || (quellIdsJetzt.includes(e.target) && e.source === z.id));
-      },
+      zielId: z.id, titel, hinweise, kandidaten: zeigen, aktion: person ? 'eintragen' : 'uebernehmen', annehmen,
+      // Nach einem eigenen Pfeil gilt die Vorschau, solange der Pfeil steht (Strg+Z nimmt ihn — dann ist sie weg)
+      gilt,
+      ...(kiQ.length && !person ? { ki: listenKi(boardId, z.id, kiQ, ziel, zeigen, aus, mitKi) } : {}),
     });
     return;
   }
   if (sofort.length) return;
+  /** Ohne KI ein ruhiger Hinweis; mit eingerichteter KI eine kleine Box mit „Mit KI genauer lesen …" (M579) */
+  const melden = async (titel: string, ms: number, extra: string[] = []) => {
+    if (!kiQ.length) { toast([titel, ...extra].join(' '), undefined, ms); return; }
+    const { vorschauZeigen } = await import('../components/PfeilVorschau');
+    vorschauZeigen({ zielId: z.id, titel, hinweise: extra, kandidaten: [], aktion: 'uebernehmen', annehmen, gilt, ki: listenKi(boardId, z.id, kiQ, ziel, [], aus, false) });
+  };
   if (selbst) {
     // Nur die Checklisten (das Abo holt sie gleich): die Beschriftung gehört zum Pfeil, kein eigener Schritt
     if (anlass === 'pfeil') mutedHistory(() => { for (const q of quellen) beschriften(boardId, z.id, q, ziel, selbst); });
-    toast(`Verbunden: Das Kanban holt ${zahlWort(selbst, 'offenen Punkt', 'offene Punkte')} aus ${aus} von selbst.`, undefined, 5000);
+    await melden(`Verbunden: Das Kanban holt ${zahlWort(selbst, 'offenen Punkt', 'offene Punkte')} aus ${aus} von selbst.`, 5000);
     return;
   }
   if (schon) {
-    toast(`Nichts Neues aus ${aus}: ${zahlWort(schon, ziel.einzahl, ziel.mehrzahl)} schon ${ziel.imZiel}.`, undefined, 5000);
+    await melden(`Nichts Neues aus ${aus}: ${zahlWort(schon, ziel.einzahl, ziel.mehrzahl)} schon ${ziel.imZiel}.`, 5000);
     return;
   }
-  if (hinweise.length) { toast(hinweise.join(' '), undefined, 7000); return; }
+  if (hinweise.length) {
+    if (kiQ.length) await melden(`Aus ${aus}: nichts zu übernehmen.`, 7000, hinweise);
+    else toast(hinweise.join(' '), undefined, 7000);
+    return;
+  }
   const was = quellen.length === 1 ? dativ(quellen[0].type ?? '') : 'den verbundenen Karten';
-  toast(leerText && quellen.length === 1 ? leerText
-    : anlass === 'pfeil' ? `In ${was} stehen keine ${ziel.mehrzahl} – der Pfeil bleibt.` : `In ${was} stehen keine ${ziel.mehrzahl}.`, undefined, 4500);
+  await melden(leerText && quellen.length === 1 ? leerText
+    : anlass === 'pfeil' ? `In ${was} stehen keine ${ziel.mehrzahl} – der Pfeil bleibt.` : `In ${was} stehen keine ${ziel.mehrzahl}.`, 4500);
 }

@@ -41,7 +41,7 @@ import { zahlWort } from '../lib/sprache';
 import { rahmenReiseStarten } from '../lib/rahmenReise';
 import { richtung } from '../lib/kartenFolge';
 import { taste } from '../lib/tasten';
-import { QUELLE_NAME, verbundeneQuellArten } from '../lib/pfeilUebernahmeArten';
+import { PFEIL_KI_QUELLEN, QUELLE_NAME, verbundeneQuellArten } from '../lib/pfeilUebernahmeArten';
 
 /**
  * Aktionsleiste, die direkt über der Selektion schwebt (NodeToolbar):
@@ -998,6 +998,21 @@ export function SelectionToolbar() {
                     </button>
                   );
                 })()}
+                {/* M579: dasselbe mit der eingerichteten KI — nur wenn eine KI eingerichtet ist, erst nach einer Rückfrage */}
+                {single && board.geteiltRolle !== 'lesen' && aiReady(ai) && verbundeneQuellArten(board.nodes, board.edges, single.id, single.type).some((a) => PFEIL_KI_QUELLEN.has(a)) && (
+                  <button
+                    data-taste="aus-verbundener-ki"
+                    title="Text der verbundenen Karte von der eingerichteten KI lesen lassen – erst nach einer Rückfrage"
+                    onClick={() => {
+                      setMenu(null);
+                      const boardId = useBoard.getState().activeId;
+                      const zielId = single.id;
+                      void import('../lib/pfeilUebernahme').then((m) => m.kiAusVerbundener(boardId, zielId));
+                    }}
+                  >
+                    <IWand size={14} /> Mit KI genauer lesen …
+                  </button>
+                )}
                 {/* M374: Bilder liegen rahmenlos auf dem Board — hier kommt die Karte mit Rand zurück (und wieder weg) */}
                 {selected.every((n) => n.type === 'image' || (n.type === 'file' && vorschauArt(String((n.data as { name?: string }).name ?? ''), (n.data as { mime?: string }).mime) === 'bild')) && (() => {
                   const alleMit = selected.every((n) => (n.data as { rahmen?: boolean }).rahmen === true);
