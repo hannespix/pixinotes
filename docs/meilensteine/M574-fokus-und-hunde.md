@@ -1,5 +1,5 @@
 # M574 — Fokus-Runde in der Zeiterfassung, Hunde mit Aufgabe
-PR: #… · Prüfreihe: `pruefungen/m574-fokus-und-hunde.mjs` (Port 5574) · Datum: 2026-12-12
+PR: #277 · Prüfreihe: `pruefungen/m574-fokus-und-hunde.mjs` (Port 5574) · Datum: 2026-12-12
 
 ## Warum
 Der Eigentümer fand zwei Ideen gut: „Hunde mit Aufgabe statt nur Deko: Der Mops bettelt nach 50 Minuten Arbeit in der
@@ -94,13 +94,16 @@ Abbruch, kaputte Daten, vergessene Runde; zweites Gerät mit demselben Stand; Ne
 genau einmal (mit Runde, ohne Runde nach 50 Minuten, neue Phase nach Pause), reduzierte Bewegung, eingenickte Hunde;
 Ticket erledigt → Reaktion, nicht bei Rückgängig/Wiederholen und nicht im mitlesenden Fenster; Duett nur bei Nähe,
 eine Messung, selten; ohne Hunde keine Listener/Zeitgeber; zehn Hunde beim Ziehen; Englisch; Start-Paket.
+Lange Wartezeiten springt die Reihe mit `clock.fastForward` (nur die letzten Sekunden Bild für Bild), wo Bilder
+zählen (Duette, Vielfalt der Aktionen) läuft die Uhr Bild für Bild: 80 Prüfpunkte in rund 3 Minuten statt einer halben
+Stunde.
 
 ## Messwerte
 - Zehn Hunde, eine Karte ziehen (m574 J): Bildzeit Median ohne Hunde 16,7 ms, mit zehn 16,7 ms (90 %: 16,7 / 16,7 ms);
   im Zug kein Takt-Bild, keine Nähe-Messung.
 - Duett ohne Eingriff (m574 H6): in zehn Minuten 1 bis 7 Duette, das erste frühestens nach 25 s; Nähe einmal gemessen.
 - Wecker: genau ein Zeitgeber je laufender Runde, ohne Runde keiner; die Restzeit schreibt je Sekunde nur einen Textknoten.
-- Start-Paket: 2 053 281 B in 5 Dateien (Grenze M502: 2 065 000 B); `fokusRunde`, `TimeCard`, `HundCard`, `hundeDuett`
+- Start-Paket: 2 053 440 B in 5 Dateien (Grenze M502: 2 065 000 B); `fokusRunde`, `TimeCard`, `HundCard`, `hundeDuett`
   sind nachgeladen, im Start steht nur der Blick auf `localStorage['pixinotes-fokus']` und `arbeitsEreignis` (winzig).
 
 ## Grenzen / offen

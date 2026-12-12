@@ -153,7 +153,18 @@ const hunde = (P) => P.evaluate(() => JSON.parse(JSON.stringify(window.__hund ??
 const hundJetzt = (P, id) => P.evaluate((id) => { const h = document.querySelector(`.react-flow__node[data-id="${id}"] .hund`); const b = h.querySelector('.hund-blase'); return { aktion: h.dataset.aktion, duett: h.dataset.duett ?? '', blick: h.dataset.blick, blase: b.hasAttribute('data-an') ? b.textContent : '' }; }, id);
 const zaehle = (liste, was) => liste.filter((x) => x === was).length;
 /** Uhr in Schritten laufen lassen (die Hunde zeichnen 10 Bilder je Sekunde) */
-const laufe = async (ctx, ms, schritt = 5000) => { for (let t = 0; t < ms; t += schritt) await ctx.clock.runFor(Math.min(schritt, ms - t)); };
+/**
+ * Uhr vorstellen. Lange Strecken springen (`fastForward`: fällige Zeitgeber feuern je Sprung höchstens einmal, der Takt
+ * der Hunde also einmal je Sprung) und laufen nur die letzten Sekunden Bild für Bild — sonst rechnete jeder Hund jede
+ * Zehntelsekunde stundenlanger Arbeit nach, und die Reihe dauerte eine halbe Stunde. Wo es auf jedes Bild ankommt
+ * (Duette zählen Bilder, Vielfalt der Aktionen), `echt` setzen. Sprünge höchstens `schritt` lang: so bleibt jedes
+ * Ende einer Runde weit unter der Verspätungsgrenze des Weckers (3 min).
+ */
+const laufe = async (ctx, ms, schritt = 5000, echt = false) => {
+  const sprung = echt ? 0 : Math.max(0, ms - 8000);
+  for (let t = 0; t < sprung; t += schritt) await ctx.clock.fastForward(Math.min(schritt, sprung - t));
+  for (let t = sprung; t < ms; t += Math.min(schritt, 2000)) await ctx.clock.runFor(Math.min(schritt, 2000, ms - t));
+};
 
 /* ═══════════════════════ A, B, C: Runde bedienen, neu laden, Ende ═══════════════════════ */
 console.log('A  Fokus-Runde starten');
@@ -341,7 +352,8 @@ console.log('F  Mops bettelt, Boxer gähnt');
   pruefe('F3 der Boxer gähnt dazu („Uaaah …")', nach.b.aktionen.includes('gaehnen') && nach.b.blasen.includes('Uaaah …'), nach.b);
   // weiterarbeiten: die 50 Minuten werden voll — es wird nicht noch einmal gebettelt
   await P.locator('.react-flow__node[data-id="t1"] .time-fokus-ende button', { hasText: 'Weiter arbeiten' }).click();
-  await laufe(ctx, 40 * 60_000, 10_000);
+  await laufe(ctx, 36 * 60_000, 10_000);
+  await laufe(ctx, 4 * 60_000, 5000, true);   // die letzten vier Minuten Bild für Bild: Vielfalt der Aktionen (F5)
   const spaet = await hunde(P);
   pruefe('F4 höchstens einmal je Arbeitsphase: auch nach 65 Minuten nur EIN „Pause?" und EIN „Uaaah …"', zaehle(spaet.m.blasen, 'Pause?') === 1 && zaehle(spaet.b.blasen, 'Uaaah …') === 1, { m: zaehle(spaet.m.blasen, 'Pause?'), b: zaehle(spaet.b.blasen, 'Uaaah …') });
   pruefe('F5 dazwischen tun die Hunde weiter, was Hunde tun (viele verschiedene Aktionen)', new Set(spaet.m.aktionen).size >= 8 && new Set(spaet.b.aktionen).size >= 8, { m: new Set(spaet.m.aktionen).size, b: new Set(spaet.b.aktionen).size });
@@ -490,7 +502,7 @@ console.log('H  Duett nur bei Nähe');
   const { ctx, P } = await seite([HUND('m', -500, -60, 'mops'), HUND('b', 300, -156, 'boxer')], { uhr: NEUN, vorher: () => { window.__pnHundDuettBilder = 50; } });
   await hundeBeobachten(P);
   await P.mouse.move(1260, 845);
-  await laufe(ctx, 5 * 60_000, 5000);
+  await laufe(ctx, 5 * 60_000, 5000, true);
   const h = await hunde(P);
   const z = await P.evaluate(() => ({ ...window.__pnHundDuett }));
   pruefe('H5 weit auseinander: in fünf Minuten kein Duett; gemessen genau einmal', h.m.duett === 0 && h.b.duett === 0 && z.gespielt === 0 && z.gemessen === 1, { h: [h.m.duett, h.b.duett], z });
@@ -501,9 +513,9 @@ console.log('H  Duett nur bei Nähe');
   const { ctx, P } = await seite([HUND('m', -100, -60, 'mops'), HUND('b', 90, -156, 'boxer')], { uhr: NEUN });
   await hundeBeobachten(P);
   await P.mouse.move(1260, 845);
-  await laufe(ctx, 25_000, 5000);
+  await laufe(ctx, 25_000, 5000, true);
   const frueh = await P.evaluate(() => window.__pnHundDuett.gespielt);
-  await laufe(ctx, 10 * 60_000 - 25_000, 5000);
+  await laufe(ctx, 10 * 60_000 - 25_000, 5000, true);
   const z = await P.evaluate(() => ({ ...window.__pnHundDuett }));
   pruefe('H6 ohne Eingriff: in den ersten 25 Sekunden kein Duett, in zehn Minuten 1 bis 7 (selten genug)', frueh === 0 && z.gespielt >= 1 && z.gespielt <= 7, { frueh, z });
   await ctx.close();
@@ -511,7 +523,7 @@ console.log('H  Duett nur bei Nähe');
 {
   const { ctx, P } = await seite([HUND('m', -100, -60, 'mops'), HUND('b', 90, -156, 'boxer')], { uhr: NEUN, reduziert: true, vorher: () => { window.__pnHundDuettBilder = 50; } });
   await hundeBeobachten(P);
-  await laufe(ctx, 3 * 60_000, 5000);
+  await laufe(ctx, 3 * 60_000, 5000, true);
   const z = await P.evaluate(() => ({ ...window.__pnHundDuett }));
   const h = await hunde(P);
   pruefe('H7 „Bewegung reduzieren": kein Duett', z.gespielt === 0 && h.m.duett === 0 && h.m.aktionen.length === 0, { z, h });
