@@ -42,7 +42,7 @@ auslesen und dann die Informationen da reinmachen, aber auch die Visitenkarte ir
   Bildrand stößt oder Seitenverhältnis/Dichte nicht nach Karte aussehen), richtet schief Liegendes bis ±12° gerade
   (`schraeglage`, Projektionsprofil), verkleinert auf höchstens **1200 Punkte** an der langen Seite und speichert JPEG
   (Qualität 0,86 → 0,78 → 0,68, dann kleiner) unter **400 000 Zeichen** (`ZIEL_ZEICHEN`). Gemessen an den Musterkarten:
-  rund 60 000–130 000 Zeichen (45–95 KB). Für die Erkennung eine eigene Fassung (`ocrFassung`: ~1800 Punkte, Graustufen,
+  43 000–56 000 Zeichen (rund 32–42 KB) bei sauberen Karten, 162 000 Zeichen (rund 120 KB) beim verrauschten Foto. Für die Erkennung eine eigene Fassung (`ocrFassung`: ~1800 Punkte, Graustufen,
   Kontrast gestreckt, helle Schrift auf dunklem Grund umgekehrt) — sie wird nicht gespeichert.
 - **Erkennung** (`lib/ocrEngine.ts` `erkenneZeilen(bild, { verstreut })`): Zeilen mit Lage, Höhe (ohne Unterlängen) und
   Sicherheit; eine Zeile wird an großen Wortabständen (> 1,6 × Zeilenhöhe) in Spalten geteilt, damit „Lindenweg 12" und
@@ -76,7 +76,8 @@ auslesen und dann die Informationen da reinmachen, aber auch die Visitenkarte ir
   `data:image/png|jpeg|gif|webp;base64` bis 1,5 MB durch, `lib/sicherGestalt.ts` kennt die vier Felder als Text.
 - **KI und MCP:** `kiLesen` nennt „Kontakt (mit Visitenkarte als Bild)" — die Bilddaten gehen nie als Text an die KI
   oder an MCP. `edit_kontakt` ändert nur genannte Felder, die Visitenkarte bleibt. `mcp/` braucht nichts.
-- **Start:** Nichts davon im Start-Bundle. Ein Kontakt ohne Visitenkarte lädt nur `KontaktCard` + `visitenkarteStand`
+- **Start:** Nichts davon im Start-Bundle (m502: Start-JS 2 053 877 B, Grenze 2 065 000 B; vor dem Einmischen des
+  Hauptzweigs 2 052 668 B). Ein Kontakt ohne Visitenkarte lädt nur `KontaktCard` + `visitenkarteStand`
   (0,6 KB); Bildbearbeitung, Lesen und Menüs kommen erst beim Anhängen bzw. Zeigen.
 
 ## Trefferquote (Messung)
