@@ -3,7 +3,7 @@ import type { NodeProps } from '@xyflow/react';
 import { useBoard, useKarteFest } from '../../store';
 import type { HundNode } from '../../types';
 import {
-  FARBE_EFFEKT, FARBE_HERZ, FARBE_SABBER, FARBE_SCHATTEN, angeklickt, einnicken, flaeche, getroffen, grundPalette, machen,
+  FARBE_EFFEKT, FARBE_HERZ, FARBE_SABBER, FARBE_SCHATTEN, angeklickt, duett, einnicken, flaeche, frei, getroffen, grundPalette, machen,
   rgbaAlsWert, schritt, starten, wecken, type Hund, type Rasse,
 } from '../../lib/hundeMotor';
 import { hundAnmelden, planen, schlafNachMs, seitAktivitaet } from '../../lib/hundeTakt';
@@ -114,6 +114,9 @@ function beleben(id: string | undefined, rasse: Rasse, wurzel: HTMLDivElement, c
     if (ds.schlaf !== schlaf) ds.schlaf = schlaf;
     const b = hund.look ? `${hund.look.x},${hund.look.y}` : '';
     if (ds.blick !== b) ds.blick = b;
+    // M574: im Duett (schaut zum Partner, spielt seine Schritte)
+    const du = hund.partnerBilder > 0 || hund.folge.length ? '1' : '';
+    if ((ds.duett ?? '') !== du) { if (du) ds.duett = du; else delete ds.duett; }
   };
   const einSchritt = () => {
     hund.look = blick && performance.now() < blickBis ? blick : null;
@@ -127,7 +130,10 @@ function beleben(id: string | undefined, rasse: Rasse, wurzel: HTMLDivElement, c
     id, rasse,
     sichtbar: () => sichtbar,
     schritt: einSchritt,
-    reaktion: (name) => { if (!hund.ruhig) { starten(hund, name); zeigen(); } },
+    // M574: Bei „Bewegung reduzieren" bleibt von einer Reaktion mit eigenem Wort nur die Sprechblase („Pause?")
+    reaktion: (name, opt) => { if (!hund.ruhig) { starten(hund, name, opt); zeigen(); } else if (opt?.wort) sagen(opt.wort); },
+    frei: () => frei(hund),
+    duett: (schritte, blickX, vorlauf) => { duett(hund, schritte, blickX, vorlauf); zeigen(); },
     wecken: () => { if (hund.idleNap) { wecken(hund); zeigen(); } },
     farben,
     rechteck: () => canvas.getBoundingClientRect(),

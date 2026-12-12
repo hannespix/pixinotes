@@ -206,6 +206,13 @@ export class PixiHirn {
     return true;
   }
 
+  /** M574: Etwas ist geschafft (ein Ticket landet in „Erledigt") — ein Freudensprung, wenn Pixi wach ist */
+  jubeln(): boolean {
+    if (this.opt.reduziert || this.schlaeft || this.anim === 'freudensprung') return false;
+    this.starte('freudensprung');
+    return true;
+  }
+
   /** Optionen geändert (z. B. Schlafen verboten): ein schlafender Pixi wacht auf */
   optionen(o: PixiOptionen) {
     this.opt = o;

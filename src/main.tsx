@@ -90,7 +90,11 @@ if (!handleOAuthRedirect()) {
   // M532: Bilder, die nicht im localStorage-Stand liegen, kommen aus dem Datei-Speicher — vor dem ersten Zeichnen
   // (ohne solche Bilder ist das sofort erledigt)
   const bereit = standBereit().then(alteNamenOhneEmoji);
-  void Promise.all([bereit, initSprache()]).then(() => { if (sprache() === 'en') startNamenAufEnglisch(); }).then(starten, starten);
+  void Promise.all([bereit, initSprache()]).then(() => { if (sprache() === 'en') startNamenAufEnglisch(); }).then(starten, starten).then(() => {
+    // M574: Lief beim Neuladen eine Fokus-Runde der Zeiterfassung, nimmt ihr Wecker sie wieder auf — auch wenn das
+    // Board mit der Karte gerade nicht offen ist. Ohne gemerkte Runde wird nichts geladen.
+    try { if (localStorage.getItem('pixinotes-fokus')) void import('./lib/fokusRunde').then((m) => m.weckerAusSpeicher()).catch(() => { /* Teil nicht ladbar: die Karte zeigt die Runde trotzdem */ }); } catch { /* privates Fenster */ }
+  });
 }
 
 // PWA: Service Worker nur im Prod-Build und über http(s) registrieren —

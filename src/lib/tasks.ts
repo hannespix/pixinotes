@@ -3,6 +3,7 @@
 // aus Notizen und laufende Gantt-Vorgänge (M113). Dazu Fälligkeits-Logik,
 // Erinnerungs-Merkliste und Sammel-ICS.
 import type { BoardDoc } from '../store';
+import { arbeitMelden } from './arbeitsEreignis';
 import { doneCol, type GanttData, type KanbanData } from '../types';
 import { detectDates } from './dates';
 import { ankerFuer, type FristAnker } from './fristAnker';
@@ -353,6 +354,7 @@ export function logDone(t: TaskRef): void {
   const list = doneLog();
   list.push({ d: isoLocal(new Date()), text: t.text.slice(0, 120), board: t.boardName });
   try { localStorage.setItem(DONE_LOG_KEY, JSON.stringify(list.slice(-400))); } catch { /* M388: Speicher voll — die Aufgabe selbst darf daran nicht hängen bleiben */ }
+  arbeitMelden('erledigt');   // M574: in der Aufgaben-Zentrale abgehakt — die Hunde freuen sich mit (lib/arbeitsEreignis.ts)
 }
 
 /** #Tags aus Aufgabentexten einsammeln (für den Tag-Filter der Zentrale) */

@@ -101,6 +101,10 @@ interface Anker { hy: number; pivot: number; nose: Punkt; rear: Punkt; drool?: P
 interface Funke { g: string; c: number; x: number; y: number; vx: number; vy: number; life: number; grav: number }
 type Aktion = (f: number) => boolean;
 
+/** M574: ein Schritt im Duett — Aktion, Richtung, Sprechblase, Bilder Pause davor */
+export interface Schritt { name: string; richtung?: number; wort?: string; nach?: number }
+export interface StartOpt { richtung?: number; wort?: string }
+
 interface Def { w: number; h: number; cx: number; g: number; draw: (d: Hund) => Anker; pal: number[]; sh: number }
 
 export interface Hund {
@@ -116,6 +120,14 @@ export interface Hund {
   anchor: Anker; asleep: boolean; idleNap: boolean;
   /** „Bewegung reduzieren": keine Aktionen, kein Atmen, kein Sabber — nur Blinzeln und Blick */
   ruhig: boolean;
+  /** M574: Richtung der gerade gestarteten Aktion (−1 links, 1 rechts; 0: Zufall) — im Duett zum Partner hin */
+  richtung: number;
+  /** M574: eigener Text der Sprechblase für die gerade gestartete Aktion („Pause?" statt „Leckerli?") */
+  wort: string | null;
+  /** M574: Duett — was dieser Hund der Reihe nach tut, sobald er frei ist (`folgeIn` Bilder Abstand) */
+  folge: Schritt[]; folgeIn: number;
+  /** M574: Duett — solange schaut er zum Partner (`partnerBilder` Bilder lang), nicht zum Zeiger */
+  partner: Punkt | null; partnerBilder: number;
   /** Sprechblase zeigen */
   sagen: (text: string) => void;
 }
@@ -300,13 +312,13 @@ function drawBoxer(d: Hund): Anker {
 const hopCurve = [0, 2, 4, 5, 5, 4, 2, 0];
 const isBoxer = (d: Hund) => d.kind === 'boxer';
 const ACTS: Record<string, (d: Hund) => Aktion> = {
-  neigen: (d) => { const dir = coin(), len = rnd(18, 34); return (f) => { d.s.tilt = dir * (isBoxer(d) ? .1 : .12) * ramp(f, len); return f < len; }; },
+  neigen: (d) => { const dir = d.richtung || coin(), len = rnd(18, 34); return (f) => { d.s.tilt = dir * (isBoxer(d) ? .1 : .12) * ramp(f, len); return f < len; }; },
   zunge: (d) => { const len = rnd(22, 48), side = coin(); return (f) => { if (ramp(f, len, 2) > .5) { d.s.side = side; d.s.tongue = isBoxer(d) ? 7 : 0; } return f < len; }; },
   hecheln: (d) => { const len = rnd(28, 50); return (f) => { const s = d.s; s.mouth = 1; s.tongue = (isBoxer(d) ? 6 : 3) + (f >> 1 & 1); s.breath = f >> 1 & 1; return f < len; }; },
   wedeln: (d) => { const len = rnd(16, 30); return (f) => { const s = d.s; s.tail = (f & 1) * 2 - 1; s.bx = (f >> 1 & 1) * 2 - 1; s.happy = len > 24; return f < len; }; },
   hopsen: (d) => { const n = rnd(1, 3) * 8; return (f) => { d.s.hop = hopCurve[f % 8]; d.s.happy = true; d.s.earL = d.s.earR = d.s.hop > 2 ? -1 : 0; return f < n; }; },
   lecken: (d) => { const n = rnd(1, 2) * 6; return (f) => { d.s.lick = isBoxer(d) ? [.01, 1, 2, 3, 2, 1][f % 6] : (f % 6 < 3 ? 1 : 0); return f < n; }; },
-  schnuppern: (d) => { const len = rnd(16, 28), dir = coin(); return (f) => { const s = d.s; s.nose = f >> 1 & 1; s.hy = 1; s.hx = dir * Math.round(2 * ramp(f, len, 4)); return f < len; }; },
+  schnuppern: (d) => { const len = rnd(16, 28), dir = d.richtung || coin(); return (f) => { const s = d.s; s.nose = f >> 1 & 1; s.hy = 1; s.hx = dir * Math.round(2 * ramp(f, len, 4)); return f < len; }; },
   ohren: (d) => { const side = coin(); return (f) => { const up = f % 6 < 2 ? -1 : 0; if (side < 0) d.s.earL = up; else d.s.earR = up; return f < 12; }; },
   // Schlafen mit Schnarchen: Die Schnarchblase an der Nase wächst mit jedem Atemzug und platzt
   schlafen: (d) => {
@@ -326,7 +338,7 @@ const ACTS: Record<string, (d: Hund) => Aktion> = {
   wuff: (d) => (f) => {
     const s = d.s, on = f % 8 < 4;
     s.mouth = on ? 1 : 0; s.hy = on ? -2 : 0; s.hop = on && f < 4 ? 1 : 0; s.earL = s.earR = on ? -1 : 0;
-    if (f === 0) d.sagen(isBoxer(d) ? 'WUFF!' : 'Wuff!');
+    if (f === 0) d.sagen(d.wort ?? (isBoxer(d) ? 'WUFF!' : 'Wuff!'));
     return f < 12;
   },
   freuen: (d) => (f) => {
@@ -343,7 +355,12 @@ const ACTS: Record<string, (d: Hund) => Aktion> = {
     if (f === 0) spark(d, 'ruf', HT, 15, -22, 0, -.3, 14);
     return f < 14;
   },
-  ratlos: (d) => { const dir = coin(); return (f) => { d.s.tilt = dir * (isBoxer(d) ? .1 : .13) * ramp(f, 26); d.s.brow = 1; if (f === 2) spark(d, 'frage', BL, dir * 15, -21, 0, -.3, 20); return f < 26; }; },
+  // M574, Duett: Er reckt die Schnauze zum anderen hin und schnuppert, der Schwanz geht (im Stil von „schnuppern")
+  stupsen: (d) => {
+    const dir = d.richtung || coin();
+    return (f) => { const s = d.s; s.hx = dir * Math.round(2 * ramp(f, 16, 3)); s.hy = 1; s.nose = f >> 1 & 1; s.tail = (f & 1) * 2 - 1; s.happy = f > 4; return f < 16; };
+  },
+  ratlos: (d) => { const dir = d.richtung || coin(); return (f) => { d.s.tilt = dir * (isBoxer(d) ? .1 : .13) * ramp(f, 26); d.s.brow = 1; if (f === 2) spark(d, 'frage', BL, dir * 15, -21, 0, -.3, 20); return f < 26; }; },
 
   /* ----- nur Mops ----- */
   schielen: (d) => { const mode = pick(['innen', 'rollen', 'hoch', 'weit', 'rollen']), len = rnd(16, 30); return (f) => { d.eyeMode = mode; d.eyeF = f; if (f >= len) { d.eyeMode = null; return false; } return true; }; },
@@ -360,7 +377,7 @@ const ACTS: Record<string, (d: Hund) => Aktion> = {
   betteln: (d) => (f) => {
     const s = d.s;
     s.beg = 1; s.ps = 5; s.hy = -1; s.tail = (f >> 1 & 1) * 2 - 1; s.pl = { x: 0, y: 0 }; s.pr = { x: 0, y: 0 }; s.tongue = 0; s.lidL = s.lidR = 0;
-    if (f === 3) d.sagen('Leckerli?');
+    if (f === 3) d.sagen(d.wort ?? 'Leckerli?');
     return f < 36;
   },
   grunzen: (d) => (f) => {
@@ -402,6 +419,7 @@ const ACTS: Record<string, (d: Hund) => Aktion> = {
     const s = d.s, a = ramp(f, 28, 6);
     s.mouth = Math.round(3 * a); s.lidL = s.lidR = Math.min(1, a * 1.5); s.hy = -Math.round(2 * a); s.tongue = a > .8 ? 4 : 0;
     s.jl = s.jr = Math.round(a);
+    if (d.wort && f === 9) d.sagen(d.wort);   // M574: gähnt er, weil eine Pause fällig ist, sagt er es auch
     return f < 28;
   },
   prusten: (d) => (f) => { const s = d.s, on = f % 6 < 3; s.jl = s.jr = on ? -1 : 1; s.nose = on ? 1 : 0; if (f === 0) d.sagen('Pfffft'); return f < 12; },
@@ -412,7 +430,7 @@ const REPERTOIRE: Record<Rasse, string[]> = {
   boxer: [...COMMON, 'schuetteln', 'schuetteln', 'gaehnen', 'prusten', 'boxen', 'boxen', 'wackeln', 'wackeln', 'wackeln', 'derp', 'derp', 'seufzen', 'seufzen'],
 };
 /** Nur als Reaktion, nie aus dem Zufall */
-const REAKTIONEN = ['freuen', 'achtung', 'ratlos'];
+const REAKTIONEN = ['freuen', 'achtung', 'ratlos', 'stupsen'];
 /** M570: alle Aktionen, die ein Hund dieser Rasse kennt (Repertoire ohne Doppel plus Reaktionen) */
 export const aktionenVon = (rasse: Rasse): string[] => [...new Set([...REPERTOIRE[rasse], ...REAKTIONEN])];
 /** Klick auf den Hund: wie im Original */
@@ -440,17 +458,42 @@ export function machen(kind: Rasse, sagen: (text: string) => void, ruhig = false
     look: null, eyeMode: null, eyeF: 0, gaze: { x: 0, y: 0 }, gazeIn: 0,
     faden: [0, 1].map(() => ({ len: 0, wait: rnd(20, 60), max: rnd(9, 13) })), seite: 0, drops: [], pfuetzen: [], anchor: { hy: def.g - 30, pivot: 0, nose: { x: 0, y: 0 }, rear: { x: 0, y: 0 } },
     asleep: false, idleNap: false, ruhig, sagen,
+    richtung: 0, wort: null, folge: [], folgeIn: 0, partner: null, partnerBilder: 0,
   };
   pose(d); render(d);
   return d;
 }
 
 /** Eine Aktion starten (unbekannte oder rassefremde Namen werden übergangen). true: läuft jetzt */
-export function starten(d: Hund, name: string): boolean {
+function beginnen(d: Hund, name: string, opt?: StartOpt): boolean {
   if (!ACTS[name] || !aktionenVon(d.kind).includes(name)) return false;
   d.asleep = false; d.eyeMode = null; d.idleNap = false;
+  d.richtung = opt?.richtung ?? 0; d.wort = opt?.wort ?? null;
   d.act = ACTS[name](d); d.f = 0; d.actName = name;
+  d.richtung = 0;
   return true;
+}
+/**
+ * Eine Aktion von außen starten (Klick, Ereignis). M574: `opt` gibt Richtung und Sprechblase vor; ein laufendes Duett
+ * endet für diesen Hund (der andere spielt seinen Teil zu Ende).
+ */
+export function starten(d: Hund, name: string, opt?: StartOpt): boolean {
+  if (!beginnen(d, name, opt)) return false;
+  d.folge = []; d.partnerBilder = 0;
+  return true;
+}
+/** M574: Ist der Hund frei für ein Duett — wach, ohne laufende Aktion, nicht schon in einem, nicht „Bewegung reduzieren"? */
+export const frei = (d: Hund): boolean => !d.ruhig && !d.act && !d.asleep && !d.idleNap && !d.folge.length;
+/**
+ * M574, Duett: Der Hund schaut zum Partner (`blickX` −1 links, 1 rechts) und spielt seine Schritte der Reihe nach, jeden,
+ * sobald der vorige zu Ende ist. `vorlauf`: Bilder, bis der erste Schritt beginnt (der andere fängt an).
+ */
+export function duett(d: Hund, schritte: Schritt[], blickX: number, vorlauf = 0): void {
+  if (d.ruhig) return;
+  d.folge = schritte.filter((x) => ACTS[x.name] && aktionenVon(d.kind).includes(x.name));
+  d.folgeIn = vorlauf;
+  d.partner = { x: Math.sign(blickX), y: 0 };
+  d.partnerBilder = 30 + vorlauf + d.folge.length * 30;
 }
 /** Eingenickt wegen langer Ruhe (wacht beim nächsten Lebenszeichen auf, `wecken`) */
 export function einnicken(d: Hund): void { if (starten(d, 'schlafen')) d.idleNap = true; }
@@ -534,8 +577,13 @@ function render(d: Hund): void {
  */
 export function schritt(d: Hund, schlafErlaubt = true): void {
   d.t++;
+  // M574, Duett: Solange es läuft, schaut er zum Partner — danach wieder zum Zeiger oder wohin er will
+  if (d.partnerBilder > 0) { d.partnerBilder--; if (d.partner) d.look = d.partner; if (!d.folge.length && !d.act) d.partnerBilder = Math.min(d.partnerBilder, 8); }
   pose(d);
   if (d.act) { if (d.act(d.f++) === false) { d.act = null; d.actName = null; d.wait = rnd(10, 45); } }
+  else if (d.folge.length) {
+    if (--d.folgeIn <= 0) { const x = d.folge.shift()!; beginnen(d, x.name, x); d.folgeIn = d.folge[0]?.nach ?? 2; }
+  }
   else if (!d.ruhig && --d.wait <= 0) {
     let name = pick(REPERTOIRE[d.kind]);
     if (name === 'schlafen' && !schlafErlaubt) name = 'wuff';
