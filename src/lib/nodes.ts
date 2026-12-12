@@ -206,6 +206,13 @@ export function makePixi(position: Pos): AppNode {
   return { id: uid(), type: 'pixi', width: 192, height: 192, autoFit: false, position, data: {} };
 }
 
+/** M570: Mops oder Boxer — dreifache Originalgröße (Mops 56×74, Boxer 72×106 Pixel samt Luft oben, lib/hundeMotor.ts) */
+export const HUND_GROESSE = { mops: { w: 168, h: 222 }, boxer: { w: 216, h: 318 } } as const;
+export function makeHund(position: Pos, rasse: 'mops' | 'boxer'): AppNode {
+  const g = HUND_GROESSE[rasse];
+  return { id: uid(), type: 'hund', width: g.w, height: g.h, autoFit: false, position, data: { rasse } };
+}
+
 /** Eigene App (M158): eingebettetes HTML-Tool. KEIN dragHandle (M160): das
  *  machte die Karte praktisch unverschiebbar (Kopfzeile war vom nodrag-Titel
  *  bedeckt, der Universal-Griff lag außerhalb des Handles). Die laufende App

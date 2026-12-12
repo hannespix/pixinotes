@@ -318,6 +318,14 @@ export function nodeToHtml(node: AppNode): string {
       const bild = pixiStandbild(node.id);
       return `<p style="text-align:center">${bild ? `<img src="${bild}" width="192" height="192" alt="${alt}"/>` : `[${alt}]`}${name ? `<br/>${esc(name)}` : ''}</p>`;
     }
+    case 'hund': {
+      // M570: Standbild, abgenommen vom Canvas auf dem Board (wie Pixi) — scharf vergrößert; ohne Board ein Platzhalter
+      const name = typeof node.data.name === 'string' ? node.data.name.trim() : '';
+      const rasse = node.data.rasse === 'boxer' ? 'Boxer' : 'Mops';
+      const alt = esc(name ? `${rasse} „${name}“` : rasse);
+      const bild = hundStandbild(node.id);
+      return `<p style="text-align:center">${bild ? `<img src="${bild.src}" width="${bild.w * 3}" height="${bild.h * 3}" alt="${alt}" style="image-rendering:pixelated"/>` : `[${alt}]`}${name ? `<br/>${esc(name)}` : ''}</p>`;
+    }
     case 'kontakt': {
       const [kopf, ...rest] = kontaktZeilen(node.data);
       return `<h3>${esc(kopf)}</h3>${rest.map((z) => `<p style="margin:2px 0;white-space:pre-wrap">${esc(z)}</p>`).join('')}`;
@@ -399,6 +407,14 @@ function pixiStandbild(nodeId: string): string | null {
   klon.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   klon.setAttribute('width', '192'); klon.setAttribute('height', '192');
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(klon))}`;
+}
+
+/** M570: der Hund, wie er gerade auf dem Board steht, als PNG (Canvas in Originalgröße) */
+function hundStandbild(nodeId: string): { src: string; w: number; h: number } | null {
+  if (typeof document === 'undefined') return null;
+  const c = document.querySelector(`.react-flow__node[data-id="${CSS.escape(nodeId)}"] canvas.hund-canvas`) as HTMLCanvasElement | null;
+  if (!c || !c.width) return null;
+  try { return { src: c.toDataURL('image/png'), w: c.width, h: c.height }; } catch { return null; }
 }
 
 /** Das gerenderte Diagramm einer Karte als SVG-Bildadresse (nur im Browser, nur wenn es auf dem Board steht) */

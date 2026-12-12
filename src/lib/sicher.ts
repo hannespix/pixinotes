@@ -225,6 +225,10 @@ export function karteEntschaerfen<T extends AppNode>(n0: T): T {
     const { farbe: _f, ...rest } = d;
     return { ...n, data: rest } as T;
   }
+  // M570: Hund — nur die beiden bekannten Rassen, alles andere wird zum Mops (die Zeichnung kennt keine dritte)
+  if (n.type === 'hund' && d.rasse !== 'mops' && d.rasse !== 'boxer') {
+    return { ...n, data: { ...d, rasse: 'mops' } } as T;
+  }
   if (n.type === 'image' && d.src !== undefined && !ladbareQuelle(d.src)) {
     return { ...n, data: { ...d, src: '' } } as T;
   }

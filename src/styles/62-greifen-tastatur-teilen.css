@@ -365,7 +365,7 @@ html[data-alles-zeigen] [data-weit] .react-flow__node { outline: none !important
     .week-tools,
     .minutes-setup-btn, .minutes-new, .pr-werkzeuge > button,
     .kontakt-tools button[aria-label='Bearbeiten'],
-    .fl-werkzeuge, .pixi-tools,
+    .fl-werkzeuge, .pixi-tools, .hund-tools,
     .cal-dayedit-add, .cal-dayedit-more, .cal-dayedit-row button[title='Termin löschen']
 ),
 .board-wrap.nur-lesen .mm-toolbar { display: none !important; }

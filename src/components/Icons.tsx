@@ -158,6 +158,8 @@ export const IOrt = make(<><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 
 export const IUhr = make(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>);
 /** M501: Pixi, das Maskottchen — Körper mit Antenne, zwei Augen, Füßchen (Umriss wie die übrigen Symbole) */
 export const IPixi = make(<><path d="M12 5V2.5h1.5" /><rect x="4" y="5" width="16" height="13" rx="3.5" /><path d="M9 10v1.6" /><path d="M15 10v1.6" /><path d="M10 14.5h4" /><path d="M8 18v3" /><path d="M16 18v3" /></>);
+/** M570: Hund (Mops, Boxer) — Kopf mit Schlappohren, Augen, Schnauze */
+export const IHund = make(<><path d="M7 7.5 4.2 6.3 3 12.2l3.4 1.6" /><path d="m17 7.5 2.8-1.2 1.2 5.9-3.4 1.6" /><path d="M7 7.5c1.6-2 8.4-2 10 0 1.3 1.8 1.3 7.2 0 9.2-1.6 2.6-8.4 2.6-10 0-1.3-2-1.3-7.4 0-9.2Z" /><path d="M10 11v.6" /><path d="M14 11v.6" /><path d="M10.8 14.6h2.4" /></>);
 /** M501: Mond (Pixi darf einschlafen) */
 export const IMond = make(<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" />);
 export const IPerson = make(<><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>);

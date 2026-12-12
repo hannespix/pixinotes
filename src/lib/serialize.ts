@@ -261,6 +261,11 @@ function baseNodeText(node: AppNode): string {
     case 'pixi':
       // M501: nur Schmuck, kein Inhalt — der Name (falls vergeben) macht sie in der Suche auffindbar
       return `Maskottchen Pixi${typeof node.data.name === 'string' && node.data.name.trim() ? ` „${node.data.name.trim()}“` : ''}`;
+    case 'hund': {
+      // M570: Mops oder Boxer — nur Schmuck; Rasse und Name machen ihn in der Suche auffindbar
+      const name = typeof node.data.name === 'string' ? node.data.name.trim() : '';
+      return `Hund (${node.data.rasse === 'boxer' ? 'Boxer' : 'Mops'})${name ? ` „${name}“` : ''}`;
+    }
     case 'kontakt':
       // M450: alle Felder — so findet die Suche (Strg+K) einen Kontakt auch über Firma, Ort oder Rufnummer
       return kontaktZeilen(node.data).join('\n');

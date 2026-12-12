@@ -18,7 +18,7 @@ import { GanttBody } from './nodes/GanttCard';
 import { CalendarBody } from './nodes/CalendarCard';
 import { dokumentArt } from '../lib/dokumentArt';
 import { letzteSeite } from '../lib/pdfSeiten';
-import type { AppNode, BubblesNode, CalendarNode, FileNode, GanttNode, HtmlAppNode, ImageNode, KanbanNode, MermaidNode, MinutesNode, NoteNode, PixiNode, ShapeNode, SheetNode, TimeNode, WeekNode } from '../types';
+import type { AppNode, BubblesNode, CalendarNode, FileNode, GanttNode, HtmlAppNode, HundNode, ImageNode, KanbanNode, MermaidNode, MinutesNode, NoteNode, PixiNode, ShapeNode, SheetNode, TimeNode, WeekNode } from '../types';
 import { HtmlAppSlide } from './nodes/HtmlAppCard';
 import { useRandLeiste } from '../lib/randLeiste';
 import { ReinRand, useReinAnsicht } from '../lib/reinAnsicht';
@@ -46,6 +46,7 @@ import { ansichtMelden, folgeIch, folgenSetzen, ichFuehreVor, VORFUEHR_EREIGNIS,
 import { ich, liveVerbunden, TEILNEHMER_EREIGNIS, teilnehmerVon } from '../lib/liveStand';
 import { NotizRuhend } from './nodes/NotizRuhend';
 import { PixiFigur } from './nodes/PixiCard';
+import { HundFigur, rasseVon } from './nodes/HundCard';
 import type { RuheBlock } from '../lib/notizRuhend';
 
 /** Kartentypen, die auf der Folie LIVE editierbar sind */
@@ -295,6 +296,16 @@ function SlideContent({ node }: { node: AppNode }) {
         <div className="slide-pixi" data-taste="folie-pixi">
           <PixiFigur farbe={d.farbe} schlafen={d.schlafen !== false} name={d.name} />
           {d.name?.trim() && <p className="slide-pixi-name" translate="no">{d.name}</p>}
+        </div>
+      );
+    }
+    case 'hund': {
+      // M570: Mops und Boxer leben auf der Folie weiter, wie Pixi
+      const d = (node as HundNode).data;
+      return (
+        <div className="slide-hund" data-taste="folie-hund">
+          <HundFigur id={node.id} rasse={rasseVon(d.rasse)} schlafen={d.schlafen !== false} name={d.name} />
+          {d.name?.trim() && <p className="slide-hund-name" translate="no">{d.name}</p>}
         </div>
       );
     }
