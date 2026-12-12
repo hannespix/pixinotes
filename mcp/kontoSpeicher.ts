@@ -23,6 +23,14 @@
 // weitere Anmeldung zu benutzen. Ausgestellt wird sie mit dem Token des Nutzers — der Dienst prüft dabei, ob dieser
 // Nutzer dort anlegen darf (die Regel „eigene Dateien anlegen" aus 20261106120000, keine neue).
 //
+// M573: Dateien wieder HERAUS — ein KI-Programm holt den Inhalt einer Karte ab (Datei, Bild, die aktuelle Word-Fassung
+// einer Notiz). Binäres geht nicht durch den Kontext des Modells, sondern über eine „signed URL" des Dateispeichers:
+// eine Adresse zum LESEN genau eines Objekts, für kurze Zeit (ABRUF_GILT_S in mcp/abruf.ts). Ausgestellt mit dem Token
+// des Nutzers — der Dienst stellt sie nur aus, wenn dieser Nutzer das Objekt lesen darf (die Regel „eigene Dateien
+// lesen" aus 20261106120000, keine neue; die App nutzt denselben Weg für Teilen-Links, lib/linkTeilen.ts).
+// Was es nur errechnet gibt (die aktuelle .docx), legt der Server dafür an einen eigenen Platz: `abruf-<Kennung>`.
+// Der gehört zu keiner Karte — die Umgebung nennt ihn nicht, also lädt ihn kein Gerät und kein Abgleich fasst ihn an.
+//
 // Ohne Node-Module (läuft auch in Deno).
 import { Konflikt, quelltextBytes, stempel, type Speicher } from './ablage';
 import type { Stand } from './motor';
@@ -36,6 +44,8 @@ interface Umgebung {
 const BUCKET = 'pixinotes';
 /** M568: So groß darf eine Datei im Dateispeicher sein — die Grenze des Buckets (Migration 20261106120000) und der App (DATEI_MAX_BYTES_KONTO) */
 export const KONTO_DATEI_MAX = 50 * 1024 * 1024;
+/** M573: Vorsilbe der Dateien, die der Server zum Abholen bereitlegt (errechnet, gehören zu keiner Karte) — die App kennt sie in lib/kontoAufraeumen.ts */
+export const ABRUF_PREFIX = 'abruf-';
 
 /** M568: Höchstens `bis` Bytes vom Anfang einer Antwort lesen, den Rest nicht abholen */
 async function anfangLesen(res: Response, bis: number): Promise<Uint8Array> {
@@ -85,7 +95,19 @@ export function kontoSpeicher(o: KontoZugang): Speicher {
   const tabelle = `${url}/rest/v1/konto_dateien`;
   const mein = () => `user_id=eq.${encodeURIComponent(userId)}`;
   /** M566: Adresse eines Anhangs im Dateispeicher — immer im Ordner des angemeldeten Nutzers */
-  const objekt = (id: string, lesen = false) => `${url}/storage/v1/object/${lesen ? 'authenticated/' : ''}${BUCKET}/${encodeURIComponent(userId)}/${encodeURIComponent(`datei-${id}`)}`;
+  const platz = (name: string, lesen = false) => `${url}/storage/v1/object/${lesen ? 'authenticated/' : ''}${BUCKET}/${encodeURIComponent(userId)}/${encodeURIComponent(name)}`;
+  const objekt = (id: string, lesen = false) => platz(`datei-${id}`, lesen);
+  /** M573: Größe und Typ eines Objekts im eigenen Ordner — `null`, wenn es dort nicht liegt (der Dienst meldet das als 400 oder 404) */
+  const auskunft = async (name: string): Promise<{ groesse: number; mime: string } | null> => {
+    const res = await hole(`${url}/storage/v1/object/info/authenticated/${BUCKET}/${encodeURIComponent(userId)}/${encodeURIComponent(name)}`, { headers: { apikey: o.key, Authorization: `Bearer ${token}` } });
+    if (res.status === 400 || res.status === 404) return null;
+    if (!res.ok) throw new Error(`PixiNotes-Konto: HTTP ${res.status}`);
+    const j = ((await res.json().catch(() => null)) ?? {}) as { size?: unknown; content_type?: unknown; contentType?: unknown; metadata?: { size?: unknown; mimetype?: unknown; contentLength?: unknown } | null };
+    const zahl = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : NaN);
+    const groesse = [j.size, j.metadata?.size, j.metadata?.contentLength].map(zahl).find((z) => !Number.isNaN(z)) ?? NaN;
+    const mime = [j.content_type, j.contentType, j.metadata?.mimetype].find((v): v is string => typeof v === 'string' && !!v) ?? '';
+    return { groesse, mime };
+  };
   const zeilen = async (res: Response) => {
     if (!res.ok) throw new Error(`PixiNotes-Konto: HTTP ${res.status} ${(await res.text().catch(() => '')).slice(0, 200)}`);
     return res.json() as Promise<Array<{ name: string; inhalt?: string; version?: number; updated_at?: string }>>;
@@ -122,6 +144,74 @@ export function kontoSpeicher(o: KontoZugang): Speicher {
       return res.text();
     },
     anhangMax: KONTO_DATEI_MAX,
+    // M573: der Anhang Byte für Byte — gelesen wird höchstens bis zur Grenze, eine angekündigte Übergröße gar nicht
+    async anhangBytes(id, max) {
+      await anmelden();
+      const res = await hole(objekt(id, true), { headers: { apikey: o.key, Authorization: `Bearer ${token}` } });
+      if (res.status === 400 || res.status === 404) return null;
+      if (!res.ok) throw new Error(`PixiNotes-Konto: HTTP ${res.status}`);
+      if (Number(res.headers.get('content-length') ?? 0) > max) { await res.body?.cancel().catch(() => {}); return 'gross'; }
+      const b = await anfangLesen(res, max + 1);
+      return b.byteLength > max ? 'gross' : b;
+    },
+    async anhangAuskunft(id) {
+      await anmelden();
+      const a = await auskunft(`datei-${id}`);
+      return a && !Number.isNaN(a.groesse) ? a : a ? { ...a, groesse: 0 } : null;
+    },
+    // M573: Lese-Adresse auf Zeit für GENAU EIN Objekt im Ordner des Nutzers. Weitergereicht wird nur, was der Dienst
+    // für genau diesen Platz ausgestellt hat (Pfad geprüft) — nie eine Adresse, die woandershin zeigt.
+    async abrufAdresse(art, kennung, name, giltS) {
+      await anmelden();
+      const objektName = `${art}-${kennung}`;
+      const res = await hole(`${url}/storage/v1/object/sign/${BUCKET}/${encodeURIComponent(userId)}/${encodeURIComponent(objektName)}`, {
+        method: 'POST', headers: { apikey: o.key, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ expiresIn: giltS }),
+      });
+      if (res.status === 400 || res.status === 404) throw new Error('PixiNotes-Konto: Diese Datei liegt nicht im Dateispeicher des Kontos.');
+      if (!res.ok) throw new Error(`PixiNotes-Konto: Der Dateispeicher stellt keine Download-Adresse aus (HTTP ${res.status}).`);
+      const j = (await res.json().catch(() => null)) as { signedURL?: unknown; signedUrl?: unknown } | null;
+      // Der Dienst antwortet mit einem Pfad samt Token („/object/sign/<bucket>/<pfad>?token=…")
+      const rel = typeof j?.signedURL === 'string' ? j.signedURL : typeof j?.signedUrl === 'string' ? j.signedUrl : '';
+      // (je nach Fassung des Dienstes mit kodiertem oder rohem Pfad). Geprüft wird der Pfad; die Adresse baut der
+      // Server selbst aus dem eigenen, kodierten Pfad und dem Token — nichts anderes aus der Antwort geht weiter.
+      const i = rel.lastIndexOf('?token=');
+      const pfad = i > 0 ? rel.slice(0, i) : '';
+      const marke = i > 0 ? /^[A-Za-z0-9._~-]+$/.exec(rel.slice(i + 7))?.[0] ?? '' : '';
+      let ziel = ''; try { ziel = decodeURIComponent(pfad); } catch { /* kein Pfad */ }
+      if (ziel !== `/object/sign/${BUCKET}/${userId}/${objektName}` || !marke) throw new Error('PixiNotes-Konto: Der Dateispeicher hat keine brauchbare Download-Adresse geliefert.');
+      // „download": Der Browser speichert unter diesem Namen, statt die Datei anzuzeigen (ein SVG oder HTML liefe sonst als Dokument)
+      return `${url}/storage/v1/object/sign/${BUCKET}/${encodeURIComponent(userId)}/${encodeURIComponent(objektName)}?token=${marke}&download=${encodeURIComponent(name)}`;
+    },
+    // M573: Immer neu geschrieben (auch bei gleichem Inhalt): So gilt das Alter der Datei ab dem letzten Abruf, und
+    // das Aufräumen unten nimmt keiner noch gültigen Adresse die Datei weg.
+    async abrufAblegen(kennung, bytes, mime) {
+      await anmelden();
+      const res = await hole(platz(`${ABRUF_PREFIX}${kennung}`), { method: 'POST', headers: { apikey: o.key, Authorization: `Bearer ${token}`, 'Content-Type': mime, 'cache-control': 'max-age=0', 'x-upsert': 'true' }, body: bytes });
+      if (!res.ok) throw new Error(`PixiNotes-Konto: Die Datei ließ sich nicht zum Abholen bereitlegen (HTTP ${res.status}).`);
+    },
+    // M573: Der Server räumt hinter sich auf — bei jedem Abruf fallen die bereitgelegten Dateien weg, deren Adressen
+    // längst abgelaufen sind. Nur Namen mit `abruf-`: nie ein Anhang, nie ein Speicherstand. Scheitert es, bleibt die
+    // Datei bis zum nächsten Mal (oder bis „Speicher aufräumen" in der App sie nach einem Tag findet).
+    async abrufAufraeumen(aelterMs, ausser) {
+      await anmelden();
+      const res = await hole(`${url}/storage/v1/object/list/${BUCKET}`, {
+        method: 'POST', headers: { apikey: o.key, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prefix: userId, search: ABRUF_PREFIX, limit: 200, offset: 0, sortBy: { column: 'name', order: 'asc' } }),
+      });
+      if (!res.ok) return 0;
+      const z = (await res.json().catch(() => null)) as Array<{ name?: unknown; updated_at?: unknown; created_at?: unknown }> | null;
+      if (!Array.isArray(z)) return 0;
+      const jetzt = Date.now(); let weg = 0;
+      for (const e of z) {
+        if (typeof e.name !== 'string' || !e.name.startsWith(ABRUF_PREFIX) || e.name === `${ABRUF_PREFIX}${ausser ?? ''}`) continue;
+        const am = Date.parse(String(e.updated_at ?? e.created_at ?? ''));
+        if (!Number.isFinite(am) || jetzt - am < aelterMs) continue;
+        const r = await hole(platz(e.name), { method: 'DELETE', headers: { apikey: o.key, Authorization: `Bearer ${token}` } }).catch(() => null);
+        if (r?.ok) weg += 1;
+        if (weg >= 25) break;
+      }
+      return weg;
+    },
     // M568: Upload in zwei Schritten. Ohne „x-upsert": Liegt unter der Kennung schon etwas, weist der Dienst einen
     // zweiten Upload an dieselbe Adresse ab — die Adresse taugt damit für genau eine Datei, genau einmal.
     async uploadAdresse(id) {

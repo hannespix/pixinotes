@@ -11,6 +11,7 @@
  * `data-keyboard="on"` am <html>. Den Rest erledigt das Stylesheet — so bleibt
  * die Logik an EINER Stelle statt in jeder schwebenden Komponente.
  */
+import { wurzelAttr, wurzelStil } from './anzeige';
 
 /** Unter dieser Höhe ist es keine Tastatur, sondern die ein-/ausfahrende
  *  Browser-Adressleiste (Android ~56px, iOS ~90px). */
@@ -31,8 +32,11 @@ export function initViewportInsets(): () => void {
     // verkleinern — ohne diesen Term wäre die Tastatur dort scheinbar 0 hoch
     const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
     const on = kb > KEYBOARD_MIN;
-    root.style.setProperty('--kb', `${on ? Math.round(kb) : 0}px`);
-    root.dataset.keyboard = on ? 'on' : 'off';
+    // M571: nur bei Wechsel schreiben — `scroll` des visualViewport kommt beim Wischen und Zwei-Finger-Zoomen je Bild,
+    // und jede Zuweisung meldete `style`/`data-keyboard` an die Beobachter des <html> (die Flüssige Schrift las dann
+    // je Ereignis ihre Farbe neu), auch mit gleichem Wert
+    wurzelStil('--kb', `${on ? Math.round(kb) : 0}px`);
+    wurzelAttr('data-keyboard', on ? 'on' : 'off');
   };
   apply();
   vv.addEventListener('resize', apply);

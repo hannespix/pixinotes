@@ -10,12 +10,17 @@
 // Kontos sowie jede Datei, die die Umgebung des Kontos nennt. Was in den letzten 24 Stunden geschrieben wurde, bleibt
 // in jedem Fall — ein anderes Gerät kann es gerade erst hochgeladen haben und die Board-Zeile noch nicht. Namen, die
 // diese Fassung nicht kennt, bleiben ebenfalls (sie gehören vielleicht einer neueren).
+//
+// M573: `abruf-<…>` sind Dateien, die der MCP-Server für ein KI-Programm zum Abholen bereitgelegt hat (die aktuelle
+// Word-Fassung einer Notiz, mcp/abruf.ts). Sie sind errechnet und gehören zu keiner Karte: Ihre Download-Adresse gilt
+// eine Viertelstunde, der Server räumt sie beim nächsten Abruf selbst weg. Was davon nach der Schonfrist noch liegt,
+// ist immer eine Leiche — gleich, ob es die Karte noch gibt.
 import { useBoard } from '../store';
 import { kontoObjekte, kontoObjekteLoeschen, kontoVerweise } from './kontoSync';
 import { versionsAnhaenge } from './boardVersionen';
 
 export const SCHONFRIST_MS = 24 * 3600_000;
-const BEKANNT = /^(datei|zustand)-(.+)$/;
+const BEKANNT = /^(datei|zustand|abruf)-(.+)$/;
 
 export interface Aufraeumen {
   /** verwaiste Objekte, älter als die Schonfrist */
@@ -42,7 +47,7 @@ export async function speicherPruefen(jetzt = Date.now()): Promise<Aufraeumen | 
     const m = BEKANNT.exec(name);
     if (!m) continue;
     const id = m[2];
-    if (karten.has(id) || (m[1] === 'datei' && verweise.dateien.has(id))) continue;
+    if (m[1] !== 'abruf' && (karten.has(id) || (m[1] === 'datei' && verweise.dateien.has(id)))) continue;
     const am = Date.parse(o.am);
     if (!Number.isFinite(am) || jetzt - am < SCHONFRIST_MS) { aus.geschont += 1; continue; }
     aus.leichen.push({ name, groesse: o.groesse, am: o.am });
