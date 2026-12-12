@@ -75,6 +75,18 @@
 .pfeil-vorschau .pv-knoepfe button.primaer:hover:not(:disabled) { background: var(--accent-fill); filter: brightness(1.07); }
 .pfeil-vorschau .pv-knoepfe button:disabled { opacity: 0.55; cursor: default; }
 .pfeil-vorschau :is(button, input):focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+.pfeil-vorschau { max-height: calc(100vh - 24px); overflow-y: auto; }
+/* M579: Funde der KI tragen eine Marke; die Rückfrage steht in derselben Box */
+.pfeil-vorschau .pv-zeile { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; min-width: 0; }
+.pfeil-vorschau .pv-ki {
+  font-size: 11px; font-weight: 600; line-height: 1.4; padding: 0 6px; border-radius: 999px;
+  color: var(--ink); background: var(--surface-2); border: 1px solid var(--border);
+}
+.pfeil-vorschau li[data-ki="unsicher"] .pv-ki { border-style: dashed; }
+.pfeil-vorschau .pv-ki-frage { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border-soft); font-size: 13px; line-height: 1.4; }
+.pfeil-vorschau .pv-ki-frage p { margin: 0 0 6px; }
+.pfeil-vorschau .pv-ki-frage ul { margin: 0 0 6px; padding-left: 18px; color: var(--muted); }
+.pfeil-vorschau .pv-ki-stand { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
 
 /* ---------- Sichtbarer Verschiebe-Griff ---------- */
 .card-grip {
