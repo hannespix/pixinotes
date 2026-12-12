@@ -976,22 +976,25 @@ export function SelectionToolbar() {
                   </button>
                 )}
                 {/* M577: Kontakt mit Pfeil zu einer Notiz (Mail, Bild) — Daten noch einmal übernehmen, z. B. nachdem die
-                    Notiz ergänzt wurde. Nie von selbst: spätere Änderungen an der Notiz übernimmt nur dieser Griff. */}
-                {single?.type === 'kontakt' && board.geteiltRolle !== 'lesen' && (() => {
+                    Notiz ergänzt wurde. Nie von selbst: spätere Änderungen an der Notiz übernimmt nur dieser Griff.
+                    M578: ebenso Kanban, Kalender, Wochenplan und Zeitplan — holt nur, was noch nicht da ist. */}
+                {single && board.geteiltRolle !== 'lesen' && (() => {
                   const arten = verbundeneQuellArten(board.nodes, board.edges, single.id, single.type);
                   if (!arten.length) return null;
-                  const kontaktId = single.id;
+                  const zielId = single.id;
                   return (
                     <button
                       data-taste="aus-verbundener"
-                      title="Kontaktdaten aus der verbundenen Karte lesen – leere Felder füllen, Abweichendes als Vorschlag"
+                      title={single.type === 'kontakt'
+                        ? 'Kontaktdaten aus der verbundenen Karte lesen – leere Felder füllen, Abweichendes als Vorschlag'
+                        : 'Aus der verbundenen Karte lesen – zeigt nur, was noch nicht hier steht, und übernimmt erst auf Wunsch'}
                       onClick={() => {
                         setMenu(null);
                         const boardId = useBoard.getState().activeId;
-                        void import('../lib/pfeilUebernahme').then((m) => m.ausVerbundener(boardId, kontaktId));
+                        void import('../lib/pfeilUebernahme').then((m) => m.ausVerbundener(boardId, zielId));
                       }}
                     >
-                      <IPerson size={14} /> {arten.length === 1 ? QUELLE_NAME[arten[0]]?.menue ?? 'Aus verbundener Karte übernehmen' : 'Aus verbundenen Karten übernehmen'}
+                      {single.type === 'kontakt' || arten.includes('kontakt') ? <IPerson size={14} /> : <IDownload size={14} />} {arten.length === 1 ? QUELLE_NAME[arten[0]]?.menue ?? 'Aus verbundener Karte übernehmen' : 'Aus verbundenen Karten übernehmen'}
                     </button>
                   );
                 })()}

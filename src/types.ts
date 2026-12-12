@@ -135,6 +135,10 @@ export interface KanbanItem {
    *  bei jedem Spaltenwechsel von Hand (lib/kartenZeit.ts → nachPatch), nicht beim Bearbeiten; fehlt bei älteren
    *  Ständen (dann zählt die Änderungszeit der Kanban-Karte, M463) */
   spalteSeit?: number;
+  /** M578: Herkunft eines per Pfeil übernommenen Tickets — „<Quell-Karte>|<Schlüssel>" (lib/pfeilListenZiele.ts).
+   *  Doppel-Schutz: ein zweites Übernehmen erkennt das Ticket daran, auch wenn sein Text inzwischen anders lautet.
+   *  Inhalt, kein Zeitstempel: jedes Gerät liest denselben Wert (kein Eintrag in lib/abgleichZeiten.ts). */
+  herkunft?: string;
 }
 
 /** Offene Blocker eines Tickets: Titel der unerledigten Abhängigkeiten (M118) */
@@ -244,6 +248,8 @@ export interface GanttRow {
   dep?: string;
   /** Ressource/Person (z. B. „Anna") */
   who?: string;
+  /** M578: per Pfeil aus einem Kanban übernommen — „<Kanban>|<Ticket>" (Doppel-Schutz, kein Abo-Meilenstein mehr) */
+  herkunft?: string;
 }
 export interface GanttData {
   title: string;
@@ -280,6 +286,8 @@ export interface WeekEntry {
   colorHex?: string;
   /** Optionales Label je Block (Person, Raum, Gruppe …) — als Badge (M154) */
   who?: string;
+  /** M578: per Pfeil übernommen — „<Quell-Karte>|<Schlüssel>" (Doppel-Schutz) */
+  herkunft?: string;
 }
 export interface WeekData {
   title: string;

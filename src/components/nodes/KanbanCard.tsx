@@ -335,6 +335,13 @@ export function KanbanBody({ id, data }: { id: string; data: KanbanData }) {
           ?.data as KanbanData | undefined)?.items?.find((i) => i.id === t.itemId);
         if (srcIt?.link?.nodeId === id) continue;
       }
+      // M578: Vorgänge, die per Pfeil aus DIESEM Kanban in den Zeitplan übernommen wurden (Herkunft „<Kanban>|…"),
+      // kommen nicht als zweites Ticket zurück — sonst entstünde ein Doppel, sobald der Ticket-Text sich ändert
+      if (t.kind === 'gantt') {
+        const row = (boards.find((b) => b.id === t.boardId)?.nodes.find((n) => n.id === t.nodeId)
+          ?.data as GanttData | undefined)?.rows?.find((r) => r.id === t.itemId);
+        if (typeof row?.herkunft === 'string' && row.herkunft.startsWith(`${id}|`)) continue;
+      }
       // M182: Spalten-Vermerk des eigenen Rück-Syncs nicht mit einsammeln
       const text = t.kind === 'check' ? stripStatusMark(t.text) : t.text;
       if (haveKeys.has(key) || have.has(norm(text))) continue;

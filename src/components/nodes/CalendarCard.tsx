@@ -66,6 +66,9 @@ export interface MyEvent {
   color?: string;
   /** M177: verknüpfte Karte bzw. verknüpftes Board (↗ Sprung) */
   link?: { boardId: string; nodeId?: string };
+  /** M578: per Pfeil übernommen — „<Quell-Karte>|<Schlüssel>" (Doppel-Schutz; der Termin der Notiz steht dann nur
+   *  noch einmal im Kalender) */
+  herkunft?: string;
 }
 
 /** M177: Farb-Palette für eigene Termine */
@@ -288,7 +291,10 @@ export function CalendarBody({ id, data: daten }: { id: string; data: CalendarDa
         for (const n of b.nodes) {
           if (n.type !== 'note' || n.archived) continue;
           if (scope === 'linked' && !linkedIds.has(n.id)) continue;
+          // M578: per Pfeil als eigener Termin übernommen — dann steht er nur noch einmal da (als eigener Termin)
+          const uebernommen = new Set(meineSortiert.filter((e) => typeof e.herkunft === 'string' && e.link?.nodeId === n.id).map((e) => e.date));
           for (const t of notizTermine((n.data as { blocks?: unknown[] }).blocks, (n.data as { fristAnker?: Record<string, [string, string]> }).fristAnker)) {
+            if (uebernommen.has(t.iso)) continue;
             push(byDay, t.iso, {
               icon: '✎',
               text: t.zeit ? `${t.zeit} ${t.text}` : t.text,
