@@ -91,8 +91,9 @@ export function neigungsFeder(ziel1: Element | null | HTMLElement[], variable: s
 /**
  * Minimaler Verschiebe-Vektor, um `andere` aus `schieber` (+`abstand`) herauszudrücken — oder null, wenn sich
  * beide nicht zu nahe kommen. Entlang der Achse mit der geringsten Eindringtiefe (früher lib/physics.ts).
+ * M567: `achse` verlangt den Weg auf dieser Achse, auch wenn die andere kürzer wäre (für die Hysterese beim Ausweichen).
  */
-export function wegVektor(schieber: Kasten, andere: Kasten, abstand = 12): [number, number] | null {
+export function wegVektor(schieber: Kasten, andere: Kasten, abstand = 12, achse?: 'x' | 'y'): [number, number] | null {
   const ox = Math.min(schieber.x + schieber.w, andere.x + andere.w) - Math.max(schieber.x, andere.x);
   const oy = Math.min(schieber.y + schieber.h, andere.y + andere.h) - Math.max(schieber.y, andere.y);
   const px = ox + abstand;
@@ -100,18 +101,93 @@ export function wegVektor(schieber: Kasten, andere: Kasten, abstand = 12): [numb
   if (px <= 0 || py <= 0) return null;
   const cxs = schieber.x + schieber.w / 2; const cys = schieber.y + schieber.h / 2;
   const cxa = andere.x + andere.w / 2; const cya = andere.y + andere.h / 2;
-  if (px < py) return [Math.sign(cxa - cxs || 1) * px, 0];
+  if (achse ? achse === 'x' : px < py) return [Math.sign(cxa - cxs || 1) * px, 0];
   return [0, Math.sign(cya - cys || 1) * py];
 }
 
-export interface Ausweicher { id: string; el: HTMLElement | null; kasten: Kasten }
+/**
+ * M567: Was eine ausweichende Karte mit den Rahmen des Boards zu tun hat — einmal beim Greifen gerechnet
+ * (`rahmenGrenze`), im Zug nur noch verglichen. Ein Rahmen „hat" die Karten, deren MITTELPUNKT in ihm liegt
+ * (M149/M150, `frameMembers`); er zieht sie mit. Ausweichen darf daran nichts ändern.
+ *   · `x1…y2`  — diesen Bereich verlässt der Kasten nicht: der Schnitt der Rahmen, in denen die Karte liegt. Ragte sie
+ *                vorher schon über einen Rand, darf sie dort so weit ragen wie vorher (nie weiter).
+ *   · `mx1…my2` — hier bleibt der Mittelpunkt (dieselben Rahmen, ohne die Zugabe für den Überhang).
+ *   · `fremd`   — in diese Rahmen darf der Mittelpunkt nicht hinein (alle übrigen, auch ein kleinerer im eigenen).
+ */
+export interface Grenze {
+  x1: number; y1: number; x2: number; y2: number;
+  mx1: number; my1: number; mx2: number; my2: number;
+  fremd: readonly Kasten[];
+}
+
+export interface Ausweicher { id: string; el: HTMLElement | null; kasten: Kasten; grenze?: Grenze }
 
 /** M485: So viele Stufen tief nimmt eine ausweichende Karte ihre Nachbarn mit (1 = nur die Karten unter der gezogenen) */
 export const AUSWEICH_STUFEN = 3;
 /** M485: Mit jeder Stufe hält die Kette weniger Abstand (12 → 8 → 5 Punkte) — sie läuft weich aus */
 export const STUFEN_DAEMPFUNG = 0.66;
+/** M567: So viel Luft (Flächen-Punkte) braucht ein NEU gewählter Weg zum Rahmenrand und zu anderen Karten — behalten
+    wird er ohne Luft. Der Unterschied ist die Hysterese: Zittert die Hand an einer Grenze, kippt die Wahl nicht.
+    Eine zur Seite gesprungene Karte kehrt erst zurück, wenn die gezogene doppelt so viel weiter weg ist als der
+    Ausweich-Abstand (sonst spränge sie an der Berührgrenze hin und her). */
+export const WAHL_SPIEL = 8;
+/** M567: Die Hand zittert in Bildschirm-Punkten — im weiten Zoom sind 8 Flächen-Punkte nur zwei davon. Darum
+    mindestens 6 Bildschirm-Punkte, höchstens 24 Flächen-Punkte (der Innenabstand eines angeordneten Rahmens ist 30). */
+export const wahlSpiel = (zoom: number): number => Math.min(24, Math.max(WAHL_SPIEL, 6 / Math.max(0.05, zoom)));
 
 const verschoben = (k: Kasten, v: [number, number]): Kasten => ({ x: k.x + v[0], y: k.y + v[1], w: k.w, h: k.h });
+
+/** M567: Die Grenze einer Karte aus den Rahmen des Boards (vor dem Zug); ohne Rahmen gibt es keine (alles wie M481) */
+export function rahmenGrenze(k: Kasten, rahmen: readonly Kasten[]): Grenze | undefined {
+  if (!rahmen.length) return undefined;
+  const cx = k.x + k.w / 2; const cy = k.y + k.h / 2;
+  const drin = rahmen.filter((r) => cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h);
+  const g = { x1: -Infinity, y1: -Infinity, x2: Infinity, y2: Infinity, mx1: -Infinity, my1: -Infinity, mx2: Infinity, my2: Infinity };
+  for (const r of drin) {
+    g.x1 = Math.max(g.x1, Math.min(r.x, k.x)); g.y1 = Math.max(g.y1, Math.min(r.y, k.y));
+    g.x2 = Math.min(g.x2, Math.max(r.x + r.w, k.x + k.w)); g.y2 = Math.min(g.y2, Math.max(r.y + r.h, k.y + k.h));
+    g.mx1 = Math.max(g.mx1, r.x); g.my1 = Math.max(g.my1, r.y); g.mx2 = Math.min(g.mx2, r.x + r.w); g.my2 = Math.min(g.my2, r.y + r.h);
+  }
+  return { ...g, fremd: drin.length ? rahmen.filter((r) => !drin.includes(r)) : rahmen };
+}
+
+/**
+ * M567: Passt der Weg `v` zur Grenze? `spiel` verlangt Luft in Zugrichtung (für neu gewählte Wege) — quer dazu
+ * ändert sich nichts, dort wird auch nichts verlangt (eine Karte, die 5 Punkte unter dem oberen Rand liegt, darf
+ * trotzdem nach rechts).
+ */
+function gilt(g: Grenze, k: Kasten, v: [number, number], spiel: number): boolean {
+  const x = k.x + v[0]; const y = k.y + v[1];
+  if (v[0] > 0 ? x + k.w > g.x2 - spiel : v[0] < 0 && x < g.x1 + spiel) return false;
+  if (v[1] > 0 ? y + k.h > g.y2 - spiel : v[1] < 0 && y < g.y1 + spiel) return false;
+  const cx = x + k.w / 2; const cy = y + k.h / 2;
+  if (cx < g.mx1 || cx > g.mx2 || cy < g.my1 || cy > g.my2) return false;
+  for (const r of g.fremd) {
+    const in0 = cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h;
+    if (in0) return false;
+    if (!spiel) continue;
+    const nah = (px: number, py: number) => px >= r.x - spiel && px <= r.x + r.w + spiel && py >= r.y - spiel && py <= r.y + r.h + spiel;
+    if (nah(cx, cy) && !nah(k.x + k.w / 2, k.y + k.h / 2)) return false;
+  }
+  return true;
+}
+
+/**
+ * M567: Der Weg, der `andere` auf EINER Seite ganz aus `schieber` (+`abstand`) herausbringt —
+ * 0 rechts, 1 links, 2 unten, 3 oben. Null, wenn sie auf dieser Seite schon frei liegt.
+ */
+function seitenWeg(schieber: Kasten, andere: Kasten, abstand: number, seite: number): [number, number] | null {
+  const v = seite === 0 ? schieber.x + schieber.w + abstand - andere.x
+    : seite === 1 ? schieber.x - abstand - andere.x - andere.w
+      : seite === 2 ? schieber.y + schieber.h + abstand - andere.y
+        : schieber.y - abstand - andere.y - andere.h;
+  if (seite % 2 ? v > -0.5 : v < 0.5) return null;
+  return seite < 2 ? [v, 0] : [0, v];
+}
+
+/** M567: Was eine Karte in diesem Zug zuletzt gewählt hat — 'x'/'y' = kürzester Weg (`wegVektor`) auf dieser Achse,
+    0…3 = eine Seite (`seitenWeg`), 'aus' = es gab keinen Weg, sie liegt an ihrem Platz */
+type Wahl = 'x' | 'y' | 'aus' | number;
 
 /**
  * Ausweichen während eines Zugs (M481): Wer unter dem gezogenen Kasten liegt, gleitet beiseite — nur als
@@ -123,11 +199,30 @@ const verschoben = (k: Kasten, v: [number, number]): Kasten => ({ x: k.x + v[0],
  * `stufen` tief, mit kleiner werdendem Abstand und je Stufe etwas später: `--zieh-stufe` verzögert den Übergang).
  * Nie angestoßen wird, was schon vor dem Zug an der Schiebenden lag (Stapel bleiben Stapel), und nie in die
  * gezogene Karte hinein.
+ *
+ * M567: Karten mit `grenze` (es gibt Rahmen auf dem Board) weichen nur so aus, dass sich nicht ändert, zu welchen
+ * Rahmen sie gehören, und sie nicht (weiter) über einen Rahmenrand ragen. Bis M566 wich Rahmen-Inhalt deshalb gar
+ * nicht aus — wer sein Board mit Rahmen gliedert, sah kein Ausweichen mehr. Jetzt:
+ *   1. Der kürzeste Weg (wie M481), wenn er zur Grenze passt.
+ *   2. Sonst eine der vier Seiten (ganz aus der Schiebenden heraus), die kürzeste zuerst — aber nur auf einen
+ *      FREIEN Platz (`hindernisse` = wo die anderen Karten liegen): ein Sprung über eine ganze Kartenlänge soll
+ *      Platz schaffen, nicht die nächste Karte verdrängen.
+ *   3. Sonst bleibt die Karte liegen ('aus').
+ * (Genau, mit Begründung der Abweichungen vom ersten Entwurf: docs/meilensteine/M567-ausweichen-im-rahmen.md.)
+ * Ohne Flattern: Eine gewählte Seite bleibt, solange sie passt und die Schiebende nah ist (Nachlauf 2 × `spiel`); neu
+ * gewählt wird nur mit Luft (`spiel`), und wer liegen blieb, nimmt auch den kürzesten Weg erst mit Luft wieder.
+ * Die Kette rechnet je Karte genauso.
+ * Für ALLE Karten (auch ohne Rahmen) neu: An der Diagonale — beide Achsen des kürzesten Wegs fast gleich weit —
+ * bleibt die Achse des vorigen Durchgangs, bis die andere um mehr als `spiel` kürzer ist. Vorher sprang die Nachbarin
+ * dort bei jedem Zittern der Hand zwischen „zur Seite" und „nach oben" hin und her. Sonst läuft ohne `grenze` alles
+ * wie in M481/M485.
  */
-export function ausweichen(kandidaten: Ausweicher[], abstand = 12, stufen = 1) {
+export function ausweichen(kandidaten: Ausweicher[], abstand = 12, stufen = 1, hindernisse: ReadonlyArray<{ id: string; k: Kasten }> = [], spiel = WAHL_SPIEL) {
   const versatz = new Map<string, [number, number]>();
   /** M485: wer in diesem Zug je verschoben wurde (gleitet womöglich noch zurück) — die Kanten schauen dorthin */
   const beruehrt = new Set<string>();
+  /** M567: Wahl des vorigen Durchgangs je Karte (nur solange sie Kontakt hat) */
+  let wahl = new Map<string, Wahl>();
   const setzen = (k: Ausweicher, v: [number, number] | undefined, stufe = 1) => {
     const alt = versatz.get(k.id);
     if (!v) {
@@ -145,14 +240,65 @@ export function ausweichen(kandidaten: Ausweicher[], abstand = 12, stufen = 1) {
       stoeren(k.el);
     }
   };
+  /** M567: Liegt dort schon eine andere Karte (an ihrem Platz, mit etwas Luft) oder ist in diesem Durchgang schon
+      jemand dorthin ausgewichen? */
+  const platzFrei = (k: Ausweicher, v: [number, number], liegt: Kasten[]): boolean => {
+    const z = verschoben(k.kasten, v);
+    for (const h of hindernisse) if (h.id !== k.id && wegVektor(z, h.k, spiel)) return false;
+    for (const b of liegt) if (wegVektor(z, b, 0)) return false;
+    return true;
+  };
+  /**
+   * M567: Der Weg von `k` vor `schieber` — [Weg, Wahl], null (Kontakt, aber kein Weg) oder undefined (kein Kontakt).
+   * `p` = kürzester Weg (oder null: nur noch im Nachlauf), `tabu` = die gezogene Karte (für die Kette),
+   * `w` = Wahl des vorigen Durchgangs.
+   */
+  const weg = (k: Ausweicher, schieber: Kasten, ab: number, p: [number, number] | null, tabu: Kasten | null, liegt: Kasten[], w: Wahl | undefined): [[number, number], Wahl] | null | undefined => {
+    const g = k.grenze;
+    const darf = (v: [number, number], luft: number): boolean =>
+      (!g || gilt(g, k.kasten, v, luft)) && !(tabu && wegVektor(tabu, verschoben(k.kasten, v), 0));
+    // Die einmal gewählte Seite bleibt, solange sie passt — auch noch kurz nach dem Kontakt (Nachlauf)
+    if (typeof w === 'number' && (p || wegVektor(schieber, k.kasten, ab + 2 * spiel))) {
+      const v = seitenWeg(schieber, k.kasten, ab, w);
+      if (v && darf(v, 0)) return [v, w];
+    }
+    if (!p) return undefined;
+    // Kürzester Weg. An der Diagonale bleibt die Achse von eben, solange sie höchstens `spiel` länger ist
+    let kurz = p;
+    if ((w === 'x' && p[0] === 0) || (w === 'y' && p[1] === 0)) {
+      const q = wegVektor(schieber, k.kasten, ab, w);
+      if (q && Math.abs(q[0] + q[1]) - Math.abs(p[0] + p[1]) < spiel && darf(q, 0)) kurz = q;
+    }
+    if (kurz !== p || darf(p, w === 'aus' ? spiel : 0)) return [kurz, kurz[0] !== 0 ? 'x' : 'y'];
+    if (!g) return null;
+    let best: [[number, number], Wahl] | null = null; let bestL = Infinity;
+    for (let s = 0; s < 4; s += 1) {
+      const v = seitenWeg(schieber, k.kasten, ab, s);
+      if (!v) continue;
+      const l = Math.abs(v[0] + v[1]);
+      if (l >= bestL || !darf(v, spiel) || !platzFrei(k, v, liegt)) continue;
+      best = [v, s]; bestL = l;
+    }
+    return best;
+  };
   return {
     /** Der gezogene Kasten steht jetzt hier */
     setze(kasten: Kasten): void {
       const neu = new Map<string, [[number, number], number]>();
+      const merk = new Map<string, Wahl>();
+      /** M567: wohin in diesem Durchgang schon jemand ausgewichen ist */
+      const liegt: Kasten[] = [];
       let front: Array<[Ausweicher, Kasten]> = [];
       for (const k of kandidaten) {
-        const v = wegVektor(kasten, k.kasten, abstand);
-        if (v) { neu.set(k.id, [v, 1]); front.push([k, verschoben(k.kasten, v)]); }
+        const w = wahl.size ? wahl.get(k.id) : undefined;
+        const p = wegVektor(kasten, k.kasten, abstand);
+        if (!p && typeof w !== 'number') continue;
+        const e = weg(k, kasten, abstand, p, null, liegt, w);
+        if (e === undefined) continue;
+        merk.set(k.id, e ? e[1] : 'aus');
+        if (!e) continue;
+        const ziel = verschoben(k.kasten, e[0]);
+        neu.set(k.id, [e[0], 1]); front.push([k, ziel]); liegt.push(ziel);
       }
       // M485: weitere Stufen — nur, wer noch nicht ausweicht, und nur von einer Nachbarin, mit der er vorher nichts zu tun hatte
       for (let st = 2; st <= stufen && front.length; st += 1) {
@@ -160,18 +306,24 @@ export function ausweichen(kandidaten: Ausweicher[], abstand = 12, stufen = 1) {
         const naechste: Array<[Ausweicher, Kasten]> = [];
         for (const k of kandidaten) {
           if (neu.has(k.id)) continue;
+          const w = wahl.size ? wahl.get(k.id) : undefined;
           for (const [f, r] of front) {
             if (wegVektor(f.kasten, k.kasten, 0)) continue;
-            const v = wegVektor(r, k.kasten, ab);
-            if (!v) continue;
-            const ziel = verschoben(k.kasten, v);
-            if (wegVektor(kasten, ziel, 0)) continue;
-            neu.set(k.id, [v, st]); naechste.push([k, ziel]);
+            const p = wegVektor(r, k.kasten, ab);
+            if (!p && typeof w !== 'number') continue;
+            // nie in die gezogene Karte hinein (`tabu`); M567: und nur, wie es die Grenze der Karte erlaubt
+            const e = weg(k, r, ab, p, kasten, liegt, w);
+            if (e === undefined) continue;
+            if (!e) { if (!merk.has(k.id)) merk.set(k.id, 'aus'); continue; }
+            merk.set(k.id, e[1]);
+            const ziel = verschoben(k.kasten, e[0]);
+            neu.set(k.id, [e[0], st]); naechste.push([k, ziel]); liegt.push(ziel);
             break;
           }
         }
         front = naechste;
       }
+      wahl = merk;
       for (const k of kandidaten) { const n = neu.get(k.id); setzen(k, n?.[0], n?.[1]); }
     },
     /** Was ausweicht, als [id, x, y] in Flächen-Punkten (neue Lage) */
@@ -184,7 +336,7 @@ export function ausweichen(kandidaten: Ausweicher[], abstand = 12, stufen = 1) {
       return raus;
     },
     /** Alle zurück an ihren Platz (gleitend) */
-    zurueck(): void { for (const k of kandidaten) setzen(k, undefined); },
+    zurueck(): void { wahl = new Map(); for (const k of kandidaten) setzen(k, undefined); },
     get anzahl() { return versatz.size; },
     beruehrt,
   };
@@ -485,7 +637,8 @@ const masse = (n: ZugKnoten) => ({ w: n.measured?.width ?? n.width ?? 260, h: n.
 /**
  * Beginnt einen Zug mit Gefühl (Board.tsx ruft es aus `onNodeDragStart`). Null, wenn nichts zu tun ist: große
  * Auswahl, Rahmen dabei. Ausweichen nur, was beim Greifen NICHT schon unter der Karte lag (Stapel bleiben Stapel),
- * keine Rahmen, nichts Archiviertes und kein Rahmen-Inhalt (dort ist die Ordnung gewollt).
+ * keine Rahmen, nichts Archiviertes. M567: Rahmen-Inhalt weicht jetzt mit aus — jede Karte innerhalb ihrer
+ * `Grenze` (bleibt in ihren Rahmen, rutscht in keinen fremden; `ausweichen`).
  */
 export function zugStarten(wurzel: HTMLElement, gegriffen: ZugKnoten, alle: ZugKnoten[], zoom: number, verbunden?: ReadonlySet<string>, melden?: (text: string) => void): Zug | null {
   const bewegt = gegriffen.selected ? alle.filter((n) => n.selected) : alle.filter((n) => n.id === gegriffen.id);
@@ -508,17 +661,23 @@ export function zugStarten(wurzel: HTMLElement, gegriffen: ZugKnoten, alle: ZugK
     gehoben.push({ el: e, dx: n.position.x - x0, dy: n.position.y - y0 });
   }
   const ids = new Set(bewegt.map((n) => n.id));
-  const rahmen = alle.filter((n) => n.type === 'frame' && !n.archived).map((f) => ({ x: f.position.x, y: f.position.y, ...masse(f) }));
-  const imRahmen = (k: Kasten) => { const cx = k.x + k.w / 2; const cy = k.y + k.h / 2; return rahmen.some((r) => cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h); };
+  // M567: Die Rahmen einmal vor dem Zug — je Kandidat wird daraus seine Grenze (im Zug nur noch Vergleiche, nichts
+  // wird je Bild neu aus dem Stand gelesen)
+  const rahmen: Kasten[] = alle.filter((n) => n.type === 'frame' && !n.archived).map((f) => ({ x: f.position.x, y: f.position.y, ...masse(f) }));
   const kandidaten: Ausweicher[] = [];
-  for (const n of alle) {
-    if (ids.has(n.id) || n.type === 'frame' || n.archived || n.hidden) continue;
+  /* M504: Stapel-Ziel kann jede sichtbare Karte sein, die nicht mitgezogen wird. M567: dieselbe Liste sagt dem
+     Ausweichen, wo schon eine Karte liegt (ein Sprung zur Seite geht nur auf einen freien Platz). */
+  interface Stapelbar { id: string; z: number; i: number; k: Kasten }
+  const stapelbar: Stapelbar[] = [];
+  alle.forEach((n, i) => {
+    if (ids.has(n.id) || n.type === 'frame' || n.archived || n.hidden) return;
     const k = { x: n.position.x, y: n.position.y, ...masse(n) };
-    if (wegVektor(kasten, k, 0) || imRahmen(k)) continue;
-    kandidaten.push({ id: n.id, el: el(n.id), kasten: k });
-  }
+    stapelbar.push({ id: n.id, z: n.zIndex ?? 0, i, k });
+    if (wegVektor(kasten, k, 0)) return;
+    kandidaten.push({ id: n.id, el: el(n.id), kasten: k, grenze: rahmenGrenze(k, rahmen) });
+  });
   // M485: Kettenreaktion über mehrere Stufen — nicht bei „weniger Bewegung"
-  const aus = kandidaten.length ? ausweichen(kandidaten, AUSWEICH_ABSTAND, bewegungArm() ? 1 : AUSWEICH_STUFEN) : null;
+  const aus = kandidaten.length ? ausweichen(kandidaten, AUSWEICH_ABSTAND, bewegungArm() ? 1 : AUSWEICH_STUFEN, stapelbar, wahlSpiel(zoom)) : null;
   // M505: Fang-Gleiten und Neigung VOR dem Kanten-Beobachter anlegen — ihre Bild-Rückrufe laufen dann in jedem Bild
   // vor seinem, und die Kanten lesen schon die Lage dieses Bilds (sonst hinkten sie ein Bild hinterher)
   const weich = weichesEinrasten(gehoben.map((g) => g.el));
@@ -528,14 +687,9 @@ export function zugStarten(wurzel: HTMLElement, gegriffen: ZugKnoten, alle: ZugK
   const neigung = neigungsFeder(gehoben.map((g) => g.el), '--zieh-neigung', neigungsGrenze(kasten.w, kasten.h));
   const tempo = tempoMesser(x0 * zoom, performance.now());
   /* ── M504: Stapeln ──
-     Ziel kann jede sichtbare Karte sein, die nicht mitgezogen wird (auch Rahmen-Inhalt und was schon beim Greifen
-     darunter lag — die weichen ohnehin nicht aus). Gerechnet wird mit der Lage VOR dem Zug: Das Ziel ist ja gerade
-     ausgewichen, gemeint ist die Stelle, an der es lag. Alles nur Anzeige — in den Stand kommt erst das Ablegen. */
-  interface Stapelbar { id: string; z: number; i: number; k: Kasten }
-  const stapelbar: Stapelbar[] = [];
-  alle.forEach((n, i) => {
-    if (!ids.has(n.id) && n.type !== 'frame' && !n.archived && !n.hidden) stapelbar.push({ id: n.id, z: n.zIndex ?? 0, i, k: { x: n.position.x, y: n.position.y, ...masse(n) } });
-  });
+     Ziel kann jede sichtbare Karte sein, die nicht mitgezogen wird (`stapelbar`, auch was schon beim Greifen
+     darunter lag). Gerechnet wird mit der Lage VOR dem Zug: Das Ziel ist ja gerade ausgewichen, gemeint ist die
+     Stelle, an der es lag. Alles nur Anzeige — in den Stand kommt erst das Ablegen. */
   const ausweichend = new Set(kandidaten.map((k) => k.id));
   let box: Kasten = kasten;
   let sx = x0 * zoom; let sy = y0 * zoom;
