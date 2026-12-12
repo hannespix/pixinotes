@@ -10,6 +10,7 @@ import { sprache } from '../../lib/sprache';
 import { notizSchrift } from '../../lib/lesbareSchrift';
 import { kamVonAussen, NOTIZ_EXTERN, selectActiveBoard, useBoard, useKarteFest } from '../../store';
 import { notizEditoren } from '../../lib/notizEditoren';
+import { wordVon } from '../../lib/wordBezug';
 import { liveVerbunden, TEILNEHMER_EREIGNIS } from '../../lib/liveStand';
 import { useTakt } from '../LiveLeiste';
 import type { NotizSitzung } from '../../lib/notizGemeinsamKern';
@@ -584,6 +585,7 @@ export function NotizEditor({ id, data, startPunkt, sitzung }: {
 
 /** M477: Im Live-Board übernimmt die Hülle für gemeinsames Tippen (nachgeladen, nur wenn ein Kanal steht) */
 const NotizGemeinsam = nachLazy(() => import('./NotizGemeinsam'));
+const WordKopf = nachLazy(() => import('./WordKopf'));   // M569
 function NotizEditorWahl(p: { id: string; data: NoteNode['data']; startPunkt: MutableRefObject<StartPunkt | null> }) {
   const boardId = useBoard((s) => s.activeId);
   useTakt(TEILNEHMER_EREIGNIS);
@@ -663,6 +665,7 @@ export function NoteCard({ id, data, selected }: NodeProps<NoteNode>) {
   // hellem Rosa) und nicht BlockNote-Grau auf dunklem Blau. Schrift nach der Füllung (lib/lesbareSchrift.ts).
   const hex = typeof data.hex === 'string' && data.hex ? data.hex : undefined;
   const schrift = notizSchrift(hex);
+  const word = wordVon({ type: 'note', data });
   return (
     <CardShell
       id={id} selected={selected} minWidth={200} minHeight={90} className={`note-card sticky-${hex ? 'eigen' : data.color}${schrift.klasse}`} style={hex ? { background: hex, ...schrift.stil } as CSSProperties : undefined} schrumpft
@@ -701,6 +704,8 @@ export function NoteCard({ id, data, selected }: NodeProps<NoteNode>) {
       )}
       </>}
     >
+      {/* M569: Notiz aus einer Word-Datei — Kopfzeile mit Dateiname, Herunterladen und Original */}
+      {word && <Suspense fallback={null}><WordKopf id={id} word={word} /></Suspense>}
       {aktiv ? (
         <NotizEditorWahl id={id} data={data} startPunkt={startPunkt} />
       ) : (

@@ -281,6 +281,48 @@ export const tabellenMischen: {
   felder?: readonly string[];
 } = {};
 
+/**
+ * M569: Absätze einer Notiz (BlockNote-Blöcke der obersten Ebene, jeder mit Kennung) dreiseitig zusammenführen.
+ * `null` = nicht als Liste mischbar (keine Listen, Kennungen fehlen oder doppelt, oder nur EINE Seite hat geändert —
+ * dann entscheidet der gewöhnliche Weg je Feld). Die Reihenfolge führt die Seite, die umgestellt hat (`reihenfolge`);
+ * Absätze nur der anderen Seite rücken hinter ihren dortigen Vorgänger. Ein leerer Absatz am Ende, den jedes Gerät
+ * beim Tippen für sich anlegt, bleibt einer.
+ */
+function absaetzeMischen(basis: unknown, lokal: unknown, fremd: unknown, gleich: (x: unknown, y: unknown) => boolean): { bloecke: unknown[]; konflikt: boolean } | null {
+  type Absatz = { id: string; type?: unknown; content?: unknown; children?: unknown };
+  const liste = (x: unknown): x is Absatz[] => Array.isArray(x)
+    && x.every((e) => !!e && typeof e === 'object' && typeof (e as { id?: unknown }).id === 'string')
+    && new Set(x.map((e) => (e as Absatz).id)).size === x.length;
+  if (!liste(basis) || !liste(lokal) || !liste(fremd)) return null;
+  if (gleich(lokal, fremd) || gleich(lokal, basis) || gleich(fremd, basis)) return null;
+  const [mB, mL, mF] = [basis, lokal, fremd].map((xs) => new Map(xs.map((x) => [x.id, x] as const)));
+  const aus: Absatz[] = [];
+  let konflikt = false;
+  for (const id of reihenfolge(basis.map((x) => x.id), lokal.map((x) => x.id), fremd.map((x) => x.id))) {
+    const [B, L, F] = [mB.get(id), mL.get(id), mF.get(id)];
+    if (L && F) {
+      if (gleich(L, F) || (B && gleich(F, B))) aus.push(L);          // gleich oder nur hier geändert
+      else if (B && gleich(L, B)) aus.push(F);                       // nur drüben geändert
+      else { konflikt = true; aus.push(L); }                         // derselbe Absatz auf beiden → hiesig
+    } else if (L) {
+      if (!B || !gleich(L, B)) aus.push(L);                          // hier neu oder hier bearbeitet (schlägt Löschen)
+    } else if (F) {
+      if (!B || !gleich(F, B)) aus.push(F);                          // drüben neu oder drüben bearbeitet
+    }
+  }
+  const leer = (x: Absatz | undefined): boolean => !!x && x.type === 'paragraph'
+    && (!Array.isArray(x.content) || x.content.length === 0) && (!Array.isArray(x.children) || x.children.length === 0);
+  const amEnde = (xs: Absatz[]): number => { let n = 0; while (n < xs.length && leer(xs[xs.length - 1 - n])) n += 1; return n; };
+  const hoechstens = Math.max(amEnde(lokal), amEnde(fremd));
+  while (amEnde(aus) > hoechstens) {
+    // den hiesigen behalten (dort steht womöglich gerade die Schreibmarke), den von drüben fallen lassen
+    const n = amEnde(aus);
+    const fremder = aus.findIndex((x, i) => i >= aus.length - n && !mL.has(x.id));
+    aus.splice(fremder >= 0 ? fremder : aus.length - 1, 1);
+  }
+  return { bloecke: aus, konflikt };
+}
+
 function karteFeldweise(b: AppNode, l: AppNode, f: AppNode, z: Zaehler): AppNode {
   type Satz = Record<string, unknown>;
   const gleich = (x: unknown, y: unknown): boolean => x === y || kanonText(x) === kanonText(y);
@@ -302,7 +344,18 @@ function karteFeldweise(b: AppNode, l: AppNode, f: AppNode, z: Zaehler): AppNode
   const tabellen: string[] = l.type === 'bubbles' && f.type === 'bubbles' ? [...BUBBLES_TABELLEN] : [];
   const karte = mische(b as unknown as Satz, l as unknown as Satz, f as unknown as Satz, new Set(['data', 'measured', 'selected', 'dragging']), ZEIT_FELDER_KARTE);
   const tab = l.type === 'sheet' && f.type === 'sheet' && tabellenMischen.f ? tabellenMischen.f((b.data ?? {}) as Satz, (l.data ?? {}) as Satz, (f.data ?? {}) as Satz) : null;
-  let daten = mische((b.data ?? {}) as Satz, (l.data ?? {}) as Satz, (f.data ?? {}) as Satz, new Set(['punkte', ...tabellen, ...(tab ? tabellenMischen.felder ?? [] : [])]), ZEIT_FELDER_DATEN);
+  // M569: Der Text einer Notiz ist eine Liste von Absätzen mit Kennung. Als EIN Feld gemischt, gewann bei „beide
+  // geändert" die hiesige Fassung ganz — schrieben zwei Geräte ohne Verbindung an VERSCHIEDENEN Absätzen desselben
+  // (Word-)Dokuments, war die Arbeit des einen ohne ein Wort weg. Jetzt je Absatz: nur drüben geändert → von drüben,
+  // nur hier → von hier, derselbe Absatz auf beiden → hiesig (zählt als Konflikt); Neues beider Seiten bleibt,
+  // Bearbeiten schlägt Löschen. Verglichen wird wie überall mit kanonText, nicht nach Schlüsselfolge (M524).
+  const absaetze = l.type === 'note' && f.type === 'note' ? absaetzeMischen((b.data as Satz | undefined)?.blocks, (l.data as Satz | undefined)?.blocks, (f.data as Satz | undefined)?.blocks, gleich) : null;
+  if (absaetze?.konflikt) konflikt = true;
+  let daten = mische((b.data ?? {}) as Satz, (l.data ?? {}) as Satz, (f.data ?? {}) as Satz, new Set(['punkte', ...tabellen, ...(tab ? tabellenMischen.felder ?? [] : []), ...(absaetze ? ['blocks'] : [])]), ZEIT_FELDER_DATEN);
+  if (absaetze && !gleich(daten.blocks, absaetze.bloecke)) {
+    if (daten === l.data) daten = { ...daten };
+    daten.blocks = absaetze.bloecke;
+  }
   if (tab) {
     if (tab.konflikt) konflikt = true;
     for (const [k, v] of Object.entries(tab.daten)) {

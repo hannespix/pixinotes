@@ -519,6 +519,8 @@ export interface BoardState {
   moveNodesToBoard: (ids: string[], targetBoardId: string) => void;
   restoreDeleted: () => void;
   /** Zuletzt angefasste Karte dauerhaft nach vorn (persistierter zIndex, ohne Undo-Eintrag) */
+  /** M569: Karte an Ort und Stelle ersetzen (gleiche Kennung); false, wenn es nicht ging (Leseschutz, Karte fehlt) */
+  karteErsetzen: (id: string, bauen: (alt: AppNode) => AppNode | null) => boolean;
   touchNode: (id: string) => void;
   /**
    * M224: Barrierefreiheit — die ganze Oberfläche größer, lesbarer, kontrastreicher.

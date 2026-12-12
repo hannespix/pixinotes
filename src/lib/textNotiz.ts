@@ -7,7 +7,6 @@
 // Notiz ohnehin spricht (mdToBlocks, M117) — der Weg Datei → Notiz ist
 // deshalb deterministisch, ohne KI und ohne Netz.
 import { mdToBlocks } from './ai';
-import { docxToBlocks } from './docx';
 import { loadFile, vorschauArt } from './fileStore';
 import { makeNote } from './nodes';
 import { mutedHistory, selectActiveBoard, useBoard } from '../store';
@@ -90,15 +89,20 @@ export async function textDateienAlsNotizen(nodes: AppNode[]): Promise<{ fertig:
   const kandidaten = nodes.filter(textKarte);
   const fehler: string[] = [];
   const paare: Array<{ alt: AppNode; neu: AppNode }> = [];
+  let wordFertig = 0;
   for (const alt of kandidaten) {
     const d = alt.data as FileData;
     try {
       let blocks: unknown[];
       if (d.name.toLowerCase().endsWith('.docx')) {
-        // M337: Word → Notiz-Blöcke über den bestehenden Word-Leser (M184)
-        const blob = (await loadFile(alt.id).catch(() => undefined)) ?? (d.dataUrl ? await (await fetch(d.dataUrl)).blob() : undefined);
-        if (!blob) { fehler.push(`„${d.name}": Inhalt liegt nicht auf diesem Gerät`); continue; }
-        blocks = (await docxToBlocks(await blob.arrayBuffer())).blocks;
+        // M569: Eine Word-Datei wird an Ort und Stelle zur Notiz MIT Word-Anbindung (lib/wordNotiz.ts) — das Original
+        // bleibt an der Karte, und enthält es etwas, das eine Notiz nicht trägt, fragt die Karte erst nach.
+        // (M337 las hier über den HTML-Umweg von M184 und ersetzte die Datei-Karte durch eine neue Notiz.)
+        const erg = await (await import('./wordNotiz')).wordBearbeitenStarten(alt.id);
+        if (erg === 'fertig') wordFertig += 1;
+        else if (erg === 'frage') fehler.push(`„${d.name}": Die Karte fragt erst nach – die Datei enthält mehr, als eine Notiz trägt`);
+        else fehler.push(`„${d.name}": Inhalt liegt nicht auf diesem Gerät`);
+        continue;
       } else {
         const text = await dateiText(alt);
         if (text === null) { fehler.push(`„${d.name}": Inhalt liegt nicht auf diesem Gerät`); continue; }
@@ -112,7 +116,7 @@ export async function textDateienAlsNotizen(nodes: AppNode[]): Promise<{ fertig:
       fehler.push(`„${d.name}": ${(e as Error).message}`);
     }
   }
-  if (paare.length === 0) return { fertig: 0, fehler };
+  if (paare.length === 0) return { fertig: wordFertig, fehler };
   const st = useBoard.getState();
   const board = selectActiveBoard(st);
   const ersetzt = new Map(paare.map((p) => [p.alt.id, p.neu.id]));
@@ -128,5 +132,5 @@ export async function textDateienAlsNotizen(nodes: AppNode[]): Promise<{ fertig:
     }
     st.removeNodes(paare.map((p) => p.alt.id));
   });
-  return { fertig: paare.length, fehler };
+  return { fertig: paare.length + wordFertig, fehler };
 }

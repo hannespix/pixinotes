@@ -8,6 +8,7 @@ import { claimWriter, flushPersist, getWriterRole, inDerived, isImportedState, u
 import { berichtAlsSatz, dreiWegeMerge, nurAuswahlAnders, ohneAuswahl, tabellenMischen, type SyncStand } from './syncMerge';
 import { grabsteineFuer, grabsteineVereinigen } from './grabsteine';
 import { standGeprueft } from './sicher';
+import { wordVon, WORD_MIME } from './wordBezug';
 
 /** Dateiname im Sync-Ordner — auch der Dateien-App-Weg (M190) schreibt GENAU
  *  diese Datei, damit ein iPad und ein Desktop denselben Nextcloud-Ordner
@@ -342,6 +343,10 @@ export function anhangKarte(n: { id: string; type?: string; data: unknown }): { 
     const d = n.data as { datei?: string; mime?: string; size?: number };
     if (d.datei) return { id: n.id, name: d.datei, mime: d.mime, size: d.size ?? 0 };
   }
+  // M569: Eine Notiz aus einer Word-Datei trägt ihr Original mit — unverändert, wie die Rechen-Tabelle ihre Excel-Datei.
+  // Die aktuelle Fassung reist NICHT: Sie wird auf jedem Gerät aus dem Text errechnet (gleiche Bytes überall).
+  const w = wordVon(n);
+  if (w) return { id: n.id, name: w.name, mime: w.mime ?? WORD_MIME, size: typeof w.size === 'number' ? w.size : 0 };
   return null;
 }
 /** Der Inhalt zu einer solchen Karte aus der Geräte-Ablage — oder null, wenn er hier nicht liegt */
