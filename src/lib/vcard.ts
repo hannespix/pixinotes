@@ -279,6 +279,8 @@ export function kontaktDaten(d: Partial<KontaktData> | undefined): KontaktData {
     ...d,
     name: text(d?.name), funktion: text(d?.funktion), firma: text(d?.firma), adresse: text(d?.adresse),
     web: text(d?.web), notiz: text(d?.notiz), telefone, emails, foto: kontaktBild(d?.foto) ?? undefined,
+    // M575: die Visitenkarte (Bild) — geprüft wie das Foto; sie geht nicht in die vCard (kein Feld dafür, PHOTO ist das Porträt)
+    karteVorne: kontaktBild(d?.karteVorne) ?? undefined, karteHinten: kontaktBild(d?.karteHinten) ?? undefined,
   };
 }
 

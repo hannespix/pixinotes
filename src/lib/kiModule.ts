@@ -146,7 +146,8 @@ function lesen(n: AppNode, u: KiUmfeld): string {
     case 'calendar': return `Kalender${n.data.month ? ` (${n.data.month})` : ''} – zeigt Fristen und Zeitplan-Einträge aller Boards; hat keinen eigenen Inhalt`;
     case 'shape': return `Form (${n.data.shape}): ${n.data.text || ''}`;
     // M450: Kontakt-Karte — die Felder als Zeilen (Name, Funktion · Firma, Tel., E-Mail, Anschrift …)
-    case 'kontakt': return `Kontakt\n${nodeToText(n)}`;
+    // M575: Die Visitenkarte selbst (Bild) geht nie als Text hinaus — nur der Hinweis, dass es sie gibt
+    case 'kontakt': return `Kontakt${typeof n.data.karteVorne === 'string' && n.data.karteVorne ? ' (mit Visitenkarte als Bild)' : ''}\n${nodeToText(n)}`;
     // M500: Flüssige Schrift — die KI liest den Text (die Flüssigkeit ist nur Darstellung)
     case 'fluessig': return `Flüssige Schrift (Schmuck-Überschrift): ${nodeToText(n)}`;
     // M501: Maskottchen — nur Schmuck, nichts zu lesen oder zu bedienen

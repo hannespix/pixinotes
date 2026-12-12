@@ -7,7 +7,7 @@
 //     mit (Konto, Team, Gäste). Das alte Bild bleibt bis zum nächsten Start liegen: Rückgängig findet es.
 import { nachLazy } from '../lib/nachLazy';
 import { Suspense, useEffect, useState } from 'react';
-import { karteFest, selectActiveBoard, selectNurLesen, useBoard } from '../store';
+import { karteFest, mutedHistory, selectActiveBoard, selectNurLesen, useBoard } from '../store';
 import { loadFile, saveFile, vorschauArt } from '../lib/fileStore';
 import { canEmbed } from '../lib/nodes';
 import { MAX_EMBED_BYTES } from '../lib/parseEmail';
@@ -35,14 +35,21 @@ export function bildBearbeitbar(n: AppNode | undefined): boolean {
 
 const BildEditorLazy = nachLazy(() => import('./BildEditor').then((m) => ({ default: m.BildEditor })));
 
-interface Offen { id: string; quelle: string; name: string; mime: string; frei?: () => void }
+interface Offen { id: string; quelle: string; name: string; mime: string; frei?: () => void; feld?: 'karteVorne' | 'karteHinten' }
 
 export function BildEditorHost() {
   const [offen, setOffen] = useState<Offen | null>(null);
   useEffect(() => {
     const auf = (e: Event) => {
-      const id = (e as CustomEvent<string>).detail;
+      const det = (e as CustomEvent<string | { id: string; feld: 'karteVorne' | 'karteHinten' }>).detail;
+      const id = typeof det === 'string' ? det : det.id;
       const n = selectActiveBoard(useBoard.getState())?.nodes.find((k) => k.id === id);
+      // M575: die Visitenkarte einer Kontakt-Karte von Hand zuschneiden / gerade richten
+      if (typeof det !== 'string' && n?.type === 'kontakt' && !selectNurLesen(useBoard.getState())) {
+        const q = (n.data as Record<string, unknown>)[det.feld];
+        if (typeof q === 'string' && q.startsWith('data:image/')) setOffen({ id, quelle: q, name: 'Visitenkarte', mime: 'image/jpeg', feld: det.feld });
+        return;
+      }
       if (!n || !bildBearbeitbar(n)) return;
       if (n.type === 'image') {
         const d = n.data as { src: string; name?: string; titel?: string };
@@ -69,7 +76,19 @@ export function BildEditorHost() {
     const { blobAlsDataUrl, nameMitEndung } = await import('../lib/bildBearbeiten');
     const st = useBoard.getState();
     const n = selectActiveBoard(st)?.nodes.find((k) => k.id === offen.id);
-    if (!n || !bildBearbeitbar(n)) { zu(); return; }
+    if (!n || (!offen.feld && !bildBearbeitbar(n))) { zu(); return; }
+    // M575: Visitenkarte — wieder verkleinern (lib/visitenkarteBild.ts), ein Schritt, danach noch einmal lesen
+    if (offen.feld) {
+      const feld = offen.feld;
+      const { visitenkarteVorbereiten } = await import('../lib/visitenkarteBild');
+      const bild = await visitenkarteVorbereiten(e.blob, { zuschneiden: false });
+      if (!n || n.type !== 'kontakt') { zu(); return; }
+      st.pushHistory();
+      mutedHistory(() => st.updateNodeData(offen.id, { [feld]: bild.dataUrl }));
+      zu();
+      void import('../lib/visitenkarte').then((m) => m.visitenkarteNeuLesen(st.activeId, offen.id));
+      return;
+    }
     const verhaeltnis = e.hoehe / e.breite;
     if (n.type === 'image') {
       const d = n.data as { src: string; name?: string };

@@ -216,8 +216,10 @@ export function karteEntschaerfen<T extends AppNode>(n0: T): T {
     const { dataUrl: _d, ...rest } = d;
     return { ...n, data: rest } as T;
   }
-  if (n.type === 'kontakt' && d.foto !== undefined && !kontaktBild(d.foto)) {
-    const { foto: _f, ...rest } = d;
+  // M575: Visitenkarte (Vorder-/Rückseite) wie das Foto — nur ein eingebettetes Rasterbild, sonst fällt das Feld weg
+  if (n.type === 'kontakt' && (['foto', 'karteVorne', 'karteHinten'] as const).some((f) => d[f] !== undefined && !kontaktBild(d[f]))) {
+    const rest = { ...d };
+    for (const f of ['foto', 'karteVorne', 'karteHinten']) if (rest[f] !== undefined && !kontaktBild(rest[f])) delete rest[f];
     return { ...n, data: rest } as T;
   }
   // M501: Die Körperfarbe landet als CSS-Variable in der Karte — nur eine glatte Hex-Farbe, nie url(…) oder anderes
