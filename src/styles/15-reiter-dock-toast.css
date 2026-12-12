@@ -182,6 +182,81 @@
   .kontakt-dazu { min-height: 36px; }
 }
 
+/* ---------- M575: Visitenkarte an der Kontakt-Karte ----------
+   Zwei Seiten: Daten und Visitenkarte. Beide liegen in derselben Rasterzelle — die Karte ist so hoch wie die höhere
+   Seite und springt beim Umdrehen nicht. Mit Visitenkarte tragen die SEITEN die Fläche (die Hülle wird durchsichtig),
+   damit sich beim Umdrehen die ganze Karte dreht, nicht nur ihr Inhalt. Ohne Visitenkarte bleibt alles wie in M450.
+   Weniger Bewegung: kein Drehen, die Seite wechselt sofort. */
+.kontakt-seiten { display: grid; position: relative; min-width: 0; }
+.kontakt-seite { grid-area: 1 / 1; min-width: 0; position: relative; }
+.kontakt-card.mit-vk { background: transparent; border-color: transparent; padding: 0; perspective: 1400px; }
+.mit-vk .kontakt-seiten { transform-style: preserve-3d; transition: transform 0.5s cubic-bezier(0.3, 0.7, 0.2, 1); }
+.mit-vk .kontakt-seiten.gedreht { transform: rotateY(180deg); }
+.mit-vk .kontakt-seite {
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  background: var(--surface-card); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 12px 14px;
+  /* die abgewandte Seite verschwindet genau in der Mitte der Drehung (Tastatur und Vorleser finden nur die sichtbare) */
+  transition: visibility 0s linear 0.25s;
+}
+.mit-vk .kontakt-seiten:not(.gedreht) .kontakt-vk, .mit-vk .kontakt-seiten.gedreht .kontakt-daten { visibility: hidden; }
+.kontakt-vk { transform: rotateY(180deg); display: flex; align-items: center; justify-content: center; padding: 10px !important; }
+.vk-bild { margin: 0; width: 100%; position: relative; }
+.vk-bild img {
+  display: block; width: 100%; height: auto; border-radius: var(--r); outline: 1px solid var(--border-soft); outline-offset: -1px;
+  background: var(--surface);
+}
+.react-flow__node.selected .vk-bild img { cursor: zoom-in; }
+.vk-liest {
+  position: absolute; left: 8px; bottom: 8px; font-size: 11.5px; padding: 2px 8px; border-radius: var(--r-pill);
+  background: var(--surface-card); color: var(--ink); border: 1px solid var(--border-soft);
+}
+.vk-tools { position: absolute; top: 6px; right: 6px; background: var(--surface-card); border-radius: var(--r); padding: 1px; z-index: 2; }
+@media (prefers-reduced-motion: reduce) {
+  .mit-vk .kontakt-seiten, .mit-vk .kontakt-seite { transition: none; }
+}
+/* Kleine Visitenkarte unten an den Daten: zeigt, dass es eine gibt — ein Klick dreht die Karte um */
+.kontakt-vk-mini {
+  align-self: flex-end; width: 68px; margin-top: 4px; padding: 0; border: none; background: none; cursor: pointer; line-height: 0;
+  border-radius: var(--r-sm);
+}
+.kontakt-vk-mini img { width: 100%; height: auto; border-radius: var(--r-sm); outline: 1px solid var(--border); outline-offset: -1px; }
+.kontakt-vk-mini:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Ein Bild wird auf die Karte gezogen: hier landet es als Visitenkarte */
+.kontakt-seiten.vk-ziel { outline: 2px dashed var(--accent); outline-offset: 4px; border-radius: var(--r-lg); }
+/* Eben von der Visitenkarte übernommene Felder — leise markiert */
+.vk-neu { background: var(--accent-soft); border-radius: var(--r-sm); }
+/* Menü (Anhängen) und ⋯ der Bild-Seite */
+.vk-menue {
+  position: absolute; top: 38px; right: 6px; z-index: 6; min-width: 230px; max-width: 300px;
+  background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--r); box-shadow: var(--pop-shadow);
+  padding: 5px; display: flex; flex-direction: column; gap: 2px; cursor: default;
+}
+.vk-menue button {
+  display: flex; align-items: center; gap: 8px; width: 100%; border: none; background: none; cursor: pointer; color: var(--ink);
+  font-family: inherit; font-size: 12.5px; padding: 6px 9px; border-radius: var(--r-sm); text-align: left; line-height: 1.2;
+}
+.vk-menue button:hover:not(:disabled), .vk-menue button:focus-visible { background: var(--surface-2); }
+.vk-menue button:disabled { color: var(--muted); cursor: default; }
+.vk-menue button svg { flex: 0 0 auto; color: var(--muted); }
+.vk-menue button.gefahr { color: var(--warn-text); }
+.vk-menue-titel { font-size: 11px; color: var(--muted); padding: 4px 9px 2px; }
+.vk-menue-hinweis { margin: 4px 9px 3px; font-size: 11.5px; line-height: 1.35; color: var(--muted); }
+.vk-ki-frage p { margin: 4px 9px 6px; font-size: 12px; line-height: 1.4; color: var(--ink); }
+/* Unter den Daten: Lesestand und Vorschläge */
+.vk-hinweise { margin-top: 8px; border-top: 1px solid var(--border-soft); padding-top: 6px; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+.vk-status { margin: 0; color: var(--muted); }
+.vk-vorschlaege-titel { margin: 0 0 2px; color: var(--muted); font-size: 12px; }
+.vk-vorschlag { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; }
+.vk-vorschlag-text { display: flex; flex-wrap: wrap; gap: 0 6px; min-width: 0; }
+.vk-feld { color: var(--muted); }
+.vk-neu-wert { color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+.vk-alt { color: var(--muted); font-size: 11.5px; overflow-wrap: anywhere; flex-basis: 100%; }
+.vk-vorschlag-knoepfe, .vk-vorschlag-alle { display: inline-flex; gap: 8px; }
+@media (pointer: coarse) {
+  .vk-menue button { min-height: 40px; }
+  .kontakt-vk-mini { width: 84px; }
+}
+
 /* ---------- Übersicht (Mission Control) ---------- */
 .ov-head-actions { display: flex; gap: 4px; opacity: 0.55; transition: opacity 0.15s; }
 .ovc-space:hover .ov-head-actions, .ovc-project:hover .ov-head-actions { opacity: 1; }

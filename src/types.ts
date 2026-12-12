@@ -519,6 +519,12 @@ export interface KontaktData {
   notiz?: string;
   /** Foto als eingebettetes Bild (nur data:image/…, lib/sicher.ts) */
   foto?: string;
+  /** M575: die Visitenkarte als Bild — Vorder- und Rückseite (nur data:image/…, lib/sicher.ts; nicht das Porträt `foto`) */
+  karteVorne?: string;
+  karteHinten?: string;
+  /** M575: Text, den die Erkennung auf der Visitenkarte fand (abgeleitet), und zu welchem Bild er gehört */
+  karteText?: string;
+  karteTextFuer?: string;
   [key: string]: unknown;
 }
 export type KontaktNode = Node<KontaktData, 'kontakt'>;

@@ -71,3 +71,53 @@ export async function erkenne(bild: Blob): Promise<string> {
     ruheEinplanen();
   }
 }
+
+/** M575: Eine erkannte Zeile mit Lage, Schrifthöhe (Pixel) und Sicherheit (0–100) */
+export interface OcrZeile { text: string; x: number; y: number; breite: number; hoehe: number; conf: number }
+
+/**
+ * M575: Text MIT Zeilen-Geometrie (für Visitenkarten: die größte Schrift ist meist der Name). Dieselbe Engine und
+ * derselbe Worker wie `erkenne`; `rotateAuto` richtet eine leicht schräge Aufnahme für die Erkennung gerade.
+ * Eine Zeile mit großer Lücke zwischen zwei Wörtern sind zwei Spalten („Lindenweg 12      T +49 761 …") — sie kommt
+ * als zwei Stücke zurück. `verstreut` liest mit dem Seitenmodus „verstreuter Text" (PSM 11): Er findet einzelne
+ * Zeilen, die der normale Modus übersieht (gesperrte Großbuchstaben, Text neben Flächen); danach gilt wieder der
+ * normale Modus, den auch die Bild-Karten nutzen.
+ */
+export async function erkenneZeilen(bild: Blob, opt: { verstreut?: boolean } = {}): Promise<{ text: string; zeilen: OcrZeile[] }> {
+  if (ruhe) clearTimeout(ruhe);
+  const w = await holeWorker();
+  try {
+    if (opt.verstreut) await w.setParameters({ tessedit_pageseg_mode: '11' as never });
+    const { data } = await w.recognize(bild, { rotateAuto: true }, { text: true, blocks: true });
+    const zeilen: OcrZeile[] = [];
+    for (const b of data.blocks ?? []) for (const p of b.paragraphs ?? []) for (const l of p.lines ?? []) {
+      const bb = l.bbox;
+      // Schrifthöhe: Zeilenhöhe ohne Unterlängen — die Box allein wächst mit „g", „y", „p"
+      const hoehe = Math.max(1, l.rowAttributes?.rowHeight ? l.rowAttributes.rowHeight - (l.rowAttributes.descenders ?? 0) : bb.y1 - bb.y0);
+      const worte = (l.words ?? []).filter((x) => x.text?.trim());
+      if (!worte.length) {
+        const text = (l.text ?? '').replace(/\s+/g, ' ').trim();
+        if (text) zeilen.push({ text, x: bb.x0, y: bb.y0, breite: bb.x1 - bb.x0, hoehe, conf: l.confidence ?? 0 });
+        continue;
+      }
+      let stueck: typeof worte = [];
+      const raus = () => {
+        if (!stueck.length) return;
+        const x0 = Math.min(...stueck.map((x) => x.bbox.x0)); const x1 = Math.max(...stueck.map((x) => x.bbox.x1));
+        const conf = stueck.reduce((a, x) => a + (x.confidence ?? 0), 0) / stueck.length;
+        zeilen.push({ text: stueck.map((x) => x.text.trim()).join(' '), x: x0, y: bb.y0, breite: x1 - x0, hoehe, conf });
+        stueck = [];
+      };
+      for (const wo of worte) {
+        const vor = stueck[stueck.length - 1];
+        if (vor && wo.bbox.x0 - vor.bbox.x1 > hoehe * 1.6) raus();
+        stueck.push(wo);
+      }
+      raus();
+    }
+    return { text: textAufraeumen(data.text ?? ''), zeilen };
+  } finally {
+    if (opt.verstreut) await w.setParameters({ tessedit_pageseg_mode: '3' as never }).catch(() => {});
+    ruheEinplanen();
+  }
+}

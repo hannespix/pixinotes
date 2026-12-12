@@ -115,7 +115,7 @@ const GESTALT: Record<string, { felder: Record<string, FeldArt>; eintraege?: Rec
   time: { felder: { title: 'text', segs: 'liste', fokus: 'objektOpt' }, eintraege: { segs: satzMit(['id', 'date'], ['start']) } },   // M574: fokus = Fokus-Runde (lib/fokusRunde.ts liest sie mit eigener Prüfung)
   htmlapp: { felder: { name: 'text', size: 'zahl', fassung: 'textOpt' } },   // M566: fassung = Kennzeichen des Quelltexts (mcp/motor.ts)
   bubbles: { felder: { title: 'textOpt', frage: 'textOpt', ideen: 'objektOpt', stimmen: 'objektOpt', gruppen: 'objektOpt', abstimmung: 'objektOpt', regeln: 'objektOpt', ki: 'objektOpt' } },   // M543: ki = „KI gruppiert gerade"
-  kontakt: { felder: { name: 'text', telefone: 'liste', emails: 'liste', funktion: 'textOpt', firma: 'textOpt', adresse: 'textOpt', web: 'textOpt', notiz: 'textOpt' }, eintraege: { telefone: satzMit(['nummer']), emails: nurText } },
+  kontakt: { felder: { name: 'text', telefone: 'liste', emails: 'liste', funktion: 'textOpt', firma: 'textOpt', adresse: 'textOpt', web: 'textOpt', notiz: 'textOpt', karteVorne: 'textOpt', karteHinten: 'textOpt', karteText: 'textOpt', karteTextFuer: 'textOpt' }, eintraege: { telefone: satzMit(['nummer']), emails: nurText } },   // M575: Visitenkarte (Bild prüft lib/sicher.ts)
   fluessig: { felder: { text: 'text' } },
   pixi: { felder: { name: 'textOpt' } },
   hund: { felder: { name: 'textOpt', rasse: 'textOpt' } },   // M570: rasse prüft lib/sicher.ts (nur mops/boxer)

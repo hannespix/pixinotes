@@ -5,7 +5,8 @@ import { useRufnummernStand } from '../../lib/rufnummer';
 import { sichererVerweis } from '../../lib/sicher';
 import { fristAlsAufgabe } from '../../lib/bildTextAufgabe';
 import { useBoard } from '../../store';
-import { ICalendar, ILink, IMail, ITelefon, ITasks } from '../Icons';
+import { ICalendar, ILink, IMail, IPerson, ITelefon, ITasks } from '../Icons';
+import { useVkStand } from '../../lib/visitenkarteStand';
 
 /**
  * M465: Angaben aus dem Text im Bild (M452) — Telefonnummern, E-Mail-Adressen, Web-Adressen, Fristen — als dezente
@@ -47,7 +48,10 @@ export function BildTextChips({ nodeId, ocr, titel }: { nodeId: string; ocr: str
   const rufStand = useRufnummernStand();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const { angaben, fristen } = useMemo(() => bildAngaben(ocr), [ocr, fristenStand, rufStand]);
+  // M575: Sieht der Text nach Kontaktdaten aus (Rufnummer oder E-Mail), lässt sich das Bild als Kontakt übernehmen
+  const liest = useVkStand(nodeId).liest === 'bild';
   if (angaben.length === 0 && fristen.length === 0) return null;
+  const alsKontakt = angaben.some((e) => e.kind === 'tel' || e.kind === 'mail');
   const ICON = { tel: ITelefon, mail: IMail, url: ILink } as const;
   return (
     <div className="due-chips bildtext-chips nodrag nopan" onPointerDown={(e) => e.stopPropagation()}>
@@ -69,6 +73,17 @@ export function BildTextChips({ nodeId, ocr, titel }: { nodeId: string; ocr: str
           </a>
         );
       })}
+      {alsKontakt && (
+        <button
+          className="due-chip bildtext-kontakt"
+          data-taste="bildtext-kontakt"
+          disabled={liest}
+          title="Als Visitenkarte lesen: Kontakt mit Name, Firma und Rufnummern daneben anlegen (auf diesem Gerät)"
+          onClick={() => { void import('../../lib/visitenkarte').then((m) => m.bildAlsKontakt(boardId, nodeId)).then((r) => showToast(r.text, r.geaendert, 6000)); }}
+        >
+          <IPerson size={11} /> {liest ? 'wird gelesen …' : 'als Kontakt'}
+        </button>
+      )}
       {fristen.map((d, i) => (
         <span key={`f${i}`} className="bildtext-frist">
           <button

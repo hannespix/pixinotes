@@ -3,7 +3,7 @@ import { useBoard } from '../store';
 import type { AppNode } from '../types';
 import { bildFingerabdruck, bildText, bildTextJetzt, istBildKarte } from '../lib/textInBildern';
 import { useInhaltSucheAn } from '../lib/inhaltSucheStand';
-import { ICopy, IFileText } from './Icons';
+import { ICopy, IFileText, IPerson } from './Icons';
 
 /**
  * M452: Eintrag im ⋯-Menü (und damit im Rechtsklick-Menü) einer einzelnen Bild-Karte — kein Dauer-Knopf auf
@@ -29,12 +29,26 @@ export function BildTextMenue({ node, schliessen }: { node: AppNode; schliessen:
     }
   };
 
+  // M575: Foto einer Visitenkarte → Kontakt (noch ungelesen, oder der erkannte Text trägt Rufnummer bzw. E-Mail)
+  const kontakt = (!erkannt || /@|\+?\d[\d\s()/.-]{6,}\d/.test(text)) && (
+    <button data-taste="bild-als-kontakt" title="Das Bild als Visitenkarte lesen und daraus einen Kontakt anlegen (auf diesem Gerät gelesen)"
+      onClick={() => {
+        schliessen();
+        showToast('Visitenkarte wird gelesen …', false, 60000, true);
+        void import('../lib/visitenkarte').then((m) => m.bildAlsKontakt(boardId, node.id)).then((r) => showToast(r.text, r.geaendert, 6000));
+      }}>
+      <IPerson size={14} /> Als Kontakt (Visitenkarte)
+    </button>
+  );
   if (erkannt && text) {
     return (
-      <button data-taste="bild-text-kopieren" title="Den im Bild erkannten Text in die Zwischenablage legen"
-        onClick={() => { schliessen(); void kopieren(text); }}>
-        <ICopy size={14} /> Text im Bild kopieren
-      </button>
+      <>
+        <button data-taste="bild-text-kopieren" title="Den im Bild erkannten Text in die Zwischenablage legen"
+          onClick={() => { schliessen(); void kopieren(text); }}>
+          <ICopy size={14} /> Text im Bild kopieren
+        </button>
+        {kontakt}
+      </>
     );
   }
   if (erkannt) {
@@ -44,8 +58,9 @@ export function BildTextMenue({ node, schliessen }: { node: AppNode; schliessen:
       </button>
     );
   }
-  if (!an) return null;
+  if (!an) return kontakt || null;
   return (
+    <>
     <button data-taste="bild-text-erkennen" disabled={laeuft} title="Den Text in diesem Bild jetzt erkennen – sonst geschieht das von selbst, wenn der Rechner ruhig ist"
       onClick={async () => {
         setLaeuft(true);
@@ -59,5 +74,7 @@ export function BildTextMenue({ node, schliessen }: { node: AppNode; schliessen:
       }}>
       <IFileText size={14} /> {laeuft ? 'Text wird erkannt …' : 'Text im Bild erkennen'}
     </button>
+    {kontakt}
+    </>
   );
 }
