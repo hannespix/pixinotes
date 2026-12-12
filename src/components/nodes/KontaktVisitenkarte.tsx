@@ -19,6 +19,8 @@ const boardJetzt = () => useBoard.getState().activeId;
 type VkSeite = 'vorne' | 'hinten';
 /** Die Arbeit (Bild, Erkennung, Lesen, KI) lädt erst beim Handgriff — die Bild-Seite selbst braucht sie nicht */
 const arbeit = () => import('../../lib/visitenkarte');
+/** M577: Daten über einen Pfeil (Notiz → Kontakt …) — die Wahl unter mehreren Personen beantwortet die Übernahme */
+const pfeil = () => import('../../lib/pfeilUebernahme');
 const KI_NAMEN: Record<string, string> = { free: 'den Gratis-KI-Dienst', openrouter: 'OpenRouter', anthropic: 'Anthropic', openai: 'OpenAI', ollama: 'Ollama (eigener Rechner)', custom: 'den eingerichteten KI-Server' };
 
 /** Erstes Bild aus einer Ablage (Ziehen, Einfügen) */
@@ -152,14 +154,40 @@ export function VkWerkzeug({ id, k, rueck, setRueck, lupe, setLupe, selected, da
 export function VkHinweise({ id, darf }: { id: string; darf: boolean }) {
   const stand = useVkStand(id);
   const v = stand.vorschlaege ?? [];
-  if (!stand.liest && !stand.hinweis && !v.length) return null;
+  const wahl = stand.wahl;
+  if (!stand.liest && !stand.hinweis && !v.length && !wahl) return null;
+  // M577: Vorschläge können auch aus einer verbundenen Notiz, Mail oder einem Bild kommen
+  const aus = stand.quelle ? `Aus ${stand.quelle}` : 'Von der Visitenkarte';   // „Von der Visitenkarte – hier stand schon etwas:" bleibt wörtlich
   return (
     <div className="vk-hinweise nodrag nowheel" onPointerDown={(e) => e.stopPropagation()}>
-      {stand.liest && <p className="vk-status" role="status">{stand.liest === 'ki' ? 'Die KI liest die Visitenkarte …' : 'Visitenkarte wird gelesen …'}</p>}
+      {stand.liest && <p className="vk-status" role="status">{stand.liest === 'ki' ? 'Die KI liest die Visitenkarte …' : stand.liest === 'pfeil' ? 'Verbundene Karte wird gelesen …' : 'Visitenkarte wird gelesen …'}</p>}
+      {wahl && (
+        <div className="vk-vorschlaege vk-wahl" role="group" aria-label="Welche Person gehört zu diesem Kontakt?">
+          <p className="vk-vorschlaege-titel">{wahl.titel}</p>
+          {wahl.kandidaten.map((k, i) => (
+            <div className="vk-vorschlag" key={`w${i}`}>
+              <div className="vk-vorschlag-text">
+                <span className="vk-neu-wert" translate="no">{k.label}</span>
+                {k.unter && <span className="vk-alt" translate="no">{k.unter}</span>}
+              </div>
+              {darf && (
+                <span className="vk-vorschlag-knoepfe">
+                  <button className="kontakt-dazu" data-taste="pfeil-wahl" onClick={() => void pfeil().then((m) => m.wahlTreffen(id, i))}>Übernehmen</button>
+                </span>
+              )}
+            </div>
+          ))}
+          {darf && (
+            <div className="vk-vorschlag-alle">
+              <button className="kontakt-dazu" data-taste="pfeil-wahl-keine" onClick={() => void pfeil().then((m) => m.wahlTreffen(id, null))}>Keine davon</button>
+            </div>
+          )}
+        </div>
+      )}
       {stand.hinweis && <p className="vk-status">{stand.hinweis}</p>}
       {v.length > 0 && (
-        <div className="vk-vorschlaege" role="group" aria-label="Vorschläge aus der Visitenkarte">
-          <p className="vk-vorschlaege-titel">Von der Visitenkarte – hier stand schon etwas:</p>
+        <div className="vk-vorschlaege" role="group" aria-label={stand.quelle ? `Vorschläge aus ${stand.quelle}` : 'Vorschläge aus der Visitenkarte'}>
+          <p className="vk-vorschlaege-titel">{`${aus} – hier stand schon etwas:`}</p>
           {v.map((x, i) => (
             <div className="vk-vorschlag" key={`${x.feld}${i}`} data-feld={x.feld}>
               <div className="vk-vorschlag-text">

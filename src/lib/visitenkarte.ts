@@ -84,7 +84,7 @@ function uebernehmen(boardId: string, id: string, gelesen: VkGelesen): { text: s
   const { patch, gefuellt, vorschlaege } = vkZusammenfuehren(alt, neu, unsicher);
   const geaendert = Object.keys(patch).length > 0;
   if (geaendert) schritt(boardId, () => useBoard.getState().updateNodeDataOnBoard(boardId, id, patch));
-  vkAendern(id, (s) => ({ ...s, liest: undefined, neu: gefuellt, vorschlaege, hinweis: undefined }));
+  vkAendern(id, (s) => ({ ...s, liest: undefined, neu: gefuellt, vorschlaege, hinweis: undefined, quelle: undefined, wahl: undefined }));
   const felder = gefuellt.filter((f) => f !== 'notiz').map((f) => vkFeldName(f));
   if (gefuellt.includes('notiz')) felder.push('Notiz');
   const vor = vorschlaege.length ? ` · ${zahlWort(vorschlaege.length, 'Vorschlag', 'Vorschläge')} zum Prüfen` : '';

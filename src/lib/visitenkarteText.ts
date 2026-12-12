@@ -30,7 +30,7 @@ const TITEL_RE = /^((dr|prof|dipl|mag|ing|b\.?\s?sc|m\.?\s?sc|mba|ll\.?\s?m)\.?(
 const PARTIKEL = new Set(['von', 'van', 'der', 'den', 'de', 'zu', 'zum', 'zur', 'di', 'da', 'del', 'la', 'le', 'du', 'dos', 'ten', 'ter', 'und']);
 /** Häufige Vornamen (deutsch und international) — eine Zeile, die mit einem davon beginnt, ist sehr wahrscheinlich der Name.
  *  Kein Muss: Ein seltener Vorname wird über Wortbild, Schriftgröße und E-Mail-Adresse trotzdem erkannt. */
-const VORNAMEN = new Set(('anna maria emma mia hannah hanna lena lea leah sophie sofia sophia marie laura julia lisa sarah sara katharina '
+export const VORNAMEN = new Set(('anna maria emma mia hannah hanna lena lea leah sophie sofia sophia marie laura julia lisa sarah sara katharina '
   + 'christina kristina claudia sabine susanne petra andrea stefanie stephanie nicole melanie jessica jennifer nina carina karin karina '
   + 'monika barbara ursula renate helga gabriele birgit martina heike silke anke anja tanja sandra simone daniela manuela kerstin '
   + 'christine angelika elke ute ulrike eva clara klara mira charlotte johanna paula luisa louisa ella emilia amelie greta frieda '
@@ -79,7 +79,7 @@ export function nameSchreibweise(n: string): string {
 }
 
 /** Wie ein Personenname: 2–4 Wörter, groß beginnend (Partikel klein erlaubt), keine Ziffern, kein „@" */
-function wieName(z: string): boolean {
+export function wieName(z: string): boolean {
   if (/\d|@|[:;!?&+=]/.test(z) || z.length > 48) return false;
   const w = z.replace(TITEL_RE, '').split(/\s+/).filter(Boolean);
   if (w.length < 2 || w.length > 4) return false;
@@ -122,7 +122,11 @@ const istMobil = (n: string): boolean => {
  * Kontaktdaten aus den Zeilen einer Visitenkarte (Vorderseite zuerst, dann Rückseite). Rückgabe ist noch ungeprüft —
  * sie läuft danach durch `kontaktVonAussen` (lib/sicher.ts), wie alles, was von außen kommt.
  */
-export function visitenkarteLesen(zeilen0: VkZeile[]): VkGelesen {
+export function visitenkarteLesen(zeilen0: VkZeile[], opt: { notiz?: boolean } = {}): VkGelesen {
+  // M577: Text aus einer Notiz ist keine Visitenkarte — dazwischen steht Fließtext, und deutsche Hauptwörter sehen
+  // wie Namen aus („Neue Kunden"). Dort zählt ein Name nur mit Beleg (bekannter Vorname oder Spur in der E-Mail),
+  // Funktion und Firma nur nahe beim Namen, und Zeilen ohne eigenes Merkmal werden nicht geraten.
+  const notiz = !!opt.notiz;
   const zeilen = zeilen0.map((z) => ({ ...z, text: zeileSaeubern(String(z.text ?? '')) })).filter((z) => (z.text.match(/[\p{L}\d]/gu) ?? []).length >= 2);
   const teile: Teil[] = [];
   zeilen.forEach((z, zi) => {
@@ -216,7 +220,7 @@ export function visitenkarteLesen(zeilen0: VkZeile[]): VkGelesen {
 
   // Name: die Zeile, die am meisten nach Person aussieht — Wortbild, Spur in der E-Mail-Adresse, Schriftgröße
   let name: Teil | undefined;
-  let bester = 2.5;
+  let bester = notiz ? 5 : 2.5;
   for (const t of rest) {
     if (!wieName(t.text)) continue;
     const vorname = VORNAMEN.has(worte(t.text.replace(TITEL_RE, ''))[0] ?? '');
@@ -231,7 +235,8 @@ export function visitenkarteLesen(zeilen0: VkZeile[]): VkGelesen {
 
   // Funktion: Zeilen mit einer Rolle oder Abteilung — die beim Namen zuerst; zwei (zweisprachige Karte) werden verbunden
   const nachbarn = (t: Teil) => (name ? Math.abs(t.nr - name.nr) : 99);
-  const berufe = rest.filter((t) => !benutzt.has(t) && !istFirmaArt(t.text) && (BERUF_RE.test(t.text) || ABTEILUNG_RE.test(t.text)) && !/\d{3}/.test(t.text) && t.conf >= 45)
+  const berufe = rest.filter((t) => !benutzt.has(t) && !istFirmaArt(t.text) && (BERUF_RE.test(t.text) || ABTEILUNG_RE.test(t.text)) && !/\d{3}/.test(t.text) && t.conf >= 45
+    && (!notiz || ((!name || nachbarn(t) <= 2) && t.text.length <= 60 && !/[.!?]$/.test(t.text))))
     // eine Rolle („Sachbearbeiter") geht der Abteilung („Fachbereich Bauen") vor
     .sort((a, b) => Number(!BERUF_RE.test(a.text)) - Number(!BERUF_RE.test(b.text)) || nachbarn(a) - nachbarn(b) || a.nr - b.nr);
   // die zweite Rollen-Zeile nur, wenn sie direkt an der ersten steht (zweisprachig: „Leiter Vertrieb" / „Head of Sales")
@@ -240,7 +245,7 @@ export function visitenkarteLesen(zeilen0: VkZeile[]): VkGelesen {
     && BERUF_RE.test(t.text) === BERUF_RE.test(berufe[0].text));
   if (zweite) funktionTeile = [berufe[0], zweite].sort((a, b) => a.nr - b.nr);
   // Ohne Rollen-Wort: die Zeile direkt unter dem Namen, wenn sie klein, kurz und keine Firma ist
-  if (!funktionTeile.length && name) {
+  if (!funktionTeile.length && name && !notiz) {
     const unter = rest.find((t) => t.nr === name!.nr + 1);
     if (unter && !istFirmaArt(unter.text) && !domainTreffer(unter.text) && !wieName(unter.text) && rel(unter) <= 1.05 && unter.text.length <= 60 && !/\d/.test(unter.text) && unter.conf >= 60) funktionTeile = [unter];
   }
@@ -248,12 +253,13 @@ export function visitenkarteLesen(zeilen0: VkZeile[]): VkGelesen {
   const funktion = funktionTeile.map((t) => t.text).join(' / ');
 
   // Firma: Rechtsform oder Behörde, sonst die Spur in Domain/Webseite, sonst die größte übrige Schrift
-  const firmaKand = rest.filter((t) => !benutzt.has(t) && /\p{L}{2}/u.test(t.text) && t.conf >= 45);
+  const firmaKand = rest.filter((t) => !benutzt.has(t) && /\p{L}{2}/u.test(t.text) && t.conf >= 45
+    && (!notiz || ((!name || nachbarn(t) <= 3) && t.text.length <= 70 && !/[!?]$/.test(t.text))));
   const firmaWert = (t: Teil) => (istFirmaArt(t.text) ? 6 : 0) + (domainTreffer(t.text) ? 4 : 0) + (rel(t) >= 1.15 ? 1.5 : 0) + (rel(t) >= 1.6 ? 1 : 0) - t.nr * 0.05;
   const firmaSortiert = [...firmaKand].sort((a, b) => firmaWert(b) - firmaWert(a));
   let firmaTeil: Teil | undefined = firmaSortiert[0] && firmaWert(firmaSortiert[0]) >= 1.3 ? firmaSortiert[0] : undefined;
   // Nur eine einzige Zeile übrig, und sie steht über dem Namen (Logo-Schrift): Firma
-  if (!firmaTeil && name && firmaKand.length === 1 && firmaKand[0].nr < name.nr && !/\d/.test(firmaKand[0].text)) firmaTeil = firmaKand[0];
+  if (!firmaTeil && !notiz && name && firmaKand.length === 1 && firmaKand[0].nr < name.nr && !/\d/.test(firmaKand[0].text)) firmaTeil = firmaKand[0];
   let firma = '';
   if (firmaTeil) {
     benutzt.add(firmaTeil);
