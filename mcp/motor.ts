@@ -3,7 +3,10 @@
 import { GRUND_OPS, planAusfuehren, type AiOp } from '../src/lib/kiPlan';
 import * as km from '../src/lib/kiModule';
 import { textZuBloecken } from '../src/lib/notiz';
-import { CARD_WIDTHS, makeFile, makeHtmlApp, makeImage } from '../src/lib/nodes';
+import { CARD_WIDTHS, makeFile, makeFluessig, makeHtmlApp, makeHund, makeImage, makePixi } from '../src/lib/nodes';
+import { FLUESSIG_MAX, fluessigDaten, fluessigText } from '../src/lib/fluessigDaten';
+import { PIXI_FARBEN, pixiFarbe } from '../src/lib/pixiBild';
+import { wordVon } from '../src/lib/wordBezug';
 import { computeArrangement, type ArrangeMode } from '../src/lib/arrange';
 import { uid, type AppNode } from '../src/types';
 import { standHolen, standSetzen, useBoard, type BoardDoc, type Space } from './storeShim';
@@ -184,6 +187,128 @@ function bildOderDateiLesen(n: AppNode): string {
   return `Datei „${name}"${titel}${typeof d.mime === 'string' && d.mime ? ` · ${d.mime}` : ''}${groesse}${ocr}`;
 }
 
+/* ─────────────────────────── „Gute Laune": Pixi, Mops, Boxer, Flüssige Schrift (M573) ─────────────────────────── */
+
+/** Name unter einer Figur: eine Zeile, höchstens so lang, dass er unter die Karte passt */
+export const SCHMUCK_NAME_MAX = 40;
+const schmuckName = (v: unknown): string => (typeof v === 'string' ? v.normalize('NFC').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, SCHMUCK_NAME_MAX) : '');
+const wortKern = (v: string): string => v.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9#]/g, '');
+/** Die Körperfarben von Pixi, wie die Karte sie anbietet (lib/pixiBild.ts) — angesprochen über ein Wort: „rosa", „blau", „gelb" … */
+const PIXI_FARB_WORTE = PIXI_FARBEN.map((f) => f.name.split(/[- ]/).pop()!.replace(/^(Sonnen|Himmel)/, '').toLowerCase()).join(', ');
+/** Farbwunsch → Hex aus der Palette; null = Standardfarbe; undefined = unbekannt */
+function pixiFarbWahl(v: unknown): string | null | undefined {
+  if (typeof v !== 'string') return undefined;
+  const w = wortKern(v);
+  if (!w || w === 'standard' || w === 'keine' || w === 'default') return null;
+  return PIXI_FARBEN.find((f) => f.hex === pixiFarbe(v) || wortKern(f.name) === w || wortKern(f.name).endsWith(w))?.hex;
+}
+const ZAEH = ['fluessig', 'mittel', 'zaeh'] as const;
+const istJaNein = (v: unknown): v is boolean => typeof v === 'boolean';
+
+/** Eine Schmuck-Karte für das Modell: was sie ist und wie sie eingestellt ist (Zustand wie Blick oder Schlaf wird nie gespeichert) */
+function schmuckLesen(n: AppNode): string {
+  const d = (n.data ?? {}) as Record<string, unknown>;
+  const name = schmuckName(d.name);
+  if (n.type === 'fluessig') {
+    const f = fluessigDaten(d as never);
+    return `Flüssige Schrift (Schmuck-Überschrift): „${f.text}" · Zähigkeit ${f.zaeh} · Farbe ${f.farbe} · ${f.lebendig ? 'lebendig (Tropfen fallen)' : 'ruhig'}`;
+  }
+  const schlaf = d.schlafen === false ? 'bleibt immer wach' : 'darf nach langer Ruhe einschlafen';
+  if (n.type === 'pixi') {
+    const farbe = PIXI_FARBEN.find((f) => f.hex === pixiFarbe(d.farbe))?.name;
+    return `Maskottchen Pixi${name ? ` „${name}"` : ' (ohne Namen)'} · Farbe ${farbe ?? 'Standard'} · ${schlaf} – Schmuck ohne Inhalt`;
+  }
+  return `Hund (${d.rasse === 'boxer' ? 'Boxer' : 'Mops'})${name ? ` „${name}"` : ' (ohne Namen)'} · ${schlaf} – Schmuck ohne Inhalt`;
+}
+
+/**
+ * Die Schmuck-Karten anlegen und einstellen. Jede Karte kommt aus derselben Fabrik wie in der App (lib/nodes.ts:
+ * makePixi, makeHund, makeFluessig) — Größe, Art und Felder sind genau die, die das ＋-Menü anlegt; gesetzt werden nur
+ * Werte, die auch die Karte selbst setzt (Name, Palette-Farbe, Schlafen aus; Text, Zähigkeit, Farbe, lebendig).
+ * Rückgabe wie `zusatz`.
+ */
+function schmuck(o: AiOp, b: () => BoardDoc, place: (h: number) => { x: number; y: number }): true | string | undefined {
+  const st = useBoard.getState();
+  const r = o as Record<string, unknown>;
+  const von = () => (typeof o.from === 'string' && b().nodes.some((k) => k.id === o.from) ? o.from : '');
+  const anlegen = (node: AppNode) => {
+    // dieselbe Kennung bei einer Wiederholung des Zugs (siehe appKennung)
+    node.id = appKennung.get(o) ?? node.id;
+    appKennung.set(o, node.id);
+    const quelle = von();
+    st.addNode(node);
+    if (quelle) st.addLabeledEdge(quelle, node.id, '');
+    return true as const;
+  };
+  if (o.op === 'pixi' || o.op === 'hund') {
+    const data: Record<string, unknown> = {};
+    const name = schmuckName(r.name ?? r.title);
+    if (name) data.name = name;
+    if (r.schlafen !== undefined) { if (!istJaNein(r.schlafen)) return '"schlafen" ist true oder false'; if (!r.schlafen) data.schlafen = false; }
+    if (o.op === 'pixi') {
+      if (r.farbe !== undefined) {
+        const f = pixiFarbWahl(r.farbe);
+        if (f === undefined) return `diese Farbe gibt es für Pixi nicht – möglich sind: standard, ${PIXI_FARB_WORTE}`;
+        if (f) data.farbe = f;
+      }
+      const node = makePixi(place(192));
+      node.data = { ...node.data, ...data };
+      return anlegen(node);
+    }
+    if (r.rasse !== 'mops' && r.rasse !== 'boxer') return '"rasse" ist "mops" oder "boxer"';
+    const node = makeHund(place(r.rasse === 'boxer' ? 318 : 222), r.rasse);
+    node.data = { ...node.data, ...data };
+    return anlegen(node);
+  }
+  if (o.op === 'fluessig') {
+    const text = fluessigText(typeof r.text === 'string' ? r.text.trim() : '');
+    if (!text.trim()) return `der Text fehlt ("text": ein kurzes Wort oder zwei, höchstens ${FLUESSIG_MAX} Zeichen)`;
+    if (typeof r.text === 'string' && Array.from(r.text.trim()).length > FLUESSIG_MAX) return `der Text ist zu lang (höchstens ${FLUESSIG_MAX} Zeichen – es ist eine Schmuck-Überschrift, kein Absatz)`;
+    const data: Record<string, unknown> = {};
+    if (r.zaeh !== undefined) { if (!ZAEH.includes(r.zaeh as never)) return '"zaeh" ist "fluessig", "mittel" oder "zaeh"'; if (r.zaeh !== 'mittel') data.zaeh = r.zaeh; }
+    if (r.farbe !== undefined) { if (r.farbe !== 'schrift' && r.farbe !== 'akzent') return '"farbe" ist "schrift" oder "akzent"'; if (r.farbe === 'akzent') data.farbe = 'akzent'; }
+    if (r.lebendig !== undefined) { if (!istJaNein(r.lebendig)) return '"lebendig" ist true oder false'; if (r.lebendig) data.lebendig = true; }
+    const node = makeFluessig(place(220), text);
+    node.data = { ...node.data, ...data };
+    return anlegen(node);
+  }
+  if (o.op === 'edit_schmuck' || o.op === 'edit_title') {
+    const n = (b().nodes as AppNode[]).find((k) => k.id === o.id);
+    const art = n?.type;
+    if (!n || (art !== 'pixi' && art !== 'hund' && art !== 'fluessig')) return o.op === 'edit_title' ? undefined : 'keine Pixi-, Hunde- oder Flüssige-Schrift-Karte mit dieser Kennung';
+    // „undefined" nimmt ein Feld wieder heraus — so setzt auch die Karte selbst ihre Vorgaben (PixiCard, HundCard, FluessigCard)
+    const patch: Record<string, unknown> = {};
+    // edit_title: der „Titel" einer Figur ist ihr Name, der einer flüssigen Schrift ihr Text
+    const titel = o.op === 'edit_title' ? r.title : undefined;
+    if (art === 'fluessig') {
+      const roh = r.text ?? titel;
+      if (roh !== undefined) {
+        if (typeof roh !== 'string' || !roh.trim()) return 'der Text darf nicht leer sein';
+        if (Array.from(roh.trim()).length > FLUESSIG_MAX) return `der Text ist zu lang (höchstens ${FLUESSIG_MAX} Zeichen)`;
+        patch.text = fluessigText(roh.trim());
+      }
+      if (r.zaeh !== undefined) { if (!ZAEH.includes(r.zaeh as never)) return '"zaeh" ist "fluessig", "mittel" oder "zaeh"'; patch.zaeh = r.zaeh === 'mittel' ? undefined : r.zaeh; }
+      if (r.farbe !== undefined) { if (r.farbe !== 'schrift' && r.farbe !== 'akzent') return '"farbe" ist "schrift" oder "akzent"'; patch.farbe = r.farbe === 'akzent' ? 'akzent' : undefined; }
+      if (r.lebendig !== undefined) { if (!istJaNein(r.lebendig)) return '"lebendig" ist true oder false'; patch.lebendig = r.lebendig ? true : undefined; }
+    } else {
+      const roh = r.name ?? titel;
+      if (roh !== undefined) { if (typeof roh !== 'string') return '"name" ist ein Text ("" nimmt den Namen weg)'; patch.name = schmuckName(roh) || undefined; }
+      if (r.schlafen !== undefined) { if (!istJaNein(r.schlafen)) return '"schlafen" ist true oder false'; patch.schlafen = r.schlafen ? undefined : false; }
+      if (r.farbe !== undefined) {
+        if (art !== 'pixi') return 'eine Farbe hat nur Pixi';
+        const f = pixiFarbWahl(r.farbe);
+        if (f === undefined) return `diese Farbe gibt es für Pixi nicht – möglich sind: standard, ${PIXI_FARB_WORTE}`;
+        patch.farbe = f ?? undefined;
+      }
+      if (r.rasse !== undefined && r.rasse !== (n.data as { rasse?: unknown }).rasse) return 'die Rasse lässt sich nicht ändern (die Karte hat die Größe ihres Hundes) – dafür einen neuen Hund anlegen';
+    }
+    if (!Object.keys(patch).length) return art === 'fluessig' ? 'nichts zu ändern ("text", "zaeh", "farbe" oder "lebendig" angeben)' : 'nichts zu ändern ("name", "schlafen" oder bei Pixi "farbe" angeben)';
+    st.updateNodeData(n.id, patch);
+    return true;
+  }
+  return undefined;
+}
+
 /**
  * `quelltexte` (M566): Karten-Kennung → Quelltext der HTML-App (null = liegt in der Ablage nicht vor); `karte` = nur
  * diese eine Karte, dann ungekürzt.
@@ -193,9 +318,12 @@ export function boardLesen(stand: Stand, b: BoardDoc, opt: { quelltexte?: Map<st
   const eine = (n: AppNode) => {
     const w = Math.round((n.width as number | undefined) ?? (n.measured?.width ?? 0));
     const h = Math.round((n.height as number | undefined) ?? (n.measured?.height ?? 0));
+    // M573: Eine Notiz, die aus einer Word-Datei entstand (M569) — der Text unten ist ihr aktueller Stand
+    const word = wordVon(n);
     const inhalt = n.type === 'htmlapp' ? htmlAppLesen(n, opt.quelltexte, !!opt.karte)
       : n.type === 'image' || n.type === 'file' ? bildOderDateiLesen(n)   // M568
-      : km.kiLesen(n, umfeld);
+      : n.type === 'pixi' || n.type === 'hund' || n.type === 'fluessig' ? schmuckLesen(n)   // M573
+      : `${word ? `Word-Notiz – entstand aus der Datei „${word.name}" und wird als Notiz bearbeitet (die aktuelle Fassung als .docx und das Original: pixinotes_datei_abrufen)\n` : ''}${km.kiLesen(n, umfeld)}`;
     return `── Karte [${n.id}] · ${n.type} · pos ${Math.round(n.position.x)},${Math.round(n.position.y)}${w ? ` · ${w}×${h}` : ''}\n${inhalt}`;
   };
   if (opt.karte) {
@@ -330,6 +458,11 @@ function hochladen(o: AiOp, b: () => BoardDoc, place: (h: number) => { x: number
 function zusatz(o: AiOp, b: () => BoardDoc, place: (h: number) => { x: number; y: number }, anhaenge: Map<string, Anhang>, melde: (zeile: string) => void): true | string | undefined {
   const st = useBoard.getState();
   if (o.op === 'hochladen') return hochladen(o, b, place, anhaenge, melde);   // M568
+  // M573: Pixi, Mops/Boxer, Flüssige Schrift — und edit_title für diese drei (lib/kiPlan.ts kennt sie dort nicht)
+  if (o.op === 'pixi' || o.op === 'hund' || o.op === 'fluessig' || o.op === 'edit_schmuck' || o.op === 'edit_title') {
+    const z = schmuck(o, b, place);
+    if (z !== undefined) return z;
+  }
   if (o.op === 'htmlapp') {
     const p = quelltextPruefen(o.html);
     if ('grund' in p) return p.grund;
@@ -543,5 +676,10 @@ export function opsBeschreibung(): string {
     + `\n{"op":"htmlapp","name":"...","html":"<!doctype html>… ein VOLLSTÄNDIGES HTML-Dokument in einer Datei, CSS und Skripte eingebettet","from":"<optional>"} (HTML-App-Karte für Animationen, Canvas und kleine interaktive Werkzeuge; läuft abgeschottet in einem Rahmen; höchstens ${HTML_MAX} Zeichen; Karte 560×440, anders mit resize)`
     + '\n{"op":"edit_htmlapp","id":"<HTML-App-id>","html":"KOMPLETTER neuer Quelltext","name":"<optional: neuer Name>"} (Quelltext und/oder Name einer HTML-App ersetzen; den jetzigen Quelltext liefert pixinotes_board_lesen, bei langen Apps mit "karte")'
     // M568
+    // M573
+    + `\n{"op":"pixi","name":"<optional>","farbe":"<optional: standard, ${PIXI_FARB_WORTE}>","schlafen":true,"from":"<optional>"} (Maskottchen Pixi: eine kleine lebendige Figur, reiner Schmuck – blinzelt, schaut dem Zeiger nach; "schlafen":false = bleibt immer wach)`
+    + '\n{"op":"hund","rasse":"mops|boxer","name":"<optional>","schlafen":true,"from":"<optional>"} (ein Hund als Schmuck – Mops oder Boxer; läuft, sitzt, lässt sich streicheln)'
+    + `\n{"op":"fluessig","text":"Hallo","zaeh":"fluessig|mittel|zaeh","farbe":"schrift|akzent","lebendig":false,"from":"<optional>"} (Flüssige Schrift: ein kurzer Text bis ${FLUESSIG_MAX} Zeichen als Flüssigkeit, eine Schmuck-Überschrift; "lebendig":true = Tropfen fallen)`
+    + '\n{"op":"edit_schmuck","id":"<Pixi-, Hunde- oder Flüssige-Schrift-id>","name":"...","schlafen":true,"farbe":"...","text":"...","zaeh":"...","lebendig":false} (Schmuck-Karte einstellen – nur die genannten Felder ändern sich; "name":"" nimmt den Namen weg; "name"/"schlafen" für Pixi und Hund, "farbe" für Pixi und Flüssige Schrift, "text"/"zaeh"/"lebendig" für Flüssige Schrift. Diese vier Operationen sind Zierde: NUR setzen, wenn der Nutzer es möchte, nie von dir aus)'
     + `\n{"op":"hochladen","name":"skizze.svg","text":"<svg xmlns=\\"http://www.w3.org/2000/svg\\" viewBox=\\"0 0 400 300\\">…</svg>","titel":"<optional>","breite":480,"from":"<optional>"} (Bild oder Datei als Karte: "text" = Inhalt, den du selbst schreibst – ein SVG wird ein Bild, CSV/JSON/Text eine Datei-Karte, bis ${TEXT_MAX} Zeichen; statt "text" auch "base64" für kleine Binärdateien bis ${groesseText(BASE64_MAX)}; die Endung des Namens bestimmt die Art; SVG ohne Skript und ohne Verweise ins Netz. Adressen und große Dateien: Werkzeug pixinotes_hochladen)`;
 }
