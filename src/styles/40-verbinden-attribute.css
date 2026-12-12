@@ -45,6 +45,37 @@
   background: rgba(79, 124, 255, 0.07) !important;
 }
 
+/* ---------- Pfeil-Übernahme: Vorschau am Pfeilende (M578) ---------- */
+/* Erst zeigen, dann ändern: kleine Liste mit Häkchen unter der Ziel-Karte. Bildschirmfest (nicht gezoomt, M527),
+   über der Fläche, unter Dialogen und Hinweisen. */
+.pfeil-vorschau {
+  position: fixed; z-index: 110; width: min(360px, calc(100vw - 24px));
+  background: var(--surface); color: var(--ink);
+  border: 1px solid var(--border-soft); border-radius: var(--r);
+  box-shadow: var(--chrome-shadow); padding: 10px 12px; font-size: 13px;
+}
+.pfeil-vorschau .pv-titel { margin: 0 0 6px; font-weight: 600; line-height: 1.35; }
+.pfeil-vorschau .pv-liste { list-style: none; margin: 0; padding: 0; max-height: min(260px, 40vh); overflow-y: auto; }
+.pfeil-vorschau .pv-liste label {
+  display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: baseline;
+  padding: 5px 2px; min-height: 32px; cursor: pointer; border-radius: var(--r-sm);
+}
+.pfeil-vorschau .pv-liste label:hover { background: var(--surface-2); }
+.pfeil-vorschau .pv-liste input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent-fill); }
+.pfeil-vorschau .pv-text { overflow-wrap: anywhere; }
+.pfeil-vorschau .pv-unter { grid-column: 2; color: var(--muted); font-size: 12px; }
+.pfeil-vorschau .pv-hinweis { margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 1.35; }
+.pfeil-vorschau .pv-knoepfe { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.pfeil-vorschau .pv-knoepfe button {
+  min-height: 32px; padding: 4px 12px; border-radius: var(--r-sm); font: inherit; cursor: pointer;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--border);
+}
+.pfeil-vorschau .pv-knoepfe button:hover:not(:disabled) { background: var(--surface-2); }
+.pfeil-vorschau .pv-knoepfe button.primaer { background: var(--accent-fill); border-color: var(--accent-fill); color: #fff; font-weight: 600; }
+.pfeil-vorschau .pv-knoepfe button.primaer:hover:not(:disabled) { background: var(--accent-fill); filter: brightness(1.07); }
+.pfeil-vorschau .pv-knoepfe button:disabled { opacity: 0.55; cursor: default; }
+.pfeil-vorschau :is(button, input):focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+
 /* ---------- Sichtbarer Verschiebe-Griff ---------- */
 .card-grip {
   /* Leicht links der Mitte: die Kartenmitte oben gehört dem ＋-Verbindungs-

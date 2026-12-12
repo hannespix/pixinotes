@@ -9,6 +9,21 @@ export const PFEIL_UEBERNAHME_PAARE: ReadonlyArray<readonly [string, string]> = 
   ['note', 'kontakt'],
   ['email', 'kontakt'],
   ['image', 'kontakt'],
+  // M578: Aufgaben und Termine
+  ['note', 'kanban'],
+  ['email', 'kanban'],
+  ['minutes', 'kanban'],
+  ['file', 'kanban'],
+  ['bubbles', 'kanban'],
+  ['note', 'calendar'],
+  ['email', 'calendar'],
+  ['minutes', 'calendar'],
+  ['note', 'week'],
+  ['email', 'week'],
+  ['minutes', 'week'],
+  ['kanban', 'gantt'],
+  ['kontakt', 'kanban'],
+  ['kontakt', 'gantt'],
 ];
 
 /** Fließen zwischen diesen beiden Kartenarten Daten? Liefert [Quelle, Ziel] oder null */
@@ -27,6 +42,11 @@ export const QUELLE_NAME: Record<string, { menue: string; dativ: string }> = {
   note: { menue: 'Aus verbundener Notiz übernehmen', dativ: 'der Notiz' },
   email: { menue: 'Aus verbundener E-Mail übernehmen', dativ: 'der E-Mail' },
   image: { menue: 'Aus verbundenem Bild übernehmen', dativ: 'dem Bild' },
+  minutes: { menue: 'Aus verbundenem Protokoll übernehmen', dativ: 'dem Protokoll' },
+  file: { menue: 'Aus verbundener Datei übernehmen', dativ: 'der Datei' },
+  bubbles: { menue: 'Aus verbundener Ideen-Sammlung übernehmen', dativ: 'der Ideen-Sammlung' },
+  kanban: { menue: 'Aus verbundenem Kanban übernehmen', dativ: 'dem Kanban' },
+  kontakt: { menue: 'Person aus verbundenem Kontakt eintragen', dativ: 'dem Kontakt' },
 };
 
 /** Arten der verbundenen Karten, aus denen dieses Ziel übernehmen kann (Pfeil in beide Richtungen) */
