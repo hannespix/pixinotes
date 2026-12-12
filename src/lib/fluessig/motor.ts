@@ -54,7 +54,8 @@ const SCHRIFT_REF = 100;
 /** M540: Länge eines Physik-Schritts (s) */
 const SCHRITT = 1 / 120;
 
-export const zaehler = { takte: 0, laufend: 0, flaechen: 0, schritte: 0, physik: 0 };
+// M571: `farben` und `abtastungen` zählen, wie oft eine Fläche Farbe bzw. Schriftform neu liest (Prüfreihe m571)
+export const zaehler = { takte: 0, laufend: 0, flaechen: 0, schritte: 0, physik: 0, farben: 0, abtastungen: 0 };
 if (typeof window !== 'undefined') (window as unknown as { pixinotesFluessig: typeof zaehler }).pixinotesFluessig = zaehler;
 
 let zeichner: Zeichner | null = null;
@@ -294,6 +295,7 @@ export class Flaeche {
   }
 
   farbeNeu(): void {
+    zaehler.farben++;
     const neu = farbeLesen(this.canvas);
     if (neu.join() === this.ink.join()) return;
     this.ink = neu;
@@ -303,6 +305,7 @@ export class Flaeche {
   /** Den Text neu in Teilchen abtasten; mit `morph` fließt die alte Flüssigkeit in die neue Form */
   abtasten(morph: boolean): void {
     if (!this.w || !this.h) return;
+    zaehler.abtastungen++;
     const z = zeichnerHolen();
     if (!z) return;
     const text = this.e.text.trim();
