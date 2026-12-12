@@ -337,9 +337,162 @@ export function ausweichen(kandidaten: Ausweicher[], abstand = 12, stufen = 1, h
     },
     /** Alle zurück an ihren Platz (gleitend) */
     zurueck(): void { wahl = new Map(); for (const k of kandidaten) setzen(k, undefined); },
+    /**
+     * M572: Feste Lagen statt Ausweichen (Platz tauschen) — je Karte [dx, dy, Stufe]; wer nicht im Plan steht, gleitet
+     * an seinen Platz zurück. Läuft über dasselbe `setzen` wie das Ausweichen: `ende`, `beruehrt` und `zurueck`
+     * gelten unverändert, und geschrieben wird nur, was sich ändert.
+     */
+    lege(plan: ReadonlyMap<string, readonly [number, number, number]>): void {
+      wahl = new Map();
+      for (const k of kandidaten) { const v = plan.get(k.id); setzen(k, v ? [v[0], v[1]] : undefined, v ? v[2] || 1 : 1); }
+    },
+    /**
+     * M572: Geht das Ausweichen des letzten Durchgangs NICHT auf? — eine Karte blieb liegen, obwohl sie weichen müsste
+     * ('aus'), oder eine ausgewichene liegt jetzt auf einer anderen, auf der sie vorher nicht lag (die Kette endet
+     * nach `stufen`, am Rahmenrand ist Schluss). Nur gerechnet, wenn jemand fragt — der Zug fragt nur, wenn die
+     * gezogene Karte über einer Nachbarin im selben Rahmen steht.
+     */
+    ungeloest(): boolean {
+      for (const w of wahl.values()) if (w === 'aus') return true;
+      for (const k of kandidaten) {
+        const v = versatz.get(k.id);
+        if (!v) continue;
+        const z = verschoben(k.kasten, v);
+        for (const h of hindernisse) {
+          if (h.id === k.id) continue;
+          const hv = versatz.get(h.id);
+          if (ueberlappt(z, hv ? verschoben(h.k, hv) : h.k) && !ueberlappt(k.kasten, h.k)) return true;
+        }
+      }
+      return false;
+    },
     get anzahl() { return versatz.size; },
     beruehrt,
   };
+}
+
+/* ───────────────────────── M572: Platz tauschen ───────────────────────── */
+
+/** M572: Überdecken sich zwei Kästen (mehr als `luft` in beiden Richtungen)? */
+const ueberlappt = (a: Kasten, b: Kasten, luft = 0.5): boolean =>
+  Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > luft && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > luft;
+
+/** M572: Ab dieser Deckung (Anteil an der kleineren Fläche) ist ein Platz „gemeint" */
+export const TAUSCH_AB = 0.3;
+/** M572: Ein anderer Platz löst den gemeinten erst ab, wenn er um so viel mehr gedeckt ist (kein Flattern zwischen zwei
+    Plätzen, auch nicht an der Ecke zwischen vieren) … */
+export const TAUSCH_WECHSEL = 0.15;
+/** M572: … und aufgegeben wird er erst, wenn die gezogene Karte ihn fast ganz verlassen hat */
+export const TAUSCH_LOS = 0.08;
+/** M572: Zwei Karten liegen „in einer Reihe" (bzw. Spalte), wenn sie sich quer dazu mindestens so weit decken */
+export const REIHE_DECKUNG = 0.5;
+
+/** M572: Ein Platz im Rahmen — der Kasten einer Karte vor dem Zug. `id` leer = der Platz, den die gezogene Karte beim
+    Greifen frei gemacht hat (ihr „Heimplatz"). */
+export interface Platz { id: string; k: Kasten; grenze?: Grenze }
+/** M572: Wer wohin gleitet ([dx, dy, Stufe] je Karte) und wo die gezogene Karte beim Ablegen einrastet */
+export interface TauschPlan { lagen: Map<string, [number, number, number]>; landung: [number, number]; art: 'reihe' | 'raster' | 'tausch' | 'heim' }
+
+/** M572: Deckung zweier Kästen quer zur Achse (Anteil an der kleineren Ausdehnung) */
+const quer = (a: Kasten, b: Kasten, achse: 'x' | 'y'): number => achse === 'x'
+  ? (Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)) / Math.max(1, Math.min(a.h, b.h))
+  : (Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) / Math.max(1, Math.min(a.w, b.w));
+
+/**
+ * M572: Die Plätze in Lesereihenfolge — Zeilen sind Karten, die sich senkrecht mindestens zur Hälfte decken; die Zeilen
+ * von oben nach unten, in der Zeile von links nach rechts. So liest man ein Raster (und so sortiert die Übersicht).
+ */
+function leseFolge(plaetze: readonly Platz[]): Platz[] {
+  const zeilen: Platz[][] = [];
+  for (const p of [...plaetze].sort((a, b) => a.k.y - b.k.y || a.k.x - b.k.x)) {
+    const z = zeilen.find((r) => quer(r[0].k, p.k, 'x') >= REIHE_DECKUNG);
+    if (z) z.push(p); else zeilen.push([p]);
+  }
+  return zeilen.flatMap((r) => r.sort((a, b) => a.k.x - b.k.x));
+}
+
+/**
+ * M572: Der Plan, wenn die gezogene Karte (Heimplatz `heim`) auf den Platz `ziel` soll — in dieser Reihenfolge:
+ *   1. **Aufrücken in der Reihe:** Liegen Heimplatz und Ziel in einer Zeile, rücken das Ziel und alles dazwischen um
+ *      einen Platz zum Heimplatz hin auf, wie beim Umsortieren einer Liste. Die Reihe wird dabei neu gesetzt: in der
+ *      neuen Folge, mit den alten Lücken, vom alten Anfang an — sie ist danach genau so lang wie vorher, darum passt
+ *      das auch mit ungleich breiten Karten. Quer zur Reihe behält jede Karte ihre Lage.
+ *   2. **Aufrücken im Raster:** Sonst wird in Lesereihenfolge umsortiert (Zeile für Zeile): Wer zwischen Heimplatz und
+ *      Ziel liegt, rückt einen Platz weiter und nimmt dort genau die Ecke ein, an der die Karte davor lag. Passt nur bei
+ *      Plätzen, die groß genug sind — sonst greift
+ *   3. **Aufrücken in der Spalte** (wie 1., senkrecht), und zuletzt
+ *   4. **Tauschen:** Die Karte am Ziel gleitet auf den Heimplatz, die gezogene rastet an ihrer Stelle ein (jeweils linke
+ *      obere Ecke auf linke obere Ecke).
+ * Ein Plan gilt nur, wenn danach nichts übereinander liegt (`andere` = alle Karten an ihrem Platz), jede bewegte Karte in
+ * ihren Rahmen bleibt (`gilt`) und die gezogene im selben Rahmen landet (`daheim`). Sonst null — dann bleibt es beim
+ * Ausweichen. Reine Rechnung; gerufen nur, wenn ein neuer Platz gemeint ist.
+ */
+export function tauschPlan(heim: Kasten, ziel: Platz, geschwister: readonly Platz[], andere: ReadonlyArray<{ id: string; k: Kasten }>, daheim: (k: Kasten) => boolean): TauschPlan | null {
+  if (!ziel.id) return { lagen: new Map(), landung: [heim.x, heim.y], art: 'heim' };
+  const pruefe = (lagen: Map<string, [number, number, number]>, landung: [number, number], art: TauschPlan['art']): TauschPlan | null => {
+    const a: Kasten = { x: landung[0], y: landung[1], w: heim.w, h: heim.h };
+    if (!daheim(a)) return null;
+    const neu: Kasten[] = [a];
+    for (const g of geschwister) {
+      const v = lagen.get(g.id);
+      if (!v) continue;
+      if (g.grenze && !gilt(g.grenze, g.k, [v[0], v[1]], 0)) return null;
+      neu.push(verschoben(g.k, [v[0], v[1]]));
+    }
+    for (const o of andere) { if (lagen.has(o.id)) continue; for (const k of neu) if (ueberlappt(k, o.k)) return null; }
+    for (let i = 0; i < neu.length; i += 1) for (let j = i + 1; j < neu.length; j += 1) if (ueberlappt(neu[i], neu[j])) return null;
+    return { lagen, landung, art };
+  };
+  const linie = (achse: 'x' | 'y'): TauschPlan | null => {
+    const lg = achse === 'x' ? 'w' : 'h';
+    const mitte = (k: Kasten): number => k[achse] + k[lg] / 2;
+    const b = ziel.k;
+    if (quer(heim, b, achse) < REIHE_DECKUNG) return null;
+    const vor = mitte(heim) < mitte(b);                      // der Heimplatz liegt vor dem Ziel (links bzw. oben)
+    const von = Math.min(mitte(heim), mitte(b)); const bis = Math.max(mitte(heim), mitte(b));
+    const reihe = geschwister.filter((g) => g.id === ziel.id
+      || (mitte(g.k) > von && mitte(g.k) < bis && quer(g.k, heim, achse) >= REIHE_DECKUNG && quer(g.k, b, achse) >= REIHE_DECKUNG));
+    reihe.sort((m, n) => m.k[achse] - n.k[achse]);
+    const alt: Kasten[] = vor ? [heim, ...reihe.map((r) => r.k)] : [...reihe.map((r) => r.k), heim];
+    const luecken: number[] = [];
+    for (let i = 1; i < alt.length; i += 1) {
+      const l = alt[i][achse] - alt[i - 1][achse] - alt[i - 1][lg];
+      if (l < -0.5) return null;                              // überlappt schon vorher: keine saubere Reihe
+      luecken.push(l);
+    }
+    // neue Folge: die gezogene Karte ans andere Ende, alle anderen rücken zum Heimplatz hin auf
+    const folge: Array<Platz | null> = vor ? [...reihe, null] : [null, ...reihe];
+    const lagen = new Map<string, [number, number, number]>();
+    let pos = alt[0][achse]; let landung = pos;
+    folge.forEach((p, i) => {
+      if (p) {
+        const d = pos - p.k[achse];
+        // Stufe: wer dem Ziel am nächsten liegt, gleitet zuerst (höchstens drei Stufen, wie die Kette aus M485)
+        const stufe = Math.min(AUSWEICH_STUFEN, vor ? folge.length - 1 - i : i);
+        if (Math.abs(d) > 0.5) lagen.set(p.id, achse === 'x' ? [d, 0, stufe] : [0, d, stufe]);
+      } else landung = pos;
+      pos += (p ? p.k : heim)[lg] + (luecken[i] ?? 0);
+    });
+    return pruefe(lagen, achse === 'x' ? [landung, heim.y] : [heim.x, landung], 'reihe');
+  };
+  const raster = (): TauschPlan | null => {
+    const HEIM: Platz = { id: '', k: heim };
+    const folge = leseFolge([HEIM, ...geschwister]);
+    const i = folge.indexOf(HEIM); const j = folge.findIndex((p) => p.id === ziel.id);
+    if (i < 0 || j < 0) return null;
+    const neu = folge.filter((p) => p !== HEIM); neu.splice(j, 0, HEIM);
+    const lagen = new Map<string, [number, number, number]>();
+    let landung: [number, number] = [heim.x, heim.y];
+    for (let t = Math.min(i, j); t <= Math.max(i, j); t += 1) {
+      const p = neu[t]; const platz = folge[t].k;
+      if (p === HEIM) { landung = [platz.x, platz.y]; continue; }
+      const d: [number, number] = [platz.x - p.k.x, platz.y - p.k.y];
+      if (Math.abs(d[0]) > 0.5 || Math.abs(d[1]) > 0.5) lagen.set(p.id, [d[0], d[1], Math.min(AUSWEICH_STUFEN, Math.abs(t - j) + 1)]);
+    }
+    return pruefe(lagen, landung, 'raster');
+  };
+  return linie('x') ?? raster() ?? linie('y')
+    ?? pruefe(new Map([[ziel.id, [heim.x - ziel.k.x, heim.y - ziel.k.y, 1] as [number, number, number]]]), [ziel.k.x, ziel.k.y], 'tausch');
 }
 
 /**
@@ -691,7 +844,47 @@ export function zugStarten(wurzel: HTMLElement, gegriffen: ZugKnoten, alle: ZugK
      darunter lag). Gerechnet wird mit der Lage VOR dem Zug: Das Ziel ist ja gerade ausgewichen, gemeint ist die
      Stelle, an der es lag. Alles nur Anzeige — in den Stand kommt erst das Ablegen. */
   const ausweichend = new Set(kandidaten.map((k) => k.id));
+  /* ── M572: Platz tauschen ──
+     Nur eine einzelne Karte, die aus einem Rahmen gegriffen wurde, und nur mit ihren „Geschwistern" (genau denselben
+     Rahmen zugehörig). Der Heimplatz ist der Kasten beim Greifen. Alles einmal hier gerechnet; im Zug je Ereignis eine
+     Schleife über die Geschwister (Deckung) — mehr nur, wenn ein Platz gemeint ist. */
+  const zuRahmen = (k: Kasten): string => {
+    const cx = k.x + k.w / 2; const cy = k.y + k.h / 2; let s = '';
+    for (let i = 0; i < rahmen.length; i += 1) { const r = rahmen[i]; if (cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h) s += `${i},`; }
+    return s;
+  };
+  const heimRahmen = aus && bewegt.length === 1 && rahmen.length ? zuRahmen(kasten) : '';
+  const HEIM: Platz = { id: '', k: kasten };
+  const geschwister: Platz[] = heimRahmen ? kandidaten.filter((k) => zuRahmen(k.kasten) === heimRahmen).map((k) => ({ id: k.id, k: k.kasten, grenze: k.grenze })) : [];
+  const daheim = (k: Kasten): boolean => zuRahmen(k) === heimRahmen;
+  let tZiel: Platz | null = null; let tPlan: TauschPlan | null = null;
+  const tauschAus = (): void => { tZiel = null; tPlan = null; };
   let box: Kasten = kasten;
+  /**
+   * M572: Ausweichen — und wo es nicht aufgeht, Platz tauschen. Solange ein Platz gemeint ist (`tZiel`), liegt der Plan
+   * fest; er wechselt nur, wenn ein anderer Platz klar mehr gedeckt ist, und endet, wenn die Karte ihn verlässt.
+   */
+  const ordnen = (): void => {
+    if (!aus) return;
+    if (!geschwister.length) { aus.setze(box); return; }
+    let best: Platz | null = null; let bd = 0;
+    { const d = deckung(box, HEIM.k); if (d > bd) { bd = d; best = HEIM; } }
+    for (const p of geschwister) { const d = deckung(box, p.k); if (d > bd) { bd = d; best = p; } }
+    if (tZiel) {
+      const jetzt = deckung(box, tZiel.k);
+      if (best && best !== tZiel && bd >= TAUSCH_AB && bd > jetzt + TAUSCH_WECHSEL) {
+        const p = tauschPlan(kasten, best, geschwister, stapelbar, daheim);
+        if (p) { tZiel = best; tPlan = p; aus.lege(p.lagen); return; }
+      }
+      if (jetzt >= TAUSCH_LOS) return;
+      tauschAus(); aus.zurueck();
+    }
+    aus.setze(box);
+    if (best && best.id && bd >= TAUSCH_AB && aus.ungeloest()) {
+      const p = tauschPlan(kasten, best, geschwister, stapelbar, daheim);
+      if (p) { tZiel = best; tPlan = p; aus.lege(p.lagen); }
+    }
+  };
   let sx = x0 * zoom; let sy = y0 * zoom;
   let ruheX = sx; let ruheY = sy; let uhr = 0;
   let ziel: Stapelbar | null = null; let zielEl: HTMLElement | null = null; let zielX = 0; let zielY = 0;
@@ -727,6 +920,7 @@ export function zugStarten(wurzel: HTMLElement, gegriffen: ZugKnoten, alle: ZugK
     const t = zielFinden(box);
     if (!t) return;
     ziel = t; zielX = sx; zielY = sy;
+    tauschAus();                          // M572: Stillhalten = Stapeln geht vor — auch ein Tausch wird zurückgenommen
     aus?.zurueck();                       // das Ziel (und wer sonst auswich) gleitet zurück an seinen Platz
     zielEl = el(t.id);
     if (zielEl) zielEl.dataset.stapelZiel = '';   // Attribut am Ziel, nichts wird ein- oder ausgehängt (M491)
@@ -736,10 +930,10 @@ export function zugStarten(wurzel: HTMLElement, gegriffen: ZugKnoten, alle: ZugK
   const freiSetzen = (an: boolean) => {
     if (vorbei || an === frei) return;
     frei = an;
-    if (an) { if (uhr) clearTimeout(uhr); uhr = 0; zielWeg(); aus?.zurueck(); wurzel.setAttribute('data-frei', ''); return; }
+    if (an) { if (uhr) clearTimeout(uhr); uhr = 0; zielWeg(); tauschAus(); aus?.zurueck(); wurzel.setAttribute('data-frei', ''); return; }
     wurzel.removeAttribute('data-frei');
     ruheX = sx; ruheY = sy; uhrNeu();
-    aus?.setze(box);
+    ordnen();
   };
   uhrNeu();
 
@@ -785,7 +979,7 @@ export function zugStarten(wurzel: HTMLElement, gegriffen: ZugKnoten, alle: ZugK
       if (ziel && Math.hypot(sx - zielX, sy - zielY) > LOESEN_PX) zielWeg();
       if (Math.hypot(sx - ruheX, sy - ruheY) > RUHE_PX) { ruheX = sx; ruheY = sy; uhrNeu(); }
       if (ziel) return;
-      aus?.setze(box);
+      ordnen();
       // M504: Einmal-Hinweis — jemand zieht lange über derselben Karte hin und her (sie weicht immer wieder aus)
       if (hinweisNoch) {
         const jetzt = performance.now();
@@ -817,7 +1011,10 @@ export function zugStarten(wurzel: HTMLElement, gegriffen: ZugKnoten, alle: ZugK
       if (abbrechen) { aus?.zurueck(); return []; }
       if (t) return stapeln(t);
       if (!aus) return [];
-      return aus.ende();
+      const lagen = aus.ende();
+      // M572: Platz getauscht — die gezogene Karte rastet in den frei gewordenen Platz ein (selber Schritt wie der Zug)
+      if (tZiel && tPlan) lagen.push([bewegt[0].id, tPlan.landung[0], tPlan.landung[1]]);
+      return lagen;
     },
     get gestapelt() { return gestapelt; },
     aufloesen(lagen) {

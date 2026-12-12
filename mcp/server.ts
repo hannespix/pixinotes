@@ -12,6 +12,11 @@
 // der Nutzer beim Start ausdrücklich freigibt:  --dateien-aus "<Ordner>"  (mehrfach möglich; oder PIXINOTES_DATEIEN_AUS,
 // mehrere getrennt wie PATH). Ohne die Angabe gibt es den Weg nicht: Ein Modell, dem ein fremder Text etwas einredet,
 // soll nicht beliebige Dateien des Rechners (Schlüssel, Passwörter) auf ein Board legen können.
+//
+// M573: Dateien wieder heraus (pixinotes_datei_abrufen) — der lokale Server legt sie als Datei in EINEN Ordner, den
+// der Nutzer beim Start freigibt:  --dateien-nach "<Ordner>"  (oder PIXINOTES_DATEIEN_NACH). Ohne die Angabe schreibt
+// der Server keine Datei auf den Rechner (am Konto gibt es stattdessen die Download-Adresse). Geschrieben wird nur
+// direkt in diesen Ordner, nie in einen Pfad, den das Modell nennt, und nie über eine vorhandene Datei.
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { promises as fs } from 'node:fs';
 import { lookup } from 'node:dns/promises';
@@ -72,17 +77,59 @@ function pfadLeser(ordner: string[]): NonNullable<ServerOptionen['pfadLesen']> {
   };
 }
 
+/** M573: der Ordner für abgerufene Dateien — als echter Pfad; gibt es ihn nicht, gibt es den Weg nicht */
+async function zielOrdner(argv: string[], env: NodeJS.ProcessEnv): Promise<string | null> {
+  const i = argv.indexOf('--dateien-nach');
+  const roh = (i >= 0 ? argv[i + 1] : undefined) ?? env.PIXINOTES_DATEIEN_NACH;
+  if (!roh) return null;
+  try {
+    const p = await fs.realpath(path.resolve(roh.replace(/^~(?=$|[\\/])/, os.homedir())));
+    if ((await fs.stat(p)).isDirectory()) return p;
+  } catch { /* unten gemeldet */ }
+  process.stderr.write(`PixiNotes-MCP: --dateien-nach „${roh}" gibt es nicht – abgerufene Dateien werden nicht auf den Rechner geschrieben\n`);
+  return null;
+}
+
+/**
+ * M573: Eine abgerufene Datei in den freigegebenen Ordner schreiben. Der Name ist nur ein Name (kein Pfad, kein
+ * führender Punkt); geschrieben wird mit „nur anlegen" (wx) — eine vorhandene Datei wird nie überschrieben und einer
+ * Verknüpfung nie gefolgt. Liegt dort schon genau diese Datei, bleibt sie; sonst bekommt der Name eine Nummer.
+ */
+function dateiSchreiber(ordner: string): NonNullable<ServerOptionen['dateiSchreiben']> {
+  return async (roh, bytes) => {
+    const name = (roh.split(/[\\/]/).pop() ?? '').replace(/^\.+/, '').trim();
+    if (!name || name.includes('\0')) return { grund: 'der Name der Datei ist nicht brauchbar' };
+    const e = path.extname(name); const stamm = name.slice(0, name.length - e.length);
+    for (let i = 1; i <= 99; i += 1) {
+      const ziel = path.join(ordner, i === 1 ? name : `${stamm} (${i})${e}`);
+      try {
+        const st = await fs.lstat(ziel);
+        // dieselbe Datei liegt schon dort (ein zweiter Abruf ohne Änderung): nichts schreiben
+        if (st.isFile() && st.size === bytes.byteLength && Buffer.from(bytes).equals(await fs.readFile(ziel))) return { pfad: ziel };
+        continue;
+      } catch { /* frei */ }
+      try { await fs.writeFile(ziel, bytes, { flag: 'wx' }); return { pfad: ziel }; } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === 'EEXIST') continue;
+        return { grund: `die Datei ließ sich nicht in den freigegebenen Ordner schreiben (${(err as NodeJS.ErrnoException).code ?? 'Fehler'})` };
+      }
+    }
+    return { grund: 'im freigegebenen Ordner liegen schon zu viele Dateien mit diesem Namen' };
+  };
+}
+
 async function start() {
   const argv = process.argv.slice(2);
   const sp = speicherAusArgumenten(argv, process.env);
   const ordner = await freigegebeneOrdner(argv, process.env);
+  const ziel = await zielOrdner(argv, process.env);
   const server = serverBauen(sp, {
     // Namen auflösen, bevor eine Adresse geholt wird: zeigt einer ins eigene Netz, bleibt sie ungeholt
     aufloesen: async (host) => (await lookup(host, { all: true })).map((a) => a.address),
     ...(ordner.length ? { pfadLesen: pfadLeser(ordner) } : {}),
+    ...(ziel ? { dateiSchreiben: dateiSchreiber(ziel) } : {}),
   });
   await server.connect(new StdioServerTransport());
-  process.stderr.write(`PixiNotes-MCP ${VERSION} bereit – ${sp.name}${ordner.length ? ` – Dateien aus: ${ordner.join(', ')}` : ''}\n`);
+  process.stderr.write(`PixiNotes-MCP ${VERSION} bereit – ${sp.name}${ordner.length ? ` – Dateien aus: ${ordner.join(', ')}` : ''}${ziel ? ` – Dateien nach: ${ziel}` : ''}\n`);
 }
 
 start().catch((e) => { process.stderr.write(`PixiNotes-MCP: ${(e as Error).message}\n`); process.exit(1); });

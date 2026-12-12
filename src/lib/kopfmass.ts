@@ -19,12 +19,12 @@
  * braucht den Wert an drei Stellen (left, max-width, und der Navigator-Baum
  * richtet sich danach aus). Eine Variable hält die drei automatisch synchron.
  */
+import { wurzelAttr, wurzelStil } from './anzeige';
 
 /** Luft zwischen Aktionsleiste und Tab-Leiste — dieselbe wie das gap der Topbar */
 const LUFT = 8;   // M412: dieselbe Luft wie zwischen Logo und Aktionen (--kopf-luft)
 
 export function initKopfmass(): () => void {
-  const root = document.documentElement;
   let ro: ResizeObserver | null = null;
 
   /**
@@ -65,13 +65,13 @@ export function initKopfmass(): () => void {
     }
     const links = Math.round(bar.offsetLeft + bar.offsetWidth + LUFT);
     const voll = document.body.offsetWidth;
-    root.style.setProperty('--kopf-links', `${links}px`);
+    wurzelStil('--kopf-links', `${links}px`);
     // M238: Unterkante der Aktionsleiste — darunter beginnt in der
     // Seitenleisten-Anordnung die Board-Liste. Auch das ist gemessen: Die
     // Leiste wird höher, sobald ihre Knöpfe in der schmalen Spalte umbrechen.
-    root.style.setProperty('--kopf-oben', `${Math.round(bar.offsetTop + bar.offsetHeight + 10)}px`);
-    root.style.setProperty('--kopf-voll', `${Math.max(160, voll - 24)}px`);
-    root.style.setProperty('--kopf-rest', `${Math.max(160, voll - links - 12)}px`);
+    wurzelStil('--kopf-oben', `${Math.round(bar.offsetTop + bar.offsetHeight + 10)}px`);
+    wurzelStil('--kopf-voll', `${Math.max(160, voll - 24)}px`);
+    wurzelStil('--kopf-rest', `${Math.max(160, voll - links - 12)}px`);
     /**
      * Und die Entscheidung „eine Zeile oder zwei" ebenfalls gemessen.
      *
@@ -83,7 +83,8 @@ export function initKopfmass(): () => void {
      * aus dem Fenster. 260 Punkte sind die Grenze, unter der eine Reihe
      * Board-Namen nichts mehr taugt; darunter geht sie in die zweite Zeile.
      */
-    root.dataset.kopfEng = voll - links < 260 ? 'an' : 'aus';
+    // M571: nur bei Wechsel schreiben — jede Messung meldete sonst das Attribut mit gleichem Wert
+    wurzelAttr('data-kopf-eng', voll - links < 260 ? 'an' : 'aus');
   };
 
   // Erst messen, wenn die Kopfleiste im DOM steht (React rendert nach dem Start)

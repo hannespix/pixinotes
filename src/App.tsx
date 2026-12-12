@@ -2,6 +2,7 @@ import { QR_EREIGNIS } from './lib/qr';
 import { lazy, Suspense, useEffect, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
 import { nachLazy } from './lib/nachLazy';
 import { ausserhalbZug } from './lib/zugAnzeige';
+import { wurzelAttr } from './lib/anzeige';
 import { ReactFlowProvider } from '@xyflow/react';
 import { auswahlLeisteLaden, Board, kartenVorladen, kommentareLaden } from './components/Board';
 import { Dock } from './components/Dock';
@@ -409,23 +410,23 @@ export default function App() {
   }, [lookFremdId]);
   useEffect(() => {
     const ui = wirkUi;
-    if (fremderLook) document.documentElement.dataset.lookVon = 'board';
-    else delete document.documentElement.dataset.lookVon;
+    wurzelAttr('data-look-von', fremderLook ? 'board' : null);
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     // M397: Die Statusleiste des Geräts trägt die Farbe des App-Grunds, nicht
     // mehr den Akzent – ein kräftig blauer Balken über einer ruhigen App
     // wirkt wie ein Fremdkörper (vorher M178: Akzentfarbe)
     const apply = () => {
       const dark = ui.theme === 'dark' || (ui.theme === 'system' && mq.matches);
-      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-      document.documentElement.dataset.accent = ui.accent;
+      // M571: nur schreiben, was sich ändert — ein Akzentwechsel meldete sonst auch `data-theme` und `data-design`
+      // an jeden Beobachter (Diagramme, lesbare Schrift, Flüssige Schrift, Hunde), mit unverändertem Wert
+      wurzelAttr('data-theme', dark ? 'dark' : 'light');
+      wurzelAttr('data-accent', ui.accent);
       // M507: Design „pix·el" – eigener Token-Satz und Pixel-Kanten (styles/90-design-pixel.css). Klassisch trägt
       // KEIN Attribut: so bleibt jede Regel für Klassisch genau wie vorher.
       // M547: dritte Wahl „Agency" (nach vave.log, styles/91-design-agency.css) — ebenso nur als Attribut
       const pixel = ui.design === 'pixel';
       const agency = ui.design === 'agency';
-      if (pixel || agency) document.documentElement.dataset.design = ui.design;
-      else delete document.documentElement.dataset.design;
+      wurzelAttr('data-design', pixel || agency ? ui.design ?? null : null);
       let meta = document.querySelector('meta[name="theme-color"]') as HTMLMetaElement | null;
       if (!meta) {
         meta = document.createElement('meta');
