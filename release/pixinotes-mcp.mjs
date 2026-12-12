@@ -7336,6 +7336,17 @@ var require_dist = __commonJS({
   }
 });
 
+// src/lib/tag.ts
+function tagLokal(d = /* @__PURE__ */ new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+var init_tag = __esm({
+  "src/lib/tag.ts"() {
+    "use strict";
+    init_define_import_meta_env();
+  }
+});
+
 // src/types.ts
 function kanbanCols(data) {
   return data.cols && data.cols.length >= 2 ? data.cols : [...KANBAN_COLS];
@@ -7578,6 +7589,340 @@ var init_storeShim = __esm({
       }
     );
     selectActiveBoard = (s) => s.boards.find((b) => b.id === s.activeId) ?? s.boards[0];
+  }
+});
+
+// src/lib/bubbles.ts
+function bubblesDaten(d) {
+  const a = d?.abstimmung;
+  const ki = kiVon(d?.ki);
+  const { ki: _ki, ...rest } = d ?? {};
+  return {
+    ...rest,
+    ...ki ? { ki } : {},
+    title: typeof d?.title === "string" ? d.title : "Ideen",
+    ideen: d?.ideen && typeof d.ideen === "object" ? d.ideen : {},
+    stimmen: d?.stimmen && typeof d.stimmen === "object" ? d.stimmen : {},
+    gruppen: d?.gruppen && typeof d.gruppen === "object" ? d.gruppen : {},
+    abstimmung: a && (a.phase === "aus" || a.phase === "offen" || a.phase === "fertig") ? { phase: a.phase, punkte: Math.min(10, Math.max(1, Math.round(Number(a.punkte) || 3))), t: Number(a.t) || 0 } : { phase: "aus", punkte: 3, t: 0 },
+    regeln: regelnVon(d?.regeln)
+  };
+}
+function kiVon(k) {
+  if (!k || typeof k !== "object") return void 0;
+  const t3 = Number(k.t);
+  if (!Number.isFinite(t3) || t3 <= 0) return void 0;
+  return { an: k.an === true, t: t3, ...typeof k.von === "string" && k.von ? { von: k.von.slice(0, 80) } : {} };
+}
+function regelnVon(r) {
+  return { ...r?.zu ? { zu: true } : {}, ...r?.anonym ? { anonym: true } : {}, ...r?.verdeckt ? { verdeckt: true } : {}, ...r?.still ? { still: true } : {}, t: Number(r?.t) || 0 };
+}
+function blasenVon(d0, ich, opt = {}) {
+  const d = bubblesDaten(d0);
+  const nachText = /* @__PURE__ */ new Map();
+  const zuBlase = /* @__PURE__ */ new Map();
+  const lebend = Object.entries(d.ideen).filter(([, i]) => i && !i.weg && typeof i.text === "string" && i.text.trim()).sort((a, b) => a[1].t - b[1].t || a[0].localeCompare(b[0]));
+  for (const [id, i] of lebend) {
+    const k = opt.jeAutor ? `${norm(i.text)}\0${i.von}` : norm(i.text);
+    const gruppe = i.g && d.gruppen[i.g] && !d.gruppen[i.g].weg ? i.g : null;
+    const b = nachText.get(k);
+    if (b) {
+      b.ids.push(id);
+      b.mal += 1;
+      if (!b.von.includes(i.von)) b.von.push(i.von);
+      if (i.name && !b.namen.includes(i.name)) b.namen.push(i.name);
+      if (!b.gruppe && gruppe) b.gruppe = gruppe;
+    } else {
+      nachText.set(k, { id, text: i.text.trim(), ids: [id], mal: 1, punkte: 0, meine: 0, gruppe, von: [i.von], namen: i.name ? [i.name] : [], t0: i.t });
+    }
+    zuBlase.set(id, k);
+  }
+  for (const [schluessel, s] of Object.entries(d.stimmen)) {
+    if (!s || !(s.n > 0)) continue;
+    const trenn = schluessel.indexOf("|");
+    const b = nachText.get(zuBlase.get(schluessel.slice(0, trenn)) ?? "");
+    if (!b) continue;
+    b.punkte += s.n;
+    if (schluessel.slice(trenn + 1) === ich) b.meine += s.n;
+  }
+  return [...nachText.values()].map(({ t0: _t, ...b }) => b);
+}
+function rangfolge(blasen) {
+  return [...blasen].sort((a, b) => b.punkte - a.punkte || b.mal - a.mal || a.text.localeCompare(b.text, "de"));
+}
+function bubblesAlsText(d0) {
+  const d = bubblesDaten(d0);
+  const blasen = rangfolge(blasenVon(d, ""));
+  const zeile = (b) => `\u2022 ${b.text}${b.mal > 1 ? ` (${b.mal}\xD7)` : ""}${b.punkte ? ` \u2013 ${b.punkte} ${b.punkte === 1 ? "Punkt" : "Punkte"}` : ""}`;
+  const kopf = [d.title || "Ideen", d.frage ?? ""].filter(Boolean).join("\n");
+  const gruppen = Object.entries(d.gruppen).filter(([, g]) => g && !g.weg).sort((a, b) => a[1].t - b[1].t);
+  if (!gruppen.length) return `${kopf}
+${blasen.map(zeile).join("\n")}`.trim();
+  const teile = gruppen.map(([id, g]) => {
+    const drin = blasen.filter((b) => b.gruppe === id);
+    return drin.length ? `${g.name}:
+${drin.map(zeile).join("\n")}` : "";
+  }).filter(Boolean);
+  const frei = blasen.filter((b) => !b.gruppe);
+  if (frei.length) teile.push(`Ohne Gruppe:
+${frei.map(zeile).join("\n")}`);
+  return `${kopf}
+${teile.join("\n\n")}`.trim();
+}
+var leereBubbles, norm;
+var init_bubbles = __esm({
+  "src/lib/bubbles.ts"() {
+    "use strict";
+    init_define_import_meta_env();
+    leereBubbles = () => ({
+      ideen: {},
+      stimmen: {},
+      gruppen: {},
+      abstimmung: { phase: "aus", punkte: 3, t: 0 }
+    });
+    norm = (s) => s.toLowerCase().replace(/\s+/g, " ").trim();
+  }
+});
+
+// src/lib/fluessigDaten.ts
+function fluessigText(roh) {
+  const t3 = typeof roh === "string" ? roh : "";
+  return Array.from(t3.replace(/[\u0000-\u001f\u007f]+/g, " ")).slice(0, FLUESSIG_MAX).join("");
+}
+function fluessigDaten(d) {
+  const zaeh = d?.zaeh === "fluessig" || d?.zaeh === "zaeh" ? d.zaeh : "mittel";
+  return { text: fluessigText(d?.text), zaeh, farbe: d?.farbe === "akzent" ? "akzent" : "schrift", lebendig: d?.lebendig === true };
+}
+var FLUESSIG_MAX, FLUESSIG_START;
+var init_fluessigDaten = __esm({
+  "src/lib/fluessigDaten.ts"() {
+    "use strict";
+    init_define_import_meta_env();
+    FLUESSIG_MAX = 32;
+    FLUESSIG_START = "Hallo";
+  }
+});
+
+// src/lib/mermaidTemplates.ts
+var MERMAID_TEMPLATES;
+var init_mermaidTemplates = __esm({
+  "src/lib/mermaidTemplates.ts"() {
+    "use strict";
+    init_define_import_meta_env();
+    MERMAID_TEMPLATES = {
+      Flow: "flowchart TD\n  A[Start] --> B{Entscheidung}\n  B -->|Ja| C[Schritt]\n  B -->|Nein| D[Ende]",
+      Sequenz: "sequenceDiagram\n  Alice->>Bob: Anfrage\n  Bob-->>Alice: Antwort",
+      Gantt: "gantt\n  title Projektplan\n  section Phase 1\n  Aufgabe A :a1, 2026-07-01, 7d\n  Aufgabe B :after a1, 5d",
+      Mindmap: "mindmap\n  root((Projekt))\n    Ziele\n      Umsatz\n      Qualit\xE4t\n    Team\n      Rollen\n    Risiken",
+      Kreis: 'pie showData\n  title Verteilung\n  "Vorbereitung" : 20\n  "Umsetzung" : 55\n  "Abnahme" : 25',
+      Status: "stateDiagram-v2\n  [*] --> Entwurf\n  Entwurf --> Review\n  Review --> Freigabe : ok\n  Review --> Entwurf : \xC4nderungen\n  Freigabe --> [*]",
+      Zeitstrahl: "timeline\n  title Projektverlauf\n  2026 Q1 : Konzept : Abstimmung\n  2026 Q2 : Umsetzung\n  2026 Q3 : Pilot : Schulung\n  2026 Q4 : Rollout",
+      Quadrant: 'quadrantChart\n  title Priorisierung\n  x-axis "Geringer Aufwand" --> "Hoher Aufwand"\n  y-axis "Geringer Nutzen" --> "Hoher Nutzen"\n  quadrant-1 "Sofort machen"\n  quadrant-2 "Einplanen"\n  quadrant-3 "Verwerfen"\n  quadrant-4 "Nebenbei"\n  "Portal-Relaunch": [0.7, 0.85]\n  "Ablage aufr\xE4umen": [0.25, 0.4]\n  "Neues Formular": [0.3, 0.75]'
+    };
+  }
+});
+
+// src/lib/nodes.ts
+function nextStickyColor() {
+  return STICKY_COLORS[colorIdx++ % (STICKY_COLORS.length - 1)];
+}
+function makeNote(position, opts) {
+  const id = uid();
+  if (!opts?.blocks?.length) {
+    if (ebenAngelegt.size > 50) ebenAngelegt.clear();
+    ebenAngelegt.set(id, Date.now());
+  }
+  return {
+    id,
+    type: "note",
+    width: CARD_WIDTHS.note,
+    position,
+    data: { color: opts?.color ?? nextStickyColor(), blocks: opts?.blocks ?? [] }
+  };
+}
+function makeImage(position, src, name, masse2) {
+  const breite = masse2 ? Math.max(24, Math.min(CARD_WIDTHS.image, Math.round(masse2.w))) : CARD_WIDTHS.image;
+  return { id: uid(), type: "image", width: breite, position, data: { src, name } };
+}
+function makeFile(position, file2) {
+  return { id: uid(), type: "file", width: CARD_WIDTHS.file, position, data: file2 };
+}
+function makeKanban(position, title = t("Neues Board")) {
+  return { id: uid(), type: "kanban", width: CARD_WIDTHS.kanban, position, data: { title, items: [] } };
+}
+function makeBubbles(position) {
+  return {
+    id: uid(),
+    type: "bubbles",
+    width: 560,
+    height: 440,
+    position,
+    data: { title: t("Ideen"), frage: "", ...leereBubbles() }
+  };
+}
+function makeMinutes(position) {
+  return {
+    id: uid(),
+    type: "minutes",
+    width: CARD_WIDTHS.minutes,
+    height: 420,
+    position,
+    data: { title: t("Besprechungsreihe"), color: "white", entries: [], agenda: [], rhythm: "", carryOpen: true }
+  };
+}
+function makeSheet(position, daten = {}) {
+  return {
+    id: uid(),
+    type: "sheet",
+    width: 460,
+    height: 300,
+    position,
+    data: { title: t("Rechen-Tabelle"), cells: {}, cols: 5, rows: 8, ...daten }
+  };
+}
+function makeWeek(position) {
+  return {
+    id: uid(),
+    type: "week",
+    width: 620,
+    height: 440,
+    position,
+    data: { title: t("Wochenplan"), days: 5, from: 8 * 60, to: 17 * 60, entries: [] }
+  };
+}
+function makeTime(position) {
+  return {
+    id: uid(),
+    type: "time",
+    width: 460,
+    height: 380,
+    position,
+    data: { title: t("Zeiterfassung"), segs: [] }
+  };
+}
+function makeKontakt(position, daten) {
+  return {
+    id: uid(),
+    type: "kontakt",
+    width: 300,
+    position,
+    data: { name: "", telefone: [], emails: [], ...daten }
+  };
+}
+function makeFluessig(position, text3 = FLUESSIG_START) {
+  return {
+    id: uid(),
+    type: "fluessig",
+    width: 440,
+    height: 220,
+    position,
+    autoFit: false,
+    data: { text: t(text3) }
+  };
+}
+function makePixi(position) {
+  return { id: uid(), type: "pixi", width: 192, height: 192, autoFit: false, position, data: {} };
+}
+function makeHund(position, rasse) {
+  const g = HUND_GROESSE[rasse];
+  return { id: uid(), type: "hund", width: g.w, height: g.h, autoFit: false, position, data: { rasse } };
+}
+function makeHtmlApp(position, file2) {
+  return {
+    id: uid(),
+    type: "htmlapp",
+    width: 560,
+    height: 440,
+    position,
+    autoFit: false,
+    data: { name: file2.name, size: file2.size }
+  };
+}
+function makeFrame(position, name = t("Neuer Rahmen")) {
+  return {
+    id: uid(),
+    type: "frame",
+    width: 640,
+    height: 420,
+    position,
+    dragHandle: ".frame-head",
+    data: { name }
+  };
+}
+function makeShape(position, shape = "process") {
+  return {
+    id: uid(),
+    type: "shape",
+    width: CARD_WIDTHS.shape,
+    height: 70,
+    position,
+    data: { shape, text: "", color: "#eef2ff" }
+  };
+}
+function makeGantt(position) {
+  const day = 864e5;
+  const iso = (t3) => tagLokal(new Date(t3));
+  const now = Date.now();
+  return {
+    id: uid(),
+    type: "gantt",
+    width: CARD_WIDTHS.gantt,
+    height: 240,
+    position,
+    data: {
+      title: t("Zeitplan"),
+      dayWidth: 24,
+      rows: [
+        { id: uid(), name: t("Phase 1"), start: iso(now), end: iso(now + 6 * day), color: "#4f7cff", progress: 30 },
+        { id: uid(), name: t("Phase 2"), start: iso(now + 7 * day), end: iso(now + 13 * day), color: "#3fa564" },
+        { id: uid(), name: t("Meilenstein"), start: iso(now + 14 * day), end: iso(now + 14 * day), color: "#e07a3f" }
+      ]
+    }
+  };
+}
+function makeMermaid(position) {
+  return {
+    id: uid(),
+    type: "mermaid",
+    // Passgenau für die Flow-Vorlage (natürliche Größe ~343×372 + Innenabstand):
+    // seit M95 gibt es keine dauernde Auto-Größe mehr, also muss der Start-
+    // zustand von sich aus ohne Scrollen/Stauchen passen
+    width: 356,
+    height: 384,
+    position,
+    // Exakt die Flow-Vorlage: neue Karten gelten als „unberührt" — ein
+    // Vorlagen-Wechsel direkt nach dem Anlegen fragt dann nicht nach (M92)
+    data: { code: MERMAID_TEMPLATES.Flow }
+  };
+}
+var CARD_WIDTHS, colorIdx, ebenAngelegt, HUND_GROESSE;
+var init_nodes = __esm({
+  "src/lib/nodes.ts"() {
+    "use strict";
+    init_define_import_meta_env();
+    init_tag();
+    init_storeShim();
+    init_bubbles();
+    init_fluessigDaten();
+    init_mermaidTemplates();
+    init_sprache();
+    init_types();
+    CARD_WIDTHS = {
+      note: 270,
+      email: 320,
+      image: 260,
+      file: 240,
+      kanban: 430,
+      portal: 200,
+      shape: 150,
+      mermaid: 380,
+      minutes: 380,
+      gantt: 560,
+      calendar: 430
+    };
+    colorIdx = 0;
+    ebenAngelegt = /* @__PURE__ */ new Map();
+    HUND_GROESSE = { mops: { w: 168, h: 222 }, boxer: { w: 216, h: 318 } };
   }
 });
 
@@ -40570,324 +40915,7 @@ init_define_import_meta_env();
 
 // src/lib/kiPlan.ts
 init_define_import_meta_env();
-
-// src/lib/nodes.ts
-init_define_import_meta_env();
-
-// src/lib/tag.ts
-init_define_import_meta_env();
-function tagLokal(d = /* @__PURE__ */ new Date()) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-// src/lib/nodes.ts
-init_storeShim();
-
-// src/lib/bubbles.ts
-init_define_import_meta_env();
-var leereBubbles = () => ({
-  ideen: {},
-  stimmen: {},
-  gruppen: {},
-  abstimmung: { phase: "aus", punkte: 3, t: 0 }
-});
-function bubblesDaten(d) {
-  const a = d?.abstimmung;
-  const ki = kiVon(d?.ki);
-  const { ki: _ki, ...rest } = d ?? {};
-  return {
-    ...rest,
-    ...ki ? { ki } : {},
-    title: typeof d?.title === "string" ? d.title : "Ideen",
-    ideen: d?.ideen && typeof d.ideen === "object" ? d.ideen : {},
-    stimmen: d?.stimmen && typeof d.stimmen === "object" ? d.stimmen : {},
-    gruppen: d?.gruppen && typeof d.gruppen === "object" ? d.gruppen : {},
-    abstimmung: a && (a.phase === "aus" || a.phase === "offen" || a.phase === "fertig") ? { phase: a.phase, punkte: Math.min(10, Math.max(1, Math.round(Number(a.punkte) || 3))), t: Number(a.t) || 0 } : { phase: "aus", punkte: 3, t: 0 },
-    regeln: regelnVon(d?.regeln)
-  };
-}
-function kiVon(k) {
-  if (!k || typeof k !== "object") return void 0;
-  const t3 = Number(k.t);
-  if (!Number.isFinite(t3) || t3 <= 0) return void 0;
-  return { an: k.an === true, t: t3, ...typeof k.von === "string" && k.von ? { von: k.von.slice(0, 80) } : {} };
-}
-function regelnVon(r) {
-  return { ...r?.zu ? { zu: true } : {}, ...r?.anonym ? { anonym: true } : {}, ...r?.verdeckt ? { verdeckt: true } : {}, ...r?.still ? { still: true } : {}, t: Number(r?.t) || 0 };
-}
-var norm = (s) => s.toLowerCase().replace(/\s+/g, " ").trim();
-function blasenVon(d0, ich, opt = {}) {
-  const d = bubblesDaten(d0);
-  const nachText = /* @__PURE__ */ new Map();
-  const zuBlase = /* @__PURE__ */ new Map();
-  const lebend = Object.entries(d.ideen).filter(([, i]) => i && !i.weg && typeof i.text === "string" && i.text.trim()).sort((a, b) => a[1].t - b[1].t || a[0].localeCompare(b[0]));
-  for (const [id, i] of lebend) {
-    const k = opt.jeAutor ? `${norm(i.text)}\0${i.von}` : norm(i.text);
-    const gruppe = i.g && d.gruppen[i.g] && !d.gruppen[i.g].weg ? i.g : null;
-    const b = nachText.get(k);
-    if (b) {
-      b.ids.push(id);
-      b.mal += 1;
-      if (!b.von.includes(i.von)) b.von.push(i.von);
-      if (i.name && !b.namen.includes(i.name)) b.namen.push(i.name);
-      if (!b.gruppe && gruppe) b.gruppe = gruppe;
-    } else {
-      nachText.set(k, { id, text: i.text.trim(), ids: [id], mal: 1, punkte: 0, meine: 0, gruppe, von: [i.von], namen: i.name ? [i.name] : [], t0: i.t });
-    }
-    zuBlase.set(id, k);
-  }
-  for (const [schluessel, s] of Object.entries(d.stimmen)) {
-    if (!s || !(s.n > 0)) continue;
-    const trenn = schluessel.indexOf("|");
-    const b = nachText.get(zuBlase.get(schluessel.slice(0, trenn)) ?? "");
-    if (!b) continue;
-    b.punkte += s.n;
-    if (schluessel.slice(trenn + 1) === ich) b.meine += s.n;
-  }
-  return [...nachText.values()].map(({ t0: _t, ...b }) => b);
-}
-function rangfolge(blasen) {
-  return [...blasen].sort((a, b) => b.punkte - a.punkte || b.mal - a.mal || a.text.localeCompare(b.text, "de"));
-}
-function bubblesAlsText(d0) {
-  const d = bubblesDaten(d0);
-  const blasen = rangfolge(blasenVon(d, ""));
-  const zeile = (b) => `\u2022 ${b.text}${b.mal > 1 ? ` (${b.mal}\xD7)` : ""}${b.punkte ? ` \u2013 ${b.punkte} ${b.punkte === 1 ? "Punkt" : "Punkte"}` : ""}`;
-  const kopf = [d.title || "Ideen", d.frage ?? ""].filter(Boolean).join("\n");
-  const gruppen = Object.entries(d.gruppen).filter(([, g]) => g && !g.weg).sort((a, b) => a[1].t - b[1].t);
-  if (!gruppen.length) return `${kopf}
-${blasen.map(zeile).join("\n")}`.trim();
-  const teile = gruppen.map(([id, g]) => {
-    const drin = blasen.filter((b) => b.gruppe === id);
-    return drin.length ? `${g.name}:
-${drin.map(zeile).join("\n")}` : "";
-  }).filter(Boolean);
-  const frei = blasen.filter((b) => !b.gruppe);
-  if (frei.length) teile.push(`Ohne Gruppe:
-${frei.map(zeile).join("\n")}`);
-  return `${kopf}
-${teile.join("\n\n")}`.trim();
-}
-
-// src/lib/fluessigDaten.ts
-init_define_import_meta_env();
-var FLUESSIG_MAX = 32;
-var FLUESSIG_START = "Hallo";
-function fluessigText(roh) {
-  const t3 = typeof roh === "string" ? roh : "";
-  return Array.from(t3.replace(/[\u0000-\u001f\u007f]+/g, " ")).slice(0, FLUESSIG_MAX).join("");
-}
-function fluessigDaten(d) {
-  const zaeh = d?.zaeh === "fluessig" || d?.zaeh === "zaeh" ? d.zaeh : "mittel";
-  return { text: fluessigText(d?.text), zaeh, farbe: d?.farbe === "akzent" ? "akzent" : "schrift", lebendig: d?.lebendig === true };
-}
-
-// src/lib/mermaidTemplates.ts
-init_define_import_meta_env();
-var MERMAID_TEMPLATES = {
-  Flow: "flowchart TD\n  A[Start] --> B{Entscheidung}\n  B -->|Ja| C[Schritt]\n  B -->|Nein| D[Ende]",
-  Sequenz: "sequenceDiagram\n  Alice->>Bob: Anfrage\n  Bob-->>Alice: Antwort",
-  Gantt: "gantt\n  title Projektplan\n  section Phase 1\n  Aufgabe A :a1, 2026-07-01, 7d\n  Aufgabe B :after a1, 5d",
-  Mindmap: "mindmap\n  root((Projekt))\n    Ziele\n      Umsatz\n      Qualit\xE4t\n    Team\n      Rollen\n    Risiken",
-  Kreis: 'pie showData\n  title Verteilung\n  "Vorbereitung" : 20\n  "Umsetzung" : 55\n  "Abnahme" : 25',
-  Status: "stateDiagram-v2\n  [*] --> Entwurf\n  Entwurf --> Review\n  Review --> Freigabe : ok\n  Review --> Entwurf : \xC4nderungen\n  Freigabe --> [*]",
-  Zeitstrahl: "timeline\n  title Projektverlauf\n  2026 Q1 : Konzept : Abstimmung\n  2026 Q2 : Umsetzung\n  2026 Q3 : Pilot : Schulung\n  2026 Q4 : Rollout",
-  Quadrant: 'quadrantChart\n  title Priorisierung\n  x-axis "Geringer Aufwand" --> "Hoher Aufwand"\n  y-axis "Geringer Nutzen" --> "Hoher Nutzen"\n  quadrant-1 "Sofort machen"\n  quadrant-2 "Einplanen"\n  quadrant-3 "Verwerfen"\n  quadrant-4 "Nebenbei"\n  "Portal-Relaunch": [0.7, 0.85]\n  "Ablage aufr\xE4umen": [0.25, 0.4]\n  "Neues Formular": [0.3, 0.75]'
-};
-
-// src/lib/nodes.ts
-init_sprache();
-init_types();
-var CARD_WIDTHS = {
-  note: 270,
-  email: 320,
-  image: 260,
-  file: 240,
-  kanban: 430,
-  portal: 200,
-  shape: 150,
-  mermaid: 380,
-  minutes: 380,
-  gantt: 560,
-  calendar: 430
-};
-var colorIdx = 0;
-function nextStickyColor() {
-  return STICKY_COLORS[colorIdx++ % (STICKY_COLORS.length - 1)];
-}
-var ebenAngelegt = /* @__PURE__ */ new Map();
-function makeNote(position, opts) {
-  const id = uid();
-  if (!opts?.blocks?.length) {
-    if (ebenAngelegt.size > 50) ebenAngelegt.clear();
-    ebenAngelegt.set(id, Date.now());
-  }
-  return {
-    id,
-    type: "note",
-    width: CARD_WIDTHS.note,
-    position,
-    data: { color: opts?.color ?? nextStickyColor(), blocks: opts?.blocks ?? [] }
-  };
-}
-function makeImage(position, src, name, masse2) {
-  const breite = masse2 ? Math.max(24, Math.min(CARD_WIDTHS.image, Math.round(masse2.w))) : CARD_WIDTHS.image;
-  return { id: uid(), type: "image", width: breite, position, data: { src, name } };
-}
-function makeFile(position, file2) {
-  return { id: uid(), type: "file", width: CARD_WIDTHS.file, position, data: file2 };
-}
-function makeKanban(position, title = t("Neues Board")) {
-  return { id: uid(), type: "kanban", width: CARD_WIDTHS.kanban, position, data: { title, items: [] } };
-}
-function makeBubbles(position) {
-  return {
-    id: uid(),
-    type: "bubbles",
-    width: 560,
-    height: 440,
-    position,
-    data: { title: t("Ideen"), frage: "", ...leereBubbles() }
-  };
-}
-function makeMinutes(position) {
-  return {
-    id: uid(),
-    type: "minutes",
-    width: CARD_WIDTHS.minutes,
-    height: 420,
-    position,
-    data: { title: t("Besprechungsreihe"), color: "white", entries: [], agenda: [], rhythm: "", carryOpen: true }
-  };
-}
-function makeSheet(position, daten = {}) {
-  return {
-    id: uid(),
-    type: "sheet",
-    width: 460,
-    height: 300,
-    position,
-    data: { title: t("Rechen-Tabelle"), cells: {}, cols: 5, rows: 8, ...daten }
-  };
-}
-function makeWeek(position) {
-  return {
-    id: uid(),
-    type: "week",
-    width: 620,
-    height: 440,
-    position,
-    data: { title: t("Wochenplan"), days: 5, from: 8 * 60, to: 17 * 60, entries: [] }
-  };
-}
-function makeTime(position) {
-  return {
-    id: uid(),
-    type: "time",
-    width: 460,
-    height: 380,
-    position,
-    data: { title: t("Zeiterfassung"), segs: [] }
-  };
-}
-function makeKontakt(position, daten) {
-  return {
-    id: uid(),
-    type: "kontakt",
-    width: 300,
-    position,
-    data: { name: "", telefone: [], emails: [], ...daten }
-  };
-}
-function makeFluessig(position, text3 = FLUESSIG_START) {
-  return {
-    id: uid(),
-    type: "fluessig",
-    width: 440,
-    height: 220,
-    position,
-    autoFit: false,
-    data: { text: t(text3) }
-  };
-}
-function makePixi(position) {
-  return { id: uid(), type: "pixi", width: 192, height: 192, autoFit: false, position, data: {} };
-}
-var HUND_GROESSE = { mops: { w: 168, h: 222 }, boxer: { w: 216, h: 318 } };
-function makeHund(position, rasse) {
-  const g = HUND_GROESSE[rasse];
-  return { id: uid(), type: "hund", width: g.w, height: g.h, autoFit: false, position, data: { rasse } };
-}
-function makeHtmlApp(position, file2) {
-  return {
-    id: uid(),
-    type: "htmlapp",
-    width: 560,
-    height: 440,
-    position,
-    autoFit: false,
-    data: { name: file2.name, size: file2.size }
-  };
-}
-function makeFrame(position, name = t("Neuer Rahmen")) {
-  return {
-    id: uid(),
-    type: "frame",
-    width: 640,
-    height: 420,
-    position,
-    dragHandle: ".frame-head",
-    data: { name }
-  };
-}
-function makeShape(position, shape = "process") {
-  return {
-    id: uid(),
-    type: "shape",
-    width: CARD_WIDTHS.shape,
-    height: 70,
-    position,
-    data: { shape, text: "", color: "#eef2ff" }
-  };
-}
-function makeGantt(position) {
-  const day = 864e5;
-  const iso = (t3) => tagLokal(new Date(t3));
-  const now = Date.now();
-  return {
-    id: uid(),
-    type: "gantt",
-    width: CARD_WIDTHS.gantt,
-    height: 240,
-    position,
-    data: {
-      title: t("Zeitplan"),
-      dayWidth: 24,
-      rows: [
-        { id: uid(), name: t("Phase 1"), start: iso(now), end: iso(now + 6 * day), color: "#4f7cff", progress: 30 },
-        { id: uid(), name: t("Phase 2"), start: iso(now + 7 * day), end: iso(now + 13 * day), color: "#3fa564" },
-        { id: uid(), name: t("Meilenstein"), start: iso(now + 14 * day), end: iso(now + 14 * day), color: "#e07a3f" }
-      ]
-    }
-  };
-}
-function makeMermaid(position) {
-  return {
-    id: uid(),
-    type: "mermaid",
-    // Passgenau für die Flow-Vorlage (natürliche Größe ~343×372 + Innenabstand):
-    // seit M95 gibt es keine dauernde Auto-Größe mehr, also muss der Start-
-    // zustand von sich aus ohne Scrollen/Stauchen passen
-    width: 356,
-    height: 384,
-    position,
-    // Exakt die Flow-Vorlage: neue Karten gelten als „unberührt" — ein
-    // Vorlagen-Wechsel direkt nach dem Anlegen fragt dann nicht nach (M92)
-    data: { code: MERMAID_TEMPLATES.Flow }
-  };
-}
-
-// src/lib/kiPlan.ts
+init_nodes();
 init_types();
 var STICKY = /* @__PURE__ */ new Set(["yellow", "pink", "mint", "sky", "white"]);
 var SHAPES = /* @__PURE__ */ new Set(["process", "decision", "terminator"]);
@@ -41072,6 +41100,8 @@ init_define_import_meta_env();
 // src/lib/serialize.ts
 init_define_import_meta_env();
 init_types();
+init_bubbles();
+init_fluessigDaten();
 
 // src/lib/parseEmail.ts
 init_define_import_meta_env();
@@ -41342,6 +41372,9 @@ function ersteZeile(zellen, zeilen) {
   return erste > zeilen ? 1 : erste;
 }
 
+// src/lib/kiModule.ts
+init_bubbles();
+
 // src/lib/minutes.ts
 init_define_import_meta_env();
 init_types();
@@ -41367,6 +41400,7 @@ init_sprache();
 
 // src/lib/fristAnker.ts
 init_define_import_meta_env();
+init_tag();
 
 // src/lib/eingangId.ts
 init_define_import_meta_env();
@@ -41376,6 +41410,9 @@ init_sprache();
 function sortEntries(entries) {
   return [...entries].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || a.id.localeCompare(b.id));
 }
+
+// src/lib/kiModule.ts
+init_nodes();
 
 // src/lib/vcard.ts
 init_define_import_meta_env();
@@ -42365,6 +42402,10 @@ function textZuBloecken(text3) {
   return out.length ? out : [{ type: "paragraph", content: "" }];
 }
 
+// mcp/motor.ts
+init_nodes();
+init_fluessigDaten();
+
 // src/lib/pixiBild.ts
 init_define_import_meta_env();
 function pfad(zeilen, ox = 0, oy = 0) {
@@ -42484,6 +42525,7 @@ function wordVon(n) {
 
 // src/lib/arrange.ts
 init_define_import_meta_env();
+init_tag();
 var GAP_X = 100;
 var ANNEX_GAP = 110;
 var GAP_Y = 56;
