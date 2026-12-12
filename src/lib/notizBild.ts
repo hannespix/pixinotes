@@ -1,6 +1,7 @@
 import { useBoard } from '../store';
 import { imageFileToDataUrl } from './image';
-import { einbettenBereit, einbettenPruefen } from './nodes';
+import { einbettenPruefen } from './nodes';
+import { einbettenBereit } from './einbetten';
 
 /**
  * M289: Bilder gehören auch IN die Notiz — nicht nur als eigene Karte daneben.

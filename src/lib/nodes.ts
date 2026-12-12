@@ -2,7 +2,6 @@
 // Node-Erzeugung (Audit M5/N5 — vorher vierfach dupliziert).
 import { tagLokal } from './tag';
 import { useBoard } from '../store';
-import { ablageModul, einbettenMass } from '../store/speicher';
 import { leereBubbles } from './bubbles';
 import { FLUESSIG_START } from './fluessigDaten';
 import { MERMAID_TEMPLATES } from './mermaidTemplates';
@@ -43,8 +42,10 @@ export function einbettenPruefen(dataUrlLength: number, boardId?: string): Einbe
   }
 }
 export const canEmbed = (dataUrlLength: number, boardId?: string): boolean => einbettenPruefen(dataUrlLength, boardId) === 'ok';
-/** M576: Vor dem Einbetten abwarten — lädt die Ablage und prüft, ob sie schreibt (sonst bleibt die strenge Rechnung) */
-export const einbettenBereit = (): Promise<unknown> => ablageModul().then((m) => m.einbettenBereit()).catch(() => false);
+/** M576: Die Rechnung der Ablage (store/ablageIdb.ts setzt sie, sobald sie nachweislich schreibt). Bewusst ohne Import der
+ *  Ablage: lib/nodes.ts steckt auch im MCP-Server (mcp/motor.ts), der keinen Browser-Speicher kennt. Abwarten:
+ *  lib/einbetten.ts → einbettenBereit. */
+export const einbettenMass: { f?: (neu: number, boardId?: string) => EinbettenGrund } = {};
 
 export const CARD_WIDTHS = {
   note: 270,

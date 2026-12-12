@@ -9,7 +9,8 @@
 import { mutedHistory, useBoard, selectActiveBoard } from '../store';
 import { guessMime, MAX_EMBED_BYTES, parseEml, parseMsg } from './parseEmail';
 import { bildMasse, imageFileToDataUrl, readFileAsDataUrl } from './image';
-import { canEmbed, einbettenBereit, einbettenPruefen, makeCalendar, makeEmail, makeFile, makeHtmlApp, makeImage, makeKontakt, makeNote, makeSheet } from './nodes';
+import { canEmbed, einbettenPruefen, makeCalendar, makeEmail, makeFile, makeHtmlApp, makeImage, makeKontakt, makeNote, makeSheet } from './nodes';
+import { einbettenBereit } from './einbetten';
 // M184: statisch importiert (kein dynamic import) — vite-plugin-singlefile
 // backt alles in EINE Datei; ein nachgeladener Zusatz-Brocken wäre dort nach
 // dem Deploy nicht auffindbar (dieselbe Falle wie beim Mermaid-Modul, M90).

@@ -29,9 +29,10 @@ an; B1 ein eingefügtes Bild wird Datei-Karte (10 von 15 Prüfpunkten rot, s. u.
 
 ## Wie (Architektur)
 - **`src/lib/nodes.ts`**: `einbettenPruefen(n, boardId?)` → `'ok' | 'voll' | 'board'`; `canEmbed(n, boardId?)` bleibt
-  als Kurzform. Ist `einbettenMass.f` gesetzt (s. u.), rechnet sie; sonst die alte, strenge Rechnung (alle Boards samt
-  Bildern < 4 Mio. Zeichen). `einbettenBereit()` lädt die Ablage (`ablageModul()`) und wartet auf ihre Probe.
-- **`src/store/speicher.ts`** (Start-Paket): nur der Haken `einbettenMass = { f? }` (die Rechnung selbst lädt nach).
+  als Kurzform. Ist der Haken `einbettenMass.f` gesetzt (s. u.), rechnet er; sonst die alte, strenge Rechnung (alle
+  Boards samt Bildern < 4 Mio. Zeichen). nodes.ts importiert die Ablage bewusst **nicht**: Es steckt auch im MCP-Server
+  (`mcp/motor.ts`, gebündelt mit esbuild), der sonst die ganze Speicherschicht mitzöge.
+- **`src/lib/einbetten.ts`**: `einbettenBereit()` lädt die Ablage (`ablageModul()`) und wartet auf ihre Probe.
 - **`src/store/ablageIdb.ts`** (nachgeladen):
   - `einbettenBereit()`: Probe-Schreiben in die IndexedDB (`pixinotes-ablage-probe`, im selben Zug gelöscht). Gelingt
     sie, setzt sie `einbettenMass.f = einbettenMessen`. Läuft einmal beim Laden des Moduls (also schon beim Start, wenn

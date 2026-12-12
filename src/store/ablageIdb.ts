@@ -6,7 +6,8 @@
  * Tabelle müssen mit lib/syncFolder.ts übereinstimmen.
  */
 import { A, AUSLAGERN_AB, VERWEIS_MUSTER, ablageErsetzer, abarbeiten as planeLauf, alsGesichertMerken, planen, pruefsumme } from './ablage';
-import { einbettenMass, reserve, RESERVE_MARKE, runDerived, speicherAuswahl, vollText } from './speicher';
+import { reserve, RESERVE_MARKE, runDerived, speicherAuswahl, vollText } from './speicher';
+import { einbettenMass } from '../lib/nodes';
 import { t } from '../lib/sprache';
 import type { BoardDoc, BoardState, Space } from './typen';
 import { useBoard } from '../store';

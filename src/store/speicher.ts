@@ -85,8 +85,6 @@ let ersetzer = (_k: string, v: unknown): unknown => {
   if (typeof v === 'string' && v.length >= AUSLAGERN_AB && v.startsWith('data:')) void ablageModul();
   return v;
 };
-/** M576: Rechnung fürs Einbetten (lib/nodes.ts → einbettenPruefen) — setzt die Ablage, sobald sie nachweislich schreibt */
-export const einbettenMass: { f?: (neu: number, boardId?: string) => 'ok' | 'voll' | 'board' } = {};
 /** ablage.ts meldet sich an: ab jetzt lagert der Speicher aus (Gedächtnis verwerfen, einmal neu schreiben) */
 export function ablageAnmelden(f: (k: string, v: unknown) => unknown, nachSichern: { an: () => void }): void {
   ersetzer = f;

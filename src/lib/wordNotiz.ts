@@ -16,7 +16,8 @@
 import { loadFile, saveFile } from './fileStore';
 import { dataUrlZuBlob, triggerDownload } from './download';
 import { kontoDateiHolen } from './syncStart';
-import { canEmbed, einbettenBereit } from './nodes';
+import { canEmbed } from './nodes';
+import { einbettenBereit } from './einbetten';
 import { noteTitle } from './notiz';
 import { notizEditoren } from './notizEditoren';
 import { wordVon, WORD_FRAGE, WORD_MIME } from './wordBezug';
