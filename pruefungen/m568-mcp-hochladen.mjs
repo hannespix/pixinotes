@@ -519,8 +519,8 @@ if (will('A')) {
   const w = werkzeuge.find((x) => x.name === 'pixinotes_hochladen');
   const felder = Object.keys(w?.inputSchema?.properties ?? {});
   const hinweis = c.getInstructions() ?? '';
-  pruefe('A1 das Werkzeug pixinotes_hochladen: Pflicht ist nur das Board; Quellen text, base64, url und der Upload in zwei Schritten; KEIN Pfad (den gibt es nur lokal); es sind jetzt sieben Werkzeuge',
-    !!w && JSON.stringify(w.inputSchema.required) === '["board"]' && ['name', 'titel', 'text', 'base64', 'url', 'upload_anfordern', 'upload_kennung', 'x', 'y', 'breite', 'from'].every((f) => felder.includes(f)) && !felder.includes('pfad') && !felder.includes('art') && werkzeuge.length === 7
+  pruefe('A1 das Werkzeug pixinotes_hochladen: Pflicht ist nur das Board; Quellen text, base64, url und der Upload in zwei Schritten; KEIN Pfad (den gibt es nur lokal); es sind acht Werkzeuge (seit M573 mit pixinotes_datei_abrufen)',
+    !!w && JSON.stringify(w.inputSchema.required) === '["board"]' && ['name', 'titel', 'text', 'base64', 'url', 'upload_anfordern', 'upload_kennung', 'x', 'y', 'breite', 'from'].every((f) => felder.includes(f)) && !felder.includes('pfad') && !felder.includes('art') && werkzeuge.length === 8
     && w.annotations?.openWorldHint === true && w.annotations?.destructiveHint === false && w.annotations?.readOnlyHint === false, [felder, werkzeuge.map((x) => x.name)]);
   pruefe('A2 die Beschreibung sagt, wann welcher Weg taugt, und nennt die Grenzen in Zahlen; die Hinweise sagen offen, dass ein Anhang aus dem Gespräch nicht durchgereicht werden kann',
     /nur übergeben, was du selbst als Argument schreibst/.test(w.description) && /1\.000\.000 Zeichen/.test(w.description) && /bis 1 MB/.test(w.description) && /bis 20 MB/.test(w.description) && /bis 50 MB/.test(w.description) && /391 KB/.test(w.description)
@@ -1100,8 +1100,8 @@ if (will('G')) {
     !/service_role|SERVICE_ROLE|sb_secret/.test(mcp) && !readdirSync(path.join(__repo, 'supabase', 'migrations')).some((f) => /m568|hochladen|upload/i.test(f))
     && /create policy "pixinotes eigene Dateien anlegen" on storage\.objects for insert to authenticated/.test(lies('supabase/migrations/20261106120000_konto_dateien.sql')) && /file_size_limit[\s\S]{0,80}52428800/.test(lies('supabase/migrations/20261106120000_konto_dateien.sql')));
   const lokal = lies('mcp/server.ts'); const fern = lies('mcp/http.ts');
-  pruefe('G3 eine Quelle für beide Server: Das Werkzeug steht in werkzeuge.ts (sieben Werkzeuge), die Prüfung in hochladen.ts – ohne Node-Module, damit sie auch in der Edge Function läuft',
-    !/registerTool/.test(lokal) && !/registerTool/.test(fern) && (lies('mcp/werkzeuge.ts').match(/registerTool\(/g) ?? []).length === 7 && !/from 'node:|require\(/.test(lies('mcp/hochladen.ts')) && /export const VERSION = '1\.3\.0'/.test(lies('mcp/werkzeuge.ts')));
+  pruefe('G3 eine Quelle für beide Server: Das Werkzeug steht in werkzeuge.ts (acht Werkzeuge seit M573), die Prüfung in hochladen.ts – ohne Node-Module, damit sie auch in der Edge Function läuft',
+    !/registerTool/.test(lokal) && !/registerTool/.test(fern) && (lies('mcp/werkzeuge.ts').match(/registerTool\(/g) ?? []).length === 8 && !/from 'node:|require\(/.test(lies('mcp/hochladen.ts')) && /export const VERSION = '1\.\d+\.\d+'/.test(lies('mcp/werkzeuge.ts')));
   pruefe('G4 der Pfad-Weg ist nur im lokalen Server gebaut und nur mit --dateien-aus; geprüft wird der echte Pfad (Verknüpfungen aufgelöst)',
     /--dateien-aus/.test(lokal) && /realpath/.test(lokal) && !/pfadLesen|realpath|node:fs/.test(fern) && /opt\.pfadLesen \?/.test(lies('mcp/werkzeuge.ts')));
   const plan = lies('src/lib/kiPlan.ts') + lies('src/lib/kiModule.ts');

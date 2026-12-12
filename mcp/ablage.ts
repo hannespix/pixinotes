@@ -38,6 +38,31 @@ export interface Speicher {
   uploadPruefen?(id: string, bis: number): Promise<{ groesse: number; mime: string; kopf: Uint8Array } | null | 'vergeben'>;
   /** M568: Eine hochgeladene Datei entfernen, die zu keiner Karte gehört (nie eine, die die Umgebung nennt) */
   anhangLoeschen?(id: string): Promise<void>;
+  /**
+   * M573: Den Anhang einer Karte Byte für Byte lesen (Inhalt einer Datei-Karte, Original einer Word-Notiz) — `null`,
+   * wenn er hier nicht liegt; 'gross', wenn er mehr als `max` Bytes hat (dann wird er nicht geholt).
+   */
+  anhangBytes(id: string, max: number): Promise<Uint8Array | null | 'gross'>;
+  /** M573, nur Konto: Größe und Typ eines Anhangs, ohne ihn zu holen — `null`, wenn er dort nicht liegt */
+  anhangAuskunft?(id: string): Promise<{ groesse: number; mime: string } | null>;
+  /**
+   * M573, nur Konto — eine Adresse, unter der GENAU DIESES eine Objekt für kurze Zeit (`giltS` Sekunden) ohne weitere
+   * Anmeldung gelesen werden kann. `platz` 'datei' = der Anhang der Karte (`datei-<kennung>`), 'abruf' = eine für den
+   * Abruf errechnete Datei (`abruf-<kennung>`, siehe abrufAblegen). Ausgestellt mit dem Token des Nutzers; die Regeln
+   * des Dateispeichers entscheiden (nur der eigene Ordner). `name`: unter diesem Namen lädt der Browser die Datei.
+   */
+  abrufAdresse?(platz: 'datei' | 'abruf', kennung: string, name: string, giltS: number): Promise<string>;
+  /**
+   * M573, nur Konto — eine ERRECHNETE Datei (die aktuelle Word-Fassung einer Notiz, ein im Board eingebettetes Bild)
+   * zum Abholen ablegen: `abruf-<kennung>` im Ordner des Nutzers. Dieser Platz gehört zu keiner Karte: Die Umgebung
+   * nennt ihn nicht, kein Gerät liest ihn, der Abgleich der App fasst ihn nicht an (er kennt nur `datei-`, M524).
+   * Geschrieben wird jedes Mal (auch derselbe Inhalt): So zählt das Alter ab dem letzten Abruf, und das Aufräumen
+   * nimmt keiner noch gültigen Adresse die Datei weg. Die Kennung trägt den Stempel des Inhalts — eine neue Fassung
+   * liegt an einem neuen Platz.
+   */
+  abrufAblegen?(kennung: string, bytes: Uint8Array, mime: string): Promise<void>;
+  /** M573, nur Konto: abgelegte Abruf-Dateien entfernen, die älter sind als `aelterMs` — ihre Adressen sind längst abgelaufen */
+  abrufAufraeumen?(aelterMs: number, ausser?: string): Promise<number>;
 }
 
 export class Konflikt extends Error {}

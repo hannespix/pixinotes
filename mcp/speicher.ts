@@ -54,6 +54,13 @@ export function dateiSpeicher(ort: string): Speicher {
       const d = (rest.dateien as Beipack | undefined)?.[id];
       return d && typeof d.b64 === 'string' ? Buffer.from(d.b64, 'base64').toString('utf8') : null;
     },
+    // M573: der Anhang Byte für Byte (Inhalt einer Datei-Karte, Original einer Word-Notiz) — er reist im Beipack
+    async anhangBytes(id, max) {
+      const d = (rest.dateien as Beipack | undefined)?.[id];
+      if (!d || typeof d.b64 !== 'string') return null;
+      if (d.b64.length * 0.75 > max + 3) return 'gross';
+      return new Uint8Array(Buffer.from(d.b64, 'base64'));
+    },
     async sichern(stand, _geaendert, anhaenge) {
       // Hat die App (oder der Cloud-Client) die Datei inzwischen geschrieben? Dann zuerst deren Stand einarbeiten
       try { if ((await fs.stat(pfad)).mtimeMs !== gelesen && gelesen !== 0) throw new Konflikt('Die Datei wurde inzwischen geändert.'); } catch (e) { if (e instanceof Konflikt) throw e; }

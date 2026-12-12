@@ -931,7 +931,7 @@ if (will('G')) {
   pruefe('G2 im gebauten Kern steckt kein Node-Modul (läuft in Deno), und er ist kleiner als 4 MB', !/from ?["']node:|require\(["'](fs|path|child_process)["']\)/.test(kernText) && statSync(KERN_DATEI).size < 4 * 1024 * 1024, statSync(KERN_DATEI).size);
   const lokal = lies('mcp/server.ts'); const fern = lies('mcp/http.ts');
   pruefe('G3 eine Quelle für die Werkzeuge: lokaler und entfernter Server bauen beide auf mcp/werkzeuge.ts, keiner beschreibt ein Werkzeug selbst',
-    /from '\.\/werkzeuge'/.test(lokal) && /from '\.\/werkzeuge'/.test(fern) && !/registerTool/.test(lokal) && !/registerTool/.test(fern) && (lies('mcp/werkzeuge.ts').match(/registerTool\(/g) ?? []).length === 7);   // M568: dazu pixinotes_hochladen
+    /from '\.\/werkzeuge'/.test(lokal) && /from '\.\/werkzeuge'/.test(fern) && !/registerTool/.test(lokal) && !/registerTool/.test(fern) && (lies('mcp/werkzeuge.ts').match(/registerTool\(/g) ?? []).length === 8);   // M568: dazu pixinotes_hochladen
   const ignoriert = lies('.gitignore');
   pruefe('G4 der gebaute Kern wird nicht eingecheckt; `npm run build:mcp-remote` baut ihn', /supabase\/functions\/pixinotes-mcp\/kern\.js/.test(ignoriert) && /"build:mcp-remote"/.test(lies('package.json')));
   const zustimmung = lies('public/oauth/consent.html');

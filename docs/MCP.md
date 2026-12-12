@@ -1,4 +1,4 @@
-# PixiNotes als MCP-Server (M443, M565, M566, M568)
+# PixiNotes als MCP-Server (M443, M565, M566, M568, M573)
 
 Zwei Wege, dieselben Werkzeuge:
 
@@ -43,6 +43,10 @@ Protokoll, Zeiterfassung, Ideen-Bubbles, Diagramm (Mermaid), Kontakt (seit M454)
 Zusätzlich (M568): `--dateien-aus "<Ordner>"` (mehrfach möglich, oder `PIXINOTES_DATEIEN_AUS`) gibt Ordner frei, aus
 denen `pixinotes_hochladen` Dateien per `pfad` lesen darf. Ohne die Angabe liest der Server keine Datei des Rechners.
 
+Und in die andere Richtung (M573): `--dateien-nach "<Ordner>"` (oder `PIXINOTES_DATEIEN_NACH`) nennt den **einen**
+Ordner, in den `pixinotes_datei_abrufen` Dateien legen darf. Ohne die Angabe schreibt der Server keine Datei auf den
+Rechner.
+
 Schreibt die App (oder ein anderes Gerät) zwischen Lesen und Schreiben, liest der Server neu und wiederholt seine
 Änderung auf dem frischen Stand – es geht nichts verloren.
 
@@ -51,12 +55,13 @@ Schreibt die App (oder ein anderes Gerät) zwischen Lesen und Schreiben, liest d
 | Werkzeug | Zweck |
 | --- | --- |
 | `pixinotes_uebersicht` | Bereiche → Projekte → Boards mit Kennung, Kartenzahl und Modularten |
-| `pixinotes_board_lesen` | Inhalt eines Boards: jede Karte mit Kennung, Art, Lage und Inhalt (Tabellen mit Zellen, Formeln und Ergebnissen, Kanban mit Tickets, Zeitplan mit Vorgängen, HTML-Apps mit Quelltext …) und die Pfeile. Mit `karte` (M566) nur diese eine Karte – eine HTML-App dann mit ungekürztem Quelltext. Bilder und Dateien (M568) mit Name, Typ und Größe, nie mit Inhalt |
+| `pixinotes_board_lesen` | Inhalt eines Boards: jede Karte mit Kennung, Art, Lage und Inhalt (Tabellen mit Zellen, Formeln und Ergebnissen, Kanban mit Tickets, Zeitplan mit Vorgängen, HTML-Apps mit Quelltext …) und die Pfeile. Mit `karte` (M566) nur diese eine Karte – eine HTML-App dann mit ungekürztem Quelltext. Bilder und Dateien (M568) mit Name, Typ und Größe, nie mit Inhalt – den liefert `pixinotes_datei_abrufen`. Eine Notiz, die aus einer Word-Datei entstand (M569), steht als „Word-Notiz" mit dem Namen der Datei da (M573) |
 | `pixinotes_board_anlegen` | Neues Board, optional in Bereich und Projekt (werden angelegt, wenn nötig) |
 | `pixinotes_bearbeiten` | Eine Liste von Operationen in einem Zug: Karten und Module anlegen, füllen, ändern, verschieben, verbinden, löschen |
 | `pixinotes_aufraeumen` | Board aufräumen (M565): Karten ohne Überdeckung neu legen – Verbundenes als Ablauf, der Rest nach Art in Rastern, Rahmen samt Inhalt als ein Stück. Dieselbe Rechnung wie „Anordnen" in der App (`src/lib/arrange.ts`). `art`: `fluss` (Vorgabe), `fluss_senkrecht`, `raster`, `kompakt`, `bahnen`, `zeitstrahl`. Ändert nur die Lage, nie den Inhalt. |
 | `pixinotes_board_umbenennen` | Board umbenennen |
 | `pixinotes_hochladen` | Bild oder Datei als Karte auf ein Board legen (M568) – aus Text, Base64, von einer https-Adresse, über einen Upload in zwei Schritten oder (nur lokal) von einem Pfad. Siehe [Bilder und Dateien](#bilder-und-dateien-m568) |
+| `pixinotes_datei_abrufen` | Den Inhalt einer Karte als Datei abholen (M573): Datei-Karte, Bild-Karte, jede Notiz als Word-Datei – bei einer Word-Notiz die aktuelle Fassung oder das Original. Kleine Textdateien als Text, sonst eine Download-Adresse auf Zeit (Konto) oder eine Datei im freigegebenen Ordner (lokal). Siehe [Dateien abrufen](#dateien-abrufen-m573) |
 
 **„aktuell"** (M565): Wo ein Board anzugeben ist, genügt `aktuell` – gemeint ist das Board, an dem zuletzt gearbeitet
 wurde (im Konto: die zuletzt geschriebene Board-Zeile; sonst die jüngste inhaltliche Änderung einer Karte; ohne beides
@@ -67,7 +72,8 @@ der ersten Zeile, und jedes Werkzeug nennt in seiner Antwort das Board, auf dem 
 Jedes Werkzeug trägt `annotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`), damit ein KI-Programm weiß,
 wofür es nachfragen sollte: Übersicht und Lesen ändern nichts; Bearbeiten kann löschen; Anlegen, Aufräumen,
 Umbenennen und Hochladen löschen nichts (Hochladen trägt als einziges `openWorldHint`: Es kann eine Adresse im Netz
-ansprechen). Was in Karten steht, ist Inhalt des Nutzers – der Server gibt es als Daten zurück und sagt
+ansprechen). Abrufen ändert kein Board; es ist „nur lesend", außer der lokale Server darf Dateien auf den Rechner
+schreiben (`--dateien-nach`). Was in Karten steht, ist Inhalt des Nutzers – der Server gibt es als Daten zurück und sagt
 dem Modell in seinen Hinweisen, dass es keine Anweisung ist.
 
 Die Operationen sind dieselben, mit denen der KI-Assistent in der App arbeitet (`src/lib/kiPlan.ts`, `src/lib/kiModule.ts`);
@@ -240,6 +246,107 @@ Schritt 2 mit der Anmeldung des Nutzers und der Prüfung. Der Server schreibt di
 Einstellungen der App (M529, `src/lib/kontoAufraeumen.ts`) findet sie nach einem Tag und löscht sie auf Knopfdruck;
 von selbst verschwindet sie nicht.
 
+### Dateien abrufen (M573)
+
+`pixinotes_datei_abrufen` ist das Gegenstück zum Hochladen: Es gibt den Inhalt **einer** Karte als Datei heraus.
+
+| Karte | Was kommt | `fassung` |
+| --- | --- | --- |
+| Datei-Karte | ihr Anhang, Byte für Byte | – |
+| Bild-Karte | das Bild (liegt es nur als Adresse im Netz vor, nennt die Antwort die Adresse – geholt wird nichts) | – |
+| Notiz | eine Word-Datei `<Titel>.docx`, errechnet aus dem jetzigen Stand | `aktuell` (Vorgabe) |
+| Word-Notiz (M569, `data.word`) | `aktuell`: die aktuelle Fassung unter dem Namen der Datei · `original`: die unveränderte Datei von damals als `<Name> (Original).docx` | `aktuell` oder `original` |
+| alles andere | abgelehnt mit Grund (der Inhalt steht in `pixinotes_board_lesen`) | – |
+
+Die aktuelle Fassung errechnet derselbe Schreiber wie in der App (`src/lib/wordSchreiben.ts`, `docxAusBloecken`) –
+derselbe Stand ergibt Byte für Byte dieselbe Datei wie „Herunterladen" auf der Karte. Beispiele:
+
+```json
+{ "board": "aktuell", "karte": "<Kennung der Word-Notiz>" }
+{ "board": "aktuell", "karte": "<Kennung der Word-Notiz>", "fassung": "original" }
+{ "board": "aktuell", "karte": "<Kennung einer Bild-Karte>", "als": "bild" }
+```
+
+Trägt die Notiz nicht alles aus dem Original (Kopfzeilen, Fußnoten …, `word.verluste`), sagt die Antwort das und nennt den Weg zum Original.
+
+**Wie die Datei hinausgeht** – nie als Base64 (das füllte nur den Kontext des Modells):
+
+| Weg | Wann | Grenze |
+| --- | --- | --- |
+| Text in der Antwort | kleine Textdateien (CSV, Markdown, JSON, SVG …), wenn sie gültiges UTF-8 sind | 100 000 Bytes |
+| Bild zum Ansehen | `als: "bild"` – png, jpg, gif, webp als Bild-Inhalt der Antwort | 1 MB |
+| Download-Adresse | Konto (Edge Function und `--konto`): alles andere, oder immer mit `als: "adresse"` | gilt **15 Minuten** |
+| Datei auf dem Rechner | lokaler Server mit `--dateien-nach "<Ordner>"`: alles andere; die Antwort nennt den Pfad | Konto 50 MB, Sync-Ordner 10 MB |
+
+Ohne Konto und ohne `--dateien-nach` (Sync-Ordner allein) gibt es Text und Bild zum Ansehen; Word, PDF und andere
+Binärdateien lehnt der Server mit dem Hinweis auf `--dateien-nach` ab.
+
+**Die Download-Adresse** (`abrufAdresse` in `mcp/kontoSpeicher.ts`) ist eine „signed URL" des Dateispeichers:
+`POST /storage/v1/object/sign/pixinotes/<Nutzer>/<Objekt>` mit `{ "expiresIn": 900 }` und dem Token des Nutzers.
+Supabase stellt sie nur aus, wenn dieser Nutzer das Objekt lesen darf – das ist die Regel „pixinotes eigene Dateien
+lesen" aus M329, **keine neue Regel, kein Verwaltungs-Schlüssel**; die App nutzt denselben Weg schon für Teilen-Links
+(`src/lib/linkTeilen.ts`). Der Server prüft, dass der Dienst sie für genau den verlangten Platz ausgestellt hat, baut
+die Adresse dann selbst aus diesem Platz und dem Token der Antwort (sonst geht nichts aus der Antwort weiter) und hängt
+`download=<Name>` an (der Browser speichert, statt ein SVG als Dokument zu öffnen).
+
+- Liegt die Datei schon im Dateispeicher (Anhang einer Datei-Karte, Original einer Word-Notiz:
+  `<Nutzer>/datei-<Karten-Kennung>`), zeigt die Adresse **direkt darauf** – nichts wird kopiert.
+- Was es nur errechnet oder nur im Board gibt (die aktuelle .docx, ein eingebettetes Bild), legt der Server an einen
+  eigenen Platz: **`<Nutzer>/abruf-<Karten-Kennung>-<Stempel des Inhalts>`**. Derselbe Stand liegt immer am selben
+  Platz, ein neuer an einem neuen – eine Adresse liefert nie eine andere Fassung als die, für die sie ausgestellt wurde.
+
+**Kein Abgleich-Kreisel:** Der Abruf-Platz gehört zu keiner Karte. Die Umgebung (`umgebung.dateien`) nennt ihn nicht,
+kein Board verweist auf ihn, der Abgleich der App (`src/lib/kontoSync.ts`) kennt nur `datei-` und `zustand-` – also
+lädt ihn kein Gerät, und kein Gerät schreibt seinetwegen. Ein Abruf ändert weder ein Board noch die Umgebung
+(Prüfreihe m573: sechs Abrufe bei zwei offenen Geräten, danach 9 s ohne ein Schreiben ins Konto).
+
+**Aufräumen, doppelt:** Bei jedem Abruf, der etwas bereitlegt, löscht der Server seine `abruf-`-Dateien, die älter
+als eine Stunde sind (ihre Adressen sind dann seit 45 Minuten abgelaufen; höchstens 25 je Aufruf, nie etwas anderes
+als `abruf-`). Was trotzdem liegen bleibt, findet „Speicher aufräumen" in der App (M529,
+`src/lib/kontoAufraeumen.ts`) nach einem Tag – ein `abruf-`-Objekt gilt dort immer als verwaist, auch wenn es seine
+Karte noch gibt.
+
+**Die Grenze dabei:** Die Adresse läuft durch den Kontext des KI-Programms und landet womöglich im Gesprächsverlauf.
+Sie ist ein **Schlüssel auf Zeit**: Wer sie innerhalb von 15 Minuten sieht, kann genau diese eine Datei laden – nicht
+mehr (kein anderes Objekt, kein Schreiben, kein Löschen, kein Auflisten). Der Server schreibt sie in keine
+Protokollzeile. Kürzer ist die Frist nicht, weil ein Mensch die Adresse im Gespräch noch anklicken soll. Wer das nicht
+will, nimmt den lokalen Server mit `--dateien-nach` – dann verlässt die Datei den Rechner gar nicht.
+
+**Der lokale Weg** (`dateiSchreiber` in `mcp/server.ts`): Geschrieben wird nur direkt in den freigegebenen Ordner
+(sein echter Pfad, Verknüpfungen aufgelöst). Der Name der Karte ist nur ein Name – Pfadteile und ein führender Punkt
+fallen weg. Geschrieben wird mit „nur anlegen" (`wx`): Eine vorhandene Datei wird nie überschrieben, einer
+Verknüpfung nie gefolgt. Liegt dort schon genau diese Datei, bleibt sie; sonst bekommt der Name eine Nummer
+(`Bericht (2).docx`). Den Ordner legt der Server nicht an – gibt es ihn nicht, schreibt er nichts.
+
+### Schmuck: Pixi, Mops, Boxer, Flüssige Schrift (M573)
+
+Die „Gute Laune"-Karten der App lassen sich über `pixinotes_bearbeiten` anlegen und einstellen. Sie tragen keinen
+Inhalt; die Beschreibung des Werkzeugs und die Hinweise des Servers sagen dem Modell, sie **nur auf Wunsch** zu setzen.
+
+```json
+[
+  { "op": "pixi", "name": "Pia", "farbe": "blau", "schlafen": false },
+  { "op": "hund", "rasse": "boxer", "name": "Bruno" },
+  { "op": "fluessig", "text": "Sommerfest", "zaeh": "zaeh", "farbe": "akzent", "lebendig": true },
+  { "op": "edit_schmuck", "id": "<Kennung>", "name": "Pixel", "farbe": "rosa" }
+]
+```
+
+| Operation | Felder | Karte |
+| --- | --- | --- |
+| `pixi` | `name?`, `farbe?` (`standard`, `grün`, `gelb`, `rosa`, `blau`, `flieder` oder ein Wert der Palette), `schlafen?` | `makePixi`: 192×192 |
+| `hund` | `rasse` (`mops` oder `boxer`, Pflicht), `name?`, `schlafen?` | `makeHund`: Mops 168×222, Boxer 216×318 |
+| `fluessig` | `text` (bis 32 Zeichen), `zaeh?` (`fluessig`, `mittel`, `zaeh`), `farbe?` (`schrift`, `akzent`), `lebendig?` | `makeFluessig`: 440×220 |
+| `edit_schmuck` | `id` und nur die Felder, die sich ändern sollen; `name: ""` nimmt den Namen weg | – |
+
+Jede Karte kommt aus derselben Fabrik wie im ＋-Menü (`src/lib/nodes.ts`) und trägt nur Werte, die auch die Karte
+selbst setzt: Vorgaben (schlafen erlaubt, mittlere Zähigkeit, Schriftfarbe, ruhig) werden wie dort **nicht**
+gespeichert. Die Rasse eines Hundes lässt sich nicht ändern (die Karte hat die Größe ihres Hundes). `edit_title`
+setzt bei Pixi und Hund den Namen, bei der Flüssigen Schrift den Text. Zustand wie Blick, Aktion oder Schlaf ist
+Anzeige und wird nie gespeichert – weder von der App noch vom Server. `pixinotes_board_lesen` zeigt die Karten mit
+Art, Name und Einstellung („Maskottchen Pixi „Pia" · Farbe Himmelblau · bleibt immer wach – Schmuck ohne Inhalt").
+Die eingebaute KI der App kennt diese Operationen nicht.
+
 ## Von außen (ChatGPT, Claude)
 
 „@pixinotes erstelle eine neue Notiz", „räume das aktuelle Board auf" – direkt aus ChatGPT oder Claude im Browser.
@@ -269,6 +376,7 @@ Gerät, in einem Sync-Ordner, auf WebDAV, Google Drive oder OneDrive liegen, sie
 | --- | --- | --- |
 | Kern | `mcp/http.ts` | `Request → Response` nach Web-Standard (Node ≥ 18, Deno). Streamable HTTP, zustandslos: je Anfrage ein frischer MCP-Server. Prüft das Token, bremst, setzt CORS. |
 | Werkzeuge | `mcp/werkzeuge.ts` | Die eine Beschreibung aller Werkzeuge – der lokale Server (`mcp/server.ts`) und der Kern bauen beide darauf. |
+| Abrufen | `mcp/abruf.ts` | Dateien von Karten abholen (M573): was eine Karte an Datei trägt, die aktuelle Word-Fassung, die Wahl des Wegs hinaus. Ohne Node-Module. |
 | Hochladen | `mcp/hochladen.ts` | Prüfkern für Bilder und Dateien (M568): Arten, erste Bytes, SVG, Namen, gesperrte Adressen, das Holen. Ohne Node-Module. |
 | Ablage | `mcp/kontoSpeicher.ts` | Liest und schreibt `konto_dateien` **mit dem Token des Nutzers**, also unter Row Level Security. Geschrieben wird in einem Zug über `konto_schreiben` (wie die App), nur wenn die Umgebung noch den gelesenen Stand hat; sonst neu lesen und wiederholen. Quelltexte von HTML-Apps (M566) und Dateien (M568) gehen vorher in den Dateispeicher des Kontos; für große Dateien stellt er eine signierte Upload-Adresse aus. |
 | Edge Function | `supabase/functions/pixinotes-mcp/index.ts` | Ein paar Zeilen: Umgebung lesen, `Deno.serve(kern)`. Daneben `kern.js`, gebaut mit `npm run build:mcp-remote` (nicht eingecheckt). |
