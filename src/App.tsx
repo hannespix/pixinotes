@@ -47,7 +47,7 @@ import { folgeIch, VORFUEHR_EREIGNIS, werFuehrtVor } from './lib/vorfuehrenLeich
 import { PunkteLeisteSpaet, punkteLaden } from './components/PunkteSpaet';
 import { rechenTabelleLaden } from './components/RechenTabelle';
 import { GastNameDialog, GruppenraumSpaet, GruppenTimerSpaet, LiveLeiste, NAME_FRAGEN, VorfuehrenSpaet } from './components/LiveLeiste';
-import { LeseBand } from './components/Dauerbaender';
+import { LeseBand, ZuGrossBand } from './components/Dauerbaender';
 import { FreigabeHost, freigabeDialogLaden } from './components/FreigabeHost';
 import { BildEditorHost } from './components/BildEditorHost';
 import { EbeneLoeschenHost } from './components/EbeneLoeschenDialog';
@@ -725,6 +725,8 @@ export default function App() {
         <div className={`dauerbaender${presenting ? ' im-vortrag' : ''}`} data-taste="dauerbaender">
           {/* M360: Nur lesend geteiltes Board — sagen, warum nichts geht, und den Ausweg anbieten */}
           {nurLesenBoard && view === 'board' && !presenting && !focusCard && <LeseBand id={nurLesenBoard.id} von={nurLesenBoard.von} />}
+          {/* M581: Das Board ist zu groß für den Konto-Abgleich — es bleibt hier, die anderen gleichen weiter ab */}
+          {!nurLesenBoard && view === 'board' && !presenting && !focusCard && <ZuGrossBand />}
           {/* M538: Eine neuere Fassung hat hier gespeichert — diese darf nichts schreiben (store/speicher.ts → SPEICHERFORMAT) */}
           {writerRole === 'follower' && istZuAlt() && (
             <div className="writer-banner" role="status" data-taste="zu-alt">

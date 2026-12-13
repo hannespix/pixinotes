@@ -354,7 +354,7 @@ html[data-alles-zeigen] :is(.gruppen-timer, .reakt-schicht) { display: none !imp
   }
   .lese-band .band-klapp:hover, .lese-band .band-klapp:focus-visible { color: var(--ink); background: var(--surface-3); filter: none; }
   .lese-band.kurz { cursor: pointer; gap: 6px; -webkit-tap-highlight-color: transparent; }
-  .lese-band.kurz .band-mehr, .lese-band.kurz [data-taste="lese-kopie"] { display: none; }
+  .lese-band.kurz .band-mehr, .lese-band.kurz [data-taste="lese-kopie"], .lese-band.kurz [data-taste="zu-gross-zeigen"] { display: none; }
 }
 @media (pointer: coarse) and (max-width: 640px), (max-height: 500px) and (pointer: coarse) {
   .lese-band { min-height: 44px; }

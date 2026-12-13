@@ -4215,4 +4215,12 @@
 "KI: {0} schon da (in dieser Liste oder {1}).":"AI: {0} already there (in this list or {1}).",
 "KI: {0} in der Vergangenheit nicht übernommen.":"AI: {0} in the past not taken over.",
 "KI: {0} der Antwort verworfen (unvollständig oder ungültig).":"AI: {0} of the answer discarded (incomplete or invalid).",
-"; was so nicht im Text steht, ist nicht vorgewählt":"; anything not literally in the text is not preselected"}
+"; was so nicht im Text steht, ist nicht vorgewählt":"; anything not literally in the text is not preselected",
+"Diese Karte braucht {0} – löschen oder auf ein anderes Board legen, dann gleicht das Board wieder ab.":"This card takes {0} – delete it or move it to another board, then the board syncs again.",
+"Diese {0} Karten brauchen zusammen {1} – löschen oder auf ein anderes Board legen, dann gleicht das Board wieder ab.":"These {0} cards take {1} together – delete them or move them to another board, then the board syncs again.",
+"Zu groß für den Abgleich":"Too large to sync",
+"· {0}, Grenze 6 MB · Änderungen bleiben auf diesem Gerät":"· {0}, limit 6 MB · changes stay on this device",
+"· {0}, Grenze 6 MB · bleibt nur auf diesem Gerät":"· {0}, limit 6 MB · stays on this device only",
+"Größte Karten zeigen":"Show largest cards",
+"Board „{0}\" ist zu groß für den Abgleich ({1}, Grenze 6 MB) – Änderungen daran bleiben auf diesem Gerät. Die anderen Boards gleichen weiter ab.":"Board “{0}” is too large to sync ({1}, limit 6 MB) – changes to it stay on this device. The other boards keep syncing.",
+"Board „{0}\" ist zu groß für den Abgleich ({1}, Grenze 6 MB) – es bleibt nur auf diesem Gerät. Die anderen Boards gleichen weiter ab.":"Board “{0}” is too large to sync ({1}, limit 6 MB) – it stays on this device only. The other boards keep syncing."}

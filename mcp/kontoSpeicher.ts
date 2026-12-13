@@ -35,6 +35,7 @@
 import { Konflikt, quelltextBytes, stempel, type Speicher } from './ablage';
 import type { Stand } from './motor';
 import type { BoardDoc, Space } from './storeShim';
+import { KONTO_ZEILE_MAX, mbText } from '../src/lib/abgleichGroesse';
 
 interface Umgebung {
   app: 'pixinotes'; version: 1; savedAt: string; activeId: string; spaces: Space[]; reihe: string[];
@@ -261,6 +262,11 @@ export function kontoSpeicher(o: KontoZugang): Speicher {
       for (const b of stand.boards) {
         if (!geaendert.has(b.id)) continue;
         const text = JSON.stringify(b);
+        // M581: Die Tabelle nimmt höchstens 6 MiB Zeichen je Board — darüber schlüge konto_schreiben als Ganzes fehl
+        // („HTTP 400"). Vorher sagen, woran es liegt; geschrieben wird nichts (auch keine Anhänge)
+        if (text.length > KONTO_ZEILE_MAX) {
+          throw new Error(`Das Board „${b.name}" wäre zu groß für das PixiNotes-Konto (${mbText(text.length)}, Grenze 6 MB) – nichts gespeichert. Große Bilder als Datei-Karte ablegen (sie liegen dann im Dateispeicher statt im Board) oder Karten auf ein anderes Board legen.`);
+        }
         neueStempel[b.id] = stempel(text);
         dateien.push({ name: `board-${b.id}.json`, inhalt: text, mime: 'application/json', groesse: text.length });
       }

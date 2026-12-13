@@ -98,7 +98,8 @@ await mitTimerTeam(5558, async (A, B) => {
   pruefe('Beim Verlassen der Präsentation bleibt der Timer eingeklappt', await offen(A) === 'false');
 
   await taste(A, 'einstellungen').first().click();
-  await A.getByRole('group', { name: 'Anzeigegröße' }).getByRole('button', { name: '175 %', exact: true }).click();
+  // M581: Seit M563 ist die Anzeigegröße ein Auswahlfeld (vorher fünf Segment-Knöpfe in einer Gruppe)
+  await A.locator('select[data-taste="anzeige"]').selectOption({ label: '175 %' });
   await A.waitForFunction(() => getComputedStyle(document.documentElement).zoom === '1.75');
   await A.keyboard.press('Escape');
   await A.setViewportSize({ width: 570, height: 420 });
