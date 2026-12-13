@@ -77,8 +77,12 @@ console.log('════ A: Die Spalte als Rahmen ════');
   pruefe('A4 alle drei Projekte stehen da', (await P.locator('.tabs .side-proj-head').count()) === 3);
   pruefe('A5 nur das aktive Projekt ist aufgeklappt (seine zwei Boards sichtbar, die anderen nicht)',
     (await P.locator('.tabs .side-board').count()) === 2 && (await P.locator('.tabs .side-board', { hasText: 'Wissen' }).count()) === 0);
-  pruefe('A6 das aktive Board ist markiert und zeigt seine Karten',
-    (await P.locator('.tabs .side-board.active', { hasText: 'Schreibtisch' }).count()) === 1 && (await P.locator('.tabs .side-card').count()) === 3);
+  // M584: Die Karten bleiben zu, bis man aufklappt – auch beim aktiven Board
+  const zuVorher = await P.locator('.tabs .side-card').count();
+  await P.locator('.tabs .side-board.active').locator('.side-board-arrow').click();
+  await P.waitForTimeout(200);
+  pruefe('A6 das aktive Board ist markiert und zeigt seine Karten (nach dem Aufklappen)',
+    (await P.locator('.tabs .side-board.active', { hasText: 'Schreibtisch' }).count()) === 1 && zuVorher === 0 && (await P.locator('.tabs .side-card').count()) === 3);
   const lage = await P.evaluate(() => {
     const spalte = document.querySelector('.tabs').getBoundingClientRect();
     const karten = [...document.querySelectorAll('.react-flow__node')].map((n) => n.getBoundingClientRect().left);

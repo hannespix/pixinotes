@@ -75,6 +75,8 @@ async function seite(opt = {}) {
     if (sessionStorage.getItem('pn-test-bereit')) return;
     sessionStorage.setItem('pn-test-bereit', '1');
     if (!frisch) { localStorage.setItem('pixinotes-onboarded', '1'); localStorage.setItem('pixinotes-board', JSON.stringify({ version: 5, state: st })); }
+    // M584: Karten stehen nur unter aufgeklappten Boards im Baum (C3b liest ihre Namen)
+    if (!frisch) localStorage.setItem('pixinotes-baum-offen', JSON.stringify(st.boards.map((b) => b.id)));
     if (sprache) localStorage.setItem('pixinotes-sprache', sprache);
   }, { st: stand(), sprache: opt.sprache ?? null, frisch: !!opt.frisch, mensch: !!opt.mensch });
   const P = await ctx.newPage();

@@ -4281,4 +4281,10 @@
 "· {0}, Grenze 6 MB · bleibt nur auf diesem Gerät":"· {0}, limit 6 MB · stays on this device only",
 "Größte Karten zeigen":"Show largest cards",
 "Board „{0}\" ist zu groß für den Abgleich ({1}, Grenze 6 MB) – Änderungen daran bleiben auf diesem Gerät. Die anderen Boards gleichen weiter ab.":"Board “{0}” is too large to sync ({1}, limit 6 MB) – changes to it stay on this device. The other boards keep syncing.",
-"Board „{0}\" ist zu groß für den Abgleich ({1}, Grenze 6 MB) – es bleibt nur auf diesem Gerät. Die anderen Boards gleichen weiter ab.":"Board “{0}” is too large to sync ({1}, limit 6 MB) – it stays on this device only. The other boards keep syncing."}
+"Board „{0}\" ist zu groß für den Abgleich ({1}, Grenze 6 MB) – es bleibt nur auf diesem Gerät. Die anderen Boards gleichen weiter ab.":"Board “{0}” is too large to sync ({1}, limit 6 MB) – it stays on this device only. The other boards keep syncing.",
+"Planer":"Planner",
+"Hund":"Dog",
+"Form":"Shape",
+"Projekt-Portal":"Project portal",
+"Alle {0} zeigen":"Show all {0}",
+"Weniger zeigen":"Show fewer"}

@@ -59,6 +59,7 @@ async function seite(navLinks = true) {
     localStorage.setItem('pixinotes-onboarded', '1');
     localStorage.setItem('pixinotes-einstellungen', JSON.stringify({ schliff: 2, navLinks }));
     localStorage.setItem('pixinotes-board', JSON.stringify({ version: 5, state: st }));
+    localStorage.setItem('pixinotes-baum-offen', '["b1"]');   // M584: Karten zeigt nur ein aufgeklapptes Board
   }, { st: stand(), navLinks });
   const P = await ctx.newPage();
   P.on('pageerror', (e) => console.log('    PAGEERROR:', e.message));
