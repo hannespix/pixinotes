@@ -27,6 +27,7 @@ const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 import { chromium, devices } from 'playwright-core';
 import http from 'node:http';
 import { extname, join } from 'node:path';
+import { bild, stabil, escapeZu, geladen, warteBis as bisGilt } from './warten.mjs';   // M585
 
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
 const PORT = 4741 + Number(process.env.PN_PORT_VERSATZ || 0);
@@ -398,12 +399,13 @@ async function geraet(name, stand, anker = '') {
   P.on('pageerror', (e) => console.log(`    PAGEERROR[${name}]:`, e.message));
   P.on('dialog', (d) => d.accept());
   await P.goto(`http://localhost:${PORT}/${anker}`, { waitUntil: 'networkidle' });
-  await P.waitForTimeout(1500);
+  await geladen(P);   // M585: statt 1,5 s fest – die folgenden Schritte warten selbst auf Konto, Board und Kanal
   return { ctx, P, name };
 }
 /** M391: Die Werkzeuge der Gruppe (Vorführen, Timer, QR-Code, Mauszeiger, Name) stehen in der Liste hinter der Leiste */
-const gruppeAuf = async (P) => { if (!(await P.locator('[data-taste="live-liste"]').count()) && (await P.locator('[data-taste="live-auf"]').count())) { await P.locator('[data-taste="live-auf"]').click(); await P.waitForTimeout(250); } };
-const gruppeZu = async (P) => { if (await P.locator('[data-taste="live-liste"]').count()) { await P.locator('[data-taste="live-auf"]').click(); await P.waitForTimeout(150); } };
+// M585: Die Gruppenleiste erscheint erst, wenn der Kanal steht – darauf warten (früher deckten das feste Pausen ab)
+const gruppeAuf = async (P) => { await P.locator('[data-taste="live-auf"], [data-taste="live-liste"]').first().waitFor({ timeout: 5000 }).catch(() => {}); if (!(await P.locator('[data-taste="live-liste"]').count()) && (await P.locator('[data-taste="live-auf"]').count())) { await P.locator('[data-taste="live-auf"]').click(); await P.locator('[data-taste="live-liste"]').waitFor(); } };
+const gruppeZu = async (P) => { if (await P.locator('[data-taste="live-liste"]').count()) { await P.locator('[data-taste="live-auf"]').click(); await P.locator('[data-taste="live-liste"]').waitFor({ state: 'detached' }); } };
 const zustand = (P) => P.evaluate(() => JSON.parse(localStorage.getItem('pixinotes-board')).state);
 const texte = (P) => zustand(P).then((s) => JSON.stringify(s.boards));
 const boardVon = (P, id) => zustand(P).then((s) => s.boards.find((b) => b.id === id));
@@ -411,16 +413,16 @@ const toast = (P) => P.evaluate(() => document.querySelector('.toast')?.textCont
 const knoten = (P) => P.locator('.react-flow__node').count();
 async function warteBis(P, fn, ms = 16000) {
   const ende = Date.now() + ms;
-  while (Date.now() < ende) { if (await fn()) return true; await P.waitForTimeout(200); }
+  while (Date.now() < ende) { if (await Promise.resolve().then(fn).catch(() => false)) return true; await P.waitForTimeout(50); }   // M585: kurzer Takt – ein Fehler mitten im Umbau zählt als „noch nicht" (50 statt 200 ms)
   return fn();
 }
 async function kontoPanel(P) {
   await P.locator('[data-taste="einstellungen"]').click();
-  await P.waitForSelector('.einst'); await P.waitForTimeout(300);
-  await einstBereich(P, 'Daten'); await P.waitForTimeout(300);
+  await P.waitForSelector('.einst');
+  await einstBereich(P, 'Daten');   // M585: wartet selbst, bis die Bereiche offen sind
   await syncWeg(P, 'Konto'); await P.waitForTimeout(300);
 }
-async function schliessen(P) { await P.keyboard.press('Escape'); await P.waitForTimeout(500); }
+async function schliessen(P) { await escapeZu(P); }   // M585
 async function anmelden(P, email, pass, neu) {
   await kontoPanel(P);
   await P.locator('[data-taste="konto-email"]').fill(email);
@@ -493,7 +495,7 @@ const inKarte = async (P, text) => {
   if ((await ed.count()) && !(await P.evaluate(() => !!document.activeElement?.isContentEditable))) { await ed.click({ position: { x: 24, y: 12 } }).catch(() => {}); await P.waitForTimeout(350); }
   return P.evaluate(() => !!document.activeElement?.isContentEditable && !!document.activeElement.closest('.react-flow__node'));
 };
-const heraus = async (P) => { await P.keyboard.press('Escape'); await P.waitForTimeout(150); await P.evaluate(() => document.activeElement?.blur?.()); await P.waitForTimeout(350); };
+const heraus = async (P) => { await P.keyboard.press('Escape'); await bild(P); await P.evaluate(() => document.activeElement?.blur?.()); await bild(P); };   // M585
 /** Eine Stelle suchen, an der eine ganze neue Karte Platz hat (auch neben Karten, die erst vom anderen Gerät kamen) */
 async function notizPlatz(P, text) {
   const [x, y] = await P.evaluate(() => {
@@ -635,7 +637,7 @@ async function geraet2(name, stand, anker = '', opt = {}) {
   P.on("pageerror", (e) => { P.fehler.push(e.message); console.log(`    PAGEERROR[${name}]:`, e.message, String(e.stack).split("\n").slice(0, 4).join(" | ")); });
   P.on('dialog', (d) => d.accept());
   await P.goto(`http://localhost:${PORT}/${anker}`, { waitUntil: 'networkidle' });
-  await P.waitForTimeout(1500);
+  await geladen(P);   // M585: statt 1,5 s fest – die folgenden Schritte warten selbst auf Konto, Board und Kanal
   return { ctx, P, name };
 }
 /** Der Rahmen (iframe) mit dieser Klasse, in dem das Element #id steht — oder null */
@@ -654,7 +656,7 @@ const anteil = (f, sel = null) => f.evaluate((s) => { const e = s ? document.que
 const folie = (P) => P.locator('.presenter .presenter-count').textContent().catch(() => '');
 const imVortrag = (P) => P.locator('.presenter').count();
 // M484: auf die offene Präsentation warten statt fester 700 ms – der Vortrag wird nachgeladen, unter Last dauert das länger
-const vortragStart = async (P) => { await P.locator('.dock button[aria-label="Mehr"]').click(); await P.waitForTimeout(250); await P.locator('.dock-menu button', { hasText: 'Präsentieren' }).first().click(); await P.waitForSelector('.presenter', { timeout: 15000 }).catch(() => {}); await P.waitForTimeout(400); };
+const vortragStart = async (P) => { await P.locator('.dock button[aria-label="Mehr"]').click(); await P.locator('.dock-menu button', { hasText: 'Präsentieren' }).first().click(); await P.waitForSelector('.presenter .presenter-count', { timeout: 15000 }).catch(() => {}); await stabil(() => P.evaluate(() => JSON.stringify(document.querySelector('.presenter .presenter-slide')?.getBoundingClientRect())), { ruhe: 150, ms: 3000 }); };   // M585: bis die Folie steht
 // ---------- M414 ----------
 function pdfText(n) {
   const obj = [];
@@ -756,7 +758,10 @@ await A.P.locator('.react-flow__node[data-id="h1"] .happ-go').click();
 let ta = null;
 await warteBis(A.P, async () => !!(ta = await toolRahmen(A.P, 'neu', false)), 8000);
 for (const t of ['Alpha', 'Beta']) { await ta.evaluate((t) => { document.getElementById('neu').value = t; document.getElementById('dazu').click(); }, t); await A.P.waitForTimeout(150); }
-await A.P.waitForTimeout(900);
+await bisGilt(async () => (await text(ta, 'ul')) === 'AlphaBeta', { ms: 6000 });   // M585: statt 900 ms fest
+// M585: … und bis das Tool beides in seine Schublade geschrieben hat (sonst hält „Stopp" einen halben Stand fest und
+// Gerd sieht in B1 eine leere Liste – die 900 ms ließen dafür früher zufällig genug Luft)
+await bisGilt(() => A.P.evaluate(() => new Promise((ok) => { const q = indexedDB.open('pixinotes-sync'); q.onsuccess = () => { try { const db = q.result; const os = db.objectStoreNames[0]; const g = db.transaction(os).objectStore(os).get('happ-state:h1'); g.onsuccess = () => ok(/Beta/.test(JSON.stringify(g.result ?? ''))); g.onerror = () => ok(false); } catch { ok(false); } }; q.onerror = () => ok(false); })), { ms: 6000 });
 pruefe('V1 Anna hat im Tool zwei Einträge – gespeichert nur auf ihrem Gerät', (await text(ta, 'ul')) === 'AlphaBeta', await text(ta, 'ul'));
 await A.P.locator('.react-flow__node[data-id="h1"] .happ-stopbtn').click(); await A.P.waitForTimeout(300);
 await dialogOeffnen(A.P, 'Planung');
@@ -770,7 +775,7 @@ const G = await geraet2('G', standB, `#e=${token}`, TELEFON);
 await warteBis(G.P, async () => !!(await boardVon(G.P, 'bx')), 12000);
 await warteBis(G.P, async () => (await G.P.locator('[data-taste="gast-name"]').count()) === 1, 8000);
 await G.P.locator('[data-taste="gast-name"]').fill('Gerd');
-await G.P.locator('[data-taste="gast-name-ok"]').click(); await G.P.waitForTimeout(500);
+await G.P.locator('[data-taste="gast-name-ok"]').click();
 await warteBis(G.P, async () => /2 dabei/.test(await zahl(G.P)), 8000);
 pruefe('V2 Gerd (Telefon, Gast per Link) ist im Board', /2 dabei/.test(await zahl(G.P)), await zahl(G.P));
 
@@ -787,19 +792,20 @@ await A.P.mouse.move(ba.slide[0] + ba.slide[2] * 0.32, ba.slide[1] + ba.slide[3]
 await warteBis(G.P, async () => !!(await blatt(G.P)).fern, 5000);
 pruefe('A2 Gerd sieht Annas Laser', !!(await blatt(G.P)).fern, JSON.stringify(await blatt(G.P)));
 const vorStill = sb.funk.maus ?? 0;
-await A.P.waitForTimeout(4500);
+await A.P.waitForTimeout(4500);   // M585 bewusst fest: Anna hält 4,5 s still (geprüft wird die Zeit)
 const still = (sb.funk.maus ?? 0) - vorStill;
 pruefe('A3 Anna hält 4,5 s still → der Punkt steht bei Gerd weiter (vorher nach zwei Sekunden weg)', !!(await blatt(G.P)).fern, JSON.stringify(await blatt(G.P)));
 pruefe('A4 … und meldet sich dabei nur selten (höchstens alle 1,5 s)', still >= 1 && still <= 4, String(still));
 // PDF: am Telefon liegt die Seite anders in der Folie
 await A.P.locator('[data-taste="vortrag-weiter"]').click();
 await warteBis(G.P, async () => !!(await seite(G.P)), 10000);
-await A.P.waitForTimeout(1500); await G.P.waitForTimeout(500);
+// M585: statt 1,5 s fest – bis die PDF-Seite bei beiden steht (Lage ändert sich nicht mehr)
+await stabil(async () => [await seite(A.P), await seite(G.P)], { ruhe: 400, ms: 10000 });
 const sa = await seite(A.P);
 await A.P.mouse.move(sa[0] + sa[2] * 0.2, sa[1] + sa[3] * 0.1, { steps: 4 });
 await A.P.mouse.move(sa[0] + sa[2] * 0.21, sa[1] + sa[3] * 0.1, { steps: 3 });
 await warteBis(G.P, async () => !!(await blatt(G.P)).fern, 5000);
-await G.P.waitForTimeout(900);
+await stabil(async () => (await blatt(G.P)).fern, { ruhe: 400, ms: 6000 });   // M585: bis der Punkt bei Gerd steht
 const sg = await seite(G.P); const lg = (await blatt(G.P)).fern;
 const aufSeite = lg && sg ? [(lg.x - sg[0]) / sg[2], (lg.y - sg[1]) / sg[3]] : null;
 pruefe('A5 PDF am Telefon: Der Punkt trifft auf Gerds Seite dieselbe Stelle (21 % / 10 %; vorher 25 % / 19 %)', !!aufSeite && nahe(aufSeite[0], 0.21, 0.03) && nahe(aufSeite[1], 0.10, 0.03), JSON.stringify({ aufSeite, sa, sg }));
@@ -834,7 +840,7 @@ await warteBis(G.P, async () => (await tg.evaluate(() => document.querySelector(
 pruefe('B6 die Zeichenfläche steht bei Gerd als Bild – genau Annas Bild', (await tg.evaluate(() => { const i = document.querySelector('img[data-pn-leinwand]'); return !!i && i.complete && i.naturalWidth === 300; })) && (await tg.evaluate(() => document.querySelector('img[data-pn-leinwand]').getAttribute('src'))) === bildA);
 pruefe('B7 die große Grafik (600 KB) ist bei Gerd zu sehen', await tg.evaluate(() => { const i = document.getElementById('gross'); return !!i && i.complete && i.naturalWidth === 400 && /^data:image\/svg/.test(i.getAttribute('src')); }));
 const teileVor = sb.funk.zeigTeil ?? 0;
-await ta.click('#zufall'); await A.P.waitForTimeout(1500);
+await ta.click('#zufall'); await A.P.waitForTimeout(1500);   // M585 bewusst fest: gezählt wird, was in dieser Zeit reist
 pruefe('B8 … sie reist nur einmal: Eine weitere Änderung schickt nur die neue Zeichenfläche, nicht die Grafik', (sb.funk.zeigTeil ?? 0) - teileVor <= 1, String((sb.funk.zeigTeil ?? 0) - teileVor));
 pruefe('B9 keine Nachricht über 256 KB (Grenze im freien Tarif) – die Grafik ging in Stücken', sb.groessteNachricht < 200_000 && teileVor >= 2, JSON.stringify({ groesste: sb.groessteNachricht, teile: teileVor }));
 await ta.evaluate(() => { const e = document.scrollingElement; e.scrollTop = 0.5 * (e.scrollHeight - e.clientHeight); });
@@ -852,7 +858,7 @@ const kA = await ta.evaluate(() => { const r = document.getElementById('zufall')
 await A.P.mouse.move(knopfA[0] + kA[0] + kA[2] * 0.5 - 30, knopfA[1] + kA[1] + kA[3] * 0.5, { steps: 3 });
 await A.P.mouse.move(knopfA[0] + kA[0] + kA[2] * 0.5, knopfA[1] + kA[1] + kA[3] * 0.5, { steps: 3 });
 await warteBis(G.P, async () => !!(await blatt(G.P)).fern, 5000);
-await G.P.waitForTimeout(900);
+await stabil(async () => (await blatt(G.P)).fern, { ruhe: 400, ms: 6000 });   // M585: bis der Punkt bei Gerd steht
 const lt = (await blatt(G.P)).fern;
 const kG = await G.P.evaluate(() => { const f = document.querySelector('.presenter iframe.spiegel'); const fr = f.getBoundingClientRect(); const r = f.contentDocument.getElementById('zufall').getBoundingClientRect(); return [fr.left + r.left, fr.top + r.top, r.width, r.height]; });
 pruefe('C1 Anna zeigt auf „Zufall" → Gerds Punkt steht auf seinem „Zufall" (das Tool bricht am Telefon anders um)', !!lt && lt.x >= kG[0] && lt.x <= kG[0] + kG[2] && lt.y >= kG[1] && lt.y <= kG[1] + kG[3], JSON.stringify({ lt, kG }));

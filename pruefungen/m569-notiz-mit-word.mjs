@@ -39,6 +39,7 @@ import { chromium } from 'playwright-core';
 import { build } from 'esbuild';
 import { einstBereich, syncWeg } from '../werkzeug/einstellungen-bedienen.mjs';
 import { umlenken } from '../werkzeug/mcp-gemeinsam.mjs';
+import * as WT from './warten.mjs';   // M585: auf Zustände warten
 
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const SD = path.join(__repo, 'pruefungen', 'ablage');
@@ -261,7 +262,7 @@ async function geraet(name, stand, { konto = false, pixel = 1, spalte = konto } 
     const gesehen = new WeakSet();
     new MutationObserver(() => { for (const el of document.querySelectorAll('.toast')) { if (gesehen.has(el)) continue; gesehen.add(el); setTimeout(() => window.__m569Toast(el.textContent ?? ''), 60); } }).observe(document.body, { childList: true, subtree: true });
   });
-  await P.waitForTimeout(1000);
+  await WT.geladen(P);   // M585: statt 1 s fest
   return g;
 }
 const zustand = (P) => P.evaluate(() => JSON.parse(localStorage.getItem('pixinotes-board')).state);
@@ -294,7 +295,7 @@ async function allesZeigen(P) {
   // „F" passt alles ein — aber nur drücken, wenn der Fokus sicher nicht in einem Text liegt (sonst stünde dort ein „f")
   const frei = await P.evaluate(() => { const a = document.activeElement; if (a && a !== document.body) a.blur?.(); const b = document.activeElement; return !b || b === document.body || !(b.isContentEditable || /^(INPUT|TEXTAREA)$/.test(b.tagName)); });
   if (frei) await P.keyboard.press('f');
-  await P.waitForTimeout(800);
+  await WT.ansichtRuhig(P, { ruhe: 250 });   // M585: bis das Einpassen steht
 }
 const knoten = (P, kid) => P.locator(`.react-flow__node[data-id="${kid}"]`);
 /** Zeiger auf die Karte (dann blendet ihre Bedienung ein) — auf ihre Kopfzeile, nicht auf die Mitte (dort kann anderes liegen) */
@@ -329,13 +330,13 @@ const aktuelle = async (P, kid) => { await zeig(P, kid); return laden(P, () => k
 async function tippen(P, kid, anker, text) {
   const ziel = knoten(P, kid).locator('.note-editor').getByText(anker, { exact: false }).first();
   await ziel.click();
-  await P.waitForTimeout(500);
   // der erste Klick weckt den Editor (M338) — danach liegt der Cursor im Block; ans Zeilenende und schreiben
   await knoten(P, kid).locator('.note-editor [contenteditable="true"]').first().waitFor({ timeout: 8000 });
   await knoten(P, kid).locator('.note-editor').getByText(anker, { exact: false }).first().click();
   await P.keyboard.press('End');
   await P.keyboard.type(text, { delay: 8 });
-  await P.waitForTimeout(900);
+  // M585: statt 900 ms fest – bis der Text im gespeicherten Stand steht
+  await WT.gespeichert(P, (s) => JSON.stringify(s.boards).includes(text.trim()), { ms: 8000 });
 }
 /** Auswahl aufheben: Klick auf eine freie Stelle der Leinwand */
 const leerKlick = async (P) => {
@@ -463,8 +464,8 @@ async function dienste(ctx, geraetName) {
 }
 async function anmelden(P, email, pass, neu) {
   await P.locator('[data-taste="einstellungen"]').first().click();
-  await P.waitForSelector('.einst'); await P.waitForTimeout(300);
-  await einstBereich(P, 'Daten'); await P.waitForTimeout(300);
+  await P.waitForSelector('.einst');
+  await einstBereich(P, 'Daten');   // M585: wartet selbst, bis die Bereiche offen sind
   await syncWeg(P, 'Konto'); await P.waitForTimeout(300);
   await P.locator('[data-taste="konto-email"]').fill(email);
   if ((await P.locator('[data-taste="konto-mail"] details[open]').count()) === 0) { await P.locator('[data-taste="konto-mail"] details summary').click(); await P.waitForTimeout(150); }
@@ -472,7 +473,7 @@ async function anmelden(P, email, pass, neu) {
   await P.locator(`[data-taste="${neu ? 'konto-neu' : 'konto-passwort'}"]`).click();
   await warteBis(async () => (await P.locator('[data-taste="konto-stand"]').count()) > 0, 10000);
   await P.waitForTimeout(400);
-  await P.keyboard.press('Escape'); await P.waitForTimeout(500);
+  await WT.escapeZu(P);   // M585
 }
 async function boardWechseln(P, name, projekt) {
   const kopf = P.locator('.tabs.spalte .side-proj:not(.auf) .side-proj-head', { hasText: projekt }).first();

@@ -97,7 +97,9 @@ if (nurGeaendert) {
       if (datei === `pruefungen/${n}`) merke(n, 'selbst geändert');
       else if (nr && n.startsWith(`m${nr}`)) merke(n, `Meilenstein ${nr}: ${datei}`);
       else if (nennende.length <= 30 && nennende.includes(n)) merke(n, `nennt ${name}`);
-      else if (ws.some((w) => n.replace(/\.mjs$/, '').split('-').slice(1).some((t) => t.length >= 4 && (t.startsWith(w) || w.startsWith(t))))) merke(n, `Name passt zu ${datei}`);
+      // M585: ein Reihen-Wort, das nur der Anfang eines langen Datei-Worts ist, zählt nicht mehr („seite" in
+      // 42-netz-seitenleiste.css wählte m335-pdf-seiten, m358-letzte-seite …) – erst ab drei Vierteln der Länge
+      else if (ws.some((w) => n.replace(/\.mjs$/, '').split('-').slice(1).some((t) => t.length >= 4 && (t.startsWith(w) || (w.startsWith(t) && t.length >= 0.75 * w.length))))) merke(n, `Name passt zu ${datei}`);
     }
   }
   // Wächter-Reihen zählen Kacheln/Menüeinträge oder prüfen Längen und Listen (Tooltips, Hilfe, „Was ist neu",
