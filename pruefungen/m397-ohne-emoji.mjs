@@ -25,7 +25,7 @@ import { bearbeiten } from '../werkzeug/ohne-emoji.mjs';
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
-const PORT = 4713;
+const PORT = 4713 + Number(process.env.PN_PORT_VERSATZ || 0);
 let ok = 0; let bad = 0;
 const pruefe = (n, gut, info = '') => {
   if (gut) { ok += 1; console.log(`  ✓ ${n}`); } else { bad += 1; console.log(`  ✗ ${n} ${typeof info === 'string' ? info : JSON.stringify(info)}`); }

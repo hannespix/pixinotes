@@ -30,7 +30,7 @@ import { kontrastScan } from '../werkzeug/kontrast-pruefen.mjs';
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
-const PORT = 5579;
+const PORT = 5579 + Number(process.env.PN_PORT_VERSATZ || 0);
 const ARGS = process.argv.slice(2);
 const BILDER = ARGS.includes('--bilder') ? ARGS[ARGS.indexOf('--bilder') + 1] : null;
 if (BILDER) mkdirSync(BILDER, { recursive: true });

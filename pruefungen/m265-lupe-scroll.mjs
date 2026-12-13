@@ -22,7 +22,7 @@ import { readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 
 const DIST = path.join(__repo, 'dist');
-const PORT = 4431;
+const PORT = 4431 + Number(process.env.PN_PORT_VERSATZ || 0);
 
 writeFileSync(`${SD}/ticket.pdf`, `%PDF-1.4
 1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj

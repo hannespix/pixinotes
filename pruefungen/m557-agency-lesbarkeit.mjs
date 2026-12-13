@@ -9,7 +9,7 @@ import { kontrastScan } from '../werkzeug/kontrast-pruefen.mjs';
 
 const DIST = process.env.PN_DIST ?? fileURLToPath(new URL('../dist/', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
-const PORT = 5557;
+const PORT = 5557 + Number(process.env.PN_PORT_VERSATZ || 0);
 const TYP = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
 const server = http.createServer(async (anfrage, antwort) => {
   const url = new URL(anfrage.url, `http://localhost:${PORT}`);

@@ -37,7 +37,7 @@ const BERICHT = !!process.env.M515_BERICHT;
 const NUR = process.env.M515_NUR ? new RegExp(process.env.M515_NUR) : null;
 const NUR_LAEUFE = process.env.M515_LAEUFE ? new RegExp(process.env.M515_LAEUFE) : null;
 if (BILDER) mkdirSync(BILDER, { recursive: true });
-const PORT = 5515;
+const PORT = 5515 + Number(process.env.PN_PORT_VERSATZ || 0);
 let ok = 0; let bad = 0;
 const pruefe = (n, gut, info = '') => {
   if (gut) { ok += 1; console.log(`  ✓ ${n}`); } else { bad += 1; console.log(`  ✗ ${n} ${typeof info === 'string' ? info : JSON.stringify(info)}`); }

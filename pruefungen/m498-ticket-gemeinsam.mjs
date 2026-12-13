@@ -29,7 +29,7 @@ import http from 'node:http';
 import { extname, join } from 'node:path';
 
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
-const PORT = 5498;
+const PORT = 5498 + Number(process.env.PN_PORT_VERSATZ || 0);
 const app = http.createServer((q, r) => {
   let f = join(DIST, q.url.split('?')[0] === '/' ? 'index.html' : q.url.split('?')[0].slice(1));
   if (!existsSync(f)) f = join(DIST, 'index.html');
@@ -788,7 +788,7 @@ pruefe('G3 keine Seitenfehler auf dem Rückweg', [R1, R2].every((g) => g.P.fehle
 // ══ H ═══════════════════════════════════════════════════════════════
 abschnitt = 'H';
 console.log('\n════ H: Ohne Live-Verbindung wie bisher ════');
-const ALLEIN = 6498;
+const ALLEIN = 6498 + Number(process.env.PN_PORT_VERSATZ || 0);
 const app2 = http.createServer((q, r) => {
   let f = join(DIST, q.url.split('?')[0] === '/' ? 'index.html' : q.url.split('?')[0].slice(1));
   if (!existsSync(f)) f = join(DIST, 'index.html');

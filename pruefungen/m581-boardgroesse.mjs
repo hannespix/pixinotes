@@ -32,7 +32,7 @@ import { einstBereich, syncWeg } from '../werkzeug/einstellungen-bedienen.mjs';
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
-const PORT = 5581;
+const PORT = 5581 + Number(process.env.PN_PORT_VERSATZ || 0);
 const ICH = `http://localhost:${PORT}`;
 const NUR = process.argv.slice(2).filter((a) => !a.startsWith('--')).map((a) => a.toUpperCase());
 const will = (x) => NUR.length === 0 || NUR.includes(x);

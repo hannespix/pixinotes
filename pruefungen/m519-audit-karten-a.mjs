@@ -40,7 +40,7 @@ const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
 const SD = process.env.PN_BILDER ?? path.join(__repo, 'pruefungen', 'ablage');
 mkdirSync(SD, { recursive: true });
-const PORT = 5519;
+const PORT = 5519 + Number(process.env.PN_PORT_VERSATZ || 0);
 const laufe = (teil) => !process.env.NUR || [...teil].some((b) => process.env.NUR.includes(b));
 let ok = 0; let bad = 0;
 const pruefe = (n, gut, info = '') => {

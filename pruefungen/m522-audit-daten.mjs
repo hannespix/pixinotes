@@ -44,7 +44,7 @@ const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
 /** Quelltext für das Labor (zum Gegenprüfen gegen einen älteren Stand: PN_QUELLE=/pfad/zum/alten/baum) */
 const QUELLE = process.env.PN_QUELLE ?? __repo;
-const PORT = 5522;
+const PORT = 5522 + Number(process.env.PN_PORT_VERSATZ || 0);
 let ok = 0; let bad = 0;
 const pruefe = (n, gut, info = '') => {
   if (gut) { ok += 1; console.log(`  ✓ ${n}`); } else { bad += 1; console.log(`  ✗ ${n} ${typeof info === 'string' ? info.slice(0, 900) : JSON.stringify(info).slice(0, 900)}`); }

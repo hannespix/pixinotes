@@ -36,8 +36,8 @@ mkdirSync(SD, { recursive: true });
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
 const ERW = path.join(__repo, 'erweiterung');
-const PORT = 5458;
-const PORT_SEITE = 6458;
+const PORT = 5458 + Number(process.env.PN_PORT_VERSATZ || 0);
+const PORT_SEITE = 6458 + Number(process.env.PN_PORT_VERSATZ || 0);
 const APP = `http://127.0.0.1:${PORT}/`;
 const SEITE = `http://127.0.0.1:${PORT_SEITE}`;
 

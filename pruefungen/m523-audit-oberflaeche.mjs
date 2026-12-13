@@ -32,7 +32,7 @@ import { kontrastScan } from '../werkzeug/kontrast-pruefen.mjs';
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
-const PORT = 5523;
+const PORT = 5523 + Number(process.env.PN_PORT_VERSATZ || 0);
 const BASIS = `http://localhost:${PORT}/pixinotes/`;
 const TYP = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.webp': 'image/webp', '.json': 'application/json', '.svg': 'image/svg+xml' };
 

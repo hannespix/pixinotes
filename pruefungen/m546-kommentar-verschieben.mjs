@@ -29,7 +29,7 @@ import { extname, join } from 'node:path';
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
-const PORT = 5546;
+const PORT = 5546 + Number(process.env.PN_PORT_VERSATZ || 0);
 const app = http.createServer((q, r) => {
   let f = join(DIST, q.url.split('?')[0] === '/' ? 'index.html' : q.url.split('?')[0].slice(1));
   if (!existsSync(f)) f = join(DIST, 'index.html');

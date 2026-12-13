@@ -42,8 +42,8 @@ const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
 const BILDER = process.env.M568_BILDER ?? '';
 if (BILDER) mkdirSync(BILDER, { recursive: true });
-const PORT = 5568;
-const SB_PORT = 7568;   // 6568 läge im Bereich, den fetch sperrt („bad port")
+const PORT = 5568 + Number(process.env.PN_PORT_VERSATZ || 0);
+const SB_PORT = 7568 + Number(process.env.PN_PORT_VERSATZ || 0);   // 6568 läge im Bereich, den fetch sperrt („bad port")
 const APP = `http://localhost:${PORT}`;
 const SB_URL = `http://localhost:${SB_PORT}`;
 const SB_KEY = 'anon-test-key';

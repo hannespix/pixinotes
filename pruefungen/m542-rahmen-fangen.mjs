@@ -22,7 +22,7 @@ import { chromium } from 'playwright-core';
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
-const PORT = 5542;
+const PORT = 5542 + Number(process.env.PN_PORT_VERSATZ || 0);
 const BILDER = process.env.M542_BILDER;   // Ordner für Bildschirmfotos (optional)
 let ok = 0; let bad = 0;
 const pruefe = (n, gut, info = '') => {

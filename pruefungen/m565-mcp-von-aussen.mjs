@@ -45,8 +45,8 @@ const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
 const BILDER = process.env.M565_BILDER ?? '';
 if (BILDER) mkdirSync(BILDER, { recursive: true });
-const PORT = 5565;
-const SB_PORT = 6565;
+const PORT = 5565 + Number(process.env.PN_PORT_VERSATZ || 0);
+const SB_PORT = 6565 + Number(process.env.PN_PORT_VERSATZ || 0);
 const APP = `http://localhost:${PORT}`;
 const SB_URL = `http://localhost:${SB_PORT}`;
 const SB_KEY = 'anon-test-key';
@@ -895,7 +895,7 @@ if (will('F')) {
   if (!deno || !existsSync(deno)) {
     console.log('  – übersprungen: Deno ist hier nicht installiert (PN_DENO=<Pfad> setzen). Der Kern selbst ist oben in Node geprüft.');
   } else {
-    const DENO_PORT = 7565;
+    const DENO_PORT = 7565 + Number(process.env.PN_PORT_VERSATZ || 0);
     const lauf = spawn(deno, ['run', `--allow-net=localhost:${SB_PORT},127.0.0.1:${DENO_PORT},localhost:${DENO_PORT}`, '--allow-env', '--no-check', path.join(__repo, 'supabase', 'functions', 'pixinotes-mcp', 'index.ts')],
       { env: { ...process.env, SUPABASE_URL: SB_URL, SUPABASE_ANON_KEY: SB_KEY, DENO_SERVE_ADDRESS: `tcp:127.0.0.1:${DENO_PORT}`, NO_COLOR: '1' }, stdio: 'ignore' });
     const ADR = `http://127.0.0.1:${DENO_PORT}/pixinotes-mcp`;
