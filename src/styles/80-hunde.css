@@ -11,26 +11,34 @@
 
 /* Sprechblase wie im Original: Pixelschrift, harter Rand aus vier Schatten, Spitze nach unten. Größe folgt dem
    Vielfachen (--hund-k), die Unterkante steht über dem Kopf (Mops 34 %, Boxer 26 % der Bühne). Liegt immer im DOM;
-   nur Text und Sichtbarkeit wechseln (M491). */
+   nur Text und Sichtbarkeit wechseln (M491).
+   M590/M594: Lange Sätze brechen um, höchstens drei Zeilen (innerer Span `.hund-blase-text`, Regel in
+   79-maskottchen.css); `--blase-dx`/`data-unten` aus lib/blaseLage.ts halten die Blase im Bild. */
 .hund-blase {
   --rand: calc(var(--hund-k) * 1px);
-  position: absolute; left: 50%; top: 34%; translate: -50% -100%; white-space: nowrap; visibility: hidden; pointer-events: none;
+  position: absolute; left: 50%; top: 34%; translate: calc(-50% + var(--blase-dx, 0px)) -100%;
+  width: max-content; max-width: calc(var(--hund-k) * 100px); white-space: normal; text-align: center;
+  visibility: hidden; pointer-events: none;
   /* --font-pixel gibt es nur im Design „pix·el" (M507) — die Blase spricht immer in Pixelschrift */
-  font-family: var(--font-pixel, 'PN Jersey', 'Courier New', ui-monospace, monospace); font-size: calc(var(--hund-k) * 7.4px); line-height: 1; font-weight: 400;
+  font-family: var(--font-pixel, 'PN Jersey', 'Courier New', ui-monospace, monospace); font-size: calc(var(--hund-k) * 7.4px); line-height: 1.1; font-weight: 400;
   color: var(--hund-blase-schrift); background: var(--hund-blase-grund);
   padding: var(--rand) calc(var(--rand) * 2.6) calc(var(--rand) * 2);
   box-shadow: 0 calc(-1 * var(--rand)) 0 0 var(--hund-blase-rand), 0 var(--rand) 0 0 var(--hund-blase-rand),
     calc(-1 * var(--rand)) 0 0 0 var(--hund-blase-rand), var(--rand) 0 0 0 var(--hund-blase-rand);
 }
 .hund-blase::after {
-  content: ""; position: absolute; left: calc(50% - var(--rand)); bottom: calc(-3 * var(--rand)); width: calc(var(--rand) * 2); height: calc(var(--rand) * 2);
+  content: ""; position: absolute; left: clamp(var(--rand), 50% - var(--rand) - var(--blase-dx, 0px), 100% - 3 * var(--rand)); bottom: calc(-3 * var(--rand)); width: calc(var(--rand) * 2); height: calc(var(--rand) * 2);
   background: var(--hund-blase-grund);
   box-shadow: calc(-1 * var(--rand)) 0 0 var(--hund-blase-rand), var(--rand) 0 0 var(--hund-blase-rand), 0 var(--rand) 0 var(--hund-blase-rand);
 }
 .hund[data-rasse='boxer'] .hund-blase { top: 26%; }
 .hund-blase[data-an] { visibility: visible; }
-/* M590: Lange Kommentare zu Karten daneben brechen um, statt quer über das Board zu laufen */
-.hund-blase[data-lang] { white-space: normal; width: max-content; max-width: calc(var(--hund-k) * 100px); text-align: center; line-height: 1.05; }
+/* M594: oben kein Platz im Bild — unter die Pfoten, Spitze nach oben */
+.hund .hund-blase[data-unten] { top: calc(100% + 3 * var(--rand)); translate: calc(-50% + var(--blase-dx, 0px)) 0; }
+.hund-blase[data-unten]::after {
+  bottom: auto; top: calc(-3 * var(--rand));
+  box-shadow: calc(-1 * var(--rand)) 0 0 var(--hund-blase-rand), var(--rand) 0 0 var(--hund-blase-rand), 0 calc(-1 * var(--rand)) 0 var(--hund-blase-rand);
+}
 
 /* Name und „Schlafen erlauben" UNTER dem Hund, außerhalb der Karte (wie bei Pixi und der Bildunterschrift, M374) */
 .card-shell > .hund-unten {
