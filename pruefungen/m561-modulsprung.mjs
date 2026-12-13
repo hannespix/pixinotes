@@ -53,6 +53,7 @@ async function seite({ mobil = false, anzeige = 1 } = {}) {
     sessionStorage.setItem('pixinotes-hint-shown', '1');
     localStorage.setItem('pixinotes-einstellungen', JSON.stringify({ anzeige, navLinks: true, schliff: 2 }));
     localStorage.setItem('pixinotes-board', JSON.stringify({ version: 5, state: bretter }));
+    localStorage.setItem('pixinotes-baum-offen', '["a"]');   // M584: das aktive Board klappt nicht mehr von selbst auf
   }, { bretter, anzeige });
   await P.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'networkidle' });
   await P.locator('.react-flow__node[data-id="normal"]').waitFor();

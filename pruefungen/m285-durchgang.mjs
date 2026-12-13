@@ -175,7 +175,9 @@ for (const ansicht of ['overview', 'board']) {
        der PFEIL — der Board-Name öffnet bewusst das Board (und wechselt damit
        die Ansicht). Genau diese Trennung macht den Baum überall brauchbar. */
     if (await P.locator('.side-card').count() === 0) {
-      await P.locator('.side-board-arrow').first().click();
+      // M584: der Pfeil des Boards (nicht der des Projekts – der klappte das Projekt zu)
+      const z = P.locator('.side-board', { hasText: 'Schreibtisch' }).first();
+      await ((await z.count()) ? z : P.locator('.side-board').first()).locator('.side-board-arrow').click();
       await P.waitForTimeout(800);
     }
     // gezielt eine NOTIZ — der erste Eintrag ist der Bereich, und der hat
