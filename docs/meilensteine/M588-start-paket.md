@@ -1,5 +1,5 @@
 # M588 — Start-Paket wieder unter die Grenze
-PR: #PR · Prüfreihe: `pruefungen/m588-start-paket.mjs` (Port 5588) · Datum: 2026-12-13
+PR: #292 · Prüfreihe: `pruefungen/m588-start-paket.mjs` (Port 5588) · Datum: 2026-12-13
 
 ## Warum
 m502 (A1), m570 (O2) und m574 (L2) waren auf dem Hauptzweig rot: Das Start-JS lag bei **2 066 325 B**, die Grenze
