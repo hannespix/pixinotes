@@ -29,6 +29,8 @@
 }
 .hund[data-rasse='boxer'] .hund-blase { top: 26%; }
 .hund-blase[data-an] { visibility: visible; }
+/* M590: Lange Kommentare zu Karten daneben brechen um, statt quer über das Board zu laufen */
+.hund-blase[data-lang] { white-space: normal; width: max-content; max-width: calc(var(--hund-k) * 100px); text-align: center; line-height: 1.05; }
 
 /* Name und „Schlafen erlauben" UNTER dem Hund, außerhalb der Karte (wie bei Pixi und der Bildunterschrift, M374) */
 .card-shell > .hund-unten {

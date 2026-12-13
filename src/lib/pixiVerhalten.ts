@@ -12,7 +12,9 @@ import type { PixiAugen, PixiMund } from './pixiBild';
 export type PixiAnim =
   | 'blinzeln' | 'doppelblinzeln' | 'umsehen' | 'huepfen' | 'freudensprung' | 'winken' | 'niesen' | 'funkeln'
   | 'tanzen' | 'kopfschief' | 'pfeifen' | 'gaehnen' | 'staunen'
-  | 'herzchen' | 'kichern' | 'schwindelig' | 'erschrecken' | 'einschlafen' | 'schlafen' | 'aufwachen';
+  | 'herzchen' | 'kichern' | 'schwindelig' | 'erschrecken' | 'einschlafen' | 'schlafen' | 'aufwachen'
+  // M590: nur als Kommentar zu einer Karte daneben (lesen, am Kopf kratzen, nervös)
+  | 'lesen' | 'kratzen' | 'nervoes';
 
 export type PixiArme = 'winken' | 'hoch' | 'tanzen';
 export type PixiEffekt = 'zzz' | 'noten' | 'herzen' | 'funken' | 'ausruf' | 'puff' | 'sterne' | 'kichern';
@@ -53,6 +55,10 @@ export const PIXI_ANIMATIONEN: Record<PixiAnim, PixiAnimDef> = {
   einschlafen: { dauer: 2400, augen: 'halb', mund: 'klein', eigenerBlick: true },
   schlafen: { dauer: Infinity, augen: 'zu', mund: 'klein', effekt: 'zzz', eigenerBlick: true },
   aufwachen: { dauer: 1200, augen: 'gross', mund: 'o', effekt: 'funken' },
+  // M590: Kommentar zu einer Karte daneben — der Blick geht dabei zur Karte (PixiCard), nicht zum Zeiger
+  lesen: { dauer: 3000, augen: 'offen', mund: 'klein', eigenerBlick: true },
+  kratzen: { dauer: 2400, augen: 'halb', mund: 'schief', arme: 'winken', eigenerBlick: true },
+  nervoes: { dauer: 2200, augen: 'gross', mund: 'schief', eigenerBlick: true },
 };
 export const PIXI_ANIM_NAMEN = Object.keys(PIXI_ANIMATIONEN) as PixiAnim[];
 
@@ -212,6 +218,21 @@ export class PixiHirn {
     this.starte('freudensprung');
     return true;
   }
+
+  /**
+   * M590: Ein Kommentar zu einer Karte daneben (lib/maskottchenNachbarn.ts). Nur wenn Pixi wach ist und gerade keine
+   * Reaktion spielt (eine Ruhe-Animation darf er dafür abbrechen); bei „Bewegung reduzieren" nie (dann nur die Sprechblase).
+   */
+  kommentar(a: PixiAnim): boolean {
+    if (this.opt.reduziert || this.schlaeft) return false;
+    if (this.anim && !PIXI_ANIMATIONEN[this.anim].gewicht) return false;
+    this.folge = [];
+    this.starte(a);
+    return true;
+  }
+
+  /** M590: frei für einen Kommentar — wach, keine Reaktion läuft */
+  get frei(): boolean { return !this.schlaeft && (!this.anim || !!PIXI_ANIMATIONEN[this.anim].gewicht); }
 
   /** Optionen geändert (z. B. Schlafen verboten): ein schlafender Pixi wacht auf */
   optionen(o: PixiOptionen) {

@@ -10,6 +10,8 @@ import { hundAnmelden, nachbarnReagieren, planen, schlafNachMs, seitAktivitaet, 
 import { istKitzeln, istKreisen } from '../../lib/kreisGeste';
 import { zeigerAbonnieren } from '../../lib/pixiZeiger';
 import { zugLaeuft } from '../../lib/zugAnzeige';
+import { blaseDauer, maskottchenAnmelden, planen as kommentarPlanen, type Geste, type Kommentar } from '../../lib/maskottchenNachbarn';
+import { KommentarSchalter } from './KommentarSchalter';
 import { CardShell } from './CardShell';
 import { DragTitle } from './DragTitle';
 import { IMond } from '../Icons';
@@ -32,7 +34,21 @@ import { IMond } from '../Icons';
  *    nur nach einer Zeigerbewegung, im Sichtfeld, nicht im Zug.
  */
 
-const BLICK_MS = 3000;   // so lange folgen die Augen dem Zeiger nach seiner letzten Bewegung (Original: 3 s)
+const BLICK_MS = 3000;
+
+/** M590: Wie Mops und Boxer einen Kommentar zu einer Karte daneben spielen (Aktion; `richtung`: zur Karte hin) */
+const HUND_GESTE: Record<Geste, Record<Rasse, string>> = {
+  lesen: { mops: 'schnuppern', boxer: 'schnuppern' },
+  wundern: { mops: 'ratlos', boxer: 'ratlos' },
+  kratzen: { mops: 'ratlos', boxer: 'ratlos' },
+  nicken: { mops: 'neigen', boxer: 'neigen' },
+  staunen: { mops: 'achtung', boxer: 'achtung' },
+  freuen: { mops: 'hopsen', boxer: 'freuen' },
+  nervoes: { mops: 'achtung', boxer: 'achtung' },
+  schwitzen: { mops: 'hecheln', boxer: 'hecheln' },
+  begruessen: { mops: 'wedeln', boxer: 'wedeln' },
+  hunger: { mops: 'betteln', boxer: 'lecken' },
+};   // so lange folgen die Augen dem Zeiger nach seiner letzten Bewegung (Original: 3 s)
 
 /** M587: Zähler für die Prüfreihe — wie oft wurde einem Hund schwindelig, wie oft hat er gekotzt */
 const schwindelZaehler = { schwindelig: 0, kotzen: 0, zuschauer: 0 };
@@ -63,7 +79,7 @@ interface Beleber {
   weg: () => void;
 }
 
-function beleben(id: string | undefined, rasse: Rasse, wurzel: HTMLDivElement, canvas: HTMLCanvasElement, blase: HTMLSpanElement, schlafen0: boolean): Beleber {
+function beleben(id: string | undefined, rasse: Rasse, wurzel: HTMLDivElement, canvas: HTMLCanvasElement, blase: HTMLSpanElement, schlafen0: boolean, aufBoard: boolean): Beleber {
   const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   let schlafen = schlafen0;
   let sichtbar = true;
@@ -74,12 +90,23 @@ function beleben(id: string | undefined, rasse: Rasse, wurzel: HTMLDivElement, c
   // aus- und einhängen (childList-Mutation, auch mitten im Zug).
   const blaseText = document.createTextNode(blase.textContent ?? '');
   blase.replaceChildren(blaseText);
-  const sagen = (text: string) => {
+  // M590: Ein Kommentar steht länger (Zeit zum Lesen); sagt die Aktion denselben Satz gleich noch einmal (`d.wort`),
+  // bleibt die längere Zeit. Lange Sätze brechen um (`data-lang`).
+  let blaseBis = 0;
+  const sagen = (text: string, ms = 1400) => {
+    const jetzt = performance.now();
+    if (text === blaseText.data && 'an' in blase.dataset && blaseBis - jetzt > ms) return;
     if (blaseText.data !== text) blaseText.data = text;
+    if (text.length > 16) { if (!('lang' in blase.dataset)) blase.dataset.lang = ''; } else if ('lang' in blase.dataset) delete blase.dataset.lang;
     blase.dataset.an = '';
+    blaseBis = jetzt + ms;
     window.clearTimeout(blaseTimer);
-    blaseTimer = window.setTimeout(() => { delete blase.dataset.an; }, 1400);
+    blaseTimer = window.setTimeout(() => { delete blase.dataset.an; }, ms);
   };
+  /** M590: Blick zur kommentierten Karte bis `kommentarBis`; zuletzt hat jemand mit dem Hund gespielt bis `gespieltBis` */
+  let kommentarBlick: { x: number; y: number } | null = null;
+  let kommentarBis = -Infinity;
+  let gespieltBis = -Infinity;
   const hund: Hund = machen(rasse, sagen, !!mq?.matches);
   const { w, h } = flaeche(rasse);
   canvas.width = w; canvas.height = h;
@@ -129,7 +156,8 @@ function beleben(id: string | undefined, rasse: Rasse, wurzel: HTMLDivElement, c
     if ((ds.duett ?? '') !== du) { if (du) ds.duett = du; else delete ds.duett; }
   };
   const einSchritt = () => {
-    hund.look = blick && performance.now() < blickBis ? blick : null;
+    const t = performance.now();
+    hund.look = kommentarBlick && t < kommentarBis ? kommentarBlick : blick && t < blickBis ? blick : null;
     if (schlafen && !hund.ruhig && !hund.act && seitAktivitaet() > schlafNachMs()) einnicken(hund);
     schritt(hund, schlafen);
     malen();
@@ -184,6 +212,7 @@ function beleben(id: string | undefined, rasse: Rasse, wurzel: HTMLDivElement, c
       const tot = Math.max(12, r.width * .35);
       blick = { x: Math.abs(dx) < tot ? 0 : Math.sign(dx), y: Math.abs(dy) < tot ? 0 : Math.sign(dy) };
       const jetzt = performance.now();
+      if (p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom) gespieltBis = jetzt + 4000;
       blickBis = jetzt + BLICK_MS;
       // M587: Kreist der Zeiger um den Hund (Erkennung von Pixi, lib/kreisGeste.ts), wird ihm schwindelig — kreist er
       // weiter, kotzt er einen Regenbogen. Gerechnet wird nur hier, im Rahmen nach einer Zeigerbewegung (kein Takt).
@@ -239,9 +268,32 @@ function beleben(id: string | undefined, rasse: Rasse, wurzel: HTMLDivElement, c
   };
   wurzel.addEventListener('pointerdown', fingerRunter);
 
+  // M590: Ab und zu schaut der Hund zu einer Karte daneben und kommentiert sie (nur auf dem Board, nicht auf der Folie)
+  const abmeldenKommentar = id && aufBoard ? maskottchenAnmelden({
+    id, art: rasse, wurzel,
+    sichtbar: () => sichtbar && !document.hidden,
+    frei: () => !hund.asleep && !hund.idleNap && !hund.act && !hund.folge.length && hund.partnerBilder <= 0
+      && performance.now() >= gespieltBis,
+    reagieren: (k: Kommentar) => {
+      const ms = blaseDauer(k.text);
+      const r = canvas.getBoundingClientRect();
+      const richtung = Math.abs(k.dx) < r.width * .3 ? 0 : Math.sign(k.dx);
+      kommentarBlick = { x: richtung, y: Math.abs(k.dy) < r.height * .3 ? 0 : Math.sign(k.dy) };
+      kommentarBis = performance.now() + Math.min(ms, 4000);
+      wurzel.dataset.schautZu = k.karte;
+      window.setTimeout(() => { if (wurzel.dataset.schautZu === k.karte) delete wurzel.dataset.schautZu; }, ms);
+      // „Bewegung reduzieren": nur die Sprechblase
+      if (!hund.ruhig) starten(hund, HUND_GESTE[k.geste][rasse], { richtung, wort: k.text });
+      sagen(k.text, ms);
+      zeigen();
+      planen();
+    },
+  }) : null;
+
   const sichtWechsel = () => {
     if (sichtbar && !document.hidden) delete wurzel.dataset.ruht; else wurzel.dataset.ruht = '';
     planen();
+    kommentarPlanen();   // M590: außerhalb des Bildes steht kein Kommentar-Zeitgeber
   };
   const io = typeof IntersectionObserver === 'function'
     ? new IntersectionObserver((e) => { sichtbar = e.some((x) => x.isIntersecting); sichtWechsel(); })
@@ -269,6 +321,7 @@ function beleben(id: string | undefined, rasse: Rasse, wurzel: HTMLDivElement, c
     weg: () => {
       abmelden();
       abmeldenZeiger();
+      abmeldenKommentar?.();
       wurzel.removeEventListener('pointerdown', fingerRunter);
       if (finger >= 0) fingerHoch({ pointerId: finger } as PointerEvent);
       io?.disconnect();
@@ -283,7 +336,7 @@ export const RASSE_NAME: Record<Rasse, string> = { mops: 'Mops', boxer: 'Boxer' 
 export const rasseVon = (v: unknown): Rasse => (v === 'boxer' ? 'boxer' : 'mops');
 
 /** Der lebende Hund — auf dem Board und auf der Folie */
-export function HundFigur({ rasse, schlafen = true, name, id }: { rasse: Rasse; schlafen?: boolean; name?: string; id?: string }) {
+export function HundFigur({ rasse, schlafen = true, name, id, aufBoard = false }: { rasse: Rasse; schlafen?: boolean; name?: string; id?: string; aufBoard?: boolean }) {
   const wurzel = useRef<HTMLDivElement>(null);
   const buehne = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -294,7 +347,7 @@ export function HundFigur({ rasse, schlafen = true, name, id }: { rasse: Rasse; 
 
   useEffect(() => {
     if (!wurzel.current || !canvas.current || !blase.current) return;
-    const b = beleben(id, rasse, wurzel.current, canvas.current, blase.current, schlafen);
+    const b = beleben(id, rasse, wurzel.current, canvas.current, blase.current, schlafen, aufBoard);
     beleber.current = b;
     return () => { b.weg(); beleber.current = null; };
   }, [rasse]);
@@ -369,13 +422,14 @@ export function HundCard({ id, data, selected }: NodeProps<HundNode>) {
             title={schlafen ? 'Nickt nach langer Ruhe ein – klicken: bleibt immer wach' : 'Bleibt immer wach – klicken: darf nach langer Ruhe einnicken'}
             onClick={(e) => { e.stopPropagation(); setzen({ schlafen: schlafen ? false : undefined }); }}
           ><IMond size={14} /></button>
+          <KommentarSchalter klasse="hund-kommentar" />
         </div>
       )}
     </div>
   );
   return (
     <CardShell id={id} selected={selected} minWidth={28} minHeight={36} seitenverhaeltnis ruhig className="hund-karte" aussen={unten}>
-      <HundFigur id={id} rasse={rasse} schlafen={schlafen} name={name} />
+      <HundFigur id={id} aufBoard rasse={rasse} schlafen={schlafen} name={name} />
     </CardShell>
   );
 }
