@@ -115,6 +115,8 @@ const seite = async ({ locale = 'de-DE', sprachen = null, ohneSchutz = false } =
     if (localStorage.getItem('pixinotes-board')) return;
     localStorage.setItem('pixinotes-onboarded', '1');
     localStorage.setItem('pixinotes-board', JSON.stringify({ version: 5, state: st }));
+    // M588: Seit M584 sind die Karten im Baum zu, bis man aufklappt — A3 braucht die Kartenliste in der Seitenleiste
+    localStorage.setItem('pixinotes-baum-offen', JSON.stringify(['b1']));
   }, [stand, sprachen, ohneSchutz]);
   const P = await ctx.newPage();
   P.fehler = [];

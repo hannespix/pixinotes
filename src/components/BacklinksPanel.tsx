@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useBoard } from '../store';
-import { collectBacklinks } from '../lib/links';
+import type { Backlink } from '../lib/links';
 import type { BrainHit } from '../lib/brain';
 import { IFolder, INote, IX, INetz } from './Icons';
 
@@ -9,17 +9,17 @@ import { IFolder, INote, IX, INetz } from './Icons';
  * [[Wikilinks]], die auf das AKTIVE Board zeigen — und seit M204 zusätzlich
  * 🧠 VERWANDTE Karten aus anderen Boards (semantischer Index): Verbindungen,
  * die noch NIEMAND gezogen hat, die inhaltlich aber naheliegen.
+ *
+ * M588: Nachgeladen — die Hülle in Backlinks.tsx zählt die Verweise und hängt diesen Teil erst ein, wenn es welche gibt
+ * (oder das Gehirn an ist). Die meisten Boards haben keine; dann gehört die Leiste nicht in den Start.
  */
-export function BacklinksPanel() {
-  const boards = useBoard((s) => s.boards);
+export function BacklinksPanel({ backlinks }: { backlinks: Backlink[] }) {
   const activeId = useBoard((s) => s.activeId);
   const brainOn = useBoard((s) => s.brain.on);
   const openBoard = useBoard((s) => s.openBoard);
   const focusNode = useBoard((s) => s.focusNode);
   const [open, setOpen] = useState(false);
   const [related, setRelated] = useState<BrainHit[]>([]);
-
-  const backlinks = useMemo(() => collectBacklinks(boards, activeId), [boards, activeId]);
 
   // Verwandte Karten nachladen: beim Board-Wechsel und wenn der Index fertig wird
   useEffect(() => {
