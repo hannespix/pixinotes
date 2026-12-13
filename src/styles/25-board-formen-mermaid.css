@@ -49,10 +49,12 @@ dl.leer-wege dd { margin: 0; }
      ＋-Verbindungspunkten (5) und Griff/✕/Chip (5-6). */
   z-index: 4;
 }
-.react-flow__resize-control.line { border-color: var(--border) !important; opacity: 0.8; z-index: 4; }
+.react-flow__resize-control.line { border-color: transparent !important; z-index: 4; }
 /* Kanten wirklich GREIFBAR machen: die Standard-Linien sind nur 1 px dick —
-   Größenändern über die Kanten war damit praktisch unmöglich (M105).
-   Sichtbar bleibt die feine Linie (border), die Greifzone wird 10 px. */
+   Größenändern über die Kanten war damit praktisch unmöglich (M105). Die Greifzone wird 10 px.
+   M586: Die Linie selbst ist unsichtbar — seit der breiten Greifzone saß ihr Rand nicht mehr auf der Kante, sondern
+   eine halbe Zone davor, knapp AUSSERHALB des Auswahlrahmens: eine zweite, eckige Linie um jede markierte Karte.
+   Die Auswahl zeigt allein der Auswahlrahmen (bzw. bei Rahmen und Diagrammen ihre eigene Kontur). */
 .react-flow__resize-control.line.left,
 .react-flow__resize-control.line.right { width: 10px !important; }
 .react-flow__resize-control.line.top,
@@ -268,7 +270,10 @@ dl.leer-wege dd { margin: 0; }
 .react-flow__node.selected .mermaid-card { outline-color: var(--accent); }
 /* Der solide Standard-Auswahlrahmen würde doch wieder einen Kasten zeichnen —
    bei Mermaid übernimmt das die gestrichelte Kontur */
-.react-flow__node.selected:has(> .card-shell > .mermaid-card) { outline: none; }
+/* M586: auch mit Fokus — die Regel für fokussierte Karten (62-greifen-tastatur-teilen) ist gleich stark und
+   steht später; direkt nach dem Anklicken lag sonst der solide Rahmen um die gestrichelte Kontur */
+.react-flow__node.selected:has(> .card-shell > .mermaid-card),
+.react-flow__node.selectable.selected:has(> .card-shell > .mermaid-card):is(:focus, :focus-visible) { outline: none; }
 
 /* Schwebende Werkzeugleiste unterm Diagramm (nur bei Auswahl).
    M99-Polish: mehr Kontrast (Rand + kräftiger Schatten), spürbares

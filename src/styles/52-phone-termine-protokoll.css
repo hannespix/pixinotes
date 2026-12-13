@@ -240,6 +240,7 @@
   --pr-ink: var(--ink); --pr-muted: var(--muted); --pr-linie: var(--border-soft);
   --pr-flaeche: var(--surface-dim); --pr-warn: var(--warn-text);
   display: flex; flex-direction: column; overflow: hidden; color: var(--pr-ink);
+  border-radius: var(--r);   /* M586: eckiges Papier stand in den Ecken über den runden Ring der Hülle hinaus */
 }
 .minutes-card.papier-hell {
   --pr-ink: var(--papier-ink); --pr-muted: var(--papier-muted); --pr-linie: var(--papier-linie);

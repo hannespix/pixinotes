@@ -190,10 +190,12 @@ console.log('D  Beispiele und Oberfläche');
   const portal = await P.evaluate(() => {
     const k = document.querySelector('.portal-card'); if (!k) return null;
     const s = getComputedStyle(k); const kn = getComputedStyle(k.querySelector('.portal-open'));
-    return { bild: s.backgroundImage, rand: s.borderTopStyle, zeichen: !!k.querySelector('.portal-icon svg'), knopf: kn.backgroundColor };
+    // M586: der feste Rand ist der Ring der Kartenhülle (ein eigener Rand lag als zweite Linie darin) – nie gestrichelt
+    const ring = /0px 0px 0px 1px/.test(getComputedStyle(k.closest('.react-flow__node')).boxShadow);
+    return { bild: s.backgroundImage, rand: s.borderTopStyle, ring, zeichen: !!k.querySelector('.portal-icon svg'), knopf: kn.backgroundColor };
   });
   pruefe('D5 die Portal-Karte: gezeichnetes Symbol, fester Rand, kein Verlauf, Knopf in der Akzentfarbe',
-    portal?.bild === 'none' && portal.rand === 'solid' && portal.zeichen && portal.knopf === 'rgb(69, 109, 224)', portal);
+    portal?.bild === 'none' && portal.rand === 'none' && portal.ring && portal.zeichen && portal.knopf === 'rgb(69, 109, 224)', portal);
   await P.locator('.dock button[aria-label="Objekt hinzufügen"]').click(); await P.waitForTimeout(500);
   const pal = await bunteStellen(P, '.modul-palette');
   pruefe('D6 das Plus-Menü zeigt gezeichnete Symbole – kein Emoji', pal.length === 0 && (await P.locator('.modul-palette .modul-kachel svg').count()) > 8, pal.slice(0, 6));
