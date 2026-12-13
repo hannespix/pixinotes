@@ -10,6 +10,7 @@ import { hundAnmelden, nachbarnReagieren, planen, schlafNachMs, seitAktivitaet, 
 import { istKitzeln, istKreisen } from '../../lib/kreisGeste';
 import { zeigerAbonnieren } from '../../lib/pixiZeiger';
 import { zugLaeuft } from '../../lib/zugAnzeige';
+import { blaseEinpasser } from '../../lib/blaseLage';
 import { blaseDauer, maskottchenAnmelden, planen as kommentarPlanen, type Geste, type Kommentar } from '../../lib/maskottchenNachbarn';
 import { KommentarSchalter } from './KommentarSchalter';
 import { CardShell } from './CardShell';
@@ -88,17 +89,22 @@ function beleben(id: string | undefined, rasse: Rasse, wurzel: HTMLDivElement, c
   let blick: { x: number; y: number } | null = null;
   // M570/M491: EIN Textknoten bleibt in der Blase, nur sein Inhalt wechselt — textContent würde den Knoten jedes Mal
   // aus- und einhängen (childList-Mutation, auch mitten im Zug).
+  // M594: im inneren Span, der auf drei Zeilen kürzt (die Blase selbst schneidet nicht ab — sonst fiele die Spitze weg)
   const blaseText = document.createTextNode(blase.textContent ?? '');
-  blase.replaceChildren(blaseText);
+  const blaseInnen = document.createElement('span');
+  blaseInnen.className = 'hund-blase-text';
+  blaseInnen.append(blaseText);
+  blase.replaceChildren(blaseInnen);
+  const einpasser = blaseEinpasser(blase);
   // M590: Ein Kommentar steht länger (Zeit zum Lesen); sagt die Aktion denselben Satz gleich noch einmal (`d.wort`),
-  // bleibt die längere Zeit. Lange Sätze brechen um (`data-lang`).
+  // bleibt die längere Zeit. Lange Sätze brechen um (M594: höchstens drei Zeilen).
   let blaseBis = 0;
   const sagen = (text: string, ms = 1400) => {
     const jetzt = performance.now();
     if (text === blaseText.data && 'an' in blase.dataset && blaseBis - jetzt > ms) return;
     if (blaseText.data !== text) blaseText.data = text;
-    if (text.length > 16) { if (!('lang' in blase.dataset)) blase.dataset.lang = ''; } else if ('lang' in blase.dataset) delete blase.dataset.lang;
     blase.dataset.an = '';
+    einpasser.planen();
     blaseBis = jetzt + ms;
     window.clearTimeout(blaseTimer);
     blaseTimer = window.setTimeout(() => { delete blase.dataset.an; }, ms);
@@ -328,6 +334,7 @@ function beleben(id: string | undefined, rasse: Rasse, wurzel: HTMLDivElement, c
       document.removeEventListener('visibilitychange', sichtWechsel);
       mq?.removeEventListener?.('change', bewegungWechsel);
       window.clearTimeout(blaseTimer);
+      einpasser.weg();
     },
   };
 }
