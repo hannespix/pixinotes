@@ -79,7 +79,10 @@ zu, „Puh."/„Besser.", endet); Pfütze bleibt mit Kontur, Strahl weg, trockne
 schwindelig, „Nicht schon wieder …", kein zweites Kotzen) und nach kurzer Abklingzeit wieder; Boxer allein (Regenbogen,
 grünlich, kein Zuschauer); „Bewegung reduzieren" (nur Sprechblasen, kein Regenbogen, keine Aktion); Leerlauf
 (Bewegung ohne Kreisen löst nichts aus, außerhalb des Bildes kein Schritt und kein Malen auch mitten im Kotzen, kein
-Kreisen ausgewertet; im Zug kein Schwindel); Bilder und Videos hell und dunkel. Alte Reihen m570, m574, m501, m397.
+Kreisen ausgewertet; im Zug kein Schwindel); Bilder und Videos hell und dunkel (`PN_IDEEN=<ordner>`). Port
+`5587 + PN_PORT_VERSATZ` (M585). Alte Reihen m570, m574, m501, m397: grün bis auf Punkte, die auf dem Hauptzweig
+ebenso rot sind — Start-JS 2 066 325 B über der Grenze aus M502 (m570 O2, m574 L2; M587 ändert das Start-Paket nicht,
+gleich groß wie der Hauptzweig) und ein wackliger Punkt im Block G von m574 (Hauptzweig: G3, hier einmal G2).
 
 ## Grenzen
 - Die Erkennung braucht fast zwei schnelle Runden wie bei Pixi; langsames Kreisen zählt nicht.

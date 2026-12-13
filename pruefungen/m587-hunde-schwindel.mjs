@@ -27,7 +27,7 @@ const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
 const SD = path.join(__repo, 'pruefungen', 'ablage');
 mkdirSync(SD, { recursive: true });
 const IDEEN = process.env.PN_IDEEN ?? '';
-const PORT = 5587;
+const PORT = 5587 + Number(process.env.PN_PORT_VERSATZ || 0);
 let ok = 0; let bad = 0;
 const pruefe = (n, gut, info = '') => {
   if (gut) { ok += 1; console.log(`  ✓ ${n}`); } else { bad += 1; console.log(`  ✗ ${n} ${typeof info === 'string' ? info : JSON.stringify(info)}`); }
@@ -64,7 +64,7 @@ async function seite(nodes, { dunkel = false, reduziert = false, video = null, s
   P.on('pageerror', (e) => { fehler.push(e.message); console.log('    PAGEERROR:', e.message); });
   await P.goto(`http://localhost:${PORT}/`, { waitUntil: 'networkidle' });
   await P.waitForSelector('.react-flow__node-hund .hund canvas', { timeout: 30000 });
-  await P.waitForTimeout(600);
+  await P.waitForFunction(() => (window.__pnHundTakt?.schritte ?? 0) > 3, null, { timeout: 15000 });
   return { ctx, P };
 }
 const warteBis = async (P, fn, ms = 8000, takt = 100) => {
@@ -117,7 +117,7 @@ async function kreisen(P, id, runden = 2.2, { schritte = 30, pause = 12, radius 
   for (let i = 0; i <= n; i++) {
     const w = (i / schritte) * 2 * Math.PI;
     await P.mouse.move(cx + Math.cos(w) * R, cy + Math.sin(w) * R);
-    await P.waitForTimeout(pause);
+    await P.waitForTimeout(pause);   // Tempo der Hand: zwei Runden in gut einer Sekunde (die Erkennung zählt Zeit)
   }
 }
 /** Kreisen, bis eine Aktion erscheint (höchstens `max` Runden-Pakete) */
@@ -155,7 +155,7 @@ console.log('A  Kreisen macht schwindelig');
       for (let i = 0; i < d.length; i += 4) if (d[i + 3] && d[i] === 0x1a && d[i + 1] === 0x12 && d[i + 2] === 0x11) { s += (i / 4) % c.width; t += Math.floor(i / 4 / c.width); n += 1; }
       return n ? `${(s / n).toFixed(1)}|${(t / n).toFixed(1)}` : '';
     }));
-    await P.waitForTimeout(110);
+    await P.waitForTimeout(110);   // ein Bild des Hunde-Takts (100 ms) weiter
   }
   pruefe('A4 die Pupillen drehen sich (mehrere Lagen)', lagen.size >= 3, [...lagen]);
   const z1 = await zaehler(P);
@@ -207,7 +207,7 @@ console.log('A  Kreisen macht schwindelig');
   const d1b = await warteBis(P, async () => (await hund(P, 'm')).blase, 1500);
   pruefe('D1 gleich wieder gekreist: nur schwindelig, „Nicht schon wieder …"', !!d1 && /Nicht schon wieder/.test(d1b ?? ''), { d1, d1b });
   for (let i = 0; i < 3; i++) await kreisen(P, 'm', 1.2);
-  await P.waitForTimeout(400);
+  await P.waitForTimeout(400);   // Nachweis, dass nichts mehr passiert
   const zd = await zaehler(P);
   const rd = await regenbogen(P, 'm');
   pruefe('D2 in der Abklingzeit kein zweites Kotzen, kein Regenbogen', zd.kotzen === 1 && rd.gelb === 0 && (await hund(P, 'm')).aktion !== 'kotzen', { zd, rd });
@@ -220,7 +220,6 @@ console.log('A  Kreisen macht schwindelig');
   await kreisenBis(P, 'm', 'kotzen');
   const k1 = await zaehler(P);
   await warteBis(P, async () => (await hund(P, 'm')).aktion !== 'kotzen', 7000);
-  await P.waitForTimeout(800);
   await kreisen(P, 'm', 2.2);
   const k2 = await kreisenBis(P, 'm', 'kotzen');
   const k3 = await zaehler(P);
@@ -268,20 +267,21 @@ console.log('G  Leerlauf');
   const { ctx, P } = await seite([HUND('m', -100, -120, 'mops'), FORM('f1', 250, 150)]);
   // Hin und her, quer, langsam vorbei — kein Kreisen
   const z = await hund(P, 'm');
+  // Tempo der Hand wie beim Kreisen
   for (let i = 0; i < 60; i++) { await P.mouse.move(z.rect.x - 100 + (i % 2) * (z.rect.w + 200), z.rect.y + 40 + i * 3); await P.waitForTimeout(15); }
   for (let i = 0; i < 40; i++) { await P.mouse.move(100 + i * 25, 700 - i * 10); await P.waitForTimeout(15); }
   const z0 = await zaehler(P);
   pruefe('G1 Bewegung ohne Kreisen löst nichts aus', z0.schwindelig === 0 && z0.kotzen === 0, z0);
   // Kotzen läuft, dann aus dem Bild: der Takt steht (auch mitten im Kotzen)
   await P.evaluate(() => window.dispatchEvent(new CustomEvent('pixinotes:hund', { detail: { name: 'kotzen', id: 'm' } })));
-  await P.waitForTimeout(1200);
-  pruefe('G2 läuft (Auslöser von außen)', (await hund(P, 'm')).aktion === 'kotzen');
+  const g2 = await warteBis(P, async () => { const r = await regenbogen(P, 'm'); return (await hund(P, 'm')).aktion === 'kotzen' && bunt(r); }, 3000);
+  pruefe('G2 läuft (Auslöser von außen), der Strahl ist zu sehen', !!g2);
   await P.mouse.move(640, 760);
   for (let i = 0; i < 6; i++) { await P.mouse.wheel(0, 900); await P.waitForTimeout(60); }
   const weg = await warteBis(P, async () => (await hund(P, 'm')).ruht, 6000);
-  await P.waitForTimeout(300);
+  await P.waitForTimeout(300);   // ein schon geplanter Takt-Schritt klingt aus
   const t0 = await P.evaluate(() => ({ ...window.__pnHundTakt, malen: window.__pnHundMalen ?? 0 }));
-  await P.waitForTimeout(1500);
+  await P.waitForTimeout(1500);   // Nachweis, dass 15 Bilder lang nichts passiert
   const t1 = await P.evaluate(() => ({ ...window.__pnHundTakt, malen: window.__pnHundMalen ?? 0 }));
   pruefe('G3 außerhalb des Bildes: kein Schritt, kein Malen — auch mitten im Kotzen', !!weg && t1.schritte === t0.schritte && t1.malen === t0.malen, { t0, t1 });
   // Kreisen um den (unsichtbaren) Hund herum: nichts
@@ -297,8 +297,7 @@ console.log('G  Leerlauf');
   await P.mouse.move(n.x + n.width / 2, n.y + n.height / 2);
   await P.mouse.down();
   await P.mouse.move(n.x + n.width / 2 + 4, n.y + n.height / 2 + 4, { steps: 2 });
-  await P.waitForTimeout(200);
-  const imZug = await P.evaluate(() => document.querySelector('.react-flow__node[data-id="f1"]').classList.contains('dragging'));
+  const imZug = await warteBis(P, () => P.evaluate(() => document.querySelector('.react-flow__node[data-id="f1"]').classList.contains('dragging')), 2000);
   const cx = h.rect.x + h.rect.w / 2, cy = h.rect.y + h.rect.h * .45;
   for (let i = 0; i <= 80; i++) { const w = i / 30 * 2 * Math.PI; await P.mouse.move(cx + Math.cos(w) * h.rect.w * .9, cy + Math.sin(w) * h.rect.w * .9); await P.waitForTimeout(12); }
   await P.mouse.up();
@@ -316,13 +315,12 @@ if (IDEEN) {
     const vdir = path.join(SD, `m587-video-${art}`);
     mkdirSync(vdir, { recursive: true });
     const { ctx, P } = await seite([HUND('m', -220, -120, 'mops'), HUND('b', -20, -230, 'boxer')], { dunkel, video: vdir });
-    await P.waitForTimeout(800);
     // Ausschnitt um beide Hunde (mit Luft für Sprechblasen und Sterne)
     const rm = (await hund(P, 'm')).rect, rb = (await hund(P, 'b')).rect;
     const x0 = Math.max(0, Math.min(rm.x, rb.x) - 60), y0 = Math.max(0, Math.min(rm.y, rb.y) - 70);
     const clip = { x: x0, y: y0, width: Math.max(rm.x + rm.w, rb.x + rb.w) + 60 - x0, height: Math.max(rm.y + rm.h, rb.y + rb.h) + 30 - y0 };
     await kreisen(P, 'm', 2.2);
-    await P.waitForTimeout(500);
+    await P.waitForTimeout(500);   // Video und Bild: die Szene zeigen (auch die folgenden Pausen)
     await P.screenshot({ path: path.join(IDEEN, `m587-schwindelig-${art}.png`), clip });
     await kreisenBis(P, 'm', 'kotzen');
     await P.waitForTimeout(1500);
