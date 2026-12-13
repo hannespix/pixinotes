@@ -50,9 +50,18 @@
 .bub-blase.gewaehlt, .bub-blase:focus-visible { box-shadow: 0 0 0 3px var(--surface-card), 0 0 0 6px var(--ink); z-index: 3; }
 .bub-blase.vorn { z-index: 2; }
 /* (kein Prozent-Innenabstand an der Blase: Prozente bezögen sich auf die Breite der Bühne, nicht der Blase) */
-.bub-text { display: block; width: 100%; max-height: 4.6em; overflow: hidden; overflow-wrap: break-word; hyphens: auto; pointer-events: none; }
-/* M422: nur lange Wörter trennen (mindestens 10 Zeichen, je Teil mindestens 4) — „Kuchen" bleibt ganz, statt „Ku-chen" */
-.bub-text { hyphenate-limit-chars: 10 4 4; -webkit-hyphenate-limit-before: 4; -webkit-hyphenate-limit-after: 4; }
+/* M591: Die Karte setzt die Zeilen selbst (lib/bubblesSatz.ts): nie trennen, nie mitten im Wort umbrechen. Vor dem
+   ersten Satz (ein Bild lang) bricht der Browser nur an Leerzeichen um. */
+.bub-text { display: block; flex: none; text-align: center; width: calc(100% + 1.1em); margin: 0 -0.55em; overflow: hidden; overflow-wrap: normal; word-break: normal; hyphens: manual; pointer-events: none; position: relative; z-index: 1; }
+.bub-z { white-space: nowrap; }
+.bub-z.ende::after { content: '…'; }
+.bub-z-rest { display: none; }
+/* M591: Lichtreflex wie bei einer Seifenblase — oben links, flach und ruhig */
+.bub-blase::before {
+  content: ''; position: absolute; left: 17%; top: 11%; width: 30%; height: 19%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, var(--bub-reflex), transparent); transform: rotate(-32deg); opacity: .9;
+}
+.bub-blase.verdeckt::before { display: none; }
 .bub-mal, .bub-punkte {
   position: absolute; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 10px;
   background: var(--surface-card); color: var(--ink); font-size: 11px; font-weight: 700; line-height: 20px; box-shadow: 0 1px 3px rgba(22, 25, 30, 0.3); pointer-events: none; white-space: nowrap;
@@ -194,6 +203,8 @@
 .bub-formen { position: absolute; inset: 0; pointer-events: none; }
 .bub-form { position: absolute; left: 0; top: 0; width: 0; height: 0; border-radius: 50%; will-change: transform; }
 .bub-form.kuppe { border-radius: 999px; }
+/* M591: die Scheiben des Halses zwischen zwei Tropfen (im selben Filter — sie verschmelzen mit ihnen) */
+.bub-hals { position: absolute; left: 0; top: 0; width: 0; height: 0; border-radius: 50%; will-change: transform; }
 .bub.tropfen .bub-blase {
   color: var(--ink); font-weight: 650;
   border: 1.5px solid var(--bub-kontur);
@@ -204,6 +215,10 @@
 .bub.tropfen .bub-blase.gewaehlt, .bub.tropfen .bub-blase:focus-visible { box-shadow: 0 0 0 3px var(--surface-card), 0 0 0 5px var(--accent); border-color: transparent; }
 .bub.tropfen .bub-blase.ziel { box-shadow: 0 0 0 3px var(--surface-card), 0 0 0 5px var(--accent); }
 .bub.tropfen .bub-blase.verdeckt { color: rgba(255, 255, 255, .92); }
+/* M591: flüssiger Glanz — eine schmale Lichtkante oben links, ein Hauch Tiefe unten rechts. Auf der Blase selbst (nicht im
+   Tropfen-Filter: jeder Filterschritt läuft über die ganze Bühne und kostete beim Ziehen die halbe Bildrate) */
+.bub.tropfen .bub-blase[data-frei]:not(.gewaehlt, .ziel, :focus-visible), .bub.tropfen .bub-blase[data-gruppe]:not(.gewaehlt, .ziel, :focus-visible) { box-shadow: inset 2px 2.5px 0 -0.5px var(--bub-glanz), inset -1.5px -2px 0 -0.5px var(--bub-tiefe); }
+.bub.tropfen .bub-blase[data-gruppe]:not(.gewaehlt, .ziel, :focus-visible) { box-shadow: inset 2px 2.5px 0 -0.5px var(--bub-glanz), inset -1.5px -2px 0 -0.5px var(--bub-tiefe), 0 0 14px color-mix(in srgb, var(--bub-farbe, #7b8494) 30%, transparent); }
 /* der Ring ist im Tropfen nur noch Ziel und Auswahl — die Form zeichnet der Tropfen */
 .bub.tropfen .bub-ring { border-color: transparent !important; background: transparent !important; }
 .bub.tropfen .bub-ring.ziel, .bub.tropfen .bub-ring.gewaehlt { border: 2px dashed var(--accent) !important; box-shadow: none; }
@@ -262,8 +277,10 @@
 /* Namen und Ringe der alten Gruppen blenden aus, solange es kreist (die Tropfen lösen sich in der Physik selbst) */
 .bub-ring-name { transition: opacity .4s ease; }
 .bub.wirbelt .bub-ring, .bub.wirbelt .bub-ring-name { opacity: 0 !important; pointer-events: none; }
-/* Wechselt eine Idee die Gruppe, wechselt ihre Farbe weich (nicht beim Ziehen: da löst sie sich sofort) */
-.bub.tropfen .bub-blase, .bub-form { transition: background-color .45s ease, border-color .45s ease; }
+/* Wechselt eine Idee die Gruppe, wechselt ihre Farbe weich (nicht beim Ziehen: da löst sie sich sofort)
+   M591: der Tropfen darunter langsamer — an der Naht zur Gruppe bleibt so gut eine Sekunde ein Farbverlauf stehen */
+.bub.tropfen .bub-blase { transition: background-color .45s ease, border-color .45s ease; }
+.bub-form { transition: background-color 1.2s ease; }
 .bub.tropfen .bub-blase.zieht { transition: none; }
 @media (prefers-reduced-motion: reduce) {
   .bub-ring, .bub-ring-name, .bub.tropfen .bub-blase, .bub-form { transition: none; }
