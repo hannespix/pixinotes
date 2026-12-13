@@ -246,7 +246,21 @@
 .bub { --bub-grund: #ffffff; --bub-kontur: rgba(34, 38, 48, .72); }
 [data-theme='dark'] .bub { --bub-grund: #1b202a; --bub-kontur: rgba(226, 231, 240, .55); }
 .bub-filter { position: absolute; width: 0; height: 0; overflow: hidden; }
-.bub-formen { position: absolute; inset: 0; pointer-events: none; }
+.bub-formen { position: absolute; inset: 0; pointer-events: none; filter: var(--bub-filter, none); }
+/* M596: dieselben Tropfen mit WebGL (lib/bubblesGl.ts). Die Leinwand liegt, wo die Formen-Schicht liegt, und deckt nur den
+   gemalten Ausschnitt der Bühne (Lage und Größe setzt der Zeichner). Solange sie malt (.bub.gl), ist der Filter aus und die
+   Formen-Schicht unsichtbar — ihre Elemente tragen weiter Lage und Farbe (Quelle des Zeichners, Rückfall). Beim Export
+   (data-alles-zeigen, html-to-image kann keine WebGL-Leinwand aufnehmen) und beim Drucken zeichnet wieder der Filter. */
+.bub-gl { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; transform-origin: 0 0; }
+.bub:not(.gl) .bub-gl { visibility: hidden; }
+.bub.gl .bub-formen { visibility: hidden; filter: none; }
+.bub.gl :is(.bub-form, .bub-hals) { will-change: auto; transition: none; }
+:root[data-alles-zeigen] .bub.gl .bub-formen { visibility: visible; filter: var(--bub-filter, none); }
+:root[data-alles-zeigen] .bub.gl .bub-gl { visibility: hidden; }
+@media print {
+  .bub.gl .bub-formen { visibility: visible; filter: var(--bub-filter, none); }
+  .bub-gl { display: none; }
+}
 .bub-form { position: absolute; left: 0; top: 0; width: 0; height: 0; border-radius: 50%; will-change: transform; }
 .bub-form.kuppe { border-radius: 999px; }
 /* M591: die Scheiben des Halses zwischen zwei Tropfen (im selben Filter — sie verschmelzen mit ihnen) */

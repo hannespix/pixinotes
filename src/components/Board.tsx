@@ -38,7 +38,7 @@ import type { AppNode } from '../types';
 import { NoteCard } from './nodes/NoteCard';
 import { EmailCard } from './nodes/EmailCard';
 import { ImageCard } from './nodes/ImageCard';
-import { boardZoomMelden, modulAusschnitt } from '../lib/boardZoom';
+import { ansichtMelden, boardZoomMelden, modulAusschnitt } from '../lib/boardZoom';
 import { bedienMass, BOARD_ZOOM_MAX, BOARD_ZOOM_MIN, radAnteil, radSchritt } from '../lib/radZoom';
 import { FileCard } from './nodes/FileCard';
 import { PortalCard } from './nodes/PortalCard';
@@ -2059,7 +2059,7 @@ export function Board() {
         // Zoom-Knöpfe und Flüge, nicht nur das Schwenken mit der Maus.
         // (M315: Die Papiertextur ist weg — und mit ihr die Kachel-Variablen,
         // die hier bei jedem Schwenk ins DOM geschrieben wurden.)
-        onViewportChange={(vp) => { gemerkteAnsicht.set(activeId, vp); if (!reiseFliegt()) uiMelden(vp.zoom); zoomMelden(vp.zoom); if (fokusRef.current) fokusBalken(vp.y); }}
+        onViewportChange={(vp) => { gemerkteAnsicht.set(activeId, vp); ansichtMelden(); if (!reiseFliegt()) uiMelden(vp.zoom); zoomMelden(vp.zoom); if (fokusRef.current) fokusBalken(vp.y); }}
         // M343: im weiten Zoom gibt es keine „nicht ziehen"-Zonen — die ganze Karte ist der Griff, das Rad gehört dem Board.
         // M527: … außer den Anschlusspunkten: Dort zog der Griff sonst die Karte statt eines Pfeils (der Zug erreichte den
         // Anschluss nie), Verbinden ging unter ~45 % gar nicht.
