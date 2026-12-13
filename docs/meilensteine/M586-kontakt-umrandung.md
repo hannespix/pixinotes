@@ -1,5 +1,5 @@
 # M586 — Eine saubere Kontur je Karte (Kontaktkarte und alle Module)
-PR: #… · Prüfreihe: `pruefungen/m586-kontakt-umrandung.mjs` · Datum: 2026-12-13
+PR: #291 · Prüfreihe: `pruefungen/m586-kontakt-umrandung.mjs` · Datum: 2026-12-13
 
 ## Warum
 Meldung des Besitzers: „Grafikfehler bei Umrandungen" an der Kontaktkarte (dunkel). Ausgewählt lag im Auswahlrahmen
