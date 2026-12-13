@@ -1,5 +1,5 @@
 # M582 — Diagramme: Balken, Linien und Tortenstücke heben sich vom Grund ab
-PR: #… · Prüfreihe: `pruefungen/m582-diagramm-kontrast.mjs` (Port 5582) · Datum: 2026-12-13
+PR: #286 · Prüfreihe: `pruefungen/m582-diagramm-kontrast.mjs` (Port 5582) · Datum: 2026-12-13
 
 ## Warum
 Am Bild aus M580 (Pfeil Tabelle → Diagramm) waren im hellen Erscheinungsbild die Balken fast weiß auf weiß und die
