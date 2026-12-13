@@ -51,6 +51,8 @@ export interface HundAbo {
   reaktion: (name: string, opt?: StartOpt) => void;
   /** M574: frei für ein Duett (wach, ohne Aktion, nicht „Bewegung reduzieren") */
   frei: () => boolean;
+  /** M587: kann zusehen, was der andere tut (wach, nicht „Bewegung reduzieren" — eine laufende Aktion darf er abbrechen) */
+  kannZusehen?: () => boolean;
   /** M574: seinen Teil eines Duetts spielen (zum Partner schauen, Schritte der Reihe nach) */
   duett: (schritte: Schritt[], blickX: number, vorlauf: number) => void;
   /** Lebenszeichen nach langer Ruhe */
@@ -142,6 +144,27 @@ function duettVersuchen(): 'gespielt' | 'besetzt' | 'keins' {
   zweit.duett(d.b, -richtung, d.vorlauf);
   duettZaehler.gespielt += 1;
   return 'gespielt';
+}
+
+/**
+ * M587: Was ein Hund tut, sehen die nahen Hunde (dieselbe Nähe wie beim Duett) — der Kotzende meldet es, der Partner
+ * reagiert, wenn er wach ist (eine laufende Kleinigkeit bricht er dafür ab, wie bei einem Klick). Eine Messung je Ereignis (selten), nie je Bild und nie im Zug.
+ */
+export function nachbarnReagieren(von: HundAbo, was: (a: HundAbo) => [string, StartOpt?]): number {
+  if (zugLaeuft() || !abos.has(von)) return 0;
+  const r0 = von.rechteck();
+  if (!r0 || !r0.width) return 0;
+  let n = 0;
+  for (const a of abos) {
+    if (a === von || !a.sichtbar() || !(a.kannZusehen ?? a.frei)()) continue;
+    const r = a.rechteck();
+    if (!r || !r.width || !nah(r0, r)) continue;
+    const [name, opt] = was(a);
+    a.reaktion(name, opt);
+    n += 1;
+  }
+  if (n) planen();
+  return n;
 }
 
 /* ----- Takt ----- */

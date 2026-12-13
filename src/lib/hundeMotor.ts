@@ -10,6 +10,16 @@
  *    Hundes hinaus (dort lag der ganze Raum dahinter), auf einer Karte würden sie sonst abgeschnitten;
  *  - die Farben, die auf dem Board-Grund stehen (Schatten, Herz, Z/Fragezeichen, Sabber), kommen von außen (Tokens),
  *    damit sie hell wie dunkel lesbar bleiben. Fell, Maske, Augen und Kontur bleiben wie im Original.
+ *
+ * M587: Kreist der Zeiger um den Hund, wird ihm schwindelig (`schwindelig`, neu im Stil der Hunde), kreist er weiter,
+ * kotzt er einen Regenbogen (`kotzen`). Die Regenbogen-Fontäne stammt aus der Eskalations-Edition derselben
+ * Rückläufer-Liste (`wild.js`, Aktion `regenbogen` und `hooks.front`/`hooks.back`, Sitzung „Zentraler
+ * Email-Verwaltungs-Workflow", geschrieben am 10.12.2026 um 17:45 UTC, Stand nach den Patches bis 18:09 UTC): Ablauf
+ * und Takt (8 Bilder Würgen, Fontäne bis Bild 36, Erholung bis 48), Strahl (6 Farben, 5 Pixel je Bild länger, wellt
+ * sich mit sin((y + t) · 0,6), drei weiße Spritzer) und Pfütze (zwei Zeilen in Farbbändern, wächst um 2 Pixel je
+ * zweitem Bild bis 36/44 breit, weißer Glanz) unverändert. Anders: Strahl und Pfütze tragen eine dunkle Kontur (auf
+ * hellem Board-Grund wäre das Gelb sonst kaum zu sehen), die Pfütze trocknet nach 15 s statt 45 s, die Sprüche sind
+ * die Büro-Fassung, und das Gesicht wird vorher grünlich.
  * Bewusst ohne eigene Zeitgeber: Die Karte ruft `schritt()` im gemeinsamen Takt (lib/hundeTakt.ts).
  */
 
@@ -18,6 +28,12 @@ export type Rasse = 'mops' | 'boxer';
 // Farbtafel: 0 durchsichtig, 1 Kontur, 2 Fell, 3 Fell hell, 4 Fell dunkel, 5 Maske, 6 schwarz, 7 weiß,
 //            8 rosa, 9 rosa dunkel, 10 Schatten, 11 Herz, 12 blau, 13 hellblau, 14 Augenbraun, 15 Maske hell
 const O = 1, F = 2, FL = 3, FD = 4, M = 5, K = 6, W = 7, P = 8, PD = 9, SH = 10, HT = 11, BL = 12, BLL = 13, EB = 14, ML = 15;
+// M587: Regenbogen (feste Farben wie im Original: rot, orange, gelb, grün, blau, lila — rot und blau eigene Indizes,
+//       weil 11/12 je Erscheinungsbild wechseln) und das grünliche Fell, wenn ihm schlecht wird
+const RR = 16, RO = 17, RY = 18, RG = 19, RB = 20, RP = 21, GF = 22, GFL = 23, GFD = 24;
+const REGENBOGEN = [RR, RO, RY, RG, RB, RP];
+/** Kopf-Pixel, die grünlich werden: Fell, helles Fell, dunkles Fell */
+const GRUEN = (() => { const m = new Uint8Array(32); for (let i = 0; i < 32; i++) m[i] = i; m[F] = GF; m[FL] = GFL; m[FD] = GFD; return m; })();
 /** Indizes der Farben, die auf dem Board-Grund stehen und darum je Erscheinungsbild wechseln */
 export const FARBE_SCHATTEN = SH, FARBE_HERZ = HT, FARBE_EFFEKT = BL, FARBE_SABBER = BLL;
 
@@ -28,9 +44,15 @@ const rgbaWert = (c: string): number => {
   const n = c.slice(1), v = (i: number) => parseInt(n.substr(i, 2), 16);
   return (((n.length > 6 ? v(6) : 255) << 24) | (v(4) << 16) | (v(2) << 8) | v(0)) >>> 0;
 };
+/** M587: eine Farbe ein Stück zum Übelkeits-Grün hin mischen */
+const gruenlich = (c: string, anteil = .45): string => {
+  const v = (s: string, i: number) => parseInt(s.slice(1 + i, 3 + i), 16), g = '#9bd84f';
+  return '#' + [0, 2, 4].map((i) => Math.round(v(c, i) * (1 - anteil) + v(g, i) * anteil).toString(16).padStart(2, '0')).join('');
+};
 const palette = (fell: string, hell: string, dunkel: string, maske: string, hellmaske: string): number[] =>
   ['#00000000', '#2a1c1a', fell, hell, dunkel, maske, '#1a1211', '#ffffff',
-    '#f48ba3', '#cf5876', '#1c1c3048', '#ee4266', '#8fd0f7', '#e4f5ff', '#9a5a24', hellmaske].map(rgbaWert);
+    '#f48ba3', '#cf5876', '#1c1c3048', '#ee4266', '#8fd0f7', '#e4f5ff', '#9a5a24', hellmaske,
+    '#ee4266', '#ff9a3c', '#ffe14d', '#9bd84f', '#8fd0f7', '#a56bf0', gruenlich(fell), gruenlich(hell), gruenlich(dunkel)].map(rgbaWert);
 /** RGBA (0…255 je Kanal) in den Wert für Uint32 über ImageData (little endian: ABGR) */
 export const rgbaAlsWert = (r: number, g: number, b: number, a: number): number => (((a & 255) << 24) | ((b & 255) << 16) | ((g & 255) << 8) | (r & 255)) >>> 0;
 
@@ -59,10 +81,11 @@ class Layer {
     for (const i of add) d[i] = c;
   }
   /** Kopieren mit Versatz; k neigt die Ebene um den Punkt (px, py) – zwei Scherungen, dadurch ohne Löcher */
-  blit(dst: Layer, dx: number, dy: number, k = 0, px = 0, py = 0): void {
+  blit(dst: Layer, dx: number, dy: number, k = 0, px = 0, py = 0, karte?: Uint8Array): void {
     for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) {
-      const c = this.d[y * this.w + x];
+      let c = this.d[y * this.w + x];
       if (!c) continue;
+      if (karte) c = karte[c];   // M587: umfärben (grünlich)
       const nx = x + Math.round((y - py) * k), ny = y - Math.round((nx - px) * k);
       dst.px(nx + dx, ny + dy, c);
     }
@@ -130,6 +153,14 @@ export interface Hund {
   partner: Punkt | null; partnerBilder: number;
   /** Sprechblase zeigen */
   sagen: (text: string) => void;
+  /** M587: Der Hund meldet etwas, das andere sehen könnten (`kotzt`: der Partner daneben reagiert) */
+  melden?: (was: 'kotzt') => void;
+  /** M587: in diesem Bild — Sterne um den Kopf, grünliches Gesicht, Länge der Regenbogen-Fontäne (0: keine) */
+  sterne: boolean; uebel: boolean; regen: number;
+  /** M587: die Regenbogen-Pfütze (trocknet von selbst) */
+  regenPfuetze: { x: number; w: number; life: number } | null;
+  /** M587: bis wann ein weiteres Kreisen zum Kotzen führt, ab wann es wieder geht (Zeit in ms, von außen) */
+  schwindelFenster: number; kotzSperre: number;
 }
 
 /* ----- Auge: weißer Kreis, Pupille (auf das Weiß begrenzt), Lid -----
@@ -361,6 +392,44 @@ const ACTS: Record<string, (d: Hund) => Aktion> = {
     return (f) => { const s = d.s; s.hx = dir * Math.round(2 * ramp(f, 16, 3)); s.hy = 1; s.nose = f >> 1 & 1; s.tail = (f & 1) * 2 - 1; s.happy = f > 4; return f < 16; };
   },
   ratlos: (d) => { const dir = d.richtung || coin(); return (f) => { d.s.tilt = dir * (isBoxer(d) ? .1 : .13) * ramp(f, 26); d.s.brow = 1; if (f === 2) spark(d, 'frage', BL, dir * 15, -21, 0, -.3, 20); return f < 26; }; },
+  // M587: Schwindelig — die Augen drehen sich gegenläufig, Sterne kreisen um den Kopf, er torkelt hin und her
+  schwindelig: (d) => {
+    const len = 32, dir = coin();
+    return (f) => {
+      const s = d.s, a = Math.sin(f * .55) * ramp(f, len, 4);
+      d.eyeMode = f < len - 2 ? 'spirale' : null; d.eyeF = f; d.sterne = f < len - 2;
+      s.hx = Math.round(2 * a); s.tilt = a * (isBoxer(d) ? .1 : .12); s.bx = Math.round(Math.sin(f * .55 + 1.6) * ramp(f, len, 4));
+      s.hip = isBoxer(d) ? Math.round(-2 * a) : 0; s.hy = f & 2 ? 1 : 0; s.lidL = .35; s.lidR = .55; s.side = dir; s.tongue = isBoxer(d) ? 6 : 2;
+      s.earL = f % 6 < 3 ? -1 : 0; s.earR = f % 6 < 3 ? 0 : -1;
+      if (f === 1) d.sagen(d.wort ?? pick(['Mir ist schwindelig …', 'Alles dreht sich …', 'Huiii …']));
+      if (f >= len) { d.eyeMode = null; return false; }
+      return true;
+    };
+  },
+  // M587: Regenbogen kotzen — Ablauf aus der Eskalations-Edition (`wild.js`, `regenbogen`): erst würgen, dann die
+  // Fontäne mit wachsender Pfütze, dann erleichtert. Neu: das Gesicht wird grünlich, solange ihm übel ist.
+  kotzen: (d) => (f) => {
+    const s = d.s;
+    d.uebel = f < 36;
+    if (f < 8) { s.lidL = s.lidR = .5; s.hx = (f & 1) * 2 - 1; s.jl = s.jr = -1; s.tongue = 0; if (f === 0) d.sagen(pick(['Urgh …', 'Mir ist übel …', 'Oh oh.'])); }
+    else if (f < 36) {
+      s.mouth = 2; s.hy = 3; s.pop = 1; s.ps = 2; s.tongue = 0; s.earL = s.earR = -1; d.regen = Math.min(12, f - 7);
+      const x = d.def.cx;
+      let q = d.regenPfuetze;
+      if (!q || Math.abs(q.x - x) >= 8) q = d.regenPfuetze = { x, w: 4, life: PFUETZE_BILDER };
+      if (f > 12 && f % 2 === 0) q.w = Math.min(isBoxer(d) ? 44 : 36, q.w + 2);
+      q.life = PFUETZE_BILDER;
+      if (f === 12) d.melden?.('kotzt');
+    } else { s.happy = true; if (f === 36) d.sagen(pick(['Puh.', 'Besser.'])); if (f % 3 === 0) spark(d, 'stern', BL, rnd(-14, 14), rnd(0, 20), 0, -.5, 7); }
+    return f < 48;
+  },
+  // M587: Der Partner sieht zu und ekelt sich (aus der Eskalations-Edition, `ekeln`, Sprüche in der Büro-Fassung)
+  ekeln: (d) => (f) => {
+    const s = d.s;
+    s.hy = -1; s.hx = f < 12 ? (f & 1) * 2 - 1 : 0; s.lidL = s.lidR = .5; s.brow = 1; s.tongue = 0; s.earL = s.earR = 1; s.pl = { x: 0, y: 1 }; s.pr = { x: 0, y: 1 };
+    if (f === 0) d.sagen(pick(['Igitt!', 'Bäh!', 'Iiih!']));
+    return f < 20;
+  },
 
   /* ----- nur Mops ----- */
   schielen: (d) => { const mode = pick(['innen', 'rollen', 'hoch', 'weit', 'rollen']), len = rnd(16, 30); return (f) => { d.eyeMode = mode; d.eyeF = f; if (f >= len) { d.eyeMode = null; return false; } return true; }; },
@@ -430,7 +499,16 @@ const REPERTOIRE: Record<Rasse, string[]> = {
   boxer: [...COMMON, 'schuetteln', 'schuetteln', 'gaehnen', 'prusten', 'boxen', 'boxen', 'wackeln', 'wackeln', 'wackeln', 'derp', 'derp', 'seufzen', 'seufzen'],
 };
 /** Nur als Reaktion, nie aus dem Zufall */
-const REAKTIONEN = ['freuen', 'achtung', 'ratlos', 'stupsen'];
+const REAKTIONEN = ['freuen', 'achtung', 'ratlos', 'stupsen', 'schwindelig', 'kotzen', 'ekeln'];
+/** M587: so lange liegt die Regenbogen-Pfütze (Bilder, 15 s; im Original 45 s) */
+const PFUETZE_BILDER = 150;
+/** M587: Nach dem Schwindel führt weiteres Kreisen so lange zum Kotzen (ms) */
+export const SCHWINDEL_FENSTER_MS = 10_000;
+/** M587: Abklingzeit nach dem Kotzen (ms) — Prüfreihen setzen `__pnHundKotzSperreMs` kürzer */
+export const kotzSperreMs = (): number => {
+  const w = (globalThis as { __pnHundKotzSperreMs?: number }).__pnHundKotzSperreMs;
+  return typeof w === 'number' && w > 0 ? w : 60_000;
+};
 /** M570: alle Aktionen, die ein Hund dieser Rasse kennt (Repertoire ohne Doppel plus Reaktionen) */
 export const aktionenVon = (rasse: Rasse): string[] => [...new Set([...REPERTOIRE[rasse], ...REAKTIONEN])];
 /** Klick auf den Hund: wie im Original */
@@ -459,6 +537,7 @@ export function machen(kind: Rasse, sagen: (text: string) => void, ruhig = false
     faden: [0, 1].map(() => ({ len: 0, wait: rnd(20, 60), max: rnd(9, 13) })), seite: 0, drops: [], pfuetzen: [], anchor: { hy: def.g - 30, pivot: 0, nose: { x: 0, y: 0 }, rear: { x: 0, y: 0 } },
     asleep: false, idleNap: false, ruhig, sagen,
     richtung: 0, wort: null, folge: [], folgeIn: 0, partner: null, partnerBilder: 0,
+    sterne: false, uebel: false, regen: 0, regenPfuetze: null, schwindelFenster: 0, kotzSperre: 0,
   };
   pose(d); render(d);
   return d;
@@ -495,6 +574,23 @@ export function duett(d: Hund, schritte: Schritt[], blickX: number, vorlauf = 0)
   d.partner = { x: Math.sign(blickX), y: 0 };
   d.partnerBilder = 30 + vorlauf + d.folge.length * 30;
 }
+/**
+ * M587: Der Zeiger hat um den Hund gekreist (`jetzt` in ms). Das erste Mal wird ihm schwindelig; kreist er weiter oder
+ * bald noch einmal (binnen `SCHWINDEL_FENSTER_MS`), kotzt er einen Regenbogen. Danach greift die Abklingzeit: so lange
+ * wird ihm nur schwindelig. Bei „Bewegung reduzieren" bleibt von beidem nur die Sprechblase.
+ */
+export function gekreist(d: Hund, jetzt: number): 'schwindelig' | 'kotzen' | null {
+  if (d.actName === 'kotzen') return null;
+  if (jetzt < d.schwindelFenster && jetzt >= d.kotzSperre) {
+    d.kotzSperre = jetzt + kotzSperreMs(); d.schwindelFenster = 0;
+    if (d.ruhig) d.sagen('Mir ist übel …'); else starten(d, 'kotzen');
+    return 'kotzen';
+  }
+  d.schwindelFenster = jetzt + SCHWINDEL_FENSTER_MS;
+  const wort = jetzt < d.kotzSperre ? 'Nicht schon wieder …' : undefined;
+  if (d.ruhig) d.sagen(wort ?? 'Mir ist schwindelig …'); else starten(d, 'schwindelig', { wort });
+  return 'schwindelig';
+}
 /** Eingenickt wegen langer Ruhe (wacht beim nächsten Lebenszeichen auf, `wecken`) */
 export function einnicken(d: Hund): void { if (starten(d, 'schlafen')) d.idleNap = true; }
 export function wecken(d: Hund): void { if (d.idleNap) { d.idleNap = false; d.asleep = false; } }
@@ -508,7 +604,7 @@ export function angeklickt(d: Hund): string {
 /** Trifft der Punkt (Zeichenfläche) einen gezeichneten Pixel des Hundes? (Schatten und Pfütze zählen nicht) */
 export function getroffen(d: Hund, x: number, y: number): boolean {
   const c = d.out.get(Math.floor(x), Math.floor(y));
-  return c > 0 && c !== SH && c !== BL && c !== BLL;
+  return c > 0 && c !== SH && c !== BL && c !== BLL && !(c >= RR && c <= RP);   // M587: der Regenbogen zählt nicht
 }
 
 // Grundhaltung eines Bildes: Atmen, Blinzeln, Blick
@@ -516,6 +612,7 @@ function pose(d: Hund): void {
   const s = d.s, mops = d.kind === 'mops';
   Object.assign(s, { hx: 0, hy: 0, tilt: 0, hop: 0, tail: 0, bx: 0, hip: 0, earL: 0, earR: 0, tongue: mops ? 2 : 0, side: 0, mouth: 0, lick: 0, nose: 0,
     happy: false, lidL: 0, lidR: 0, brow: 0, jl: 0, jr: 0, jx: 0, flap: 0, pop: 0, ps: mops ? 4 : 3, beg: 0, box: 0, snot: 0 });
+  d.sterne = false; d.uebel = false; d.regen = 0;   // M587: setzt die laufende Aktion je Bild neu
   const len = mops ? 22 : 30;
   s.breath = d.ruhig ? 0 : (d.t % len < len / 2 ? 0 : 1);
   if (mops && !d.ruhig && d.t % 120 > 100) s.tongue = 0;           // zieht das Zünglein ab und zu ein (M570: ruhig nicht)
@@ -544,6 +641,12 @@ function pose(d: Hund): void {
   } else {
     s.pl = { x: Math.sign(L.x), y: Math.sign(L.y) }; s.pr = { x: Math.sign(L.x), y: Math.sign(L.y) };
   }
+  // M587: Spiralaugen — beide Pupillen kreisen, gegenläufig (beim Boxer kleiner, seine Augen sind kleiner)
+  if (d.eyeMode === 'spirale') {
+    const c = [[0, -2], [2, -1], [2, 1], [0, 2], [-2, 1], [-2, -1]], k = mops ? 1 : .5, i = d.eyeF % 6;
+    const a = c[i], b = c[(6 - i) % 6];
+    s.pl = { x: Math.round(a[0] * k), y: Math.round(a[1] * k) }; s.pr = { x: Math.round(b[0] * k), y: Math.round(b[1] * k) };
+  }
 }
 
 /** Zeichnet das Bild nach `out` (Farbindizes) */
@@ -557,8 +660,11 @@ function render(d: Hund): void {
     out.rect(x0, g + 1, w, 1, q.life < 16 ? BLL : BL);
   }
   d.body.blit(out, 0, OBEN - s.hop);
-  d.head.blit(out, hx, OBEN + hyOff, s.tilt, cx, a.pivot);
+  d.head.blit(out, hx, OBEN + hyOff, s.tilt, cx, a.pivot, d.uebel ? GRUEN : undefined);
   d.front.blit(out, 0, OBEN - s.hop);
+  // M587: die Regenbogen-Pfütze vor den Pfoten (im Original dahinter, dort ragte sie seitlich heraus; hier steht die
+  // Mitte sonst ganz unter dem Hund und die Farben in der Mitte — gelb, grün — wären nie zu sehen)
+  if (d.regenPfuetze) regenPfuetze(out, d.regenPfuetze, g);
   // Sabberfaden an der Lefze
   if (a.drool) a.drool.forEach((p, i) => {
     const n = d.faden[i].len, x = p.x + hx, y = p.y + hyOff + OBEN;
@@ -569,6 +675,34 @@ function render(d: Hund): void {
   // Schnarchblase
   if (s.snot > 0) { const r = s.snot * .9, x = a.nose.x + hx + r, y = a.nose.y + hyOff + OBEN; out.ell(x, y, r + .9, r + .9, BL); out.ell(x, y, r, r, BLL); out.px(Math.round(x - r * .4), Math.round(y - r * .4), W); }
   for (const p of d.parts) out.glyph(GLYPH[p.g], Math.round(p.x) - (GLYPH[p.g][0].length >> 1), Math.round(p.y), p.c);
+  // M587: Sterne kreisen um den Kopf (Farbe der Effekte, hell wie dunkel lesbar)
+  if (d.sterne) {
+    const dim = isBoxer(d) ? { hw: 14, top: -13 } : { hw: 16, top: -12 }, my = a.hy + hyOff + dim.top - 3 + OBEN;
+    for (let i = 0; i < 3; i++) {
+      const w = d.t * .6 + i * 2.09;
+      out.glyph(GLYPH.stern, cx + hx + Math.round(Math.cos(w) * dim.hw) - 1, Math.round(my + Math.sin(w) * 2) - 1, BL);
+    }
+  }
+  // M587: Regenbogen-Fontäne aus dem Maul bis zum Boden (Original: hooks.front in wild.js), hier mit Kontur
+  if (d.regen) {
+    const y0 = a.hy + hyOff + (isBoxer(d) ? 13 : 7) + OBEN, y1 = Math.min(g, y0 + d.regen * 5), hcx = cx + hx, t = d.t;
+    for (let y = y0; y <= y1; y++) {
+      const wob = Math.round(Math.sin((y + t) * .6));
+      out.px(hcx - 4 + wob, y, O); out.px(hcx + 3 + wob, y, O);
+      for (let i = 0; i < 6; i++) out.px(hcx - 3 + i + wob, y, REGENBOGEN[i]);
+    }
+    for (let i = 0; i < 3; i++) out.px(hcx + rnd(-8, 8), rnd(y0, y1), W);
+  }
+}
+
+/** M587: Regenbogen-Pfütze — zwei Zeilen in Farbbändern (Original: `puddle` in wild.js), hier mit Kontur rundum */
+function regenPfuetze(out: Layer, q: { x: number; w: number; life: number }, g: number): void {
+  const fade = q.life < 14, reihen: Array<[number, number]> = [];
+  for (let r = 0; r < 2; r++) { const ww = Math.max(1, q.w - r * 2 - (fade ? 2 : 0)); reihen.push([Math.round(q.x - ww / 2), ww]); }
+  // eine Zeile höher als im Original (g, g+1 statt g+1, g+2): darunter bleibt Platz für die Kontur
+  reihen.forEach(([x0, ww], r) => out.rect(x0 - 1, g - 1 + r, ww + 2, 3, O));
+  reihen.forEach(([x0, ww], r) => { for (let i = 0; i < ww; i++) out.px(x0 + i, g + r, REGENBOGEN[Math.floor(i * 6 / ww)]); });
+  if (q.w > 6 && !fade) out.px(Math.round(q.x - q.w / 4), g, W);
 }
 
 /**
@@ -605,5 +739,7 @@ export function schritt(d: Hund, schlafErlaubt = true): void {
   }
   for (const p of d.parts) { p.x += p.vx; p.y += p.vy; p.vy += p.grav; p.life--; }
   d.parts = d.parts.filter((p) => p.life > 0);
+  // M587: Die Regenbogen-Pfütze trocknet von selbst
+  if (d.regenPfuetze && --d.regenPfuetze.life <= 0) d.regenPfuetze = null;
   render(d);
 }
