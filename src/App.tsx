@@ -28,8 +28,10 @@ import { kiAbbrechen } from './lib/ai';
 import { AboutMenu } from './components/AboutMenu';
 import { FocusSheet } from './components/FocusSheet';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { Onboarding } from './components/Onboarding';
-import { BacklinksPanel } from './components/BacklinksPanel';
+import { isFirstRun } from './lib/firstRun';
+import { Backlinks, backlinksLaden } from './components/Backlinks';
+import { kontextmenueLaden } from './components/Kontextmenue';
+import { navKartenLaden } from './components/Navigation';
 import { GeteiltHost } from './components/GeteiltHost';
 import { TooltipLayer } from './components/TooltipLayer';
 import { Tastatur } from './components/Tastatur';
@@ -198,6 +200,9 @@ const ShareCardsLazy = nachLazy(() => LADER.teilen().then((m) => ({ default: m.S
 const BildExportLazy = nachLazy(() => LADER.bildExport().then((m) => ({ default: m.BildExport })));
 const LookupLazy = nachLazy(() => LADER.nachschlagen().then((m) => ({ default: m.LookupPanel })));
 
+/** M588: Die Begrüßung (M217) gibt es nur beim allerersten Start — nur dann lädt sie nach, sonst nie */
+const OnboardingLazy = nachLazy(() => import('./components/Onboarding').then((m) => ({ default: m.Onboarding })));
+
 /** M534: Die Zurück-Taste führt durch die App (lib/verlauf.ts) — kommt im Leerlauf oder mit dem ersten Fenster */
 const verlaufLaden = () => void import('./lib/verlauf').then((m) => m.verlaufStarten(), () => {});
 /** Einmal geöffnet, bleibt der Teil eingehängt (er schließt sich selbst über seinen Store-Schalter) */
@@ -281,7 +286,12 @@ function imLeerlaufVorladen() {
     void import('./components/Gruppenraum').catch(() => null);
     void import('./lib/handschriftStruktur').catch(() => null);
     void import('./lib/brain').catch(() => null);
-    void import('./store/ablageAufraeumen').catch(() => null);   // M538: verwaiste Bilder der Geräte-Ablage (eine Minute später, im Leerlauf)
+    void import('./store/ablageAufraeumen').catch(() => null);
+    // M588: Rechtsklick-Menü der Fläche, Backlinks-Leiste und Kartenliste im Baum — damit der erste Rechtsklick und
+    // das erste Aufklappen nicht warten und alles offline da ist
+    void kontextmenueLaden().catch(() => null);
+    void navKartenLaden().catch(() => null);
+    void backlinksLaden().catch(() => null);   // M538: verwaiste Bilder der Geräte-Ablage (eine Minute später, im Leerlauf)
     // M523: Einstellungen, Hilfe und die Dialoge der Leisten fehlten hier — ohne Netz ließ sich nach dem Start keines
     // davon öffnen, und der gescheiterte Nachlade-Versuch riss die ganze Darstellung mit („lässt sich nicht anzeigen")
     for (const l of [ladeEinstellungen, ladeHilfe, ladeVorlagen, ladeVersionen, ladeSicherung, ladeEingang, ladeAppInstallieren]) void l().catch(() => null);
@@ -667,7 +677,7 @@ export default function App() {
           <>
             <ErrorBoundary what="Das Board" full><Board /></ErrorBoundary>
             <Dock />
-            <ErrorBoundary what="Das Backlinks-Panel"><BacklinksPanel /></ErrorBoundary>
+            <ErrorBoundary what="Das Backlinks-Panel"><Backlinks /></ErrorBoundary>
             {/* M202: Teilen-Dialog für ausgewählte Karten */}
             <KartenTeilen />
             {/* M212: Karte im Fokus (Handy) — Rahmen und Bedienung; die Karte
@@ -675,7 +685,7 @@ export default function App() {
             <FocusSheet />
           </>
         )}
-        <Onboarding />
+        {isFirstRun && <Suspense fallback={null}><OnboardingLazy /></Suspense>}
         <Suche />
       <Hilfe />
       <AufRuf e="pixinotes:vorlagen" T={VorlagenDialogLazy} wie={vorlagenWie} />
