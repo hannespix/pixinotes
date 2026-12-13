@@ -1,5 +1,5 @@
 # M585 — Entwicklung schneller: Bauen parallel, eigene Ports je Worktree, weniger feste Pausen
-PR: #… (Bauen + Ports), #… (Wartezeiten) · Werkzeuge: `werkzeug/bauen.mjs`, `werkzeug/wartezeiten.mjs`,
+PR: #289 (Bauen + Ports), #… (Wartezeiten) · Werkzeuge: `werkzeug/bauen.mjs`, `werkzeug/wartezeiten.mjs`,
 `werkzeug/wartezeiten-haken.mjs`, `pruefungen/warten.mjs` · Datum: 2026-12-13
 
 ## Warum
@@ -67,6 +67,46 @@ daneben arbeiteten andere Agenten, Last 2–5):
 - Gefunden beim Umstellen: Wer früher fragt, trifft öfter auf einen Rahmen, der gerade ausgetauscht wird
   (`Frame has been detached` in m371 C4) – solche Abfragen fangen den Fehler jetzt als „noch nicht" ab.
 - Prüfreihe m585 C1: Reihen ab M588 dürfen höchstens 8 s feste Pausen ohne Begründung haben.
+
+### Messung der umgestellten Reihen
+Statisch (`werkzeug/wartezeiten.mjs`, feste Pausen im Quelltext): **711 s → 551 s**, 961 → 706 Stellen (m460 42 → 17 s,
+m530 34 → 17 s, m373 37 → 24 s, m371 43 → 30 s, m414 34 → 23 s). Alle Reihen zusammen: 4 953 Stellen / 57 min →
+4 805 / 55 min (inzwischen 300 Reihen).
+
+Laufzeit (Sekunden, je 3 Bahnen, neuer Web-Build, vorher ein Lauf, nachher Median aus drei; daneben zeitweise ein
+anderer Agent):
+
+| Reihe | vorher | nachher (Spanne) | Δ |
+|---|---|---|---|
+| m364 | 136 | 125 (120–128) | −11 |
+| m365 | 112 | 101 (99–105) | −11 |
+| m366 | 78 | 87 (74–92) | +9 |
+| m371 | 50 | 44 (40–46) | −6 |
+| m373 | 88 | 87 (71–90) | −1 |
+| m375 | 48 | 46 (34–46) | −2 |
+| m376 | 51 | 47 (39–50) | −4 |
+| m377 | 46 | 61 (46–64) | +15 |
+| m380 | 47 | 43 (38–46) | −4 |
+| m383 | 167 | 157 (145–165) | −10 |
+| m384 | 67 | 69 (57–73) | +2 |
+| m387 | 215 | 203 (194–212) | −12 |
+| m391 | 48 | 39 (36–43) | −9 |
+| m414 | 59 | 47 (45–55) | −12 |
+| m460 | 98 | 107 (106–110) | +9 |
+| m510 | 78 | 66 (66–69) | −12 |
+| m512 | 64 | 53 (52–61) | −11 |
+| m530 | 100 | 76 (73–86) | −24 |
+| **Summe** | **1 552** | **1 458** | **−94 (−6 %)** |
+
+Ein zweiter Vergleich (2 Bahnen, vorher unter schwerer fremder Last) ergab −20 %. Ehrlich: Die echte Laufzeit sinkt
+weniger als die Pausensumme, weil die langen Live-Reihen vor allem auf die App warten (Abgleich-Takt, „tippt gerade",
+Einladung, Server-Runden) – das sind keine Prüf-Pausen. Der größere Gewinn ist Stabilität: Die festen Pausen hatten
+sieben Rennen verdeckt, die unter Last zufällig rot wurden (siehe oben, m366 A4 stand im Nachtlauf).
+
+Dreimal hintereinander grün: alle umgestellten Reihen außer m379 (B1–B9, D0: Vorlagen-Boards passen nicht mehr ins
+Bild – auch vorher und im Nachtlauf rot), m569 (L1: Start-Paket 2 066 325 B über der Grenze 2 065 000 B – auch vorher
+rot, kam vom Hauptzweig; nach dem Einmischen von M588 wieder grün) und m366 C6 (Bild-Zeiten über 120 ms, nur unter fremder Last; vorher ebenso). Diese drei
+sind Folgeaufgaben, keine Wartezeit-Fehler.
 
 ### Bahnen
 Gemessen an 20 Reihen (m266 m271 m283 m291 m295 m300 m312 m315 m332 m353 m378 m415 m428 m441 m477 m504 m519 m527
