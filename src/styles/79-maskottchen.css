@@ -9,6 +9,27 @@
 .pixi-svg { display: block; flex: none; overflow: visible; }
 .pixi-svg:not([width]) { width: 100%; height: 100%; }
 
+/* M590: Sprechblase wie bei Mops und Boxer (80-hunde.css): Pixelschrift, harter Rand, Spitze nach unten; Größe folgt dem
+   Maßstab der Figur (--pixi-k, Rasterpunkte je 48er-Fläche). Die Unterkante steht über der Antenne. Liegt immer im DOM;
+   nur Text und Sichtbarkeit wechseln (M491). */
+.pixi-blase {
+  --rand: calc(var(--pixi-k, 1) * 1px);
+  position: absolute; left: 50%; top: calc(50% - var(--pixi-k, 1) * 13px); translate: -50% -100%; white-space: nowrap; visibility: hidden; pointer-events: none; z-index: 1;
+  font-family: var(--font-pixel, 'PN Jersey', 'Courier New', ui-monospace, monospace); font-size: calc(var(--pixi-k, 1) * 7.4px); line-height: 1; font-weight: 400;
+  color: var(--hund-blase-schrift); background: var(--hund-blase-grund);
+  padding: var(--rand) calc(var(--rand) * 2.6) calc(var(--rand) * 2);
+  box-shadow: 0 calc(-1 * var(--rand)) 0 0 var(--hund-blase-rand), 0 var(--rand) 0 0 var(--hund-blase-rand),
+    calc(-1 * var(--rand)) 0 0 0 var(--hund-blase-rand), var(--rand) 0 0 0 var(--hund-blase-rand);
+}
+.pixi-blase::after {
+  content: ""; position: absolute; left: calc(50% - var(--rand)); bottom: calc(-3 * var(--rand)); width: calc(var(--rand) * 2); height: calc(var(--rand) * 2);
+  background: var(--hund-blase-grund);
+  box-shadow: calc(-1 * var(--rand)) 0 0 var(--hund-blase-rand), var(--rand) 0 0 var(--hund-blase-rand), 0 var(--rand) 0 var(--hund-blase-rand);
+}
+.pixi-blase[data-an] { visibility: visible; }
+/* Lange Kommentare brechen um, statt quer über das Board zu laufen */
+.pixi-blase[data-lang] { white-space: normal; width: max-content; max-width: calc(var(--pixi-k, 1) * 96px); text-align: center; line-height: 1.05; }
+
 .pixi-fill, .pixi-glanz { fill: var(--pixi-koerper); }
 .pixi-ink, .pixi-a, .pixi-m { fill: var(--pixi-tinte); }
 .pixi-wangen { fill: var(--pixi-wangen); }
@@ -88,6 +109,10 @@
 .pixi[data-anim='gaehnen'] .pixi-koerper { animation: pixi-strecken var(--pixi-d) steps(1); }
 .pixi[data-anim='einschlafen'] .pixi-koerper { animation: pixi-sinken var(--pixi-d) steps(1) forwards; }
 .pixi[data-anim='umsehen'] .pixi-augen { animation: pixi-umsehen var(--pixi-d) steps(1); }
+/* M590: Kommentar zu einer Karte daneben — vorbeugen zum Lesen, am Kopf kratzen (Arm am Kopf, schief), nervös zappeln */
+.pixi[data-anim='lesen'] .pixi-koerper { animation: pixi-vorbeugen var(--pixi-d) steps(1); }
+.pixi[data-anim='kratzen'] .pixi-koerper { animation: pixi-schief var(--pixi-d) steps(1); }
+.pixi[data-anim='nervoes'] .pixi-koerper { animation: pixi-wackeln 0.3s steps(1) infinite; }
 /* Augen: Lider beim Blinzeln, Halb → zu beim Einschlafen, Spiralen beim Schwindel */
 .pixi[data-anim='blinzeln'] .pixi-a-zu, .pixi[data-anim='doppelblinzeln'] .pixi-a-zu, .pixi[data-anim='einschlafen'] .pixi-a-zu { display: inline; }
 .pixi[data-anim='blinzeln'] :is(.pixi-a-offen, .pixi-g-offen) { animation: pixi-lid-auf var(--pixi-d) steps(1) both; }
@@ -114,6 +139,7 @@
 @keyframes pixi-schief { 0%, 9% { rotate: 0deg; } 10%, 49% { rotate: -9deg; } 50%, 54% { rotate: 0deg; } 55%, 89% { rotate: 9deg; } 90%, 100% { rotate: 0deg; } }
 @keyframes pixi-strecken { 0%, 14% { translate: 0 0; } 15%, 29% { translate: 0 -1px; } 30%, 74% { translate: 0 -2px; } 75%, 100% { translate: 0 0; } }
 @keyframes pixi-sinken { 0%, 49% { translate: 0 0; } 50%, 100% { translate: 0 1px; } }
+@keyframes pixi-vorbeugen { 0%, 9% { translate: 0 0; } 10%, 89% { translate: 0 1px; } 90%, 100% { translate: 0 0; } }
 @keyframes pixi-umsehen { 0%, 9% { translate: 0 0; } 10%, 34% { translate: -2px 0; } 35%, 39% { translate: 0 0; } 40%, 69% { translate: 2px 0; } 70%, 84% { translate: 0 -1px; } 85%, 100% { translate: 0 0; } }
 @keyframes pixi-lid-auf { 0%, 29% { opacity: 1; } 30%, 69% { opacity: 0; } 70%, 100% { opacity: 1; } }
 @keyframes pixi-lid-zu { 0%, 29% { opacity: 0; } 30%, 69% { opacity: 1; } 70%, 100% { opacity: 0; } }
@@ -149,6 +175,13 @@
 .pixi-farbe.gewaehlt { outline: 2px solid var(--accent-strong); outline-offset: 1px; }
 .pixi-schlaf { margin-left: 4px; }
 .pixi-schlaf.gewaehlt { color: var(--ink); border-color: var(--ink); }
+/* M590: „Karten kommentieren" (aus · selten · öfter) — gilt für alle Maskottchen auf diesem Gerät; Stil für Pixi und Hunde */
+.maskottchen-kommentar {
+  width: 22px; height: 22px; border-radius: 50%; padding: 0; border: 1px solid var(--feld-rand); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; color: var(--muted); background: var(--surface);
+}
+.maskottchen-kommentar.gewaehlt { color: var(--ink); border-color: var(--ink); }
+.maskottchen-kommentar[data-stufe='oefter'] { color: var(--surface); background: var(--ink); border-color: var(--ink); }
 .pixi-tools button:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
 
 /* Folie: groß in der Mitte */
