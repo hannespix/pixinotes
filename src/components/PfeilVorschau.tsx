@@ -47,6 +47,10 @@ export interface VorschauAngebot {
   gilt: () => boolean;
   /** M579: mit der KI genauer lesen (nur wenn eingerichtet) */
   ki?: KiAngebot;
+  /** M580: eigener Text des Hauptknopfs („Mit 2 ersetzen", „Fokus-Runde starten (25 min)") */
+  knopf?: (n: number) => string;
+  /** M580: genau ein Eintrag wählbar (Fokus-Runde auf EIN Ticket) — ein Häkchen nimmt die anderen weg */
+  nurEins?: boolean;
 }
 
 let ort: HTMLDivElement | null = null;
@@ -108,6 +112,21 @@ function Vorschau({ a }: { a: VorschauAngebot }) {
     if (top < rand) top = Math.max(rand, Math.min(karte.top + 40, vh - h - unten));
     setLage({ left, top });
   }, [a.zielId]);
+
+  // M580: Wächst die Box später (leere Box → Rückfrage der KI → Funde), rückt sie nach oben, statt unten aus dem Bild zu laufen
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      setLage((l) => {
+        if (!l) return l;
+        const max = Math.max(12, window.innerHeight - el.offsetHeight - 12);
+        return l.top > max ? { left: l.left, top: max } : l;
+      });
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // Schließen, sobald die Vorschau nicht mehr gilt (Strg+Z nimmt den Pfeil, Karte gelöscht, Board gewechselt)
   useEffect(() => {
@@ -198,7 +217,7 @@ function Vorschau({ a }: { a: VorschauAngebot }) {
                   type="checkbox"
                   checked={an[i]}
                   data-taste="pfeil-vorschau-haken"
-                  onChange={(e) => setAn((alt) => alt.map((x, j) => (j === i ? e.target.checked : x)))}
+                  onChange={(e) => setAn((alt) => alt.map((x, j) => (j === i ? e.target.checked : a.nurEins && e.target.checked ? false : x)))}
                 />
                 <span className="pv-zeile">
                   <span className="pv-text" translate="no">{k.label}</span>
@@ -239,10 +258,10 @@ function Vorschau({ a }: { a: VorschauAngebot }) {
         <div className="pv-knoepfe">
           {!leer && (
             <button className="primaer" data-taste="pfeil-vorschau-ja" disabled={!gewaehlt} onClick={annehmen}>
-              {gewaehlt} {a.aktion === 'eintragen' ? 'eintragen' : 'übernehmen'}
+              {a.knopf ? a.knopf(gewaehlt) : `${gewaehlt} ${a.aktion === 'eintragen' ? 'eintragen' : 'übernehmen'}`}
             </button>
           )}
-          {kandidaten.length > 1 && (
+          {kandidaten.length > 1 && !a.nurEins && (
             <button data-taste="pfeil-vorschau-alle" onClick={() => setAn(kandidaten.map(() => gewaehlt < kandidaten.length))}>
               {gewaehlt < kandidaten.length ? 'Alle' : 'Keine'}
             </button>

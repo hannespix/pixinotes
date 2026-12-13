@@ -477,10 +477,12 @@ if (will('J')) {
   console.log('J  Tabelle, Kontrast, Konsole');
   const arten = readFileSync(path.join(__repo, 'src/lib/pfeilUebernahmeArten.ts'), 'utf8');
   const tabelle = readFileSync(path.join(__repo, 'src/lib/pfeilUebernahme.ts'), 'utf8');
-  const kiQuellen = new Set([...(/PFEIL_KI_QUELLEN[^=]*= new Set\(\[([^\]]*)\]/.exec(arten)?.[1] ?? '').matchAll(/'(\w+)'/g)].map((m) => m[1]));
-  const paareMitText = [...arten.matchAll(/\['(\w+)', '(\w+)'\]/g)].filter((m) => kiQuellen.has(m[1])).map((m) => `${m[1]}>${m[2]}`).sort();
+  // M580: Die KI-Paare stehen als eigene Liste (PFEIL_KI_PAARE) — nicht mehr jede Text-Quelle mit jedem Ziel
+  const kiPaare = [...(/PFEIL_KI_PAARE[^=]*= new Set\(\[([^\]]*)\]/.exec(arten)?.[1] ?? '').matchAll(/'(\w+>\w+)'/g)].map((m) => m[1]);
+  const allePaare = new Set([...arten.matchAll(/\['(\w+)', '(\w+)'\]/g)].map((m) => `${m[1]}>${m[2]}`));
+  const paareMitText = kiPaare.filter((p) => allePaare.has(p)).sort();
   const mitKi = [...tabelle.matchAll(/\{ quelle: '(\w+)', ziel: '(\w+)', leser: \w+, ki: kiLeser \}/g)].map((m) => `${m[1]}>${m[2]}`).sort();
-  pruefe('J1 Einträge mit KI-Leser = Paare mit Text-Quelle (13; nicht Ideen, Kanban → Zeitplan, Kontakt → …)', JSON.stringify(mitKi) === JSON.stringify(paareMitText) && mitKi.length === 13, { mitKi, paareMitText });
+  pruefe('J1 Einträge mit KI-Leser = KI-Paare der Tabelle (18 seit M580; nicht Ideen, Kanban → Zeitplan, Kontakt → …)', JSON.stringify(mitKi) === JSON.stringify(paareMitText) && mitKi.length === 18 && paareMitText.length === kiPaare.length, { mitKi, paareMitText });
   for (const dunkel of [false, true]) {
     const { ctx, P, ki } = await auf({ nodes: [notiz('n1', BESPRECHUNG), kanban('k1')], ai: KI_OPENAI });
     ki.antwort = () => ({ aufgaben: [{ text: 'Angebot für die Beleuchtung einholen' }, { text: 'Kaffeemaschine entkalken' }] });

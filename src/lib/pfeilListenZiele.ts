@@ -34,6 +34,16 @@ export interface ListenZiel {
   anwenden: (boardId: string, zielId: string, kandidaten: PfeilKandidat[]) => void;
   /** Einträge im Ziel, die aus dieser Quelle stammen (Beschriftung des Pfeils) */
   zaehlen: (ziel: AppNode, quelle: AppNode) => number;
+  /** M580: Wort der Beschriftung, wenn es nicht `einzahl`/`mehrzahl` ist („1 Bericht" statt „3 Abschnitte") */
+  etikett?: [string, string];
+  /** M580: eigener Titel der Vorschau („Statusbericht aus dem Kanban: 3 Abschnitte – übernehmen?") */
+  titel?: (aus: string, n: number) => string;
+  /** M580: eigener Text des Hauptknopfs („Mit 2 ersetzen", „Fokus-Runde starten") */
+  knopf?: (ziel: AppNode, n: number) => string;
+  /** M580: genau ein Eintrag wählbar (Fokus-Runde auf EIN Ticket) */
+  nurEins?: boolean;
+  /** M580: eigener Hinweis nach dem Übernehmen */
+  meldung?: (wahl: PfeilKandidat[], aus: string) => string;
 }
 
 const feld = <T extends ListenFelder>(k: PfeilKandidat) => k.felder as T;

@@ -88,7 +88,8 @@ export function fristenDerNotiz(blocks: unknown, anker: FristAnker | undefined, 
           for (const d of detectDates(text, now, ankerFuer(anker, b?.id, text))) {
             // Eine Überschrift, die NUR ein Datum ist („Montag, 16. November 2026" der Tagesnotiz), ist ein
             // Datumsstempel, keine Frist — sie stand ab dem Folgetag als „überfällig!" an der Notiz.
-            if (b?.type === 'heading' && text.replace(d.label, '').replace(/[\s,.:;–—-]/g, '') === '') continue;
+            // M580: ebenso „Stand 13.12.2026" (Statusbericht aus einem Pfeil)
+            if (b?.type === 'heading' && text.replace(d.label, '').replace(/^\s*stand\b/i, '').replace(/[\s,.:;–—-]/g, '') === '') continue;
             const k = d.date.toDateString();
             if (tage.has(k) || out.length >= 3) continue;
             tage.add(k); out.push(d);

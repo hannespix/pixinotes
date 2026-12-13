@@ -21,7 +21,8 @@
     .kontakt-tools, .vk-menue, .pixi-tools, .hund-tools,
     .fl-werkzeuge,
     .bildtext-chips,
-    .word-bearbeiten, .word-kopf-knoepfe:not(:has([aria-expanded='true']))
+    .word-bearbeiten, .word-kopf-knoepfe:not(:has([aria-expanded='true'])),
+    .pfeil-neu-text
 ) { transition: opacity 0.14s ease; }
 @media (hover: hover) {
   .react-flow__node:not(.selected):not(:focus-within):not(:hover) :is(
@@ -36,7 +37,8 @@
     .kontakt-tools, .vk-menue, .pixi-tools, .hund-tools,
     .fl-werkzeuge,
     .bildtext-chips,
-    .word-bearbeiten, .word-kopf-knoepfe:not(:has([aria-expanded='true']))
+    .word-bearbeiten, .word-kopf-knoepfe:not(:has([aria-expanded='true'])),
+    .pfeil-neu-text
   ) { opacity: 0; }
   /* Zeiger ruht auf der Karte: erst nach einem Moment einblenden. Als Animation (hält während des Verzugs bei 0),
      damit ein Klick — die Karte ist dann markiert, die Regel greift nicht mehr — sofort alles zeigt. */
@@ -52,7 +54,8 @@
     .kontakt-tools, .vk-menue, .pixi-tools, .hund-tools,
     .fl-werkzeuge,
     .bildtext-chips,
-    .word-bearbeiten, .word-kopf-knoepfe:not(:has([aria-expanded='true']))
+    .word-bearbeiten, .word-kopf-knoepfe:not(:has([aria-expanded='true'])),
+    .pfeil-neu-text
   ) { animation: pn-bedienung-ein 0.16s ease 0.35s backwards; }
 }
 /* Finger: kein Zeiger, der ruhen könnte — erst antippen (markieren), dann bedienen. Unsichtbares fängt keinen Tipp. */
@@ -69,7 +72,8 @@
     .kontakt-tools, .vk-menue, .pixi-tools, .hund-tools,
     .fl-werkzeuge,
     .bildtext-chips,
-    .word-bearbeiten, .word-kopf-knoepfe:not(:has([aria-expanded='true']))
+    .word-bearbeiten, .word-kopf-knoepfe:not(:has([aria-expanded='true'])),
+    .pfeil-neu-text
   ) { opacity: 0; pointer-events: none; }
 }
 /* M510: „Oberfläche ausblenden" (lib/nurBoard.tsx, 73-nur-board.css) — die Bedienung bleibt weg, auch an der gewählten
@@ -86,5 +90,6 @@ html[data-nur-board] .react-flow__node :is(
     .kontakt-tools, .vk-menue, .pixi-tools, .hund-tools,
     .fl-werkzeuge,
     .bildtext-chips,
-    .word-bearbeiten, .word-kopf-knoepfe:not(:has([aria-expanded='true']))
+    .word-bearbeiten, .word-kopf-knoepfe:not(:has([aria-expanded='true'])),
+    .pfeil-neu-text
 ) { opacity: 0 !important; pointer-events: none !important; animation: none !important; }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { PfeilNeuPunkt } from '../PfeilNeuPunkt';
 import { Handle, NodeResizer, Position, useReactFlow, useUpdateNodeInternals } from '@xyflow/react';
 import { mutedHistory, runDerived, selectActiveBoard, useBoard } from '../../store';
 import { useKarteFestId } from '../../store/selektoren';   // M531 (direkt: store.ts behält seine Namen, m480)
@@ -554,6 +555,8 @@ export function CardShell({ id, className, children, selected, minWidth = 170, m
         </>
       )}
       {!alsKachel && aussen}
+      {/* M580: Neues in der Quelle eines Pfeils, der schon Daten getragen hat */}
+      <PfeilNeuPunkt id={id} />
     </div>
   );
 }

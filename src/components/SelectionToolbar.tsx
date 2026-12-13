@@ -41,7 +41,7 @@ import { zahlWort } from '../lib/sprache';
 import { rahmenReiseStarten } from '../lib/rahmenReise';
 import { richtung } from '../lib/kartenFolge';
 import { taste } from '../lib/tasten';
-import { PFEIL_KI_QUELLEN, QUELLE_NAME, verbundeneQuellArten } from '../lib/pfeilUebernahmeArten';
+import { PFEIL_KI_PAARE, QUELLE_NAME, verbundeneQuellArten } from '../lib/pfeilUebernahmeArten';
 
 /**
  * Aktionsleiste, die direkt über der Selektion schwebt (NodeToolbar):
@@ -999,7 +999,7 @@ export function SelectionToolbar() {
                   );
                 })()}
                 {/* M579: dasselbe mit der eingerichteten KI — nur wenn eine KI eingerichtet ist, erst nach einer Rückfrage */}
-                {single && board.geteiltRolle !== 'lesen' && aiReady(ai) && verbundeneQuellArten(board.nodes, board.edges, single.id, single.type).some((a) => PFEIL_KI_QUELLEN.has(a)) && (
+                {single && board.geteiltRolle !== 'lesen' && aiReady(ai) && verbundeneQuellArten(board.nodes, board.edges, single.id, single.type).some((a) => PFEIL_KI_PAARE.has(`${a}>${single.type}`)) && (
                   <button
                     data-taste="aus-verbundener-ki"
                     title="Text der verbundenen Karte von der eingerichteten KI lesen lassen – erst nach einer Rückfrage"
