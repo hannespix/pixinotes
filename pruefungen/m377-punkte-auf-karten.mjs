@@ -21,6 +21,7 @@ const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 import { chromium, devices } from 'playwright-core';
 import http from 'node:http';
 import { extname, join } from 'node:path';
+import { bild, stabil, escapeZu, geladen } from './warten.mjs';   // M585: auf Zustände warten statt fester Pausen
 
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
 const PORT = 4595 + Number(process.env.PN_PORT_VERSATZ || 0);
@@ -391,7 +392,7 @@ async function geraet(name, stand, anker = '') {
   P.on('pageerror', (e) => console.log(`    PAGEERROR[${name}]:`, e.message));
   P.on('dialog', (d) => d.accept());
   await P.goto(`http://localhost:${PORT}/${anker}`, { waitUntil: 'networkidle' });
-  await P.waitForTimeout(1500);
+  await geladen(P);   // M585: statt 1,5 s fest – die folgenden Schritte warten selbst auf Konto, Board und Kanal
   return { ctx, P, name };
 }
 const zustand = (P) => P.evaluate(() => JSON.parse(localStorage.getItem('pixinotes-board')).state);
@@ -401,16 +402,16 @@ const toast = (P) => P.evaluate(() => document.querySelector('.toast')?.textCont
 const knoten = (P) => P.locator('.react-flow__node').count();
 async function warteBis(P, fn, ms = 16000) {
   const ende = Date.now() + ms;
-  while (Date.now() < ende) { if (await fn()) return true; await P.waitForTimeout(200); }
+  while (Date.now() < ende) { if (await Promise.resolve().then(fn).catch(() => false)) return true; await P.waitForTimeout(50); }   // M585: kurzer Takt – ein Fehler mitten im Umbau zählt als „noch nicht" (50 statt 200 ms)
   return fn();
 }
 async function kontoPanel(P) {
   await P.locator('[data-taste="einstellungen"]').click();
-  await P.waitForSelector('.einst'); await P.waitForTimeout(300);
-  await einstBereich(P, 'Daten'); await P.waitForTimeout(300);
+  await P.waitForSelector('.einst');
+  await einstBereich(P, 'Daten');   // M585: wartet selbst, bis die Bereiche offen sind
   await syncWeg(P, 'Konto'); await P.waitForTimeout(300);
 }
-async function schliessen(P) { await P.keyboard.press('Escape'); await P.waitForTimeout(500); }
+async function schliessen(P) { await escapeZu(P); }   // M585
 async function anmelden(P, email, pass, neu) {
   await kontoPanel(P);
   await P.locator('[data-taste="konto-email"]').fill(email);
@@ -485,7 +486,7 @@ const inKarte = async (P, text) => {
   // allein wieder) — vorher getippte Tasten fehlten, und C1 sah keinen Rahmen. Auf den Cursor warten statt fester Pausen.
   return P.waitForFunction(() => !!document.activeElement?.isContentEditable && !!document.activeElement.closest('.react-flow__node'), null, { timeout: 10000 }).then(() => true).catch(() => false);
 };
-const heraus = async (P) => { await P.keyboard.press('Escape'); await P.waitForTimeout(150); await P.evaluate(() => document.activeElement?.blur?.()); await P.waitForTimeout(350); };
+const heraus = async (P) => { await P.keyboard.press('Escape'); await bild(P); await P.evaluate(() => document.activeElement?.blur?.()); await bild(P); };   // M585
 /** Eine Stelle suchen, an der eine ganze neue Karte Platz hat (auch neben Karten, die erst vom anderen Gerät kamen) */
 async function notizPlatz(P, text) {
   const [x, y] = await P.evaluate(() => {
@@ -632,7 +633,7 @@ async function geraet2(name, stand, anker = '') {
   P.on("pageerror", (e) => { P.fehler.push(e.message); console.log(`    PAGEERROR[${name}]:`, e.message, String(e.stack).split("\n").slice(0, 4).join(" | ")); });
   P.on('dialog', (d) => d.accept());
   await P.goto(`http://localhost:${PORT}/${anker}`, { waitUntil: 'networkidle' });
-  await P.waitForTimeout(1500);
+  await geladen(P);   // M585: statt 1,5 s fest – die folgenden Schritte warten selbst auf Konto, Board und Kanal
   return { ctx, P, name };
 }
 /** Der Rahmen (iframe) mit dieser Klasse, in dem das Element #id steht — oder null */
@@ -650,7 +651,7 @@ async function rahmen(P, klasse, id) {
 const anteil = (f, sel = null) => f.evaluate((s) => { const e = s ? document.querySelector(s) : document.scrollingElement; return e.scrollTop / Math.max(1, e.scrollHeight - e.clientHeight); }, sel);
 const folie = (P) => P.locator('.presenter .presenter-count').textContent().catch(() => '');
 const imVortrag = (P) => P.locator('.presenter').count();
-const vortragStart = async (P) => { await P.locator('.dock button[aria-label="Mehr"]').click(); await P.waitForTimeout(250); await P.locator('.dock-menu button', { hasText: 'Präsentieren' }).first().click(); await P.waitForTimeout(700); };
+const vortragStart = async (P) => { await P.locator('.dock button[aria-label="Mehr"]').click(); await P.locator('.dock-menu button', { hasText: 'Präsentieren' }).first().click(); await P.waitForSelector('.presenter .presenter-count'); };   // M585
 
 
 const drei = () => [note('x1', 'Kaffeemaschine', 40, 60), note('x2', 'Mehr Fenster', 420, 60), note('x3', 'Ruheraum', 800, 60)];

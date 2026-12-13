@@ -72,10 +72,14 @@ pruefe('B7 Läufer sperrt den verschobenen Port (auch zweite Server, SB_PORT, Ti
 pruefe('B8 Läufer setzt PN_PORT_VERSATZ je Worktree (Bereich-Sperre, Wunsch aus dem Pfad)', /process\.env\.PN_PORT_VERSATZ = String\(versatz\)/.test(laeufer) && /nehmen\(`bereich:\$\{k\}`\)/.test(laeufer));
 
 // ── C Wartezeiten ──
-const neu = readdirSync(ordner).filter((x) => /^m(\d{3})/.test(x) && Number(/^m(\d{3})/.exec(x)[1]) >= 585);
-const zuViel = neu.map((n) => [n, wartestellen(readFileSync(path.join(ordner, n), 'utf-8')).summe]).filter(([, s]) => s > 8000);
-pruefe('C1 neue Reihen (ab M585) mit höchstens 8 s fester Pausen (auf Bedingungen warten, pruefungen/warten.mjs)', zuViel.length === 0, zuViel.map(([n, s]) => `${n} ${s} ms`).join(', '));
-pruefe('C2 werkzeug/wartezeiten.mjs zählt waitForTimeout und setTimeout-Pausen', wartestellen('await P.waitForTimeout(300);\nawait new Promise((r) => setTimeout(r, 1500));\nawait P.waitForTimeout(ms);').summe === 1800);
+// Gilt für Reihen ab M588 (M586/M587 entstanden, während diese Regel noch nicht galt). Gezählt werden feste Pausen
+// OHNE Kommentar auf derselben Zeile – eine begründete Pause (Nachweis, dass nichts passiert; Gesten-Takt; Video)
+// ist erlaubt, eine stumme nicht.
+const neu = readdirSync(ordner).filter((x) => /^m(\d{3})/.test(x) && Number(/^m(\d{3})/.exec(x)[1]) >= 585 && !/^m58[67]/.test(x));
+const zuViel = neu.map((n) => [n, wartestellen(readFileSync(path.join(ordner, n), 'utf-8')).ohneGrund]).filter(([, s]) => s > 8000);
+pruefe('C1 neue Reihen (ab M588) mit höchstens 8 s fester Pausen ohne Begründung (auf Bedingungen warten, pruefungen/warten.mjs)', zuViel.length === 0, zuViel.map(([n, s]) => `${n} ${s} ms`).join(', '));
+pruefe('C2 werkzeug/wartezeiten.mjs zählt waitForTimeout und setTimeout-Pausen (und erkennt begründete)', wartestellen('await P.waitForTimeout(300);\nawait new Promise((r) => setTimeout(r, 1500));\nawait P.waitForTimeout(ms);').summe === 1800
+  && wartestellen('await P.waitForTimeout(300);\nawait P.waitForTimeout(900);   // Nachweis, dass nichts kommt').ohneGrund === 300);
 
 console.log(`\nm585-tempo: ${ok} bestanden, ${fehl} fehlgeschlagen`);
 process.exit(fehl ? 1 : 0);

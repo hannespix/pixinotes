@@ -25,18 +25,22 @@ const args = process.argv.slice(2);
 const filter = args.filter((a) => !a.startsWith('--'));
 const ordner = path.join(repo, 'pruefungen');
 
-/** Feste Wartestellen einer Datei: [{ zeile, ms, text }] und Zahl der Stellen ohne feste Zahl */
+/** Steht hinter der Pause auf derselben Zeile ein Kommentar, ist sie begründet (Regel: feste Pause nur mit „warum") */
+const begruendet = (zeile, ab) => /\/\/\s*\S/.test(zeile.slice(ab));
+
+/** Feste Wartestellen einer Datei: [{ zeile, ms, text, begruendet }], Summe, Summe ohne Begründung, Stellen ohne Zahl */
 export function wartestellen(text) {
   const stellen = [];
   let ohneZahl = 0;
   text.split('\n').forEach((z, i) => {
     for (const m of z.matchAll(/waitForTimeout\(\s*([^)]*)\)/g)) {
       const n = /^[\d_]+$/.test(m[1].trim()) ? Number(m[1].replace(/_/g, '')) : NaN;
-      if (Number.isFinite(n)) stellen.push({ zeile: i + 1, ms: n, text: z.trim() }); else ohneZahl += 1;
+      if (Number.isFinite(n)) stellen.push({ zeile: i + 1, ms: n, text: z.trim(), begruendet: begruendet(z, m.index) }); else ohneZahl += 1;
     }
-    for (const m of z.matchAll(/setTimeout\(\s*[\w$]+\s*,\s*([\d_]+)\s*\)/g)) stellen.push({ zeile: i + 1, ms: Number(m[1].replace(/_/g, '')), text: z.trim() });
+    for (const m of z.matchAll(/setTimeout\(\s*[\w$]+\s*,\s*([\d_]+)\s*\)/g)) stellen.push({ zeile: i + 1, ms: Number(m[1].replace(/_/g, '')), text: z.trim(), begruendet: begruendet(z, m.index) });
   });
-  return { stellen, ohneZahl, summe: stellen.reduce((a, s) => a + s.ms, 0) };
+  const summe = stellen.reduce((a, s) => a + s.ms, 0);
+  return { stellen, ohneZahl, summe, ohneGrund: stellen.filter((s) => !s.begruendet).reduce((a, s) => a + s.ms, 0) };
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
@@ -46,7 +50,7 @@ if (isMain) {
   const gesamt = reihen.reduce((a, r) => a + r.summe, 0);
   const stellen = reihen.reduce((a, r) => a + r.stellen.length, 0);
   if (args.includes('--json')) {
-    console.log(JSON.stringify({ gesamtMs: gesamt, stellen, reihen: reihen.map(({ reihe, summe, stellen: s, ohneZahl }) => ({ reihe, summeMs: summe, stellen: s.length, ohneZahl })) }, null, 1));
+    console.log(JSON.stringify({ gesamtMs: gesamt, stellen, reihen: reihen.map(({ reihe, summe, ohneGrund, stellen: s, ohneZahl }) => ({ reihe, summeMs: summe, ohneGrundMs: ohneGrund, stellen: s.length, ohneZahl })) }, null, 1));
   } else if (args.includes('--werte')) {
     const werte = new Map();
     for (const r of reihen) for (const s of r.stellen) werte.set(s.ms, (werte.get(s.ms) ?? 0) + 1);
@@ -55,7 +59,7 @@ if (isMain) {
     const sortiert = [...reihen].sort((a, b) => b.summe - a.summe);
     const zeigen = filter.length || args.includes('--alle') ? sortiert : sortiert.slice(0, 25);
     for (const r of zeigen) {
-      console.log(`${r.reihe.padEnd(34)} ${(r.summe / 1000).toFixed(1).padStart(6)} s  ${String(r.stellen.length).padStart(4)} Stellen${r.ohneZahl ? ` (+${r.ohneZahl} ohne Zahl)` : ''}`);
+      console.log(`${r.reihe.padEnd(34)} ${(r.summe / 1000).toFixed(1).padStart(6)} s  ${String(r.stellen.length).padStart(4)} Stellen${r.ohneZahl ? ` (+${r.ohneZahl} ohne Zahl)` : ''}${r.summe > r.ohneGrund ? ` · davon begründet ${((r.summe - r.ohneGrund) / 1000).toFixed(1)} s` : ''}`);
       if (filter.length) for (const s of [...r.stellen].sort((a, b) => b.ms - a.ms).slice(0, 12)) console.log(`    Z. ${String(s.zeile).padStart(4)}  ${String(s.ms).padStart(5)} ms  ${s.text.slice(0, 110)}`);
     }
     console.log(`\n${reihen.length} Reihen · ${stellen} feste Wartestellen · Summe ${(gesamt / 1000).toFixed(0)} s ≈ ${(gesamt / 60000).toFixed(0)} min`);

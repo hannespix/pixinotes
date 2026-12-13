@@ -31,6 +31,7 @@ const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 import { chromium, devices } from 'playwright-core';
 import http from 'node:http';
 import { extname, join } from 'node:path';
+import { bild, stabil, escapeZu, geladen } from './warten.mjs';   // M585: auf Zustände warten statt fester Pausen
 
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
 const PORT = 4699 + Number(process.env.PN_PORT_VERSATZ || 0);
@@ -397,12 +398,13 @@ async function geraet(name, stand, anker = '') {
   P.on('pageerror', (e) => console.log(`    PAGEERROR[${name}]:`, e.message));
   P.on('dialog', (d) => d.accept());
   await P.goto(`http://localhost:${PORT}/${anker}`, { waitUntil: 'networkidle' });
-  await P.waitForTimeout(1500);
+  await geladen(P);   // M585: statt 1,5 s fest – die folgenden Schritte warten selbst auf Konto, Board und Kanal
   return { ctx, P, name };
 }
 /** M391: Die Werkzeuge der Gruppe (Vorführen, Timer, QR-Code, Mauszeiger, Name) stehen in der Liste hinter der Leiste */
-const gruppeAuf = async (P) => { if (!(await P.locator('[data-taste="live-liste"]').count()) && (await P.locator('[data-taste="live-auf"]').count())) { await P.locator('[data-taste="live-auf"]').click(); await P.waitForTimeout(250); } };
-const gruppeZu = async (P) => { if (await P.locator('[data-taste="live-liste"]').count()) { await P.locator('[data-taste="live-auf"]').click(); await P.waitForTimeout(150); } };
+// M585: Die Gruppenleiste erscheint erst, wenn der Kanal steht – darauf warten (früher deckten das feste Pausen ab)
+const gruppeAuf = async (P) => { await P.locator('[data-taste="live-auf"], [data-taste="live-liste"]').first().waitFor({ timeout: 5000 }).catch(() => {}); if (!(await P.locator('[data-taste="live-liste"]').count()) && (await P.locator('[data-taste="live-auf"]').count())) { await P.locator('[data-taste="live-auf"]').click(); await P.locator('[data-taste="live-liste"]').waitFor(); } };
+const gruppeZu = async (P) => { if (await P.locator('[data-taste="live-liste"]').count()) { await P.locator('[data-taste="live-auf"]').click(); await P.locator('[data-taste="live-liste"]').waitFor({ state: 'detached' }); } };
 const zustand = (P) => P.evaluate(() => JSON.parse(localStorage.getItem('pixinotes-board')).state);
 const texte = (P) => zustand(P).then((s) => JSON.stringify(s.boards));
 const boardVon = (P, id) => zustand(P).then((s) => s.boards.find((b) => b.id === id));
@@ -410,16 +412,16 @@ const toast = (P) => P.evaluate(() => document.querySelector('.toast')?.textCont
 const knoten = (P) => P.locator('.react-flow__node').count();
 async function warteBis(P, fn, ms = 16000) {
   const ende = Date.now() + ms;
-  while (Date.now() < ende) { if (await fn()) return true; await P.waitForTimeout(200); }
+  while (Date.now() < ende) { if (await Promise.resolve().then(fn).catch(() => false)) return true; await P.waitForTimeout(50); }   // M585: kurzer Takt – ein Fehler mitten im Umbau zählt als „noch nicht" (50 statt 200 ms)
   return fn();
 }
 async function kontoPanel(P) {
   await P.locator('[data-taste="einstellungen"]').click();
-  await P.waitForSelector('.einst'); await P.waitForTimeout(300);
-  await einstBereich(P, 'Daten'); await P.waitForTimeout(300);
+  await P.waitForSelector('.einst');
+  await einstBereich(P, 'Daten');   // M585: wartet selbst, bis die Bereiche offen sind
   await syncWeg(P, 'Konto'); await P.waitForTimeout(300);
 }
-async function schliessen(P) { await P.keyboard.press('Escape'); await P.waitForTimeout(500); }
+async function schliessen(P) { await escapeZu(P); }   // M585
 async function anmelden(P, email, pass, neu) {
   await kontoPanel(P);
   await P.locator('[data-taste="konto-email"]').fill(email);
@@ -492,7 +494,7 @@ const inKarte = async (P, text) => {
   if ((await ed.count()) && !(await P.evaluate(() => !!document.activeElement?.isContentEditable))) { await ed.click({ position: { x: 24, y: 12 } }).catch(() => {}); await P.waitForTimeout(350); }
   return P.evaluate(() => !!document.activeElement?.isContentEditable && !!document.activeElement.closest('.react-flow__node'));
 };
-const heraus = async (P) => { await P.keyboard.press('Escape'); await P.waitForTimeout(150); await P.evaluate(() => document.activeElement?.blur?.()); await P.waitForTimeout(350); };
+const heraus = async (P) => { await P.keyboard.press('Escape'); await bild(P); await P.evaluate(() => document.activeElement?.blur?.()); await bild(P); };   // M585
 /** Eine Stelle suchen, an der eine ganze neue Karte Platz hat (auch neben Karten, die erst vom anderen Gerät kamen) */
 async function notizPlatz(P, text) {
   const [x, y] = await P.evaluate(() => {
@@ -634,7 +636,7 @@ async function geraet2(name, stand, anker = '', opt = {}) {
   P.on("pageerror", (e) => { P.fehler.push(e.message); console.log(`    PAGEERROR[${name}]:`, e.message, String(e.stack).split("\n").slice(0, 4).join(" | ")); });
   P.on('dialog', (d) => d.accept());
   await P.goto(`http://localhost:${PORT}/${anker}`, { waitUntil: 'networkidle' });
-  await P.waitForTimeout(1500);
+  await geladen(P);   // M585: statt 1,5 s fest – die folgenden Schritte warten selbst auf Konto, Board und Kanal
   return { ctx, P, name };
 }
 /** Der Rahmen (iframe) mit dieser Klasse, in dem das Element #id steht — oder null */
@@ -653,7 +655,7 @@ const anteil = (f, sel = null) => f.evaluate((s) => { const e = s ? document.que
 const folie = (P) => P.locator('.presenter .presenter-count').textContent().catch(() => '');
 const imVortrag = (P) => P.locator('.presenter').count();
 // M484: auf die offene Präsentation warten statt fester 700 ms – der Vortrag wird nachgeladen, unter Last dauert das länger
-const vortragStart = async (P) => { await P.locator('.dock button[aria-label="Mehr"]').click(); await P.waitForTimeout(250); await P.locator('.dock-menu button', { hasText: 'Präsentieren' }).first().click(); await P.waitForSelector('.presenter', { timeout: 15000 }).catch(() => {}); await P.waitForTimeout(400); };
+const vortragStart = async (P) => { await P.locator('.dock button[aria-label="Mehr"]').click(); await P.locator('.dock-menu button', { hasText: 'Präsentieren' }).first().click(); await P.waitForSelector('.presenter .presenter-count', { timeout: 15000 }).catch(() => {}); await stabil(() => P.evaluate(() => JSON.stringify(document.querySelector('.presenter .presenter-slide')?.getBoundingClientRect())), { ruhe: 150, ms: 3000 }); };   // M585: bis die Folie steht
 
 // ---------- M387: Board mit Notiz, PDF (4 Seiten), langer Notiz, Notiz ----------
 function pdfText(n) {
@@ -747,7 +749,7 @@ await warteBis(G.P, async () => (await imVortrag(G.P)) === 1, 8000);
 pruefe('B2 die Frage nach dem Namen liegt über der Präsentation, die sich bei Gerd schon geöffnet hat',
   (await imVortrag(G.P)) === 1 && await G.P.evaluate(() => { const i = document.querySelector('[data-taste="gast-name"]'); const r = i.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === i; }));
 await G.P.locator('[data-taste="gast-name"]').fill('Gerd');
-await G.P.locator('[data-taste="gast-name-ok"]').click(); await G.P.waitForTimeout(500);
+await G.P.locator('[data-taste="gast-name-ok"]').click();
 await warteBis(A.P, async () => /Du führst vor/.test(await zband(A.P)), 8000);
 pruefe('B3 ohne „Vorführen" zu drücken führt Anna vor – das Band sagt es', /Du führst vor/.test(await zband(A.P)) && /alle sehen deine Folien/.test(await zband(A.P)), await zband(A.P));
 pruefe('B4 bei Gerd ist die Präsentation offen, erste Folie, er folgt', (await imVortrag(G.P)) === 1 && /1 \/ 4/.test(await folie(G.P)) && /du folgst/.test(await zband(G.P)), `${await folie(G.P)} | ${await zband(G.P)}`);
@@ -816,7 +818,8 @@ await warteBis(G.P, async () => (await zoomVon(G.P))?.fest === true, 6000);
 const za = await zoomVon(A.P); const zg = await zoomVon(G.P);
 pruefe('C8 Anna wählt „Volle Breite" (B) → auch Gerd sieht die Notiz in voller Breite, seine eigene Wahl bleibt unberührt', za.fest && zg.fest && za.b > za.platz - 60 && zg.b > zg.platz - 60 && zg.eigen === null && za.eigen === 'breite', JSON.stringify([za, zg]));
 await A.P.keyboard.press('b');
-await warteBis(G.P, async () => (await zoomVon(G.P))?.fest === false, 6000);
+// M585: der 200-ms-Takt ließ früher Zeit für Annas Rücksprung (z kurz 1,016) – auf beide Endstände warten
+await warteBis(G.P, async () => (await zoomVon(G.P))?.fest === false && (await zoomVon(G.P))?.z === 1 && (await zoomVon(A.P))?.z === 1, 6000);
 pruefe('C9 zurück auf „Standard" → bei beiden wieder 100 %', (await zoomVon(A.P)).z === 1 && (await zoomVon(G.P)).z === 1 && (await zoomVon(A.P)).eigen === null, JSON.stringify([await zoomVon(A.P), await zoomVon(G.P)]));
 
 // ══ D ═══════════════════════════════════════════════════════════════
@@ -840,7 +843,7 @@ console.log('\n════ F: Aus dem Karten-Fokus präsentieren ════')
 await fokusAuf(A.P, 'skript.pdf');
 let ka = await karteLage(A.P, 'f1');
 pruefe('F1 Anna hat die PDF im Fokus – Gerd nicht (niemand führt vor)', ka.fokus && ka.auf && !(await fokusAn(G.P)), JSON.stringify(ka));
-await A.P.locator('[data-taste="fokus-seite-nr"]').click(); await A.P.keyboard.type('3'); await A.P.keyboard.press('Enter'); await A.P.waitForTimeout(700);
+await A.P.locator('[data-taste="fokus-seite-nr"]').click(); await A.P.keyboard.type('3'); await A.P.keyboard.press('Enter'); await warteBis(A.P, async () => (await karteLage(A.P, 'f1')).seite === 3, 6000);   // M585
 pruefe('F2 sie blättert im Fokus auf Seite 3', (await karteLage(A.P, 'f1')).seite === 3, JSON.stringify(await karteLage(A.P, 'f1')));
 await A.P.locator('.focus-nav button[aria-label="Ab dieser Karte präsentieren"]').click();
 await warteBis(G.P, async () => (await dok(G.P))?.seite === 3, 8000);
@@ -894,7 +897,7 @@ pruefe('H5 … und Anna übernimmt dabei nicht von selbst: niemand führt vor, n
 console.log('\n════ I: Auf dem Board – Fokus und PDF-Seiten ════');
 await frei(A.P);
 await gruppeAuf(A.P);
-await A.P.locator('[data-taste="vorfuehren"]').click(); await A.P.waitForTimeout(600);
+await A.P.locator('[data-taste="vorfuehren"]').click();
 await warteBis(G.P, async () => /du folgst/.test(await zband(G.P)), 8000);
 pruefe('I0 Anna führt vor, Gerd folgt', /du folgst/.test(await zband(G.P)), await zband(G.P));
 await fokusAuf(A.P, 'Planung Notiz');
@@ -936,7 +939,8 @@ await warteBis(G.P, async () => !(await karteLage(G.P, 'f1')).auf, 8000);
 pruefe('I11 Anna klappt zu → bei Gerd klappt sie zu', !(await karteLage(A.P, 'f1')).auf && !(await karteLage(G.P, 'f1')).auf);
 await fokusAuf(A.P, 'Planung Notiz');
 await warteBis(G.P, async () => (await karteLage(G.P, 'x1')).fokus, 8000);
-await G.P.keyboard.press('Escape'); await G.P.waitForTimeout(1500);
+await G.P.keyboard.press('Escape'); await warteBis(G.P, async () => !(await fokusAn(G.P)) && (await G.P.locator('[data-taste="zeig-folgen"]').count()) === 1, 6000);
+await G.P.waitForTimeout(500);   // M585 bewusst fest (kurz): Annas Fokus bleibt – erst nach dem positiven Zustand
 pruefe('I12 Gerd schließt den Fokus selbst → er ist gelöst („Wieder folgen"), Anna bleibt im Fokus', !(await fokusAn(G.P)) && (await G.P.locator('[data-taste="zeig-folgen"]').count()) === 1 && (await karteLage(A.P, 'x1')).fokus, await zband(G.P));
 await G.P.locator('[data-taste="zeig-folgen"]').tap();
 await warteBis(G.P, async () => (await karteLage(G.P, 'x1')).fokus, 8000);

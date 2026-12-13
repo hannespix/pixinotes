@@ -24,6 +24,7 @@ const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 import { chromium, devices } from 'playwright-core';
 import http from 'node:http';
 import { extname, join } from 'node:path';
+import { bild, stabil, escapeZu, geladen, gespeichert as gespeichertBis, warteBis as bisGilt } from './warten.mjs';   // M585
 
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
 const PORT = 4591 + Number(process.env.PN_PORT_VERSATZ || 0);
@@ -390,7 +391,7 @@ async function geraet(name, stand, anker = '') {
   P.on('pageerror', (e) => console.log(`    PAGEERROR[${name}]:`, e.message));
   P.on('dialog', (d) => d.accept());
   await P.goto(`http://localhost:${PORT}/${anker}`, { waitUntil: 'networkidle' });
-  await P.waitForTimeout(1500);
+  await geladen(P);   // M585: statt 1,5 s fest – die folgenden Schritte warten selbst auf Konto, Board und Kanal
   return { ctx, P, name };
 }
 const zustand = (P) => P.evaluate(() => JSON.parse(localStorage.getItem('pixinotes-board')).state);
@@ -400,16 +401,16 @@ const toast = (P) => P.evaluate(() => document.querySelector('.toast')?.textCont
 const knoten = (P) => P.locator('.react-flow__node').count();
 async function warteBis(P, fn, ms = 16000) {
   const ende = Date.now() + ms;
-  while (Date.now() < ende) { if (await fn()) return true; await P.waitForTimeout(200); }
+  while (Date.now() < ende) { if (await Promise.resolve().then(fn).catch(() => false)) return true; await P.waitForTimeout(50); }   // M585: kurzer Takt – ein Fehler mitten im Umbau zählt als „noch nicht" (50 statt 200 ms)
   return fn();
 }
 async function kontoPanel(P) {
   await P.locator('[data-taste="einstellungen"]').click();
-  await P.waitForSelector('.einst'); await P.waitForTimeout(300);
-  await einstBereich(P, 'Daten'); await P.waitForTimeout(300);
+  await P.waitForSelector('.einst');
+  await einstBereich(P, 'Daten');   // M585: wartet selbst, bis die Bereiche offen sind
   await syncWeg(P, 'Konto'); await P.waitForTimeout(300);
 }
-async function schliessen(P) { await P.keyboard.press('Escape'); await P.waitForTimeout(500); }
+async function schliessen(P) { await escapeZu(P); }   // M585
 async function anmelden(P, email, pass, neu) {
   await kontoPanel(P);
   await P.locator('[data-taste="konto-email"]').fill(email);
@@ -482,7 +483,7 @@ const inKarte = async (P, text) => {
   if ((await ed.count()) && !(await P.evaluate(() => !!document.activeElement?.isContentEditable))) { await ed.click({ position: { x: 24, y: 12 } }).catch(() => {}); await P.waitForTimeout(350); }
   return P.evaluate(() => !!document.activeElement?.isContentEditable && !!document.activeElement.closest('.react-flow__node'));
 };
-const heraus = async (P) => { await P.keyboard.press('Escape'); await P.waitForTimeout(150); await P.evaluate(() => document.activeElement?.blur?.()); await P.waitForTimeout(350); };
+const heraus = async (P) => { await P.keyboard.press('Escape'); await bild(P); await P.evaluate(() => document.activeElement?.blur?.()); await bild(P); };   // M585
 /** Eine Stelle suchen, an der eine ganze neue Karte Platz hat (auch neben Karten, die erst vom anderen Gerät kamen) */
 async function notizPlatz(P, text) {
   const [x, y] = await P.evaluate(() => {
@@ -624,7 +625,7 @@ async function geraet2(name, stand, anker = '') {
   P.on("pageerror", (e) => { P.fehler.push(e.message); console.log(`    PAGEERROR[${name}]:`, e.message, String(e.stack).split("\n").slice(0, 4).join(" | ")); });
   P.on('dialog', (d) => d.accept());
   await P.goto(`http://localhost:${PORT}/${anker}`, { waitUntil: 'networkidle' });
-  await P.waitForTimeout(1500);
+  await geladen(P);   // M585: statt 1,5 s fest – die folgenden Schritte warten selbst auf Konto, Board und Kanal
   return { ctx, P, name };
 }
 /** Der Rahmen (iframe) mit dieser Klasse, in dem das Element #id steht — oder null */
@@ -642,7 +643,7 @@ async function rahmen(P, klasse, id) {
 const anteil = (f, sel = null) => f.evaluate((s) => { const e = s ? document.querySelector(s) : document.scrollingElement; return e.scrollTop / Math.max(1, e.scrollHeight - e.clientHeight); }, sel);
 const folie = (P) => P.locator('.presenter .presenter-count').textContent().catch(() => '');
 const imVortrag = (P) => P.locator('.presenter').count();
-const vortragStart = async (P) => { await P.locator('.dock button[aria-label="Mehr"]').click(); await P.waitForTimeout(250); await P.locator('.dock-menu button', { hasText: 'Präsentieren' }).first().click(); await P.waitForTimeout(700); };
+const vortragStart = async (P) => { await P.locator('.dock button[aria-label="Mehr"]').click(); await P.locator('.dock-menu button', { hasText: 'Präsentieren' }).first().click(); await P.waitForSelector('.presenter .presenter-count'); };   // M585
 
 
 const bub = (id, title = 'Ideen') => ({ id, type: 'bubbles', width: 620, height: 480, position: { x: 320, y: 40 }, data: { title, frage: '', ideen: {}, stimmen: {}, gruppen: {}, abstimmung: { phase: 'aus', punkte: 3, t: 0 } } });
@@ -685,10 +686,11 @@ const gespeichert = (P, boardId, karte) => P.evaluate(([b, k]) => JSON.parse(loc
 console.log('\n════ A: Anlegen ════');
 const S1 = await geraet2('S', standSolo);
 pruefe('A1 der „React Flow"-Schriftzug ist nicht mehr da', (await S1.P.locator('.react-flow__attribution').count()) === 0);
-await S1.P.locator('.dock button[aria-label="Objekt hinzufügen"]').click(); await S1.P.waitForTimeout(400);
+await S1.P.locator('.dock button[aria-label="Objekt hinzufügen"]').click();
 const eintrag = S1.P.locator('button', { hasText: 'Entscheidungs-Bubbles' }).first();
+await eintrag.waitFor().catch(() => {});   // M585: statt 400 ms fest
 pruefe('A2 die Palette führt „Entscheidungs-Bubbles"', (await eintrag.count()) === 1);
-await eintrag.click(); await S1.P.waitForTimeout(800);
+await eintrag.click(); await S1.P.locator('.react-flow__node-bubbles .bub-leer').waitFor().catch(() => {});   // M585: statt 800 ms fest
 pruefe('A3 die Karte liegt auf dem Board, leer, mit Hinweis', (await S1.P.locator('.react-flow__node-bubbles').count()) === 1 && /Noch keine Ideen/.test(await S1.P.locator('.bub-leer').textContent()));
 const W = '.react-flow__node-bubbles';
 
@@ -739,7 +741,7 @@ pruefe('D3 ein vierter Tipp vergibt nichts mehr und sagt, warum', (await blase(S
 await blase(S1.P, 'Stehtische', W).locator('[data-taste="bub-zurueck"]').click(); await S1.P.waitForTimeout(250);
 await blase(S1.P, 'Kaffeemaschine', W).click(); await S1.P.waitForTimeout(250);
 pruefe('D4 einen Punkt zurücknehmen und woanders vergeben', (await blase(S1.P, 'Stehtische', W).getAttribute('data-punkte')) === '0' && (await blase(S1.P, 'Kaffeemaschine', W).getAttribute('data-punkte')) === '1');
-await S1.P.locator(`${W} [data-taste="bub-auswerten"]`).click(); await S1.P.waitForTimeout(400);
+await S1.P.locator(`${W} [data-taste="bub-auswerten"]`).click(); await S1.P.locator(`${W} [data-taste="bub-ergebnis"]`).waitFor().catch(() => {});   // M585
 const erg = await S1.P.locator(`${W} [data-taste="bub-ergebnis"]`).textContent();
 // M378: Platz und Punkte stehen ausdrücklich da („1. Ruheraum 2 Punkte") — eine nackte Zahl wurde als Platz gelesen
 pruefe('D5 Auswerten: Rangfolge mit Plätzen, die meisten Punkte auf Platz 1', /1\.\s*Ruheraum\s*2 Punkte/.test(erg) && /2\.\s*Kaffeemaschine\s*1 Punkt/.test(erg), erg);
@@ -748,21 +750,22 @@ await S1.P.locator(`${W} .bub-buehne`).click({ position: { x: 6, y: 6 } });
 
 // ══ E ═══════════════════════════════════════════════════════════════
 console.log('\n════ E: Bleibt und läuft als Folie ════');
-await S1.P.waitForTimeout(1500);
-await S1.P.reload({ waitUntil: 'networkidle' }); await S1.P.waitForTimeout(1500); await ruhen(S1.P, W);
+await gespeichertBis(S1.P, null, { ruhe: 500 });   // M585: bis der Stand steht (Neuladen schreibt ohnehin sofort)
+await S1.P.reload({ waitUntil: 'networkidle' }); await S1.P.locator(W).waitFor().catch(() => {}); await ruhen(S1.P, W);
 bl = await blasen(S1.P, W);
 pruefe('E1 nach dem Neuladen: vier Blasen, Punkte, Gruppen, Frage', bl.length === 4 && bl.find((b) => b.text === 'Ruheraum').punkte === 2 && (await S1.P.locator(`${W} [data-taste="bub-ring"]`).count()) === 2 && (await S1.P.locator(`${W} [data-taste="bub-frage"]`).inputValue()) === 'Was fehlt im Büro?');
 await vortragStart(S1.P);
 // zur Folie mit den Blasen blättern (die Reihenfolge der Folien folgt der Lage der Karten)
-for (let i = 0; i < 3 && (await S1.P.locator('.presenter .bub-buehne').count()) === 0; i++) { await S1.P.locator('[data-taste="vortrag-weiter"]').click(); await S1.P.waitForTimeout(700); }
-await S1.P.waitForTimeout(500);
+for (let i = 0; i < 3 && (await S1.P.locator('.presenter .bub-buehne').count()) === 0; i++) { await S1.P.locator('[data-taste="vortrag-weiter"]').click(); await bisGilt(async () => (await S1.P.locator('.presenter .bub-buehne').count()) > 0, { ms: 700 }); }
+await S1.P.locator('.presenter .bub-buehne').waitFor().catch(() => {});   // M585: statt 500 ms fest
 const VF = '.presenter';
 await ruhen(S1.P, VF);
 const fb = await blasen(S1.P, VF);
 pruefe('E2 als Folie leben die Blasen weiter – größer als auf der Karte', !!fb && fb.length === 4 && fb.find((b) => b.text === 'Ruheraum').r > bl.find((b) => b.text === 'Ruheraum').r && !ueberlappt(fb), JSON.stringify(fb?.map((b) => Math.round(b.r))));
 await idee(S1.P, 'Pflanzen', VF); await ruhen(S1.P, VF);
 pruefe('E3 auf der Folie lässt sich beitragen', ((await blasen(S1.P, VF)) ?? []).length === 5);
-await S1.P.keyboard.press('Escape'); await S1.P.waitForTimeout(300); await S1.P.keyboard.press('Escape'); await S1.P.waitForTimeout(600);
+await S1.P.keyboard.press('Escape'); await bild(S1.P); await escapeZu(S1.P);   // M585: bis die Präsentation zu ist
+await bisGilt(async () => (await texteDer(S1.P, W)).includes('Pflanzen'), { ms: 6000 });
 pruefe('E4 … und die Idee steht danach in der Karte', (await texteDer(S1.P, W)).includes('Pflanzen') && S1.P.fehler.length === 0, JSON.stringify(S1.P.fehler).slice(0, 200));
 await S1.ctx.close();
 
@@ -780,7 +783,7 @@ await schliessen(A.P);
 const G = await geraet2('G', standB, `#e=${token}`);
 await warteBis(G.P, async () => !!(await boardVon(G.P, 'bx')), 12000);
 await G.P.locator('[data-taste="gast-name"]').fill('Gerd');
-await G.P.locator('[data-taste="gast-name-ok"]').click(); await G.P.waitForTimeout(500);
+await G.P.locator('[data-taste="gast-name-ok"]').click();
 await warteBis(G.P, async () => /2 dabei/.test(await zahl(G.P)), 8000);
 const von = (pre, n) => Array.from({ length: n }, (_, i) => `${pre} ${i + 1}`);
 // beide tippen im selben Augenblick je acht Ideen
@@ -836,10 +839,10 @@ const tG2 = Date.now();
 await warteBis(A.P, async () => JSON.stringify(await texteDer(A.P, W)) === JSON.stringify(ohne8) && JSON.stringify(await texteDer(G.P, W)) === JSON.stringify(ohne8), 11000);
 console.log(`    beide gleich nach ${Date.now() - tG2} ms`);
 pruefe('G2 Gerd löscht eine Idee, Anna schreibt zugleich eine neue: beides gilt bei beiden – binnen Sekunden', JSON.stringify(await texteDer(A.P, W)) === JSON.stringify(ohne8) && JSON.stringify(await texteDer(G.P, W)) === JSON.stringify(ohne8), `${JSON.stringify(await texteDer(A.P, W))}`);
-await A.P.waitForTimeout(4000);
+await A.P.waitForTimeout(4000);   // M585 bewusst fest: Nachweis, dass die gelöschte NICHT wiederkommt
 pruefe('G3 … und die gelöschte kommt nicht wieder', !(await texteDer(A.P, W)).includes('Gerd 8') && !(await texteDer(G.P, W)).includes('Gerd 8') && !aufServer().includes('Gerd 8'));
 const schreiben0 = sb.aufrufe?.gastAendern ?? 0;
-await A.P.waitForTimeout(5000);
+await A.P.waitForTimeout(5000);   // M585 bewusst fest: gezählt wird, was in dieser Ruhe noch geschrieben wird
 pruefe('G4 danach ist Ruhe: Die Geräte schreiben nicht endlos hin und her', (sb.aufrufe?.gastAendern ?? 0) - schreiben0 <= 1, String((sb.aufrufe?.gastAendern ?? 0) - schreiben0));
 pruefe('G5 keine Fehler der Seite', A.P.fehler.length === 0 && G.P.fehler.length === 0, JSON.stringify([A.P.fehler, G.P.fehler]).slice(0, 300));
 

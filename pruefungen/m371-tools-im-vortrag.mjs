@@ -23,6 +23,7 @@ const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 import { chromium, devices } from 'playwright-core';
 import http from 'node:http';
 import { extname, join } from 'node:path';
+import { bild, ansichtRuhig, escapeZu, geladen, warteBis as bisGilt } from './warten.mjs';   // M585
 
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
 const PORT = 4589 + Number(process.env.PN_PORT_VERSATZ || 0);
@@ -389,12 +390,13 @@ async function geraet(name, stand, anker = '') {
   P.on('pageerror', (e) => console.log(`    PAGEERROR[${name}]:`, e.message));
   P.on('dialog', (d) => d.accept());
   await P.goto(`http://localhost:${PORT}/${anker}`, { waitUntil: 'networkidle' });
-  await P.waitForTimeout(1500);
+  await geladen(P);   // M585: statt 1,5 s fest – die folgenden Schritte warten selbst auf Konto, Board und Kanal
   return { ctx, P, name };
 }
 /** M391: Die Werkzeuge der Gruppe (Vorführen, Timer, QR-Code, Mauszeiger, Name) stehen in der Liste hinter der Leiste */
-const gruppeAuf = async (P) => { if (!(await P.locator('[data-taste="live-liste"]').count()) && (await P.locator('[data-taste="live-auf"]').count())) { await P.locator('[data-taste="live-auf"]').click(); await P.waitForTimeout(250); } };
-const gruppeZu = async (P) => { if (await P.locator('[data-taste="live-liste"]').count()) { await P.locator('[data-taste="live-auf"]').click(); await P.waitForTimeout(150); } };
+// M585: Die Gruppenleiste erscheint erst, wenn der Kanal steht – darauf warten (früher deckten das feste Pausen ab)
+const gruppeAuf = async (P) => { await P.locator('[data-taste="live-auf"], [data-taste="live-liste"]').first().waitFor({ timeout: 5000 }).catch(() => {}); if (!(await P.locator('[data-taste="live-liste"]').count()) && (await P.locator('[data-taste="live-auf"]').count())) { await P.locator('[data-taste="live-auf"]').click(); await P.locator('[data-taste="live-liste"]').waitFor(); } };
+const gruppeZu = async (P) => { if (await P.locator('[data-taste="live-liste"]').count()) { await P.locator('[data-taste="live-auf"]').click(); await P.locator('[data-taste="live-liste"]').waitFor({ state: 'detached' }); } };
 const zustand = (P) => P.evaluate(() => JSON.parse(localStorage.getItem('pixinotes-board')).state);
 const texte = (P) => zustand(P).then((s) => JSON.stringify(s.boards));
 const boardVon = (P, id) => zustand(P).then((s) => s.boards.find((b) => b.id === id));
@@ -402,7 +404,7 @@ const toast = (P) => P.evaluate(() => document.querySelector('.toast')?.textCont
 const knoten = (P) => P.locator('.react-flow__node').count();
 async function warteBis(P, fn, ms = 16000) {
   const ende = Date.now() + ms;
-  while (Date.now() < ende) { if (await fn()) return true; await P.waitForTimeout(200); }
+  while (Date.now() < ende) { if (await Promise.resolve().then(fn).catch(() => false)) return true; await P.waitForTimeout(50); }   // M585: kurzer Takt – ein Fehler mitten im Umbau zählt als „noch nicht"
   return fn();
 }
 async function kontoPanel(P) {
@@ -411,7 +413,7 @@ async function kontoPanel(P) {
   await einstBereich(P, 'Daten'); await P.waitForTimeout(300);
   await syncWeg(P, 'Konto'); await P.waitForTimeout(300);
 }
-async function schliessen(P) { await P.keyboard.press('Escape'); await P.waitForTimeout(500); }
+async function schliessen(P) { await escapeZu(P); }
 async function anmelden(P, email, pass, neu) {
   await kontoPanel(P);
   await P.locator('[data-taste="konto-email"]').fill(email);
@@ -484,7 +486,7 @@ const inKarte = async (P, text) => {
   if ((await ed.count()) && !(await P.evaluate(() => !!document.activeElement?.isContentEditable))) { await ed.click({ position: { x: 24, y: 12 } }).catch(() => {}); await P.waitForTimeout(350); }
   return P.evaluate(() => !!document.activeElement?.isContentEditable && !!document.activeElement.closest('.react-flow__node'));
 };
-const heraus = async (P) => { await P.keyboard.press('Escape'); await P.waitForTimeout(150); await P.evaluate(() => document.activeElement?.blur?.()); await P.waitForTimeout(350); };
+const heraus = async (P) => { await P.keyboard.press('Escape'); await bild(P); await P.evaluate(() => document.activeElement?.blur?.()); await bild(P); };
 /** Eine Stelle suchen, an der eine ganze neue Karte Platz hat (auch neben Karten, die erst vom anderen Gerät kamen) */
 async function notizPlatz(P, text) {
   const [x, y] = await P.evaluate(() => {
@@ -626,7 +628,7 @@ async function geraet2(name, stand, anker = '') {
   P.on("pageerror", (e) => { P.fehler.push(e.message); console.log(`    PAGEERROR[${name}]:`, e.message, String(e.stack).split("\n").slice(0, 4).join(" | ")); });
   P.on('dialog', (d) => d.accept());
   await P.goto(`http://localhost:${PORT}/${anker}`, { waitUntil: 'networkidle' });
-  await P.waitForTimeout(1500);
+  await geladen(P);   // M585: statt 1,5 s fest – die folgenden Schritte warten selbst auf Konto, Board und Kanal
   return { ctx, P, name };
 }
 /** Der Rahmen (iframe) mit dieser Klasse, in dem das Element #id steht — oder null */
@@ -644,7 +646,7 @@ async function rahmen(P, klasse, id) {
 const anteil = (f, sel = null) => f.evaluate((s) => { const e = s ? document.querySelector(s) : document.scrollingElement; return e.scrollTop / Math.max(1, e.scrollHeight - e.clientHeight); }, sel);
 const folie = (P) => P.locator('.presenter .presenter-count').textContent().catch(() => '');
 const imVortrag = (P) => P.locator('.presenter').count();
-const vortragStart = async (P) => { await P.locator('.dock button[aria-label="Mehr"]').click(); await P.waitForTimeout(250); await P.locator('.dock-menu button', { hasText: 'Präsentieren' }).first().click(); await P.waitForTimeout(700); };
+const vortragStart = async (P) => { await P.locator('.dock button[aria-label="Mehr"]').click(); await P.locator('.dock-menu button', { hasText: 'Präsentieren' }).first().click(); await P.waitForSelector('.presenter .presenter-count'); };
 
 // ══ A ═══════════════════════════════════════════════════════════════
 console.log('\n════ A: Der Quelltext des Tools reist mit ════');
@@ -666,7 +668,7 @@ pruefe('A2 der Einladungslink führt das Tool als Anhang', (sb.einladungen.find(
 const G = await geraet2('G', standB, `#e=${token}`);
 await warteBis(G.P, async () => !!(await boardVon(G.P, 'bx')), 12000);
 await G.P.locator('[data-taste="gast-name"]').fill('Gerd');
-await G.P.locator('[data-taste="gast-name-ok"]').click(); await G.P.waitForTimeout(500);
+await G.P.locator('[data-taste="gast-name-ok"]').click();
 await warteBis(G.P, async () => /2 dabei/.test(await zahl(G.P)), 8000);
 await warteBis(G.P, async () => (await G.P.locator('.react-flow__node[data-id="h1"] .happ-go:not([disabled])').count()) === 1, 10000);
 pruefe('A3 beim Gast ist das Tool startbereit – der Quelltext kam über den Link (ohne Anmeldung)', (await G.P.locator('.react-flow__node[data-id="h1"] .happ-go:not([disabled])').count()) === 1 && speicherAbrufe.includes(`${uidA}/datei-h1`), speicherAbrufe.join());
@@ -678,24 +680,24 @@ console.log('\n════ B: Tool und Webseite als Folie ════');
 await A.P.evaluate(() => localStorage.setItem('pixinotes-vortrag-allein', '1'));
 await vortragStart(A.P);
 pruefe('B1 die Präsentation hat drei Folien: Notiz, Tool, Webseite', /1 \/ 3/.test(await folie(A.P)), await folie(A.P));
-await A.P.locator('[data-taste="vortrag-weiter"]').click(); await A.P.waitForTimeout(900);
-let fa = await rahmen(A.P, 'slide-app-frame', 'titel');
+await A.P.locator('[data-taste="vortrag-weiter"]').click();
+let fa = await bisGilt(async () => { const f = await rahmen(A.P, 'slide-app-frame', 'titel'); return f && (await f.evaluate(() => document.getElementById('titel').textContent)) === 'Mein Rechner' ? f : null; }, { ms: 10000 });
 pruefe('B2 das Tool läuft auf der Folie (kein Standbild)', !!fa && (await fa.evaluate(() => document.getElementById('titel').textContent)) === 'Mein Rechner');
 const r = await A.P.locator('.presenter [data-taste="folie-app"]').boundingBox();
 pruefe('B3 es füllt die Folie', !!r && r.width > 1100 && r.height > 600, JSON.stringify(r));
 pruefe('B4 was das Tool speichert, landet in seiner Schublade', await warteBis(A.P, () => A.P.evaluate(() => new Promise((ok) => { const q = indexedDB.open('pixinotes-sync'); q.onsuccess = () => { try { const db = q.result; const os = db.objectStoreNames[0]; const g = db.transaction(os).objectStore(os).get('happ-state:h1'); g.onsuccess = () => ok(!!g.result && g.result.gestartet === 'ja'); g.onerror = () => ok(false); } catch { ok(false); } }; q.onerror = () => ok(false); })), 5000));
-await A.P.locator('[data-taste="vortrag-weiter"]').click(); await A.P.waitForTimeout(1200);
-const fw = await rahmen(A.P, 'slide-app-frame', 'fremd');
+await A.P.locator('[data-taste="vortrag-weiter"]').click();
+const fw = await bisGilt(async () => /3 \/ 3/.test(await folie(A.P)) && rahmen(A.P, 'slide-app-frame', 'fremd'), { ms: 10000 });
 pruefe('B5 die Webseite ist als Folie geöffnet', !!fw && /3 \/ 3/.test(await folie(A.P)), await folie(A.P));
 pruefe('B6 solange niemand vorführt, steht kein Hinweis zur fremden Seite da', (await A.P.locator('[data-taste="folie-app-fremd"]').count()) === 0);
 pruefe('B7 Gerd bleibt auf seinem Board – ohne Vorführen folgt niemand', (await imVortrag(G.P)) === 0);
-await A.P.keyboard.press('Escape'); await A.P.waitForTimeout(500);
+await A.P.keyboard.press('Escape'); await bisGilt(async () => (await imVortrag(A.P)) === 0, { ms: 6000 });
 pruefe('B8 Esc beendet die Präsentation', (await imVortrag(A.P)) === 0);
 
 // ══ C ═══════════════════════════════════════════════════════════════
 console.log('\n════ C: Anna führt vor und präsentiert ════');
 await gruppeAuf(A.P);
-await A.P.locator('[data-taste="vorfuehren"]').click(); await A.P.waitForTimeout(600);
+await A.P.locator('[data-taste="vorfuehren"]').click();
 await warteBis(G.P, async () => /du folgst/.test(await zband(G.P)), 6000);
 pruefe('C1 Gerd folgt Anna auf dem Board', /du folgst/.test(await zband(G.P)), await zband(G.P));
 await vortragStart(A.P);
@@ -706,7 +708,8 @@ await A.P.locator('[data-taste="vortrag-weiter"]').click();
 await warteBis(G.P, async () => /2 \/ 3/.test(await folie(G.P)), 6000);
 let fg = null;
 // M414: Bei Gerd steht das Abbild von Annas Tool (es läuft nicht noch einmal bei ihm, sondern zeigt Annas Stand)
-const istAbbild = async (f) => !!f && (await (await f.frameElement()).evaluate((e) => e.classList.contains('spiegel')).catch(() => false));
+// M585: Ohne feste Pause fragt die Reihe früher – ein Rahmen kann dabei gerade ausgetauscht werden (detached), das zählt als „noch nicht".
+const istAbbild = async (f) => { try { return !!f && await (await f.frameElement()).evaluate((e) => e.classList.contains('spiegel')); } catch { return false; } };
 await warteBis(G.P, async () => { fg = await rahmen(G.P, 'slide-app-frame', 'titel'); return istAbbild(fg); }, 8000);
 pruefe('C4 Anna blättert zum Tool → Gerd ist auf derselben Folie und sieht das Tool (Annas Abbild, M414)', /2 \/ 3/.test(await folie(G.P)) && await istAbbild(fg), await folie(G.P));
 await G.P.screenshot({ path: path.join(SD, 'm371-gast-folie.png') });
@@ -714,20 +717,20 @@ await G.P.screenshot({ path: path.join(SD, 'm371-gast-folie.png') });
 // ══ D ═══════════════════════════════════════════════════════════════
 console.log('\n════ D: Rollen kommt an ════');
 fa = await rahmen(A.P, 'slide-app-frame', 'titel');
-await fa.evaluate(() => window.scrollTo(0, 1800)); await A.P.waitForTimeout(200);
+await fa.evaluate(() => window.scrollTo(0, 1800));
 const aSeite = await anteil(fa);
 await warteBis(G.P, async () => Math.abs((await anteil(fg)) - aSeite) < 0.02, 6000);
 pruefe('D1 Anna rollt im Tool → Gerds Tool rollt an dieselbe Stelle', aSeite > 0.3 && Math.abs((await anteil(fg)) - aSeite) < 0.02, `${aSeite.toFixed(3)} / ${(await anteil(fg)).toFixed(3)}`);
-await fa.evaluate(() => { document.getElementById('kasten').scrollTop = 500; }); await A.P.waitForTimeout(200);
+await fa.evaluate(() => { document.getElementById('kasten').scrollTop = 500; });
 const aKasten = await anteil(fa, '#kasten');
 await warteBis(G.P, async () => Math.abs((await anteil(fg, '#kasten')) - aKasten) < 0.02, 6000);
 pruefe('D2 auch ein Kasten im Tool, der für sich rollt', aKasten > 0.3 && Math.abs((await anteil(fg, '#kasten')) - aKasten) < 0.02, `${aKasten.toFixed(3)} / ${(await anteil(fg, '#kasten')).toFixed(3)}`);
 pruefe('D3 die Seite steht dabei noch, wo sie war', Math.abs((await anteil(fg)) - aSeite) < 0.02);
-await fa.evaluate(() => window.scrollTo(0, 300)); await A.P.waitForTimeout(200);
+await fa.evaluate(() => window.scrollTo(0, 300));
 const aZurueck = await anteil(fa);
 await warteBis(G.P, async () => Math.abs((await anteil(fg)) - aZurueck) < 0.02, 6000);
 pruefe('D4 zurückrollen ebenso', aZurueck < 0.15 && Math.abs((await anteil(fg)) - aZurueck) < 0.02, `${aZurueck.toFixed(3)} / ${(await anteil(fg)).toFixed(3)}`);
-await fg.evaluate(() => window.scrollTo(0, 2500)); await G.P.waitForTimeout(900);
+await fg.evaluate(() => window.scrollTo(0, 2500)); await G.P.waitForTimeout(900);   // M585 bewusst fest: Nachweis, dass bei Anna NICHTS ankommt
 pruefe('D5 Rollen in Gerds Abbild verstellt bei Anna nichts (es führt nur einer)', Math.abs((await anteil(fa)) - aZurueck) < 0.02, (await anteil(fa)).toFixed(3));
 await A.P.locator('[data-taste="vortrag-weiter"]').click();
 await warteBis(G.P, async () => /3 \/ 3/.test(await folie(G.P)), 6000);
@@ -738,15 +741,16 @@ pruefe('D7 … mit dem Hinweis, dass darin jeder selbst rollt', /jeder selbst/.t
 
 // ══ E ═══════════════════════════════════════════════════════════════
 console.log('\n════ E: Gerd blättert selbst ════');
-await G.P.locator('[data-taste="vortrag-zurueck"]').click(); await G.P.waitForTimeout(600);
+await G.P.locator('[data-taste="vortrag-zurueck"]').click(); await bisGilt(async () => /2 \/ 3/.test(await folie(G.P)) && (await G.P.locator('[data-taste="zeig-folgen"]').count()) === 1, { ms: 6000 });
 pruefe('E1 Gerd blättert zurück → er ist gelöst, das Band bietet „Wieder folgen"', /2 \/ 3/.test(await folie(G.P)) && (await G.P.locator('[data-taste="zeig-folgen"]').count()) === 1, `${await folie(G.P)} | ${await zband(G.P)}`);
-await A.P.locator('[data-taste="vortrag-zurueck"]').click(); await A.P.waitForTimeout(300);
-await A.P.locator('[data-taste="vortrag-zurueck"]').click(); await A.P.waitForTimeout(1500);
+await A.P.locator('[data-taste="vortrag-zurueck"]').click(); await bisGilt(async () => /2 \/ 3/.test(await folie(A.P)), { ms: 6000 });
+await A.P.locator('[data-taste="vortrag-zurueck"]').click(); await bisGilt(async () => /1 \/ 3/.test(await folie(A.P)), { ms: 6000 });
+await A.P.waitForTimeout(1500);   // M585 bewusst fest: Nachweis, dass Gerd NICHT mitgezogen wird
 pruefe('E2 Annas Blättern zieht ihn nicht mehr', /1 \/ 3/.test(await folie(A.P)) && /2 \/ 3/.test(await folie(G.P)), `${await folie(A.P)} | ${await folie(G.P)}`);
 await G.P.locator('[data-taste="zeig-folgen"]').click();
 await warteBis(G.P, async () => /1 \/ 3/.test(await folie(G.P)), 6000);
 pruefe('E3 „Wieder folgen" → er ist auf Annas Folie', /1 \/ 3/.test(await folie(G.P)) && /du folgst/.test(await zband(G.P)), `${await folie(G.P)} | ${await zband(G.P)}`);
-await A.P.waitForTimeout(11000);
+await A.P.waitForTimeout(11000);   // M585 bewusst fest: geprüft wird, dass die Vorführung elf Sekunden hält
 pruefe('E4 nach elf Sekunden in der Präsentation folgt Gerd weiter (die Vorführung reißt nicht ab)', /du folgst/.test(await zband(G.P)) && (await imVortrag(G.P)) === 1, await zband(G.P));
 
 // ══ F ═══════════════════════════════════════════════════════════════
@@ -754,23 +758,23 @@ console.log('\n════ F: Ende und Start aus der Präsentation ════
 await A.P.keyboard.press('Escape');
 await warteBis(G.P, async () => (await imVortrag(G.P)) === 0, 6000);
 pruefe('F1 Anna beendet die Präsentation → bei Gerd schließt sie sich; er folgt weiter auf dem Board', (await imVortrag(G.P)) === 0 && /du folgst/.test(await zband(G.P)), await zband(G.P));
-await A.P.locator('[data-taste="zeig-ende"]').click(); await A.P.waitForTimeout(600);
+await A.P.locator('[data-taste="zeig-ende"]').click();
 await warteBis(G.P, async () => (await G.P.locator('[data-taste="zeig-band"]').count()) === 0, 6000);
 await vortragStart(A.P);
-await G.P.waitForTimeout(1500);
+await G.P.waitForTimeout(1500);   // M585 bewusst fest: Nachweis, dass sie bei Gerd NICHT aufgeht
 pruefe('F2 ohne Vorführen bleibt die Präsentation bei Anna', (await imVortrag(A.P)) === 1 && (await imVortrag(G.P)) === 0);
 pruefe('F3 in der Präsentation gibt es „Team mitnehmen"', /Team mitnehmen/.test(await A.P.locator('[data-taste="vortrag-team"]').textContent().catch(() => '')));
 await A.P.locator('[data-taste="vortrag-team"]').click();
 await warteBis(G.P, async () => (await imVortrag(G.P)) === 1, 6000);
 pruefe('F4 ein Klick → die Präsentation öffnet sich bei Gerd', (await imVortrag(G.P)) === 1 && /1 \/ 3/.test(await folie(G.P)) && /Team folgt/.test(await A.P.locator('[data-taste="vortrag-team"]').textContent()), await folie(G.P));
-await G.P.keyboard.press('Escape'); await G.P.waitForTimeout(1500);
+await G.P.keyboard.press('Escape'); await bisGilt(async () => (await imVortrag(G.P)) === 0, { ms: 6000 }); await G.P.waitForTimeout(1500);   // M585 fest: sie bleibt zu
 pruefe('F5 Gerd schließt sie selbst → sie bleibt zu (er ist gelöst)', (await imVortrag(G.P)) === 0 && (await G.P.locator('[data-taste="zeig-folgen"]').count()) === 1);
-await A.P.keyboard.press('Escape'); await A.P.waitForTimeout(500);
+await A.P.keyboard.press('Escape'); await bisGilt(async () => (await imVortrag(A.P)) === 0, { ms: 6000 });
 
 // ══ G ═══════════════════════════════════════════════════════════════
 console.log('\n════ G: Auf dem Board ════');
 // M431: Nach dem Beenden steht das Board auf der zuletzt gezeigten Karte — für die Schritte hier wieder alles ins Bild
-for (const P of [A.P, G.P]) { await heraus(P); await P.keyboard.press('f'); await P.waitForTimeout(700); }
+for (const P of [A.P, G.P]) { await heraus(P); await P.keyboard.press('f'); await ansichtRuhig(P); }
 // M387: Die Vorführung aus F begann in der Präsentation und endete mit ihr — Anna führt jetzt auf dem Board vor
 await gruppeAuf(A.P);
 await A.P.locator('[data-taste="vorfuehren"]').click();
@@ -793,9 +797,9 @@ await warteBis(G.P, async () => (await karteG.locator('iframe').count()) === 0, 
 pruefe('G3 Anna hält das Tool an → es hält auch bei Gerd an', (await karteG.locator('iframe').count()) === 0);
 await karteA.locator('.happ-startbtn').click();
 await warteBis(G.P, async () => (await karteG.locator('iframe.happ-frame').count()) === 1, 8000);
-await karteG.locator('.happ-stopbtn').click(); await G.P.waitForTimeout(3200);
+await karteG.locator('.happ-stopbtn').click(); await G.P.waitForTimeout(3200);   // M585 bewusst fest: es startet NICHT von allein wieder
 pruefe('G4 hält Gerd es selbst an, startet es nicht von allein wieder', (await karteG.locator('iframe').count()) === 0 && (await karteA.locator('iframe').count()) === 1);
-await karteA.locator('.happ-stopbtn').click(); await A.P.waitForTimeout(400);
+await karteA.locator('.happ-stopbtn').click(); await bisGilt(async () => (await karteA.locator('iframe').count()) === 0, { ms: 6000 });
 await A.P.locator('.react-flow__node[data-id="w1"] .happ-startbtn').click();
 await warteBis(G.P, async () => (await G.P.locator('.react-flow__node[data-id="w1"] iframe.happ-frame').count()) === 1, 8000);
 pruefe('G5 auch die Webseiten-Karte öffnet sich bei Gerd', (await G.P.locator('.react-flow__node[data-id="w1"] iframe.happ-frame').count()) === 1);
