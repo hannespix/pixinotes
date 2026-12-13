@@ -3,11 +3,11 @@ import type { NodeProps } from '@xyflow/react';
 import { useBoard, useKarteFest } from '../../store';
 import type { HundNode } from '../../types';
 import {
-  FARBE_EFFEKT, FARBE_HERZ, FARBE_SABBER, FARBE_SCHATTEN, angeklickt, duett, einnicken, flaeche, frei, gekreist, getroffen, grundPalette, machen,
-  rgbaAlsWert, schritt, starten, wecken, type Hund, type Rasse,
+  FARBE_EFFEKT, FARBE_HERZ, FARBE_SABBER, FARBE_SCHATTEN, KITZEL_AKTIONEN, angeklickt, bauch, duett, einnicken, flaeche, frei, gekitzelt, gekreist,
+  getroffen, grundPalette, machen, rgbaAlsWert, schritt, starten, wecken, type Hund, type Rasse,
 } from '../../lib/hundeMotor';
 import { hundAnmelden, nachbarnReagieren, planen, schlafNachMs, seitAktivitaet, type HundAbo } from '../../lib/hundeTakt';
-import { istKreisen } from '../../lib/kreisGeste';
+import { istKitzeln, istKreisen } from '../../lib/kreisGeste';
 import { zeigerAbonnieren } from '../../lib/pixiZeiger';
 import { zugLaeuft } from '../../lib/zugAnzeige';
 import { CardShell } from './CardShell';
@@ -28,6 +28,8 @@ import { IMond } from '../Icons';
  *  - Kein React-Render je Bild: Aktion, Schlaf und Blick stehen als data-Attribut am DOM (nur bei Änderung gesetzt), die
  *    Sprechblase ist ein festes Element, dessen Text und Sichtbarkeit wechseln — nichts wird ein- oder ausgehängt.
  *  - Der Blick folgt dem gemeinsamen Zeiger-Beobachter von Pixi (lib/pixiZeiger.ts): ein Listener für alle Figuren.
+ *  - M587/M589: Kreisen (schwindelig) und Kitzeln (Bauchkraulen) werden nur im Rahmen dieses Beobachters erkannt, also
+ *    nur nach einer Zeigerbewegung, im Sichtfeld, nicht im Zug.
  */
 
 const BLICK_MS = 3000;   // so lange folgen die Augen dem Zeiger nach seiner letzten Bewegung (Original: 3 s)
@@ -35,6 +37,9 @@ const BLICK_MS = 3000;   // so lange folgen die Augen dem Zeiger nach seiner let
 /** M587: Zähler für die Prüfreihe — wie oft wurde einem Hund schwindelig, wie oft hat er gekotzt */
 const schwindelZaehler = { schwindelig: 0, kotzen: 0, zuschauer: 0 };
 (globalThis as { __pnHundSchwindel?: typeof schwindelZaehler }).__pnHundSchwindel = schwindelZaehler;
+/** M589: Zähler für die Prüfreihe — Kitzel-Stufen, „Pause!" in der Abklingzeit, eifersüchtige Partner, Gesten geprüft */
+const kitzelZaehler = { kichern: 0, ruecken: 0, lachanfall: 0, pause: 0, eifersucht: 0, geprueft: 0 };
+(globalThis as { __pnHundKitzeln?: typeof kitzelZaehler }).__pnHundKitzeln = kitzelZaehler;
 
 /** CSS-Farbe → Wert für Uint32 über ImageData (über ein 1×1-Canvas: versteht jede Schreibweise, auch rgba) */
 let wandler: CanvasRenderingContext2D | null = null;
@@ -138,7 +143,8 @@ function beleben(id: string | undefined, rasse: Rasse, wurzel: HTMLDivElement, c
     // M574: Bei „Bewegung reduzieren" bleibt von einer Reaktion mit eigenem Wort nur die Sprechblase („Pause?")
     reaktion: (name, opt) => { if (!hund.ruhig) { starten(hund, name, opt); zeigen(); } else if (opt?.wort) sagen(opt.wort); },
     frei: () => frei(hund),
-    kannZusehen: () => !hund.ruhig && !hund.asleep && !hund.idleNap && hund.actName !== 'kotzen' && hund.actName !== 'schwindelig',
+    kannZusehen: () => !hund.ruhig && !hund.asleep && !hund.idleNap && hund.actName !== 'kotzen' && hund.actName !== 'schwindelig'
+      && !KITZEL_AKTIONEN.includes(hund.actName ?? ''),
     duett: (schritte, blickX, vorlauf) => { duett(hund, schritte, blickX, vorlauf); zeigen(); },
     wecken: () => { if (hund.idleNap) { wecken(hund); zeigen(); } },
     farben,
@@ -146,10 +152,21 @@ function beleben(id: string | undefined, rasse: Rasse, wurzel: HTMLDivElement, c
   };
   const abmelden = hundAnmelden(abo);
   // M587: Kotzt er, sieht der Partner daneben zu (glotzt, horcht auf oder ekelt sich) — wie in der Eskalations-Edition
-  hund.melden = () => {
+  hund.melden = (was) => {
+    // M589: Liegt er auf dem Rücken und wird gekrault, will der Partner daneben auch („Ich auch!")
+    if (was === 'gekitzelt') {
+      kitzelZaehler.eifersucht += nachbarnReagieren(abo, (a) => [a.rasse === 'mops' ? 'betteln' : 'wuff', { wort: 'Ich auch!' }]);
+      return;
+    }
     schwindelZaehler.zuschauer += nachbarnReagieren(abo, (a) => [a.rasse === 'mops'
       ? (Math.random() < .5 ? 'glotzen' : 'ekeln')
       : (Math.random() < .5 ? 'achtung' : 'ekeln')]);
+  };
+  /** M589: Liegt der Bildschirmpunkt auf dem Bauch (im Stehen unten am Rumpf; wird er schon gekitzelt, der ganze Hund)? */
+  const imBauch = (x: number, y: number, r: DOMRect = canvas.getBoundingClientRect()): boolean => {
+    if (!r.width) return false;
+    const fx = (x - r.left) / r.width * w, fy = (y - r.top) / r.height * h, z = bauch(hund);
+    return fx >= z.x0 && fx <= z.x1 && fy >= z.y0 && fy <= z.y1;
   };
   /** M587: Gesten erst ab hier auswerten — nach einer Reaktion zählen nur neue Runden */
   let gestenAb = 0;
@@ -170,9 +187,9 @@ function beleben(id: string | undefined, rasse: Rasse, wurzel: HTMLDivElement, c
       blickBis = jetzt + BLICK_MS;
       // M587: Kreist der Zeiger um den Hund (Erkennung von Pixi, lib/kreisGeste.ts), wird ihm schwindelig — kreist er
       // weiter, kotzt er einen Regenbogen. Gerechnet wird nur hier, im Rahmen nach einer Zeigerbewegung (kein Takt).
-      if (jetzt >= gestenAb && !hund.asleep) {
+      if (jetzt >= gestenAb) {
         const frisch = punkte.filter((q) => q.t >= gestenAb);
-        if (istKreisen(frisch, mitte, r.width * .5, jetzt)) {
+        if (!hund.asleep && istKreisen(frisch, mitte, r.width * .5, jetzt)) {
           const was = gekreist(hund, jetzt);
           if (was) {
             schwindelZaehler[was] += 1;
@@ -180,10 +197,47 @@ function beleben(id: string | undefined, rasse: Rasse, wurzel: HTMLDivElement, c
             zeigen();
             planen();
           }
+        } else if (imBauch(p.x, p.y, r)) {
+          // M589: Kitzeln am Bauch — nur, wenn der Zeiger gerade auf dem Bauch ist; gezählt werden nur Wege, die ohne
+          // Unterbrechung über den Bauch gehen (so zählt das Streifen beim Kreisen nicht mit)
+          kitzelZaehler.geprueft += 1;
+          if (istKitzeln(frisch, (q) => imBauch(q.x, q.y, r), jetzt, { lueckenlos: true })) {
+            const stufe = gekitzelt(hund, jetzt, p.x < mitte.x ? -1 : 1);
+            if (stufe) kitzelZaehler[stufe] += 1;
+            zeigen();
+            planen();
+          }
         }
       }
     },
   });
+
+  /**
+   * M589: Kitzeln mit dem Finger. Ein Finger, der auf dem Bauch aufsetzt, kitzelt statt die Karte zu verschieben: die
+   * touchmove-Ereignisse dieses Fingers erreichen React Flow und das Board nicht (Zeigerereignisse laufen weiter, die
+   * Geste wird wie mit der Maus erkannt). Verschoben wird der Hund mit dem Finger am Kopf. Im weiten Zoom (M343: die
+   * Karte ist dort nur Griff, der Finger schwenkt das Board) kitzelt der Finger nicht. Die Fenster-Listener hängen nur,
+   * solange so ein Finger liegt.
+   */
+  let finger = -1;
+  const touchHalten = (e: TouchEvent) => { if (finger >= 0 && e.touches.length === 1) e.stopPropagation(); };
+  const fingerHoch = (e: PointerEvent) => {
+    if (e.pointerId !== finger) return;
+    finger = -1;
+    window.removeEventListener('touchmove', touchHalten, true);
+    window.removeEventListener('pointerup', fingerHoch, true);
+    window.removeEventListener('pointercancel', fingerHoch, true);
+  };
+  const fingerRunter = (e: PointerEvent) => {
+    if (e.pointerType !== 'touch' || finger >= 0 || zugLaeuft()) return;
+    if (wurzel.closest('[data-weit]')) return;
+    if (!imBauch(e.clientX, e.clientY)) return;
+    finger = e.pointerId;
+    window.addEventListener('touchmove', touchHalten, { capture: true, passive: true });
+    window.addEventListener('pointerup', fingerHoch, true);
+    window.addEventListener('pointercancel', fingerHoch, true);
+  };
+  wurzel.addEventListener('pointerdown', fingerRunter);
 
   const sichtWechsel = () => {
     if (sichtbar && !document.hidden) delete wurzel.dataset.ruht; else wurzel.dataset.ruht = '';
@@ -215,6 +269,8 @@ function beleben(id: string | undefined, rasse: Rasse, wurzel: HTMLDivElement, c
     weg: () => {
       abmelden();
       abmeldenZeiger();
+      wurzel.removeEventListener('pointerdown', fingerRunter);
+      if (finger >= 0) fingerHoch({ pointerId: finger } as PointerEvent);
       io?.disconnect();
       document.removeEventListener('visibilitychange', sichtWechsel);
       mq?.removeEventListener?.('change', bewegungWechsel);

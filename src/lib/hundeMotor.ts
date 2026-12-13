@@ -20,6 +20,13 @@
  * zweitem Bild bis 36/44 breit, weißer Glanz) unverändert. Anders: Strahl und Pfütze tragen eine dunkle Kontur (auf
  * hellem Board-Grund wäre das Gelb sonst kaum zu sehen), die Pfütze trocknet nach 15 s statt 45 s, die Sprüche sind
  * die Büro-Fassung, und das Gesicht wird vorher grünlich.
+ * M589: Bauchkraulen. Wischt der Zeiger schnell über den Bauch (`gekitzelt`, Erkennung wie bei Pixi), kichert der
+ * Hund: Lachaugen, Zunge raus, das Hinterbein zuckt (Kratzreflex), die Rute wedelt. Kitzelt man weiter, wirft er sich
+ * auf den Rücken (`ruecken`: Bauch nach oben, Kopf kopfüber mit hängenden Ohren, alle vier Pfoten strampeln in der
+ * Luft, er rollt wohlig hin und her), bleibt nach dem Aufhören kurz liegen, rappelt sich auf, schüttelt sich und
+ * fragt „Nochmal?". Zu lange am Stück: Lachanfall mit Niesen (Mops) bzw. Schluckauf (Boxer), danach Pause
+ * (`kitzelSperreMs`). Im Original gab es das nicht — neu im Stil der Hunde: dieselbe Palette, dieselbe Kontur, der
+ * Kopf ist derselbe, nur kopfüber gesetzt.
  * Bewusst ohne eigene Zeitgeber: Die Karte ruft `schritt()` im gemeinsamen Takt (lib/hundeTakt.ts).
  */
 
@@ -90,6 +97,16 @@ class Layer {
       dst.px(nx + dx, ny + dy, c);
     }
   }
+  /** M589: kopfüber kopieren — Zeile y landet auf `achse − y`, danach wie `blit` versetzt und geneigt (auf dem Rücken) */
+  blitKopfueber(dst: Layer, dx: number, dy: number, achse: number, k = 0, px = 0, py = 0, karte?: Uint8Array): void {
+    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) {
+      let c = this.d[y * this.w + x];
+      if (!c) continue;
+      if (karte) c = karte[c];
+      const y2 = achse - y, nx = x + Math.round((y2 - py) * k), ny = y2 - Math.round((nx - px) * k);
+      dst.px(nx + dx, ny + dy, c);
+    }
+  }
   glyph(g: readonly string[], x: number, y: number, c: number): void { g.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === '#') this.px(x + i, y + j, c); }); }
 }
 
@@ -119,6 +136,10 @@ interface Haltung {
   tongue: number; side: number; mouth: number; lick: number; nose: number; happy: boolean; lidL: number; lidR: number;
   brow: number; jl: number; jr: number; jx: number; flap: number; pop: number; ps: number; beg: number; box: number;
   snot: number; breath: number; pl: Punkt; pr: Punkt;
+  /** M589: Kratzreflex im Stehen — wie weit das Hinterbein (`kickSeite`) hochzuckt */
+  kick: number; kickSeite: number;
+  /** M589: auf dem Rücken (1), Rollen (Pixel seitwärts), Strampel-Bild der Pfoten (−1: Pfoten ruhen) */
+  ruecken: number; roll: number; pfote: number;
 }
 interface Anker { hy: number; pivot: number; nose: Punkt; rear: Punkt; drool?: Punkt[] }
 interface Funke { g: string; c: number; x: number; y: number; vx: number; vy: number; life: number; grav: number }
@@ -128,7 +149,8 @@ type Aktion = (f: number) => boolean;
 export interface Schritt { name: string; richtung?: number; wort?: string; nach?: number }
 export interface StartOpt { richtung?: number; wort?: string }
 
-interface Def { w: number; h: number; cx: number; g: number; draw: (d: Hund) => Anker; pal: number[]; sh: number }
+/** M589: `kopf` — Achse, um die der Kopf auf dem Rücken gespiegelt wird (die Ohren liegen dann am Boden) */
+interface Def { w: number; h: number; cx: number; g: number; draw: (d: Hund) => Anker; pal: number[]; sh: number; kopf: number }
 
 export interface Hund {
   kind: Rasse; def: Def;
@@ -153,14 +175,21 @@ export interface Hund {
   partner: Punkt | null; partnerBilder: number;
   /** Sprechblase zeigen */
   sagen: (text: string) => void;
-  /** M587: Der Hund meldet etwas, das andere sehen könnten (`kotzt`: der Partner daneben reagiert) */
-  melden?: (was: 'kotzt') => void;
+  /** M587: Der Hund meldet etwas, das andere sehen könnten (`kotzt`: der Partner daneben reagiert; M589 `gekitzelt`:
+   *  er liegt auf dem Rücken und wird gekrault — der Partner will auch) */
+  melden?: (was: 'kotzt' | 'gekitzelt') => void;
   /** M587: in diesem Bild — Sterne um den Kopf, grünliches Gesicht, Länge der Regenbogen-Fontäne (0: keine) */
   sterne: boolean; uebel: boolean; regen: number;
   /** M587: die Regenbogen-Pfütze (trocknet von selbst) */
   regenPfuetze: { x: number; w: number; life: number } | null;
   /** M587: bis wann ein weiteres Kreisen zum Kotzen führt, ab wann es wieder geht (Zeit in ms, von außen) */
   schwindelFenster: number; kotzSperre: number;
+  /**
+   * M589: Kitzeln — seit wann am Stück (ms, 0: gerade nicht), zuletzt gespürt (ms), Stufe (0 nichts, 1 kichern,
+   * 2 auf dem Rücken, 3 Lachanfall), Pause bis (ms), wie viele Bilder das Kitzeln noch „nachklingt" (jede erkannte
+   * Geste setzt sie neu), zuletzt „Pause!" gesagt (ms), welches Hinterbein zuckt.
+   */
+  kitzelSeit: number; kitzelZuletzt: number; kitzelStufe: number; kitzelSperre: number; kitzelFrische: number; kitzelPauseGesagt: number; kitzelSeite: number;
 }
 
 /* ----- Auge: weißer Kreis, Pupille (auf das Weiß begrenzt), Lid -----
@@ -188,15 +217,90 @@ function eye(H: Layer, x: number, y: number, r: number, p: Punkt, o: AugeOpt): v
   else if ((o.lid ?? 0) >= 1) for (let i = -n + 1; i <= n - 1; i++) H.px(x + i, y + 1, line);
 }
 
+/* ================= M589: auf dem Rücken ================= */
+/** Strampeln: wie weit Bein `i` (0, 1 hinten, 2, 3 vorn) gerade in die Luft tritt (0…amp); ruhen die Pfoten, 0 */
+const strampel = (p: number, i: number, amp: number): number => (p < 0 ? 0 : Math.round((Math.sin(p * 1.7 + i * 1.9) + 1) / 2 * amp));
+/** Ein Bein als dicker Strich von (x0, y0) nach (x1, y1) — Kreise der Dicke `r` entlang der Linie */
+function bein(L: Layer, x0: number, y0: number, x1: number, y1: number, r: number, c: number): void {
+  const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0)));
+  for (let i = 0; i <= n; i++) L.ell(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, r, r, c);
+}
+/**
+ * Mops auf dem Rücken, von der Kopfseite gesehen: Bauch nach oben, die kurzen Beine stehen schräg in die Luft und
+ * strampeln, oben der Ringelschwanz, darunter (in `render`) der Kopf kopfüber. Die Zunge hängt dann nach unten über
+ * die Backe — sie wird hier in Bildlage gezeichnet (vorn), im Kopf selbst nicht.
+ */
+function ruckenPug(d: Hund, B: Layer, T: Layer, cx: number, g: number): void {
+  const s = d.s, p = s.pfote;
+  // Ringelschwanz oben zwischen den Hinterbeinen
+  // (alles bleibt unter Zeile g − 45: darüber steht die Sprechblase)
+  B.ell(cx + s.tail, g - 39, 2.6, 2.6, FD); B.ell(cx + s.tail - .4, g - 38.6, 1.4, 1.4, F);
+  for (const sx of [-1, 1]) {
+    // Hinterbeine: schräg nach oben außen
+    const a = strampel(p, sx < 0 ? 0 : 1, 2), hx = cx + sx * (10 + a), hy = g - 40 - a;
+    bein(B, cx + sx * 5, g - 33, hx, hy, 2.2, F);
+    B.ell(hx + sx * .5, hy - 1, 3.2, 2.4, FL); B.px(hx - 1, hy - 2, FD); B.px(hx + 1, hy - 2, FD);
+    // Vorderbeine: seitlich hinaus und hoch
+    const b = strampel(p, sx < 0 ? 2 : 3, 3), vx = cx + sx * (17 + (b >> 1)), vy = g - 32 - b;
+    bein(B, cx + sx * 8, g - 25, vx, vy, 2.2, F);
+    B.ell(vx + sx, vy - 1, 3, 2.4, FL); B.px(vx + sx, vy - 2, FD);
+  }
+  // Rumpf mit hellem Bauch, Speckfalten und Bauchnabel
+  B.ell(cx, g - 29, 11.5, 8.5, F);
+  B.ell(cx, g - 29, 7, 6.5, FL);
+  B.px(cx, g - 27, FD);
+  for (const sx of [-1, 1]) B.dots(cx, g, FD, [[sx * 9, -33], [sx * 10, -31], [sx * 10, -26], [sx * 9, -24]]);
+  // Zunge hängt aus dem Maul seitlich nach unten (das Maul liegt kopfüber bei Zeile kopf − (hy + 6))
+  if (s.tongue) {
+    const x = cx + (s.side || 1) * 3, y = d.def.kopf - (g - 28 + 6);
+    T.rect(x - 1, y, 3, s.tongue, P); for (let j = 0; j < s.tongue - 1; j++) T.px(x, y + j, PD);
+  }
+  s.tongue = 0; s.side = 0;
+}
+/**
+ * Boxer auf dem Rücken: Brustkorb mit weißem Latz, die langen Beine angewinkelt schräg in der Luft (Vorderpfoten
+ * hängen locker abgeknickt), weiße Socken — er strampelt wilder als der Mops.
+ */
+function ruckenBoxer(d: Hund, B: Layer, T: Layer, cx: number, g: number): void {
+  const s = d.s, p = s.pfote;
+  // Stummelschwanz oben (alles bleibt unter Zeile g − 75: darüber steht die Sprechblase)
+  B.rect(cx - 1 + s.tail, g - 59, 3, 4, F);
+  for (const sx of [-1, 1]) {
+    // Hinterbeine: Oberschenkel schräg hinaus, Unterschenkel hoch, weiße Zehen
+    const a = strampel(p, sx < 0 ? 0 : 1, 3), kx = cx + sx * 15, ky = g - 53, fx = cx + sx * (12 + a), fy = g - 66 - a;
+    bein(B, cx + sx * 7, g - 46, kx, ky, 3.2, F);
+    bein(B, kx, ky, fx, fy, 2.4, F);
+    B.ell(fx, fy - 1, 3.4, 2.6, W); B.px(fx - 1, fy - 2, FD); B.px(fx + 1, fy - 2, FD);
+    // Vorderbeine: hoch und außen, die Pfoten knicken locker ab (weiße Socken)
+    const b = strampel(p, sx < 0 ? 2 : 3, 4), ex = cx + sx * 21, ey = g - 46 - b, px2 = cx + sx * (24 + (b >> 1)), py2 = g - 50 - b;
+    bein(B, cx + sx * 11, g - 36, ex, ey, 2.6, F);
+    bein(B, ex, ey, px2, py2, 2.4, W);
+    B.ell(px2 + sx, py2, 3, 2.4, W); B.px(px2 + sx, py2 - 1, FD);
+  }
+  // Bauch und Brustkorb, weißer Latz bis zum Bauch
+  B.ell(cx, g - 47, 11, 8.5, F);
+  B.ell(cx, g - 35, 15, 9.5, F);
+  B.ell(cx, g - 35, 7, 7, W); B.ell(cx, g - 46, 3.4, 6.5, W);
+  for (const sx of [-1, 1]) B.dots(cx, g, FD, [[sx * 9, -51], [sx * 10, -48], [sx * 13, -39], [sx * 13, -37]]);
+  // Zunge hängt aus dem Maul nach unten über die Lefze
+  if (s.tongue) {
+    const x = cx + (s.side || 1) * 4, y = d.def.kopf - (g - 56 + 11);
+    T.rect(x - 2, y, 4, s.tongue, P); T.rect(x - 1, y + s.tongue, 2, 1, P); for (let j = 0; j < s.tongue - 1; j++) T.px(x, y + j, PD);
+  }
+  s.tongue = 0; s.side = 0;
+}
+
 /* ================= Mops ================= */
 function drawPug(d: Hund): Anker {
   const s = d.s, B = d.body.clear(), H = d.head.clear(), T = d.front.clear(), cx = 28, g = 61, br = s.breath;
+  if (s.ruecken) ruckenPug(d, B, T, cx, g);
+  else {
   // Ringelschwanz, doppelt gekringelt
   const tx = cx + 14 + s.tail;
   B.ell(tx, g - 16, 4.2, 4.2, FD); B.ell(tx - .5, g - 15.5, 2.4, 2.4, F); B.px(tx, g - 16, FD); B.px(tx - 1, g - 16, FD);
-  // Hinterteil: ein runder Laib mit Hinterpfoten
+  // Hinterteil: ein runder Laib mit Hinterpfoten (M589: beim Kitzeln zuckt eine nach außen hoch — Kratzreflex)
   B.ell(cx + s.bx, g - 8, 14.4, 8.4, F);
-  B.ell(cx - 12.5, g - 2.4, 4.4, 2.4, FL); B.ell(cx + 12.5, g - 2.4, 4.4, 2.4, FL);
+  for (const sx of [-1, 1]) { const k = s.kickSeite === sx ? s.kick : 0; B.ell(cx + sx * (12.5 + k), g - 2.4 - k, 4.4, 2.4, FL); }
   // Brust mit hellem Latz und Speckfalten
   B.ell(cx + s.bx, g - 13 - br, 10.6, 9, F);
   B.ell(cx + s.bx, g - 10 - br, 5.2, 6, FL);
@@ -209,6 +313,7 @@ function drawPug(d: Hund): Anker {
     B.rect(sx < 0 ? lx - 1 : lx + 5, g - 9, 1, 6, FD);
     B.rect(lx - 1, g - 3, 7, 3, FL);
     B.px(lx + 1, g - 1, FD); B.px(lx + 3, g - 1, FD);
+  }
   }
   B.outline(O); T.outline(O);
 
@@ -251,12 +356,17 @@ function drawPug(d: Hund): Anker {
 const EO = [11, 13, 14, 15, 16, 17, 18, 18, 18, 18, 17, 17, 16, 15], EI = [7, 8, 9, 10, 11, 12, 13, 13, 14, 14, 14, 14, 15, 15];
 function drawBoxer(d: Hund): Anker {
   const s = d.s, B = d.body.clear(), H = d.head.clear(), T = d.front.clear(), cx = 36, g = 93, br = s.breath, hip = s.hip;
+  if (s.ruecken) ruckenBoxer(d, B, T, cx, g);
+  else {
   // Stummelschwanz – wackelt mit dem ganzen Hintern
   B.rect(cx + 15 + hip + s.tail, g - 20, 4, 3, F); B.px(cx + 19 + hip + s.tail, g - 21, F);
-  // Hinterteil, Hinterpfoten mit weißen Zehen
+  // Hinterteil, Hinterpfoten mit weißen Zehen (M589: beim Kitzeln zuckt eine nach außen hoch — Kratzreflex)
   B.ell(cx + hip, g - 10, 16.4, 9.4, F);
-  B.ell(cx - 15.5, g - 2.6, 5.4, 2.6, F); B.ell(cx + 15.5, g - 2.6, 5.4, 2.6, F);
-  B.rect(cx - 20, g - 2, 5, 2, W); B.rect(cx + 16, g - 2, 5, 2, W);
+  for (const sx of [-1, 1]) {
+    const k = s.kickSeite === sx ? s.kick : 0;
+    B.ell(cx + sx * (15.5 + k), g - 2.6 - k, 5.4, 2.6, F);
+    B.rect(sx < 0 ? cx - 20 - k : cx + 16 + k, g - 2 - k, 5, 2, W);
+  }
   // schmale Taille, tiefer breiter Brustkorb, weißer Latz
   B.ell(cx + s.bx, g - 20, 10.4, 12, F);
   B.ell(cx + s.bx, g - 32 - br, 13.6, 11, F);
@@ -279,6 +389,7 @@ function drawBoxer(d: Hund): Anker {
     B.rect(lx, g - 8, 5, 6, W);
     B.rect(lx - 1, g - 3, 7, 3, W);
     B.px(lx + 1, g - 1, FD); B.px(lx + 3, g - 1, FD);
+  }
   }
   B.outline(O); T.outline(O);
 
@@ -431,6 +542,74 @@ const ACTS: Record<string, (d: Hund) => Aktion> = {
     return f < 20;
   },
 
+  // M589: Gekitzelt (im Stehen) — kichert mit Lachaugen und Zunge, das Hinterbein zuckt (Kratzreflex), die Rute wedelt.
+  // Läuft, solange gekitzelt wird (`kitzelFrische`), und klingt ein paar Bilder danach aus. Der Mops grunzt beim Lachen.
+  gekitzelt: (d) => {
+    let still = 0;
+    return (f) => {
+      const s = d.s, boxer = isBoxer(d), seite = d.kitzelSeite || 1;
+      s.happy = true; s.mouth = 1; s.side = seite; s.tongue = boxer ? 7 : 3;
+      s.tail = (f & 1) * 2 - 1; s.bx = (f >> 1 & 1) * 2 - 1; s.hy = f % 4 < 2 ? 0 : 1;
+      s.kick = [0, 2, 3, 2][f % 4]; s.kickSeite = seite;
+      s.earL = f % 6 < 3 ? -1 : 0; s.earR = f % 6 < 3 ? 0 : -1;
+      if (boxer) { s.hip = (f & 1) * 4 - 2; s.jl = f & 1; s.jr = 1 - (f & 1); s.hop = f % 8 < 2 ? 1 : 0; }
+      else { s.nose = f & 1; s.breath = f & 1; }
+      if (f % 15 === 0) d.sagen(f === 0 && d.wort ? d.wort : KICHERN[d.kind][(f / 15) % KICHERN[d.kind].length]);
+      still = d.kitzelFrische > 0 ? 0 : still + 1;
+      return still < 5 && f < 600;
+    };
+  },
+  // M589: Auf dem Rücken — Bauch nach oben, alle vier Pfoten strampeln, er rollt wohlig hin und her. Hört das Kitzeln
+  // auf, bleibt er kurz liegen, rappelt sich auf, schüttelt sich und fragt „Nochmal?" (kitzelt man im Liegen weiter,
+  // strampelt er gleich wieder).
+  ruecken: (d) => {
+    let phase: 'kitzeln' | 'liegen' | 'auf' = 'kitzeln', liegen = 0, auf = 0;
+    const dir = coin();
+    return (f) => {
+      const s = d.s, boxer = isBoxer(d);
+      if (phase !== 'auf' && d.kitzelFrische > 0) { phase = 'kitzeln'; liegen = 0; }
+      else if (phase === 'kitzeln') phase = 'liegen';
+      if (phase === 'auf') return aufrappeln(d, auf++, dir, 'Nochmal?');
+      s.ruecken = 1; s.happy = true; s.earL = s.earR = 1; s.side = dir; s.tongue = boxer ? 6 : 4;
+      if (phase === 'kitzeln') {
+        s.pfote = f; s.mouth = 1 + (f >> 2 & 1); s.tail = (f & 1) * 2 - 1;
+        s.roll = Math.round(Math.sin(f * .45) * (boxer ? 2.4 : 1.8));
+        if (f % 16 === 0) d.sagen(f === 0 && d.wort ? d.wort : AUF_DEM_RUECKEN[d.kind][(f / 16) % AUF_DEM_RUECKEN[d.kind].length]);
+      } else {
+        // wohlig liegen: die Pfoten ruhen, die Augen halb zu
+        s.happy = false; s.lidL = s.lidR = .5; s.mouth = 1; s.tail = liegen & 2 ? 1 : 0;
+        if (++liegen >= 12) { phase = 'auf'; d.kitzelSeit = 0; d.kitzelStufe = 0; }
+      }
+      return true;
+    };
+  },
+  // M589: Zu lange am Stück gekitzelt — Lachanfall auf dem Rücken, dann Niesen (Mops) bzw. Schluckauf (Boxer); danach
+  // rappelt er sich auf und braucht eine Pause (`kitzelSperre`, von `gekitzelt` gesetzt).
+  lachanfall: (d) => {
+    const dir = coin();
+    return (f) => {
+      const s = d.s, boxer = isBoxer(d);
+      if (f >= 40) return aufrappeln(d, f - 40, dir, 'Puh … Pause.');
+      s.ruecken = 1; s.earL = s.earR = 1; s.side = dir;
+      if (f < 20) {
+        s.happy = true; s.mouth = 2; s.tongue = boxer ? 7 : 4; s.pfote = f * 2; s.tail = (f & 1) * 2 - 1;
+        s.roll = (f >> 1 & 1) ? 3 : -3; s.hop = f % 4 === 0 ? 1 : 0;
+        if (f === 0) d.sagen(boxer ? 'HAHAHA!' : 'Hö-hö-hö-hö!');
+      } else if (!boxer) {
+        // Mops: Niesen — erst hoch, dann „Hatschi!" mit Tröpfchen, dann ein Hicks hinterher
+        if (f < 26) { s.lidL = s.lidR = Math.min(1, (f - 19) / 5); s.nose = f & 1; s.mouth = 1; if (f === 21) d.sagen('Ha … ha …'); }
+        else if (f < 32) { s.lidL = s.lidR = 1; s.mouth = 2; s.hop = f === 26 ? 2 : 0; if (f === 26) { d.sagen('Hatschi!'); for (let i = 0; i < 5; i++) spark(d, 'tropfen', BLL, rnd(-6, 6), 26, rnd(-2, 2), rnd(0, 2), 6); } }
+        else { s.mouth = 1; s.pop = .8; s.ps = 2; s.hop = f === 35 ? 2 : 0; if (f === 35) d.sagen('Hicks!'); }
+      } else {
+        // Boxer: Schluckauf — dreimal ruckt der ganze Körper hoch
+        const hicks = f === 22 || f === 28 || f === 34;
+        s.mouth = hicks ? 1 : 0; s.pop = 0; s.hop = hicks ? 3 : 0; s.lidL = s.lidR = hicks ? 0 : .3; s.brow = 1; s.pfote = hicks ? f : -1;
+        if (hicks) d.sagen('Hicks!');
+      }
+      return true;
+    };
+  },
+
   /* ----- nur Mops ----- */
   schielen: (d) => { const mode = pick(['innen', 'rollen', 'hoch', 'weit', 'rollen']), len = rnd(16, 30); return (f) => { d.eyeMode = mode; d.eyeF = f; if (f >= len) { d.eyeMode = null; return false; } return true; }; },
   niesen: (d) => (f) => {
@@ -499,7 +678,7 @@ const REPERTOIRE: Record<Rasse, string[]> = {
   boxer: [...COMMON, 'schuetteln', 'schuetteln', 'gaehnen', 'prusten', 'boxen', 'boxen', 'wackeln', 'wackeln', 'wackeln', 'derp', 'derp', 'seufzen', 'seufzen'],
 };
 /** Nur als Reaktion, nie aus dem Zufall */
-const REAKTIONEN = ['freuen', 'achtung', 'ratlos', 'stupsen', 'schwindelig', 'kotzen', 'ekeln'];
+const REAKTIONEN = ['freuen', 'achtung', 'ratlos', 'stupsen', 'schwindelig', 'kotzen', 'ekeln', 'gekitzelt', 'ruecken', 'lachanfall'];
 /** M587: so lange liegt die Regenbogen-Pfütze (Bilder, 15 s; im Original 45 s) */
 const PFUETZE_BILDER = 150;
 /** M587: Nach dem Schwindel führt weiteres Kreisen so lange zum Kotzen (ms) */
@@ -509,6 +688,38 @@ export const kotzSperreMs = (): number => {
   const w = (globalThis as { __pnHundKotzSperreMs?: number }).__pnHundKotzSperreMs;
   return typeof w === 'number' && w > 0 ? w : 60_000;
 };
+/** M589: Sprechblasen beim Kitzeln (der Mops grunzt beim Lachen, der Boxer ist lauter) */
+const KICHERN: Record<Rasse, string[]> = { mops: ['Hö-hö-hö!', 'Da! Genau da!', 'Hihi!'], boxer: ['Hihi!', 'Da! Genau da!', 'Hahaha!'] };
+const AUF_DEM_RUECKEN: Record<Rasse, string[]> = { mops: ['Jaaa … da!', 'Hö-hö-hö!', 'Weiter!'], boxer: ['Waaah, hihi!', 'Jaaa! Da!', 'Hahaha!'] };
+/** M589: Kitzeln am Stück — so lange bis auf den Rücken, bis zum Lachanfall; so lange darf es stocken (ms) */
+export const KITZEL_RUECKEN_MS = 2000, KITZEL_ANFALL_MS = 7000, KITZEL_LUECKE_MS = 900;
+/** M589: so viele Bilder klingt eine erkannte Kitzel-Geste nach */
+const KITZEL_FRISCH = 8;
+/** M589: Pause nach dem Lachanfall (ms) — Prüfreihen setzen `__pnHundKitzelSperreMs` kürzer */
+export const kitzelSperreMs = (): number => {
+  const w = (globalThis as { __pnHundKitzelSperreMs?: number }).__pnHundKitzelSperreMs;
+  return typeof w === 'number' && w > 0 ? w : 20_000;
+};
+/**
+ * M589: Aufrappeln nach dem Liegen (Bild `n` ab 0): auf die Seite rollen, hochkommen, schütteln, dann mit schiefem
+ * Kopf und großen Augen fragen (`frage`). false, sobald er wieder steht und fertig ist.
+ */
+function aufrappeln(d: Hund, n: number, dir: number, frage: string): boolean {
+  const s = d.s;
+  if (n < 3) { s.ruecken = 1; s.roll = dir * (n + 2); s.earL = s.earR = 1; s.lidL = s.lidR = .3; s.pfote = -1; return true; }
+  if (n < 6) { s.hy = 6 - n; s.earL = s.earR = 1; s.lidL = s.lidR = .3; s.bx = dir; return true; }
+  if (n < 15) {
+    const a = [-2, -1, 2, 1][n % 4];
+    s.hx = a; s.jx = -a; s.jl = n & 1 ? 1 : -1; s.jr = n & 1 ? -1 : 1; s.flap = 1 + (n & 1); s.lidL = s.lidR = 1;
+    s.earL = n & 1 ? -1 : 0; s.earR = n & 1 ? 0 : -1; s.bx = n & 1 ? 1 : -1;
+    for (const fd of d.faden) fd.len = 0;
+    return true;
+  }
+  if (n === 15) d.sagen(frage);
+  s.tilt = dir * (isBoxer(d) ? .1 : .12) * ramp(n - 15, 14, 3); s.ps = isBoxer(d) ? 3 : 5; s.tail = (n & 1) * 2 - 1; s.tongue = isBoxer(d) ? 0 : 2;
+  s.pl = { x: 0, y: 0 }; s.pr = { x: 0, y: 0 };
+  return n < 29;
+}
 /** M570: alle Aktionen, die ein Hund dieser Rasse kennt (Repertoire ohne Doppel plus Reaktionen) */
 export const aktionenVon = (rasse: Rasse): string[] => [...new Set([...REPERTOIRE[rasse], ...REAKTIONEN])];
 /** Klick auf den Hund: wie im Original */
@@ -519,8 +730,8 @@ function spark(d: Hund, g: string, c: number, x: number, y: number, vx: number, 
 }
 
 const DEFS: Record<Rasse, Def> = {
-  mops: { w: 56, h: 64, cx: 28, g: 61, draw: drawPug, pal: palette('#e7c189', '#f6dfb6', '#c8995c', '#463430', '#7a5d52'), sh: 15 },
-  boxer: { w: 72, h: 96, cx: 36, g: 93, draw: drawBoxer, pal: palette('#cf8843', '#e6ad6b', '#a8672e', '#40302c', '#6e554c'), sh: 19 },
+  mops: { w: 56, h: 64, cx: 28, g: 61, draw: drawPug, pal: palette('#e7c189', '#f6dfb6', '#c8995c', '#463430', '#7a5d52'), sh: 15, kopf: 81 },
+  boxer: { w: 72, h: 96, cx: 36, g: 93, draw: drawBoxer, pal: palette('#cf8843', '#e6ad6b', '#a8672e', '#40302c', '#6e554c'), sh: 19, kopf: 116 },
 };
 /** Größe der Zeichenfläche (mit Luft oben) */
 export const flaeche = (rasse: Rasse): { w: number; h: number } => ({ w: DEFS[rasse].w, h: DEFS[rasse].h + OBEN });
@@ -538,6 +749,7 @@ export function machen(kind: Rasse, sagen: (text: string) => void, ruhig = false
     asleep: false, idleNap: false, ruhig, sagen,
     richtung: 0, wort: null, folge: [], folgeIn: 0, partner: null, partnerBilder: 0,
     sterne: false, uebel: false, regen: 0, regenPfuetze: null, schwindelFenster: 0, kotzSperre: 0,
+    kitzelSeit: 0, kitzelZuletzt: -Infinity, kitzelStufe: 0, kitzelSperre: 0, kitzelFrische: 0, kitzelPauseGesagt: -Infinity, kitzelSeite: 1,
   };
   pose(d); render(d);
   return d;
@@ -591,6 +803,59 @@ export function gekreist(d: Hund, jetzt: number): 'schwindelig' | 'kotzen' | nul
   if (d.ruhig) d.sagen(wort ?? 'Mir ist schwindelig …'); else starten(d, 'schwindelig', { wort });
   return 'schwindelig';
 }
+/** M589: Aktionen, in denen der Hund gerade gekitzelt wird (Kitzeln geht dort weiter, der Partner sieht dann nicht zu) */
+export const KITZEL_AKTIONEN = ['gekitzelt', 'ruecken', 'lachanfall'];
+export type KitzelStufe = 'kichern' | 'ruecken' | 'lachanfall' | 'pause';
+/**
+ * M589: Der Zeiger kitzelt den Hund am Bauch (`jetzt` in ms; die Karte ruft das bei jeder erkannten Geste, solange
+ * gekitzelt wird). Am Stück: erst kichert er (`gekitzelt`), nach `KITZEL_RUECKEN_MS` wirft er sich auf den Rücken,
+ * nach `KITZEL_ANFALL_MS` bekommt er einen Lachanfall und braucht eine Pause (`kitzelSperreMs`) — so lange sagt er nur
+ * höchstens alle 4 s „Pause!". Stockt das Kitzeln länger als `KITZEL_LUECKE_MS`, beginnt es von vorn (liegt er noch
+ * auf dem Rücken, strampelt er gleich weiter). Schwindel und Kotzen unterbricht es nicht. Bei „Bewegung reduzieren"
+ * bleibt von allem nur die Sprechblase. Rückgabe: welche Stufe eben begonnen hat (sonst null).
+ */
+export function gekitzelt(d: Hund, jetzt: number, seite = 0): KitzelStufe | null {
+  if (d.actName === 'kotzen' || d.actName === 'schwindelig' || d.actName === 'lachanfall') return null;
+  if (jetzt < d.kitzelSperre) {
+    if (jetzt - d.kitzelPauseGesagt < 4000) return null;
+    d.kitzelPauseGesagt = jetzt;
+    d.sagen(isBoxer(d) ? 'Pause! Hicks.' : 'Pause!');
+    return 'pause';
+  }
+  const liegt = d.actName === 'ruecken';
+  if (jetzt - d.kitzelZuletzt > KITZEL_LUECKE_MS || !d.kitzelSeit) {
+    // neu: liegt er noch, geht es auf dem Rücken weiter (die Zeit bis zum Lachanfall zählt von dort)
+    d.kitzelSeit = liegt ? jetzt - KITZEL_RUECKEN_MS : jetzt;
+    d.kitzelStufe = liegt ? 2 : 0;
+  }
+  d.kitzelZuletzt = jetzt;
+  d.kitzelFrische = KITZEL_FRISCH;
+  if (seite) d.kitzelSeite = seite;
+  const dauer = jetzt - d.kitzelSeit;
+  let neu: KitzelStufe | null = null;
+  if (d.kitzelStufe < 1) { d.kitzelStufe = 1; neu = 'kichern'; }
+  else if (d.kitzelStufe < 2 && dauer >= KITZEL_RUECKEN_MS) { d.kitzelStufe = 2; neu = 'ruecken'; }
+  else if (d.kitzelStufe < 3 && dauer >= KITZEL_ANFALL_MS) { d.kitzelStufe = 3; neu = 'lachanfall'; d.kitzelSperre = jetzt + kitzelSperreMs(); d.kitzelPauseGesagt = jetzt; }
+  if (d.ruhig) {
+    if (neu) d.sagen(neu === 'kichern' ? KICHERN[d.kind][0] : neu === 'ruecken' ? 'Da! Genau da!' : (isBoxer(d) ? 'Hahaha! Hicks!' : 'Hö-hö-hö! Hatschi!'));
+    if (neu === 'lachanfall') { d.kitzelSeit = 0; d.kitzelStufe = 0; }
+    return neu;
+  }
+  if (neu === 'kichern' && d.actName !== 'gekitzelt') { starten(d, 'gekitzelt'); d.kitzelFrische = KITZEL_FRISCH; }
+  else if (neu === 'ruecken') { starten(d, 'ruecken'); d.kitzelFrische = KITZEL_FRISCH; d.melden?.('gekitzelt'); }
+  else if (neu === 'lachanfall') { starten(d, 'lachanfall'); d.kitzelSeit = 0; d.kitzelStufe = 0; }
+  else if (!d.act || !KITZEL_AKTIONEN.includes(d.actName ?? '')) {
+    // eine andere Aktion (Klick, Zufall, Duett) kam dazwischen — er kichert wieder
+    starten(d, d.kitzelStufe >= 2 ? 'ruecken' : 'gekitzelt'); d.kitzelFrische = KITZEL_FRISCH;
+  }
+  return neu;
+}
+/** M589: Wo der Bauch liegt (Zeichenfläche mit Luft oben): im Stehen unten am Rumpf, wird er schon gekitzelt, der ganze Hund */
+export function bauch(d: Hund): { x0: number; y0: number; x1: number; y1: number } {
+  const { cx, g, w } = d.def, boxer = isBoxer(d);
+  if (d.kitzelSeit || (d.actName && KITZEL_AKTIONEN.includes(d.actName))) return { x0: 2, y0: OBEN + 2, x1: w - 2, y1: OBEN + g + 2 };
+  return boxer ? { x0: cx - 22, y0: OBEN + g - 42, x1: cx + 22, y1: OBEN + g + 1 } : { x0: cx - 17, y0: OBEN + g - 20, x1: cx + 17, y1: OBEN + g + 1 };
+}
 /** Eingenickt wegen langer Ruhe (wacht beim nächsten Lebenszeichen auf, `wecken`) */
 export function einnicken(d: Hund): void { if (starten(d, 'schlafen')) d.idleNap = true; }
 export function wecken(d: Hund): void { if (d.idleNap) { d.idleNap = false; d.asleep = false; } }
@@ -611,7 +876,8 @@ export function getroffen(d: Hund, x: number, y: number): boolean {
 function pose(d: Hund): void {
   const s = d.s, mops = d.kind === 'mops';
   Object.assign(s, { hx: 0, hy: 0, tilt: 0, hop: 0, tail: 0, bx: 0, hip: 0, earL: 0, earR: 0, tongue: mops ? 2 : 0, side: 0, mouth: 0, lick: 0, nose: 0,
-    happy: false, lidL: 0, lidR: 0, brow: 0, jl: 0, jr: 0, jx: 0, flap: 0, pop: 0, ps: mops ? 4 : 3, beg: 0, box: 0, snot: 0 });
+    happy: false, lidL: 0, lidR: 0, brow: 0, jl: 0, jr: 0, jx: 0, flap: 0, pop: 0, ps: mops ? 4 : 3, beg: 0, box: 0, snot: 0,
+    kick: 0, kickSeite: 0, ruecken: 0, roll: 0, pfote: -1 });
   d.sterne = false; d.uebel = false; d.regen = 0;   // M587: setzt die laufende Aktion je Bild neu
   const len = mops ? 22 : 30;
   s.breath = d.ruhig ? 0 : (d.t % len < len / 2 ? 0 : 1);
@@ -654,26 +920,34 @@ function render(d: Hund): void {
   const { def, out, s } = d, cx = def.cx, g = def.g + OBEN;
   const a = d.anchor = def.draw(d), hx = s.hx, hyOff = s.hy - s.breath - s.hop;
   out.clear();
-  out.ell(cx, g, def.sh - s.hop * .8, 2.6, SH);
+  out.ell(cx, g, def.sh + (s.ruecken ? 4 : 0) - s.hop * .8, 2.6, SH);
   for (const q of d.pfuetzen) {                               // Sabberpfützen
     const w = q.life < 16 ? Math.max(1, q.w - 2) : q.w, x0 = Math.round(q.x - w / 2);
     out.rect(x0, g + 1, w, 1, q.life < 16 ? BLL : BL);
   }
-  d.body.blit(out, 0, OBEN - s.hop);
-  d.head.blit(out, hx, OBEN + hyOff, s.tilt, cx, a.pivot, d.uebel ? GRUEN : undefined);
-  d.front.blit(out, 0, OBEN - s.hop);
+  if (s.ruecken) {
+    // M589: auf dem Rücken — Körper und Kopf (kopfüber) rollen gemeinsam um die Mitte am Boden
+    const k = s.roll * .03;
+    d.body.blit(out, s.roll, OBEN - s.hop, k, cx, def.g);
+    d.head.blitKopfueber(out, s.roll, OBEN - s.hop, def.kopf, k, cx, def.g, d.uebel ? GRUEN : undefined);
+    d.front.blit(out, s.roll, OBEN - s.hop, k, cx, def.g);
+  } else {
+    d.body.blit(out, 0, OBEN - s.hop);
+    d.head.blit(out, hx, OBEN + hyOff, s.tilt, cx, a.pivot, d.uebel ? GRUEN : undefined);
+    d.front.blit(out, 0, OBEN - s.hop);
+  }
   // M587: die Regenbogen-Pfütze vor den Pfoten (im Original dahinter, dort ragte sie seitlich heraus; hier steht die
   // Mitte sonst ganz unter dem Hund und die Farben in der Mitte — gelb, grün — wären nie zu sehen)
   if (d.regenPfuetze) regenPfuetze(out, d.regenPfuetze, g);
-  // Sabberfaden an der Lefze
-  if (a.drool) a.drool.forEach((p, i) => {
+  // Sabberfaden an der Lefze (M589: nicht auf dem Rücken — die Lefzen hängen dann nach unten)
+  if (a.drool && !s.ruecken) a.drool.forEach((p, i) => {
     const n = d.faden[i].len, x = p.x + hx, y = p.y + hyOff + OBEN;
     for (let j = 0; j < n; j++) out.px(x, y + j, j === n - 1 ? W : BLL);
     if (n > 3) { out.px(x - 1, y + n - 1, BLL); out.px(x + 1, y + n - 1, BLL); out.px(x, y + n, BLL); }
   });
   for (const q of d.drops) { out.px(q.x, Math.round(q.y) + OBEN, BLL); out.px(q.x, Math.round(q.y) - 1 + OBEN, W); }
   // Schnarchblase
-  if (s.snot > 0) { const r = s.snot * .9, x = a.nose.x + hx + r, y = a.nose.y + hyOff + OBEN; out.ell(x, y, r + .9, r + .9, BL); out.ell(x, y, r, r, BLL); out.px(Math.round(x - r * .4), Math.round(y - r * .4), W); }
+  if (s.snot > 0 && !s.ruecken) { const r = s.snot * .9, x = a.nose.x + hx + r, y = a.nose.y + hyOff + OBEN; out.ell(x, y, r + .9, r + .9, BL); out.ell(x, y, r, r, BLL); out.px(Math.round(x - r * .4), Math.round(y - r * .4), W); }
   for (const p of d.parts) out.glyph(GLYPH[p.g], Math.round(p.x) - (GLYPH[p.g][0].length >> 1), Math.round(p.y), p.c);
   // M587: Sterne kreisen um den Kopf (Farbe der Effekte, hell wie dunkel lesbar)
   if (d.sterne) {
@@ -739,6 +1013,9 @@ export function schritt(d: Hund, schlafErlaubt = true): void {
   }
   for (const p of d.parts) { p.x += p.vx; p.y += p.vy; p.vy += p.grav; p.life--; }
   d.parts = d.parts.filter((p) => p.life > 0);
+  // M589: Eine Kitzel-Geste klingt nach; ist sie verklungen und läuft nichts mehr dazu, ist das Kitzeln vorbei
+  if (d.kitzelFrische > 0) d.kitzelFrische--;
+  else if (d.kitzelSeit && !(d.actName && KITZEL_AKTIONEN.includes(d.actName))) { d.kitzelSeit = 0; d.kitzelStufe = 0; }
   // M587: Die Regenbogen-Pfütze trocknet von selbst
   if (d.regenPfuetze && --d.regenPfuetze.life <= 0) d.regenPfuetze = null;
   render(d);

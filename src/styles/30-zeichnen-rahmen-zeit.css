@@ -54,6 +54,13 @@
 /* Auswahl zeigt der abgerundete Rand SELBST (M152) — die eckigen Resizer-
    Linien sind aus, sonst ragen sie über die runden Ecken hinaus */
 .frame-wrap.selected .frame-body { border-color: var(--accent); border-style: solid; border-width: 2px; }
+/* M586: Die Kontur des Rahmens ist sein Rand — Ring und Auswahlrahmen der Hülle lagen als zweite Linie darum
+   (mit anderem Radius). Auch mit Fokus (die Regel dafür ist gleich stark und steht später). */
+.react-flow__node:has(> .frame-wrap),
+.react-flow__node:has(> .frame-wrap):hover,
+.react-flow__node.dragging:has(> .frame-wrap) { box-shadow: none; }
+.react-flow__node.selected:has(> .frame-wrap),
+.react-flow__node.selectable.selected:has(> .frame-wrap):is(:focus, :focus-visible) { outline: none; }
 .frame-head {
   position: absolute; top: -30px; left: 8px; height: 26px; max-width: calc(100% - 16px);
   display: inline-flex; align-items: center; gap: 6px; padding: 0 11px;
@@ -109,7 +116,7 @@ html[data-alles-zeigen] .frame-head { scale: none; max-width: calc(100% - 16px);
 .frame-handle { pointer-events: all; }
 
 /* ---------- Zeiterfassung (M157) ---------- */
-.time-card { background: var(--surface); border-radius: var(--r-lg); }
+.time-card { background: var(--surface); border-radius: var(--r); }   /* M586: Radius der Hülle */
 .time-wrap { display: flex; flex-direction: column; height: 100%; padding: 10px 12px 10px; gap: 7px; }
 .time-head { display: flex; align-items: center; gap: 8px; }
 .time-title {
@@ -227,7 +234,8 @@ html[data-alles-zeigen] [data-weit] .time-fokus[data-laeuft] { scale: none; }
 .note-farben .note-colorpick { position: static; opacity: 1; }
 
 /* ---------- Wochenplan: Stundenraster (M153) ---------- */
-.week-card { background: var(--surface); border-radius: var(--r-lg); }
+/* M586: Radius der Hülle — mit --r-lg blieb in den Ecken ein Spalt zwischen Fläche und Ring */
+.week-card { background: var(--surface); border-radius: var(--r); }
 .week-wrap { display: flex; flex-direction: column; height: 100%; padding: 10px 12px 12px; gap: 4px; }
 .week-head { display: flex; align-items: center; gap: 8px; }
 .week-title {

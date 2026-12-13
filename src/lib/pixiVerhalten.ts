@@ -225,24 +225,8 @@ export class PixiHirn {
 
 export interface ZeigerPunkt { x: number; y: number; t: number }
 
-/** Kitzeln: schnelles Hin-und-her über der Figur — mindestens vier Richtungswechsel binnen einer Sekunde */
-export function istKitzeln(punkte: ZeigerPunkt[], drin: (p: ZeigerPunkt) => boolean, jetzt: number): boolean {
-  const p = punkte.filter((q) => jetzt - q.t <= 1000 && drin(q));
-  if (p.length < 6) return false;
-  let wechsel = 0; let richtung = 0; let weg = 0;
-  for (let i = 1; i < p.length; i++) {
-    const dx = p[i].x - p[i - 1].x;
-    if (Math.abs(dx) < 2) continue;
-    weg += Math.abs(dx);
-    const r = Math.sign(dx);
-    if (richtung && r !== richtung) wechsel += 1;
-    richtung = r;
-  }
-  return wechsel >= 4 && weg >= 120;
-}
-
-// M587: istKreisen liegt in lib/kreisGeste.ts — die Hunde nutzen sie auch, ohne Pixis Hirn mitzuladen
-export { istKreisen } from './kreisGeste';
+// M587/M589: istKreisen und istKitzeln liegen in lib/kreisGeste.ts — die Hunde nutzen sie auch, ohne Pixis Hirn mitzuladen
+export { istKitzeln, istKreisen } from './kreisGeste';
 
 /** Erschrecken: der Zeiger war eben (binnen einer Viertelsekunde) noch weit weg und ist plötzlich ganz nah */
 export function istPloetzlichNah(punkte: ZeigerPunkt[], mitte: { x: number; y: number }, groesse: number): boolean {

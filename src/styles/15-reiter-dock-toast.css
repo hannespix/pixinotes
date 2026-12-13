@@ -94,8 +94,8 @@
 .portal-card {
   /* M397: ruhige Fläche mit festem Rand – kein violetter Verlauf, keine Strichelung */
   background: var(--surface-card);
-  border-radius: var(--r-lg); padding: 16px; text-align: center;
-  border: 1px solid var(--border);
+  /* M586: Radius und Kontur der Hülle — kein eigener Rand mehr (lag als zweite Linie im Ring der Hülle) */
+  border-radius: var(--r); padding: 16px; text-align: center;
 }
 .portal-icon { font-size: 26px; margin-bottom: 4px; }
 .portal-name { font-weight: 700; font-size: 13.5px; margin-bottom: 2px; }
@@ -129,8 +129,10 @@
 
 /* ---------- M450: Kontakt-Karte ----------
    Eine Visitenkarte: flach, ruhig, Foto oder Initialen links, darunter Rufnummern, E-Mail, Anschrift als Links.
-   Bearbeiten und vCard-Export stehen nur im Fokus (Listen „Bedienung nur im Fokus“). */
-.kontakt-card { background: var(--surface-card); border-radius: var(--r-lg); border: 1px solid var(--border); padding: 12px 14px; }
+   Bearbeiten und vCard-Export stehen nur im Fokus (Listen „Bedienung nur im Fokus“).
+   M586: Die Kontur trägt die Kartenhülle (.react-flow__node, Ring aus --card-shadow) — ein eigener Rand mit
+   eigenem Radius lag als zweite Linie darin, die Ecken passten nicht zum Auswahlrahmen. Radius wie die Hülle. */
+.kontakt-card { background: var(--surface-card); border-radius: var(--r); padding: 12px 14px; }
 .kontakt-kopf { display: flex; align-items: center; gap: 10px; }
 .kontakt-foto {
   flex: none; width: 44px; height: 44px; border-radius: 50%; overflow: hidden;
@@ -189,12 +191,17 @@
    Weniger Bewegung: kein Drehen, die Seite wechselt sofort. */
 .kontakt-seiten { display: grid; position: relative; min-width: 0; }
 .kontakt-seite { grid-area: 1 / 1; min-width: 0; position: relative; }
-.kontakt-card.mit-vk { background: transparent; border-color: transparent; padding: 0; perspective: 1400px; }
+.kontakt-card.mit-vk { background: transparent; padding: 0; perspective: 1400px; }
+/* M586: Mit Visitenkarte trägt die Seite die Kontur (der Ring der Hülle bliebe beim Umdrehen als gerader Kasten
+   stehen) — derselbe Ring, derselbe Radius wie jede andere Karte, nie zwei Linien übereinander */
+.react-flow__node:has(> .card-shell > .kontakt-card.mit-vk),
+.react-flow__node:has(> .card-shell > .kontakt-card.mit-vk):hover,
+.react-flow__node.dragging:has(> .card-shell > .kontakt-card.mit-vk) { box-shadow: none; }
 .mit-vk .kontakt-seiten { transform-style: preserve-3d; transition: transform 0.5s cubic-bezier(0.3, 0.7, 0.2, 1); }
 .mit-vk .kontakt-seiten.gedreht { transform: rotateY(180deg); }
 .mit-vk .kontakt-seite {
   backface-visibility: hidden; -webkit-backface-visibility: hidden;
-  background: var(--surface-card); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 12px 14px;
+  background: var(--surface-card); box-shadow: var(--card-shadow); border-radius: var(--r); padding: 12px 14px;
   /* die abgewandte Seite verschwindet genau in der Mitte der Drehung (Tastatur und Vorleser finden nur die sichtbare) */
   transition: visibility 0s linear 0.25s;
 }
@@ -222,7 +229,7 @@
 .kontakt-vk-mini img { width: 100%; height: auto; border-radius: var(--r-sm); outline: 1px solid var(--border); outline-offset: -1px; }
 .kontakt-vk-mini:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Ein Bild wird auf die Karte gezogen: hier landet es als Visitenkarte */
-.kontakt-seiten.vk-ziel { outline: 2px dashed var(--accent); outline-offset: 4px; border-radius: var(--r-lg); }
+.kontakt-seiten.vk-ziel { outline: 2px dashed var(--accent); outline-offset: 4px; border-radius: var(--r); }
 /* Eben von der Visitenkarte übernommene Felder — leise markiert */
 .vk-neu { background: var(--accent-soft); border-radius: var(--r-sm); }
 /* Menü (Anhängen) und ⋯ der Bild-Seite */

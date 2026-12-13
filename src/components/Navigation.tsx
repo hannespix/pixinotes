@@ -1,43 +1,19 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useBoard } from '../store';
-import { nodeToText } from '../lib/serialize';
-import {
-  IAppWindow, IArchive, IBubbles, ICalendar, IChevronR, IDiagram, IFluessig, IFolder, IGantt, IHome, IHund, IImage, IKanban,
-  ILock, IMail, IMinutes, INote, IPaperclip, IPerson, IPixi, ISearch, ISquare, ITabelle, ITimer, IUsers, IWeek,
-} from './Icons';
+import { IArchive, IChevronR, IFolder, ILock, ISearch, IUsers } from './Icons';
 import { useBaumZiehen } from './baumZiehen';
 import { InlineName } from './InlineName';
 import { BereichMenu, BoardMenu, ProjektMenu } from './EbenenMenu';
-import { kartenName, zahlWort } from '../lib/sprache';
-import { baumAlleKarten, baumOffenLesen, baumOffenSchreiben, KARTEN_GRENZE, KARTEN_KURZ } from '../lib/baumOffen';
+import { baumOffenLesen, baumOffenSchreiben } from '../lib/baumOffen';
+import { nachLazy } from '../lib/nachLazy';
 
 /**
- * M584: Ein Symbol je Kartenart statt des Worts davor. Vorher stand vor jeder Datei „Datei: …", vor jedem Bild
- * „Bild: …" — in einer Ablage mit 45 Karten las man links nur noch Präfixe. Das Symbol trägt die Art (für
- * Bildschirmleser als Beschriftung), der Name bleibt der Name.
+ * M588: Die Kartenliste unter einem aufgeklappten Board (Symbol je Kartenart, Namen, Kürzen, M584) lädt nach —
+ * seit M584 sind die Karten zu, bis man den Pfeil drückt; im Start steht nur der Baum aus Bereichen, Projekten und
+ * Boards. Im Leerlauf holt App.tsx den Teil still nach, ein gemerkt aufgeklapptes Board holt ihn sofort.
  */
-const KARTEN_ART: Record<string, { Icon: typeof INote; label: string }> = {
-  note: { Icon: INote, label: 'Notiz' },
-  file: { Icon: IPaperclip, label: 'Datei' },
-  image: { Icon: IImage, label: 'Bild' },
-  email: { Icon: IMail, label: 'E-Mail' },
-  kanban: { Icon: IKanban, label: 'Kanban' },
-  gantt: { Icon: IGantt, label: 'Zeitplan' },
-  mermaid: { Icon: IDiagram, label: 'Diagramm' },
-  calendar: { Icon: ICalendar, label: 'Kalender' },
-  sheet: { Icon: ITabelle, label: 'Tabelle' },
-  week: { Icon: IWeek, label: 'Planer' },
-  minutes: { Icon: IMinutes, label: 'Protokoll' },
-  time: { Icon: ITimer, label: 'Zeiterfassung' },
-  bubbles: { Icon: IBubbles, label: 'Ideen' },
-  htmlapp: { Icon: IAppWindow, label: 'Eigene App' },
-  kontakt: { Icon: IPerson, label: 'Kontakt' },
-  fluessig: { Icon: IFluessig, label: 'Flüssige Schrift' },
-  pixi: { Icon: IPixi, label: 'Pixi' },
-  hund: { Icon: IHund, label: 'Hund' },
-  shape: { Icon: ISquare, label: 'Form' },
-  portal: { Icon: IHome, label: 'Projekt-Portal' },
-};
+export const navKartenLaden = () => import('./NavKarten');
+const NavKarten = nachLazy(() => navKartenLaden().then((m) => ({ default: m.NavKarten })));
 
 import { useNutzerBoards } from '../lib/eingang';
 
@@ -66,7 +42,6 @@ export function NavTree({ onNavigate }: { onNavigate?: () => void }) {
   const activeId = useBoard((s) => s.activeId);
   const openBoard = useBoard((s) => s.openBoard);
   const setView = useBoard((s) => s.setView);
-  const focusNode = useBoard((s) => s.focusNode);
   const renameBoard = useBoard((s) => s.renameBoard);
   const showArchived = useBoard((s) => s.showArchived);
   const setShowArchived = useBoard((s) => s.setShowArchived);
@@ -106,7 +81,6 @@ export function NavTree({ onNavigate }: { onNavigate?: () => void }) {
    * Karten sind. Das Projekt des aktiven Boards geht weiter auf — es zeigt nur Boardnamen.
    */
   const [offeneBoards, setOffeneBoards] = useState<Set<string>>(baumOffenLesen);
-  const [alleKarten, setAlleKarten] = useState<Set<string>>(() => new Set(baumAlleKarten));
   useEffect(() => {
     if (aktivesProjekt) setOffeneProjekte((s) => (s.has(aktivesProjekt) ? s : new Set([...s, aktivesProjekt])));
   }, [aktivesProjekt]);
@@ -118,24 +92,7 @@ export function NavTree({ onNavigate }: { onNavigate?: () => void }) {
     setOffeneBoards(neu);
     baumOffenSchreiben(neu, (x) => byId.has(x));
   };
-  const alleUmschalten = (id: string) => {
-    if (baumAlleKarten.has(id)) baumAlleKarten.delete(id); else baumAlleKarten.add(id);
-    setAlleKarten(new Set(baumAlleKarten));
-  };
 
-  const cardLabel = (n: { type?: string }) =>
-    (nodeToText(n as Parameters<typeof nodeToText>[0]).split('\n').find((l) => l.trim()) ?? n.type ?? 'Karte')
-      .replace(/^[#\-*\d.\s☐☑]+/, '').slice(0, 60);
-  /** M584: Name ohne „Datei: "/„Bild: " davor — die Art zeigt das Symbol */
-  const kartenTitel = (n: (typeof boards)[number]['nodes'][number]): string => {
-    const d = n.data as { titel?: string; name?: string; subject?: string };
-    const eigen = (x?: string) => (typeof x === 'string' && x.trim() ? x.trim() : '');
-    if (n.type === 'file') return (eigen(d.titel) || eigen(d.name) || 'Datei').slice(0, 60);
-    if (n.type === 'image') return (eigen(d.titel) || eigen(d.name) || 'Screenshot').slice(0, 60);
-    if (n.type === 'email') return (eigen(d.subject) || 'E-Mail').slice(0, 60);
-    if (n.type === 'htmlapp') return (eigen(d.name) || 'Eigene App').slice(0, 60);
-    return kartenName(cardLabel(n));
-  };
   const geheZu = (id: string) => { setView('board'); openBoard(id); onNavigate?.(); };
 
   // Boards ohne Projekt (nach Imports o. Ä.) — unten unter „Ohne Projekt"
@@ -146,10 +103,6 @@ export function NavTree({ onNavigate }: { onNavigate?: () => void }) {
 
   const boardZeile = (b: (typeof boards)[number], projektId: string | null = null) => {
     const auf = offeneBoards.has(b.id);
-    const karten = auf ? b.nodes.filter((n) => n.type !== 'frame' && lebt(n)) : [];
-    // M584: Lange Listen gekürzt — die ersten acht, dazu eine gewählte Karte, die weiter hinten steht
-    const kurz = karten.length > KARTEN_GRENZE && !alleKarten.has(b.id);
-    const gezeigt = kurz ? karten.filter((n, i) => i < KARTEN_KURZ || n.selected) : karten;
     return (
       <div key={b.id}>
         <div
@@ -186,32 +139,7 @@ export function NavTree({ onNavigate }: { onNavigate?: () => void }) {
           {b.geteiltVon && <span className="side-board-geteilt" data-rolle={b.geteiltRolle === 'lesen' ? 'lesen' : 'mit'} title={`Geteilt von ${b.geteiltVonName ?? 'einem anderen Konto'}${b.geteiltRolle === 'lesen' ? ' – nur lesen' : ''}`} aria-label={b.geteiltRolle === 'lesen' ? 'geteiltes Board, nur lesen' : 'geteiltes Board'}>{b.geteiltRolle === 'lesen' ? <ILock size={12} /> : <IUsers size={12} />}</span>}
           <span className="side-board-count">{b.nodes.filter(lebt).length}</span>
         </div>
-        {auf && (
-          <div className="side-cards">
-            {karten.length === 0 && <div className="side-empty">keine Karten</div>}
-            {gezeigt.map((n) => {
-              const art = KARTEN_ART[n.type ?? ''] ?? KARTEN_ART.note;
-              return (
-                <button
-                  key={n.id}
-                  className={`side-card${n.archived ? ' archiviert' : ''}`}
-                  title="Zur Karte springen"
-                  onClick={() => { focusNode(b.id, n.id, { einpassen: true }); onNavigate?.(); }}
-                >
-                  <art.Icon size={12} className="side-card-art" role="img" aria-hidden={false} aria-label={art.label} />
-                  <span className="side-card-name" translate="no">{kartenTitel(n)}</span>
-                </button>
-              );
-            })}
-            {karten.length > KARTEN_GRENZE && (
-              <button
-                className="side-card-mehr"
-                aria-expanded={!kurz}
-                onClick={() => alleUmschalten(b.id)}
-              >{kurz ? `Alle ${zahlWort(karten.length, 'Karte', 'Karten')} zeigen` : 'Weniger zeigen'}</button>
-            )}
-          </div>
-        )}
+        {auf && <Suspense fallback={null}><NavKarten board={b} archivZeigen={showArchived} onNavigate={onNavigate} /></Suspense>}
       </div>
     );
   };
