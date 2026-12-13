@@ -1,27 +1,27 @@
-// M596: Die Tropfen der Ideen-Bubbles mit WebGL — auf jeder Engine gleich.
+// M596: Die Tropfen der Ideen-Bubbles mit WebGL – auf jeder Engine gleich.
 //
 // Bisher (M415/M591) schmolz ein SVG-Filter die Scheiben der Formen-Schicht (`.bub-formen`) zu Tropfen: Deckkraft
 // weichzeichnen und hart abschneiden (Form), Farbe stärker weichzeichnen und deckend machen (Verlauf an der Naht), dazu
 // eine dünne Kontur. Chromium rechnet das scharf in Bildschirm-Auflösung. WebKit (jeder Browser auf dem iPhone) rastert
-// SVG-Filter auf HTML-Inhalt dagegen grob — vor dem Zoom der Fläche, dann hochgezogen —, zeichnet bei Bewegung oft
+// SVG-Filter auf HTML-Inhalt dagegen grob – vor dem Zoom der Fläche, dann hochgezogen –, zeichnet bei Bewegung oft
 // nicht neu, kappt die Filterregion und rechnet auf der CPU. Darum hier derselbe Filter als eigene Rechnung auf der
 // Grafikkarte, Schritt für Schritt nachgebaut (Ziel: dasselbe Bild wie heute in Chromium):
 //
 //   1. Scheiben in ein Feld malen (Bühnen-Koordinaten, ein Texel = H Bühnen-Punkte, Deckkraft je Texel exakt als Anteil
-//      des Kreises bzw. der Kuppe) — wie `SourceGraphic`: vormultiplizierte Farbe, „über"-gestapelt in DOM-Reihenfolge.
-//   2. Zweimal trennbar weichzeichnen (Gauß, σ 7 für die Deckkraft, σ 10 für die Farbe — wie im Filter).
+//      des Kreises bzw. der Kuppe) – wie `SourceGraphic`: vormultiplizierte Farbe, „über"-gestapelt in DOM-Reihenfolge.
+//   2. Zweimal trennbar weichzeichnen (Gauß, σ 7 für die Deckkraft, σ 10 für die Farbe – wie im Filter).
 //   3. Bild in Bildschirm-Punkten × devicePixelRatio (jede Zoomstufe scharf): Form = clamp(26·a − 12) aus dem Feld
-//      (bilinear, das Feld ist nach σ 7 glatt — die Kante entsteht hier je Bildpunkt, nicht durch Hochziehen eines
+//      (bilinear, das Feld ist nach σ 7 glatt – die Kante entsteht hier je Bildpunkt, nicht durch Hochziehen eines
 //      kleinen Bildes), Farbe = entmultipliziertes Mittel (Verlauf an der Naht), Kontur = Form um einen Bühnen-Punkt
 //      geweitet minus Form (feMorphology dilate, in Bildpunkten gerundet wie Chromium), in --bub-kontur.
 //
 // Geometrie kommt aus derselben Quelle wie für den Filter: BubblesCard schreibt Lage und Größe jeder Scheibe weiter in
-// die (jetzt unsichtbaren) Elemente der Formen-Schicht und merkt dieselben Zahlen in `lage` — hier wird nichts doppelt
+// die (jetzt unsichtbaren) Elemente der Formen-Schicht und merkt dieselben Zahlen in `lage` – hier wird nichts doppelt
 // gerechnet. Farben sind die CSS-Farben dieser Elemente, einmal je Wert und Thema aufgelöst; der Farbübergang
 // (background-color 1,2 s ease, M591) läuft hier nach der Uhr.
 //
 // Takt (M535): kein eigener Dauerlauf. Gezeichnet wird, wenn die Karte zeichnet (Physik-Schritt) oder sich etwas an
-// Ansicht, Thema oder Farben ändert — und nur, wenn sich das Bild ändert (Vergleich der Zahlen). Außerhalb des Bildes
+// Ansicht, Thema oder Farben ändert – und nur, wenn sich das Bild ändert (Vergleich der Zahlen). Außerhalb des Bildes
 // nicht. Kontexte sind begrenzt (Browser ~16): höchstens KONTEXTE_MAX Karten zeichnen so, alle weiteren behalten den
 // Filter. Geht der Kontext verloren, übernimmt der Filter, bis er wieder da ist.
 
@@ -33,9 +33,9 @@ export interface FormLage { x: number; y: number; b: number; h: number; vf: stri
 export interface GlQuelle {
   /** die Bühne (Bezug der Koordinaten: ihre Innenkante) */
   buehne: HTMLElement;
-  /** die Formen-Schicht — ihre Kinder in Zeichenreihenfolge */
+  /** die Formen-Schicht – ihre Kinder in Zeichenreihenfolge */
   formen: HTMLElement;
-  /** die Karte (`.bub`) — Treppchen blendet Kern und Kuppe aus */
+  /** die Karte (`.bub`) – Treppchen blendet Kern und Kuppe aus */
   bub: HTMLElement;
   lage: WeakMap<Element, FormLage>;
   /** Bewegung reduzieren: kein Farbübergang */
@@ -47,7 +47,7 @@ export interface GlQuelle {
 export interface TropfenGl {
   /** zeichnen, falls sich etwas geändert hat (aus dem Bild der Karte heraus) */
   zeichnen(): void;
-  /** Ansicht (Zoom, Lage, Größe) neu messen — im nächsten Bild */
+  /** Ansicht (Zoom, Lage, Größe) neu messen – im nächsten Bild */
   ansicht(): void;
   /** Thema gewechselt: Farben neu auflösen */
   thema(): void;
@@ -59,10 +59,10 @@ export interface TropfenGl {
 /** So viele Karten zeichnen gleichzeitig mit WebGL (die übrigen mit dem Filter) */
 const KONTEXTE_MAX = 8;
 let kontexte = 0;
-/** Bildpunkte, die eine Karte höchstens malt (unter der Flächen-Grenze von Safari für Leinwände, 4096²) — passt die
+/** Bildpunkte, die eine Karte höchstens malt (unter der Flächen-Grenze von Safari für Leinwände, 4096²) – passt die
  *  ganze Bühne nicht hinein, nur ihr sichtbarer Teil; ist auch der zu groß (riesiger Schirm), etwas weicher */
 const BUDGET = 16e6;
-/** Felder: Bühnen-Punkte je Texel — die Form (σ 7) fein, die Farbe (σ 10, nur Verlauf) gröber */
+/** Felder: Bühnen-Punkte je Texel – die Form (σ 7) fein, die Farbe (σ 10, nur Verlauf) gröber */
 const FELD_H = 2;
 const FARB_H = 4;
 /** Weichzeichnung wie im Filter (Bühnen-Punkte) */
@@ -143,7 +143,7 @@ void main() {
   float gx = (texture2D(uForm, uv + vec2(uTexel.x, 0.0)).a - texture2D(uForm, uv - vec2(uTexel.x, 0.0)).a) / (2.0 * uH);
   float gy = (texture2D(uForm, uv + vec2(0.0, uTexel.y)).a - texture2D(uForm, uv - vec2(0.0, uTexel.y)).a) / (2.0 * uH);
   float form = clamp(26.0 * a - 12.0, 0.0, 1.0);
-  // feMorphology dilate (Quadrat): das Größte im Umkreis ≈ Wert + Weite · (|∂x| + |∂y|) — das Feld ist glatt
+  // feMorphology dilate (Quadrat): das Größte im Umkreis ≈ Wert + Weite · (|∂x| + |∂y|) – das Feld ist glatt
   float dick = clamp(26.0 * (a + uWeit * (abs(gx) + abs(gy))) - 12.0, 0.0, 1.0);
   float rand = dick * (1.0 - form);
   vec4 c = texture2D(uFarbe, (p - uFarbFeld.xy) / uFarbFeld.zw);
@@ -242,7 +242,7 @@ function gauss(sigma: number): Kern {
 }
 
 /**
- * Den Zeichner für eine Karte anlegen. `null`: kein WebGL, kein Kontext mehr frei oder ein Fehler — dann bleibt der
+ * Den Zeichner für eine Karte anlegen. `null`: kein WebGL, kein Kontext mehr frei oder ein Fehler – dann bleibt der
  * Filter. Der Kontext gehört der Leinwand (eine je Karte); `freigeben` gibt ihn zurück.
  */
 export function tropfenGl(canvas: HTMLCanvasElement, q: GlQuelle): TropfenGl | null {
@@ -346,7 +346,7 @@ export function tropfenGl(canvas: HTMLCanvasElement, q: GlQuelle): TropfenGl | n
     let sn = s0;
     if (cw * ch * s0 * s0 <= BUDGET && cw * s0 <= maxBild && ch * s0 <= maxBild) nd = [0, 0, cw, ch];
     else {
-      // nur der sichtbare Teil — mit einem Saum (so weit das Budget reicht), damit kleines Verschieben kein neues Bild braucht
+      // nur der sichtbare Teil – mit einem Saum (so weit das Budget reicht), damit kleines Verschieben kein neues Bild braucht
       const vx0 = Math.max(0, -ox / k); const vy0 = Math.max(0, -oy / k);
       const vx1 = Math.min(cw, (window.innerWidth - ox) / k); const vy1 = Math.min(ch, (window.innerHeight - oy) / k);
       if (vx1 <= vx0 || vy1 <= vy0) nd = [0, 0, 0, 0];
@@ -390,7 +390,7 @@ export function tropfenGl(canvas: HTMLCanvasElement, q: GlQuelle): TropfenGl | n
   };
   /**
    * Hals: color-mix(in srgb, A p%, B) aus den beiden Enden selbst mischen. Die Enden sind die Farben der Formen, die
-   * schon aufgelöst sind — so löst ein neuer Hals mitten im Ziehen keine Stilrechnung aus (getComputedStyle).
+   * schon aufgelöst sind – so löst ein neuer Hals mitten im Ziehen keine Stilrechnung aus (getComputedStyle).
    */
   const halsCache = new Map<string, [number, number, number, number]>();
   const halsFarbe = (el: HTMLElement, css: string): [number, number, number, number] | null => {
@@ -409,7 +409,7 @@ export function tropfenGl(canvas: HTMLCanvasElement, q: GlQuelle): TropfenGl | n
   const farben = new WeakMap<Element, { css: string; ziel: [number, number, number, number]; von: [number, number, number, number] | null; t0: number }>();
   let uebergangBis = 0;
   const farbeVon = (el: HTMLElement, jetzt: number, uebergang: boolean): [number, number, number, number] => {
-    // die Farbe steht als Wert am Element (data-f, wie style.background — ohne Stil-Lesen je Bild)
+    // die Farbe steht als Wert am Element (data-f, wie style.background – ohne Stil-Lesen je Bild)
     const css = el.dataset.f || el.style.backgroundColor || el.style.background;
     const ziel = halsFarbe(el, css) ?? aufloesen(css);
     let f = farben.get(el);
@@ -537,7 +537,7 @@ export function tropfenGl(canvas: HTMLCanvasElement, q: GlQuelle): TropfenGl | n
     g.disable(g.BLEND);
     for (let i = 1; i < 5; i++) g.disableVertexAttribArray(i);
 
-    // 2. Weichzeichnen (quer, dann längs) — für die Form σ 7, für die Farbe σ 10
+    // 2. Weichzeichnen (quer, dann längs) – für die Form σ 7, für die Farbe σ 10
     g.useProgram(pBlur);
     g.bindBuffer(g.ARRAY_BUFFER, flaeche);
     g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
@@ -556,7 +556,7 @@ export function tropfenGl(canvas: HTMLCanvasElement, q: GlQuelle): TropfenGl | n
 
     // 3. Das Bild in Bildpunkten
     g.bindFramebuffer(g.FRAMEBUFFER, null);
-    // der Browser darf die Zeichenfläche kleiner anlegen als verlangt (Speicher) — dann zählt, was er hat
+    // der Browser darf die Zeichenfläche kleiner anlegen als verlangt (Speicher) – dann zählt, was er hat
     const dbw = g.drawingBufferWidth; const dbh = g.drawingBufferHeight;
     g.viewport(0, 0, dbw, dbh);
     g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT);
@@ -571,7 +571,7 @@ export function tropfenGl(canvas: HTMLCanvasElement, q: GlQuelle): TropfenGl | n
     g.uniform4f(uBild.uFarbFeld, fx, fy, cw * ch, chh * ch);
     g.uniform2f(uBild.uTexel, 1 / tw, 1 / th);
     g.uniform1f(uBild.uH, fh);
-    // Kontur: 1,3 Bühnen-Punkte, auf ganze Bildpunkte gerundet, mindestens einer — so breit, wie Chromium sie bei 100 %
+    // Kontur: 1,3 Bühnen-Punkte, auf ganze Bildpunkte gerundet, mindestens einer – so breit, wie Chromium sie bei 100 %
     // zeichnet (gemessen bei devicePixelRatio 1 und 3: 1 bzw. 4 Bildpunkte); sie wächst mit dem Zoom
     g.uniform1f(uBild.uWeit, Math.max(1, Math.round(1.3 * sx)) / sx);
     g.uniform4f(uBild.uKontur, kontur[0], kontur[1], kontur[2], kontur[3]);
@@ -602,7 +602,7 @@ export function tropfenGl(canvas: HTMLCanvasElement, q: GlQuelle): TropfenGl | n
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => ansicht()) : null;
   ro?.observe(q.buehne);
   // Zoom ruht (Board meldet es, M392), Fenster: neu messen. Verschieben zählt nur, wenn nur ein Teil gezeichnet ist
-  // (tief hineingezoomt) — sonst wandert die Leinwand mit der Fläche und bleibt gültig.
+  // (tief hineingezoomt) – sonst wandert die Leinwand mit der Fläche und bleibt gültig.
   const teil = () => d[0] > 0.01 || d[1] > 0.01 || Math.abs(d[2] - innen[0]) > 0.01 || Math.abs(d[3] - innen[1]) > 0.01 || s < sollS;
   const beiVerschieben = () => { if (teil()) ansicht(); };
   const abmelden = ansichtAbo(beiVerschieben);
