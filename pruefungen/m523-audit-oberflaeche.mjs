@@ -192,6 +192,8 @@ await teil(async () => {
   // C2: Karte im Baum anklicken, während die Zentrale offen ist
   if (await P.locator('.focus-head').count()) { await P.keyboard.press('Escape'); await P.waitForTimeout(400); }
   await P.keyboard.press('Alt+t'); await P.waitForSelector('.taskhub');
+  // M584: die Karten des Boards stehen erst nach dem Aufklappen im Baum
+  if (!(await P.locator('.tabs .side-card', { hasText: 'Schnelle Notizen' }).count())) await P.locator('.tabs .side-board.active .side-board-arrow').first().click();
   await P.locator('.tabs button', { hasText: 'Schnelle Notizen' }).first().click();
   pruefe('C2 Karte im Baum bei offener Zentrale: die Karte ist zu sehen', await warteBis(P, () => !document.querySelector('.taskhub') && !!document.querySelector('.react-flow__node'), 10000), JSON.stringify(await offen(P)));
   // C5: ein Board im Baum anklicken, während die Zentrale offen ist

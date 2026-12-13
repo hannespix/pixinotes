@@ -25,7 +25,8 @@ const GRUPPE = `${MENUE}, ${LEISTE}`;
 // M412: auch die Board-Reiter der Kopfleiste ([role="tab"]) – ← → wandern von Reiter zu Reiter
 const KNOPF = 'button:not(:disabled), a[href], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="tab"], '
   + 'input:not(:disabled):not([type="hidden"]), select:not(:disabled)';
-const BAUM_ZIEL = '.side-tree-find, .side-proj-name, .side-board-name, .side-card, .side-archiv';
+// M584: auch „Alle 45 Karten zeigen" unter einer gekürzten Kartenliste
+const BAUM_ZIEL = '.side-tree-find, .side-proj-name, .side-board-name, .side-card, .side-card-mehr, .side-archiv';
 const AUFGABE_ZIEL = '.th-group-head, .task-main';
 const NETZ_ZIEL = '.ov-graph-svg .ov-graph-node';
 const KACHEL_ZIEL = '.ov-canvas .react-flow__node-ovBoard';
@@ -210,7 +211,7 @@ export function usePfeilTasten(): void {
           return tun(fokus(ziele[i + 1]) || undefined);
         }
         if (klapp && auf) return tun(klick(klapp));
-        const eltern = von.matches('.side-card')
+        const eltern = von.matches('.side-card, .side-card-mehr')
           ? von.closest('.side-cards')?.previousElementSibling?.querySelector('.side-board-name')
           : von.matches('.side-board-name') ? von.closest('.side-proj')?.querySelector('.side-proj-head .side-proj-name') : null;
         return tun(fokus(eltern) || undefined);
