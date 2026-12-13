@@ -8,7 +8,7 @@
   "display": "standalone",
   "orientation": "any",
   "background_color": "#f3f4f6",
-  "theme_color": "#f3f4f6",
+  "theme_color": "#4f7cff",
   "lang": "de",
   "categories": ["productivity", "business"],
   "share_target": {
