@@ -34,8 +34,8 @@ pruefe('A6 scheitert ein Schritt, bricht bauen.mjs den anderen ab und endet mit 
 
 // ── B Ports ──
 const ordner = path.join(repo, 'pruefungen');
-// M584 arbeitet an diesen Reihen gleichzeitig – sie bekommen den Versatz mit dem nächsten Umbau (sonst Konflikte)
-const NOCH_OHNE = ['m285-', 'm297-', 'm309-', 'm345-', 'm381-', 'm438-', 'm561-'];
+// Ausnahmen (Reihen, die den Versatz noch nicht tragen dürfen) – derzeit keine
+const NOCH_OHNE = [];
 const ohne = [];
 for (const n of readdirSync(ordner).filter((x) => /^m\d.*\.mjs$/.test(x))) {
   const t = readFileSync(path.join(ordner, n), 'utf-8');

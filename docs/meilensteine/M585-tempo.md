@@ -35,7 +35,7 @@ daneben arbeiteten andere Agenten, Last 2–5):
   der Info-Datei in der CI lohnt nicht (vite dauert ohnehin so lang wie die kalte Typprüfung).
 
 ### Ports je Worktree (`PN_PORT_VERSATZ`)
-- Jede Reihe (außer m285, m297, m309, m345, m381, m438 und m561 – daran arbeitet M584 gerade) liest jeden
+- Jede Reihe liest jeden
   ihrer Ports als `Basis + Number(process.env.PN_PORT_VERSATZ || 0)`: `PORT`, zweite Server (`ALLEIN`, `DAV`,
   `PORT_SEITE`), nachgebaute Datenbank (`SB_PORT`), `DENO_PORT`; die Umgebungs-Schalter `M533_PORT` & Co. bleiben
   vorrangig. `geteiltes-timer-board.mjs` verschiebt den übergebenen Port selbst. m513 prüfte die Adresse mit
