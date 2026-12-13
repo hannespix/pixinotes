@@ -101,7 +101,9 @@ html[data-design='agency'] .seg button.on {
 /* Reiter der Einstellungen: violette Schrift, dünner Strich */
 
 /* ---------- Fenster (vave.log .dialog) ---------- */
-html[data-design='agency'] .modal-backdrop { background: var(--agency-abdunkler); backdrop-filter: blur(3px); }
+/* M593: ohne Weichzeichner – backdrop-filter kostet je Bild das ganze Fenster und widerspricht M315 (flach); der
+   Abdunkler ist dafür etwas kräftiger */
+html[data-design='agency'] .modal-backdrop { background: var(--agency-abdunkler); }
 html[data-design='agency'] .modal { border-radius: 17px; box-shadow: var(--agency-fenster-schatten); }
 html[data-design='agency'] .modal-head { border-radius: 17px 17px 0 0; padding: 20px 24px 16px; }
 html[data-design='agency']:not([data-lesbar='an']) .modal-head h2 { font-size: 22px; line-height: 1.15; }
