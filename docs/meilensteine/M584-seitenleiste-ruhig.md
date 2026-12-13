@@ -1,5 +1,5 @@
 # M584 — Seitenleiste ruhiger: Karten nicht mehr automatisch aufgeklappt
-PR: #PR · Prüfreihe: `pruefungen/m584-seitenleiste-ruhig.mjs` · Datum: 2026-12-13
+PR: #288 · Prüfreihe: `pruefungen/m584-seitenleiste-ruhig.mjs` · Datum: 2026-12-13
 
 ## Warum
 Rückmeldung des Besitzers (mit Bildschirmfoto): Sobald ein Board aktiv wurde, listete die linke Seitenleiste alle
