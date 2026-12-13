@@ -71,11 +71,13 @@ const { ctx, P } = await auf();
 const a = await P.evaluate(() => {
   const bub = document.querySelector('[data-taste="bubbles"]');
   const f = document.querySelector('[data-taste="bub-formen"]');
-  const filter = f ? getComputedStyle(f).filter : '';
+  // M596: Der Filter steht als Variable an der Formen-Schicht; gezeichnet wird mit WebGL (.bub.gl) oder mit ihm
+  const filter = f ? getComputedStyle(f).getPropertyValue('--bub-filter') || getComputedStyle(f).filter : '';
   const id = /url\("?#([^")]+)"?\)/.exec(filter)?.[1];
-  return { tropfen: bub.classList.contains('tropfen'), filter, def: !!(id && document.getElementById(id)?.querySelector('feGaussianBlur')), formen: f?.querySelectorAll('.bub-form').length ?? 0 };
+  const zeichnet = bub.classList.contains('gl') ? !!document.querySelector('.bub-gl')?.width : /url\(/.test(getComputedStyle(f).filter);
+  return { tropfen: bub.classList.contains('tropfen'), filter, zeichnet, def: !!(id && document.getElementById(id)?.querySelector('feGaussianBlur')), formen: f?.querySelectorAll('.bub-form').length ?? 0 };
 });
-pruefe('A1 Tropfen ist die Darstellung von Anfang an; die Formen-Schicht hat ihren Filter', a.tropfen && a.def, a);
+pruefe('A1 Tropfen ist die Darstellung von Anfang an; die Formen-Schicht hat ihren Filter (als Rückfall), gezeichnet wird', a.tropfen && a.def && a.zeichnet, a);
 pruefe('A2 neun Ideen, zwei Gruppen → neun Scheiben plus je Gruppe Kern und Kuppe', a.formen === 9 + 2 + 2, a);
 const groesse = await P.evaluate(() => {
   const formen = [...document.querySelectorAll('[data-taste="bub-formen"] .bub-form:not(.kuppe)')].map((e) => e.getBoundingClientRect().width);

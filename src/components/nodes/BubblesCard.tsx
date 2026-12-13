@@ -49,6 +49,7 @@ import { konfetti, KONFETTI_MS, platzen } from '../../lib/bubblesEffekte';
 import { treppchenPlan, type Klotz } from '../../lib/bubblesTreppchen';
 import { gewonnenMelden } from '../../lib/arbeitsEreignis';
 import { overlayOffen } from '../../lib/overlay';
+import type { FormLage, TropfenGl } from '../../lib/bubblesGl';
 import {
   anstossen, atmen, geleeNeu, geleeSchritt, halsDicke, halsScheiben, HALS_N, HALS_RISS, reichweite, RISS_MS, schubsen, verformung,
   type Gelee, type Hals, type Riss,
@@ -60,6 +61,21 @@ function setzen(el: HTMLElement, x: number, y: number, b: number, h: number, ext
   if (el.style.width !== bw) el.style.width = bw;
   if (el.style.height !== hh) el.style.height = hh;
 }
+/**
+ * M596: Lage der Scheiben der Formen-Schicht — dieselben Zahlen, die `setzen` ins DOM schreibt, für den WebGL-Zeichner
+ * (lib/bubblesGl.ts). So rechnet er nichts doppelt, und der Filter bleibt jederzeit als Rückfall bereit.
+ */
+const FORM_LAGE = new WeakMap<Element, FormLage>();
+function formSetzen(el: HTMLElement, x: number, y: number, b: number, h: number, vf = ''): void {
+  setzen(el, x, y, b, h, vf);
+  const l = FORM_LAGE.get(el);
+  if (l) { l.x = x; l.y = y; l.b = b; l.h = h; l.vf = vf; } else FORM_LAGE.set(el, { x, y, b, h, vf });
+}
+/** M596: Wie die Tropfen gezeichnet werden — `gl` (Standard) oder `filter` (SVG, wie bis M591); zum Testen per localStorage */
+export const BUB_RENDER = 'pixinotes:bub-render';
+const bubRenderWahl = (): 'gl' | 'filter' => {
+  try { return localStorage.getItem('pixinotes-bub-render') === 'filter' ? 'filter' : 'gl'; } catch { return 'gl'; }
+};
 /** M415: So weit legt sich der Tropfen einer Gruppe um ihre Ideen (wie der Ring: Radius bis zur äußersten + 12) */
 const TROPFEN_RAND = 12;
 /** M496: Takt der Physik (ms je Schritt, wie bisher ein Bild bei 60 Hz) und wie viel Zeit ein Bild höchstens nachholt */
@@ -556,6 +572,38 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
     return { x, y, r: r + 12 };
   }, [anker]);
 
+  // ───── M596: die Tropfen mit WebGL (lib/bubblesGl.ts, nachgeladen) ─────
+  const glRef = useRef<TropfenGl | null>(null);
+  const leinwand = useRef<HTMLCanvasElement | null>(null);
+  const formenEl = useRef<HTMLDivElement | null>(null);
+  const bubEl = useRef<HTMLDivElement | null>(null);
+  /** zeichnet gerade WebGL (sonst der Filter: Wahl, kein Kontext frei, Kontext verloren) */
+  const [glAn, setGlAn] = useState(false);
+  const [renderWahl, setRenderWahl] = useState(bubRenderWahl);
+  /** je Anlauf eine neue Leinwand: Ein freigegebener Kontext bleibt an seiner Leinwand verloren */
+  const [glSitzung, setGlSitzung] = useState(0);
+  useEffect(() => {
+    const f = () => setRenderWahl(bubRenderWahl());
+    window.addEventListener(BUB_RENDER, f);
+    return () => window.removeEventListener(BUB_RENDER, f);
+  }, []);
+  const glGewuenscht = tropfen && !liste && renderWahl === 'gl';
+  useEffect(() => {
+    if (!glGewuenscht) return;
+    let aus = false;
+    let z: TropfenGl | null = null;
+    void import('../../lib/bubblesGl').then(({ tropfenGl }) => {
+      if (aus || !leinwand.current || !formenEl.current || !bubEl.current || !buehne.current) return;
+      z = tropfenGl(leinwand.current, { buehne: buehne.current, formen: formenEl.current, bub: bubEl.current, lage: FORM_LAGE, ruhig, modus: setGlAn });
+      if (!z) return;   // kein WebGL oder kein Kontext mehr frei: der Filter bleibt
+      glRef.current = z;
+      setGlAn(true);
+    }).catch(() => { /* nicht geladen (offline, alter Stand): der Filter bleibt */ });
+    return () => { aus = true; if (z) { z.freigeben(); setGlSitzung((n) => n + 1); } glRef.current = null; setGlAn(false); };
+  }, [glGewuenscht, ruhig]);
+  // erst wenn die Leinwand sichtbar und der Filter aus ist, im selben Bild malen (kein Aufblitzen, keine leere Stelle)
+  useLayoutEffect(() => { if (glAn) { glRef.current?.ansicht(); glRef.current?.zeichnen(); } }, [glAn]);
+
   // ───── M591: flüssig — Gelee, Hals, Atmen (lib/bubblesFluessig.ts) ─────
   const hals = useRef<Hals | null>(null);
   const riss = useRef<Riss | null>(null);
@@ -563,7 +611,8 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
   /** wie viel Gelee noch schwingt (größte Auslenkung) */
   const geleeRest = useRef(0);
   /** Farbe der Form einer Idee, wie sie gerade gezeichnet ist — der Hals läuft von der einen zur anderen */
-  const formFarbe = (bid: string): string => formen.current.get(bid)?.style.background || 'var(--bub-frei-1)';
+  // M596: der Wert aus data-f (wie geschrieben) — der WebGL-Zeichner kennt ihn schon und mischt den Hals ohne Stil-Lesen
+  const formFarbe = (bid: string): string => { const f = formen.current.get(bid); return f?.dataset.f || f?.style.background || 'var(--bub-frei-1)'; };
   const rissStarten = (h: Hals) => {
     riss.current = { a: h.a, b: h.b, t: performance.now(), dicke: Math.max(h.dicke, 6), fa: h.fa, fb: h.fb };
     const A = koerper.current.get(h.a); const B = koerper.current.get(h.b);
@@ -662,11 +711,13 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
     for (let i = 0; i < HALS_N; i++) {
       const el = els[i]; if (!el) continue;
       const sc = sch?.[i];
-      if (!sc || sc.r < 0.5) { if (el.style.width !== '0px') { el.style.width = '0px'; el.style.height = '0px'; } continue; }
-      setzen(el, sc.x - sc.r, sc.y - sc.r, sc.r * 2, sc.r * 2);
+      if (!sc || sc.r < 0.5) { if (el.style.width !== '0px') { el.style.width = '0px'; el.style.height = '0px'; } FORM_LAGE.delete(el); continue; }
+      formSetzen(el, sc.x - sc.r, sc.y - sc.r, sc.r * 2, sc.r * 2);
       // Farbverlauf an der Naht: von der Farbe der einen Blase in die der anderen
-      const f = `color-mix(in srgb, ${fa} ${Math.round((1 - sc.anteil) * 100)}%, ${fb})`;
-      if (el.dataset.f !== f) { el.dataset.f = f; el.style.background = f; }
+      const anteil = Math.round((1 - sc.anteil) * 100);
+      const f = `color-mix(in srgb, ${fa} ${anteil}%, ${fb})`;
+      // M596: die beiden Enden und der Anteil auch einzeln — der WebGL-Zeichner mischt selbst (lib/bubblesGl.ts)
+      if (el.dataset.f !== f) { el.dataset.f = f; el.dataset.fa = fa; el.dataset.fb = fb; el.dataset.p = String(anteil); el.style.background = f; }
     }
   }, []);
 
@@ -734,7 +785,7 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
         if (!f) continue;
         const R = k.r + TROPFEN_RAND * k.rand;
         // M591: die Form streckt sich (Gelee) und neigt sich einem nahen Tropfen entgegen (ox/oy)
-        setzen(f, k.x + k.ox - R, k.y + k.oy - R, R * 2, R * 2, verformung(k.gel));
+        formSetzen(f, k.x + k.ox - R, k.y + k.oy - R, R * 2, R * 2, verformung(k.gel));
       }
       halsZeichnen();
       for (const [gid, f] of kernFormen.current) {
@@ -744,7 +795,7 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
         // M543: Der Kern wächst erst, wenn der Tropfen steht (beim Hereinfliegen wäre der Kreis um die Gruppe riesig)
         const da = daVon(gid);
         const r = (n === 0 ? s0.r : n >= 3 ? 0.42 * (s0.r - TROPFEN_RAND) : 0) * da * da;
-        setzen(f, s0.x - r, s0.y - r, r * 2, r * 2);
+        formSetzen(f, s0.x - r, s0.y - r, r * 2, r * 2);
       }
     }
     // Ringe um die Gruppen: Mitte der Mitglieder, Radius bis zur äußersten Blase. Der Name sitzt am oberen Rand
@@ -827,9 +878,11 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
         if (nm.style.transform !== tf) nm.style.transform = tf;
         const kf = kopfFormen.current.get(gid);
         // M543: die Kuppe wächst mit ihrem Tropfen (und schmilzt im Wirbel weg)
-        if (kf) { const da = daVon(gid); const kb = (nmW + 18) * da; const kh = (lh + 10) * da; setzen(kf, x - 9 + (nmW + 18 - kb) / 2, y - 5 + (lh + 10 - kh) / 2, kb, kh); }
+        if (kf) { const da = daVon(gid); const kb = (nmW + 18) * da; const kh = (lh + 10) * da; formSetzen(kf, x - 9 + (nmW + 18 - kb) / 2, y - 5 + (lh + 10 - kh) / 2, kb, kh); }
       }
     }
+    // M596: die Tropfen im selben Bild malen (WebGL) — nur, wenn sich ihr Bild geändert hat
+    if (tropfenRef.current) glRef.current?.zeichnen();
     return weit;
   }, [gross, scheibe]);
 
@@ -1442,6 +1495,10 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
      Stelle in der Liste — die wechselte, wenn eine Idee davor gelöscht wurde). Die Farbe folgt aus der Kennung: auf
      jedem Gerät dieselbe, nichts davon wird gespeichert. Gruppen behalten ihre kräftigen Farben. */
   const thema = useThema();
+  // M596: Thema gewechselt — die Tropfen lösen ihre Farben neu auf; nach jedem Zeichnen der Karte (neue Farbe einer
+  // Gruppe, Treppchen, neue Idee) sieht der Zeichner nach, ob sich sein Bild ändert (sonst malt er nicht)
+  useEffect(() => { glRef.current?.thema(); }, [thema]);
+  useEffect(() => { glRef.current?.zeichnen(); });
   const freiSchrift = useMemo(() => Array.from({ length: FREI_FARBEN }, (_, i) => lesbareSchrift(tokenFarbe(`--bub-frei-${i + 1}`, '#dfe7fb'))), [thema]);   // eslint-disable-line react-hooks/exhaustive-deps
   const farbeVon = (b: Blase): string => {
     const g = b.gruppe ? d.gruppen[b.gruppe] : null;
@@ -1472,7 +1529,7 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
   };
 
   return (
-    <div className={`bub ${gross ? 'gross' : ''}${tropfen ? ' tropfen' : ''}${wirbelt ? ' wirbelt' : ''}${treppchen ? ' treppchen' : ''}${feiert ? ' feiert' : ''}${hervor ? ' hat-hervor' : ''}`} data-ohne-sperre="" data-taste="bubbles" data-phase={phase}>
+    <div ref={bubEl} className={`bub ${gross ? 'gross' : ''}${tropfen ? ' tropfen' : ''}${glAn && tropfen && !liste ? ' gl' : ''}${wirbelt ? ' wirbelt' : ''}${treppchen ? ' treppchen' : ''}${feiert ? ' feiert' : ''}${hervor ? ' hat-hervor' : ''}`} data-ohne-sperre="" data-taste="bubbles" data-phase={phase}>
       <div className="bub-frage">
         <input
           className="bub-frage-feld nodrag" value={d.frage ?? ''} disabled={fest} placeholder="Worum geht es? Frage hier eintragen …" translate="no"
@@ -1549,17 +1606,18 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
                 </filter>
               </defs>
             </svg>
-            <div className="bub-formen" aria-hidden="true" style={{ filter: `url(#bub-tropfen-${id})` }} data-taste="bub-formen">
+            {/* M596: Filter über eine Variable — im WebGL-Weg ist er aus (die Leinwand malt), beim Export und Drucken wieder an */}
+            <div className="bub-formen" aria-hidden="true" ref={formenEl} style={{ ['--bub-filter' as string]: `url(#bub-tropfen-${id})` }} data-taste="bub-formen">
               {gruppen.map(([gid, g]) => (
-                <i key={`kern-${gid}`} className="bub-form" style={{ background: pastell(BUBBLE_FARBEN[g.farbe % BUBBLE_FARBEN.length], 24) }}
+                <i key={`kern-${gid}`} className="bub-form" style={{ background: pastell(BUBBLE_FARBEN[g.farbe % BUBBLE_FARBEN.length], 24) }} data-f={pastell(BUBBLE_FARBEN[g.farbe % BUBBLE_FARBEN.length], 24)}
                   ref={(el) => { if (el) kernFormen.current.set(gid, el); else kernFormen.current.delete(gid); }} />
               ))}
               {gruppen.map(([gid, g]) => (
-                <i key={`kopf-${gid}`} className="bub-form kuppe" style={{ background: pastell(BUBBLE_FARBEN[g.farbe % BUBBLE_FARBEN.length], 24) }}
+                <i key={`kopf-${gid}`} className="bub-form kuppe" style={{ background: pastell(BUBBLE_FARBEN[g.farbe % BUBBLE_FARBEN.length], 24) }} data-f={pastell(BUBBLE_FARBEN[g.farbe % BUBBLE_FARBEN.length], 24)}
                   ref={(el) => { if (el) kopfFormen.current.set(gid, el); else kopfFormen.current.delete(gid); }} />
               ))}
               {blasen.map((b) => (
-                <i key={b.id} className="bub-form" data-idee={b.id} style={{ background: b.gruppe ? pastell(farbeVon(b), 24) : farbeVon(b) }}
+                <i key={b.id} className="bub-form" data-idee={b.id} style={{ background: b.gruppe ? pastell(farbeVon(b), 24) : farbeVon(b) }} data-f={b.gruppe ? pastell(farbeVon(b), 24) : farbeVon(b)}
                   ref={(el) => { if (el) formen.current.set(b.id, el); else formen.current.delete(b.id); }} />
               ))}
               {/* M591: der Hals zwischen zwei Tropfen — feste Zahl Scheiben, ohne Hals Größe 0 (lib/bubblesFluessig.ts) */}
@@ -1567,6 +1625,8 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
                 <i key={`hals-${i}`} className="bub-hals" data-taste="bub-hals" ref={(el) => { halsEls.current[i] = el; }} />
               ))}
             </div>
+            {/* M596: dieselben Tropfen mit WebGL — scharf in jeder Zoomstufe, auf jeder Engine gleich (lib/bubblesGl.ts) */}
+            <canvas key={glSitzung} className="bub-gl" ref={leinwand} aria-hidden="true" data-taste="bub-gl" />
           </>
         )}
         {/* M591: die Klötze des Siegertreppchens — schlichte Flächen unter den Blasen, die darauf stehen */}

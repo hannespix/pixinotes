@@ -17,6 +17,15 @@ export function boardZoomMelden(z: number): void {
 }
 export const boardZoom = (): number => zoom;
 
+/**
+ * M596: Die Ansicht des Boards bewegt sich (Verschieben oder Zoomen, jedes Bild). Wer nur einen Ausschnitt einer Karte
+ * malt (die Tropfen der Ideen-Bubbles, tief hineingezoomt), malt so den neu sichtbaren Teil nach. Ohne Hörer kostet es
+ * nichts.
+ */
+const ansichtHoerer = new Set<() => void>();
+export function ansichtMelden(): void { for (const f of ansichtHoerer) f(); }
+export function ansichtAbo(f: () => void): () => void { ansichtHoerer.add(f); return () => { ansichtHoerer.delete(f); }; }
+
 const LEITER = [1, 1.5, 2, 3, 4, 6, 8];
 /**
  * Die Stufe, in der ein Bild für diesen Zoom gemalt wird. Nie unter 1: Herausgezoomt bleibt das Bild, wie es bei
