@@ -1,5 +1,5 @@
 # M585 — Entwicklung schneller: Bauen parallel, eigene Ports je Worktree, weniger feste Pausen
-PR: #289 (Bauen + Ports), #… (Wartezeiten) · Werkzeuge: `werkzeug/bauen.mjs`, `werkzeug/wartezeiten.mjs`,
+PR: #289 (Bauen + Ports), #296 (Wartezeiten) · Werkzeuge: `werkzeug/bauen.mjs`, `werkzeug/wartezeiten.mjs`,
 `werkzeug/wartezeiten-haken.mjs`, `pruefungen/warten.mjs` · Datum: 2026-12-13
 
 ## Warum
