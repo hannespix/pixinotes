@@ -15,6 +15,24 @@
  *   D  Bewegung reduzieren: kein Hals, keine Verformung.
  *   E  Leistung: 50 Ideen in Gruppen, eine Idee 2 s ziehen bei 4-facher CPU-Drosselung — Bildrate und Rechenzeit je Bild
  *      (Grenze großzügig; der Vergleich mit dem Stand davor steht in docs/meilensteine/M591-bubbles-schoener.md).
+ *   Teil 2:
+ *   F  Stimmen: mehr Punkte → größere Blase (mit Obergrenze), wächst weich (Zwischengrößen), verborgener Zwischenstand →
+ *      gleich groß, auch nach eigenem Punkt.
+ *   G  Leerzustand: Platzhalter-Blasen (schweben endlich, bei reduzierter Bewegung gar nicht) und der Satz zum Anfangen.
+ *   I  Neue Idee: steigt unten aus dem Eingabefeld auf, ploppt (Überschwingen der Größe) und kommt zur Ruhe.
+ *   K  Löschen: Ring und Tröpfchen, danach ist alles weg; Strg+Z holt die Idee am alten Ort zurück (Tröpfchen kommen
+ *      zusammen); bei reduzierter Bewegung kein Effekt.
+ *   L  Ergebnis: Siegerblase leuchtet, Konfetti (feste kleine Zahl, danach weg), dann Siegertreppchen mit Plätzen 1–3
+ *      (die Ideen stehen auf ihren Klötzen), umschaltbar; Gleichstand ehrlich; reduzierte Bewegung: sofort, ohne Feier;
+ *      danach Ruhe (kein rAF).
+ *   M  Pixi auf demselben Board freut sich: „Gewonnen!"
+ *   N  Hervorheben: Klick (ohne Bewegung) macht eine Idee groß, bis ihr ganzer Text lesbar ist (≥ 16 Punkte, kein „…",
+ *      nichts läuft über), mit Punkten; die anderen gedimmt und kleiner; Esc, erneuter Klick oder eine andere Idee
+ *      schließen; Ziehen hebt nicht hervor; beim Abstimmen bleibt der Klick die Stimme, langer Druck hebt hervor;
+ *      reduzierte Bewegung: sofort groß.
+ *   O  Kleine Karte (Schrittleiste bricht um, Bühne niedrig): keine Blase ragt über die Bühne hinaus.
+ *   A10 ein einzelnes sehr langes Wort wird weich an Silbengrenzen getrennt (Strich gezeichnet, nicht im Text), statt
+ *      nur „Vaterlan…" zu zeigen; ein Text, der auch so nicht passt, endet mit „…".
  *   H  Hilfe (de/en), Meilenstein-Datei, keine Seitenfehler.
  */
 // Läuft aus dem Repository: `node pruefungen/m591-bubbles-schoener.mjs [Buchstaben]`
@@ -23,6 +41,7 @@ import path from 'node:path';
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
+import { kontrastScan } from '../werkzeug/kontrast-pruefen.mjs';
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
@@ -58,21 +77,22 @@ const TEXTE = {
   i5: ['Schaufenster', 'g2'], i6: ['Lichtplanung', 'g2'],
   i7: ['Eiche geölt'], i8: ['Filz'], i9: ['Podcast'], i10: ['Vaterlandsliebeleidampfhochhausmuseum'],
   i11: ['Kostenlose Getränke für alle Besucher am Stand und eine große Verlosung mit tollen Preisen'], i12: ['E-Mail-Kampagne vorab'],
+  i13: ['Wir laden alle Kundinnen und Kunden persönlich ein, schicken vorab eine Karte mit Lageplan und Uhrzeit und rufen kurz vorher noch einmal an'],
 };
 const GRUPPEN = { g1: { name: 'Messe', farbe: 0, t: T0 }, g2: { name: 'Showroom', farbe: 3, t: T0 } };
 
 /** Seite öffnen. `karteRoh`: die Karte; `dunkel`, `reduziert`, `viewport` */
-async function auf(karteRoh, { dunkel = false, reduziert = false, viewport = { width: 1400, height: 900 } } = {}) {
+async function auf(karteRoh, { dunkel = false, reduziert = false, viewport = { width: 1400, height: 900 }, warten = '.bub-blase', weitere = [] } = {}) {
   const ctx = await browser.newContext({ viewport, locale: 'de-DE', colorScheme: dunkel ? 'dark' : 'light', reducedMotion: reduziert ? 'reduce' : 'no-preference' });
-  await ctx.addInitScript(([n, d]) => {
+  await ctx.addInitScript(([n, d, w]) => {
     if (localStorage.getItem('pixinotes-board')) return;
     localStorage.setItem('pixinotes-onboarded', '1'); localStorage.setItem('pixinotes-ohne-emoji', '1');
     localStorage.setItem('pixinotes-einstellungen', JSON.stringify({ theme: d ? 'dark' : 'light' }));
     localStorage.setItem('pixinotes-board', JSON.stringify({ version: 5, state: {
-      boards: [{ id: 'x', name: 'Workshop', edges: [], drawings: [], comments: [], nodes: [n] }],
+      boards: [{ id: 'x', name: 'Workshop', edges: [], drawings: [], comments: [], nodes: [n, ...w] }],
       spaces: [{ id: 's1', name: 'Arbeit', projects: [{ id: 'p1', name: 'P', boardIds: ['x'] }] }], activeId: 'x', view: 'board',
       cardFocus: false, navLinks: false, clickZoom: false, physicsEnabled: false } }));
-  }, [karteRoh, dunkel]);
+  }, [karteRoh, dunkel, weitere]);
   // rAF-Takte und Änderungen an Blasen/Formen mitzählen (für „Ruhe")
   await ctx.addInitScript(() => {
     const s = { raf: 0, mut: 0, rafMs: 0 };
@@ -85,7 +105,7 @@ async function auf(karteRoh, { dunkel = false, reduziert = false, viewport = { w
   const P = await ctx.newPage();
   P.on('pageerror', (e) => fehler.push(e.message));
   await P.goto(`http://localhost:${PORT}/`, { waitUntil: 'networkidle' });
-  await P.waitForSelector('.bub-blase', { timeout: 30000 });
+  await P.waitForSelector(warten, { timeout: 30000 });
   return { ctx, P };
 }
 /** Warten, bis die Bühne ruht: keine Änderung an Blasen und Formen über `ms` */
@@ -159,28 +179,38 @@ if (will('A')) {
       const eb = e.getBoundingClientRect(); const mx = eb.left + eb.width / 2; const my = eb.top + eb.height / 2; const rr = eb.width / 2;
       const ueber = zeilen.filter((z) => { const q = z.getBoundingClientRect(); const dy = (q.top + q.bottom) / 2 - my; const halb = Math.sqrt(Math.max(0, rr * rr - dy * dy)); return q.left < mx - halb - 2 || q.right > mx + halb + 2; }).map((z) => z.textContent);
       // jede Zeile endet an einer Wortgrenze: Zeichen danach im ganzen Text ist ein Leerzeichen oder davor ein Strich
-      let pos = 0; const brueche = [];
+      let pos = 0; const brueche = []; const weich = [];
       const sichtbar = zeilen.map((z) => [...z.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(''));
       for (let i = 0; i < sichtbar.length - 1; i++) {
         const ende = voll.indexOf(sichtbar[i], pos) + sichtbar[i].length;
         const danach = voll[ende]; const davor = voll[ende - 1];
-        if (!(danach === ' ' || /[-–]/.test(davor))) brueche.push(`${sichtbar[i]}|${sichtbar[i + 1]}`);
+        // M591: weich getrennt (nur bei einem Wort, das sonst abgeschnitten würde) — der Strich ist gezeichnet
+        if (zeilen[i].classList.contains('trenn')) weich.push({ an: ende, strich: getComputedStyle(zeilen[i], '::after').content });
+        else if (!(danach === ' ' || /[-–]/.test(davor))) brueche.push(`${sichtbar[i]}|${sichtbar[i + 1]}`);
         pos = ende;
       }
       const gekuerzt = !!tx.querySelector('.bub-z.ende');
-      aus.push({ text: voll, original: texte.includes(voll), zeilen: sichtbar, fs, kaesten, ueber, brueche, gekuerzt, hyphens: getComputedStyle(tx).hyphens });
+      aus.push({ text: voll, original: texte.includes(voll), zeilen: sichtbar, fs, kaesten, ueber, brueche, weich, gekuerzt, hyphens: getComputedStyle(tx).hyphens });
     }
     return aus;
   }, Object.values(TEXTE).map(([t]) => t));
-  pruefe('A1 jede Blase hat gesetzte Zeilen, ihr Text ist unverändert (kein eingefügter Strich)', a.length === 12 && a.every((b) => b.zeilen.length >= 1 && b.original), a.map((b) => [b.text, b.zeilen]));
-  pruefe('A2 jede Zeile endet an einer Wortgrenze (oder hinter einem Bindestrich aus dem Text)', a.every((b) => b.brueche.length === 0), a.filter((b) => b.brueche.length).map((b) => [b.text, b.brueche]));
+  pruefe('A1 jede Blase hat gesetzte Zeilen, ihr Text ist unverändert (kein eingefügter Strich)', a.length === 13 && a.every((b) => b.zeilen.length >= 1 && b.original), a.map((b) => [b.text, b.zeilen]));
+  pruefe('A2 jede Zeile endet an einer Wortgrenze (oder hinter einem Bindestrich aus dem Text, oder weich getrennt)', a.every((b) => b.brueche.length === 0), a.filter((b) => b.brueche.length).map((b) => [b.text, b.brueche]));
+  pruefe('A2b weich getrennt wird nur ein Wort, das allein nicht in die Blase passt', a.every((b) => !b.weich.length || b.text === 'Vaterlandsliebeleidampfhochhausmuseum'), a.filter((b) => b.weich.length).map((b) => b.text));
   pruefe('A3 Schaufenster, Lichtplanung, Markenfarben, Empfangstresen stehen ganz in einer Zeile', ['Schaufenster', 'Lichtplanung', 'Markenfarben', 'Empfangstresen'].every((t) => a.find((b) => b.text === t)?.zeilen.length === 1), a.filter((b) => /Schau|Licht|Marken|Empfang/.test(b.text)).map((b) => b.zeilen));
   pruefe('A4 keine gesetzte Zeile bricht noch einmal um, keine läuft über ihre Breite', a.every((b) => b.kaesten.every((n) => n === 1) && b.ueber.length === 0), a.filter((b) => b.ueber.length || b.kaesten.some((n) => n !== 1)).map((b) => [b.text, b.kaesten, b.ueber]));
   pruefe('A5 Schrift mindestens 11 Punkte bei 100 % (berechnet, unabhängig vom Zoom des Boards)', a.every((b) => b.fs >= 10.95), a.map((b) => [b.text.slice(0, 20), b.fs]));
   pruefe('A6 der Browser trennt nichts mehr (hyphens: manual)', a.every((b) => b.hyphens === 'manual'), a.map((b) => b.hyphens));
-  const lang = a.find((b) => b.text.startsWith('Vaterlands'));
-  pruefe('A7 ein sehr langes Wort endet mit „…" — sein ganzer Text steht weiter im DOM', lang?.gekuerzt && lang.text === 'Vaterlandsliebeleidampfhochhausmuseum', lang);
-  const bs = await P.evaluate(() => { const z = [...document.querySelectorAll('.bub-z.ende, .bub-z.kappen')]; return z.map((e) => ({ t: e.textContent, after: getComputedStyle(e, '::after').content, ov: getComputedStyle(e).textOverflow })); });
+  const lang = a.find((b) => b.text.startsWith('Wir laden'));
+  pruefe('A7 ein sehr langer Text endet mit „…" — sein ganzer Wortlaut steht weiter im DOM', lang?.gekuerzt && lang.text === TEXTE.i13[0], lang);
+  // M591 (Rückmeldung): ein einzelnes sehr langes Wort zeigte nur „Vaterlan…" in einer halb leeren Blase. Jetzt: erst
+  // kleinere Schrift, dann etwas größere Blase, zuletzt weich an Silbengrenzen getrennt (statt „…")
+  const wort = a.find((b) => b.text === 'Vaterlandsliebeleidampfhochhausmuseum');
+  const silben = [2, 5, 10, 13, 15, 18, 23, 27, 31, 33];   // Va-ter-lands-lie-be-lei-dampf-hoch-haus-mu-seum
+  pruefe('A10 ein sehr langes Einzelwort steht ganz da: weich getrennt an Silbengrenzen, Strich gezeichnet, kein „…"',
+    !!wort && !wort.gekuerzt && wort.zeilen.length >= 2 && wort.zeilen.join('') === wort.text && wort.weich.length === wort.zeilen.length - 1
+      && wort.weich.every((w) => silben.includes(w.an) && w.strich.includes('-')) && wort.fs >= 10.95, wort);
+  const bs = await P.evaluate(() => { const z = [...document.querySelectorAll('.bub-z.ende')]; return z.map((e) => ({ t: e.textContent, after: getComputedStyle(e, '::after').content, ov: getComputedStyle(e).textOverflow })); });
   pruefe('A8 gekürzte Zeilen zeigen das Auslassungszeichen', bs.length >= 1 && bs.every((b) => b.after.includes('…') || b.ov === 'ellipsis'), bs);
   const bind = a.find((b) => b.text === 'E-Mail-Kampagne vorab');
   pruefe('A9 Bindestrich-Wörter dürfen nur hinter ihrem Strich umbrechen', !!bind && bind.brueche.length === 0, bind);
@@ -359,6 +389,322 @@ if (will('E')) {
   const raf0 = await P.evaluate(() => window.__m591.raf); await P.waitForTimeout(1200); const raf1 = await P.evaluate(() => window.__m591.raf);
   pruefe('E2 danach kommt die Bühne zur Ruhe, kein rAF-Takt', still && raf1 - raf0 <= 2, raf1 - raf0);
   await ctx.close();
+}
+
+// ══ F  Stimmen ═════════════════════════════════════════════════════════
+const st = (o) => Object.fromEntries(Object.entries(o).map(([k, n]) => [k, { n, t: T0 }]));
+const OFFEN = { abstimmung: { phase: 'offen', punkte: 3, t: T0 } };
+const VIER = { a: ['Idee Anton'], b: ['Idee Berta'], c: ['Idee Cäsar'], d: ['Idee Dora'] };
+const radien = (P, ideen) => P.evaluate((ts) => Object.fromEntries(Object.entries(ts).map(([k, [t]]) => {
+  const e = [...document.querySelectorAll('.bub-blase')].find((x) => x.querySelector('.bub-text')?.textContent === t);
+  return [k, e ? e.getBoundingClientRect().width / 2 : null];
+})), ideen);
+/** Radius einer Blase Bild für Bild aufzeichnen (läuft, während der Test handelt) */
+const verlauf = (P, id, ms) => P.evaluate(async ([bid, dauer]) => {
+  const out = []; const t0 = performance.now();
+  while (performance.now() - t0 < dauer) { await new Promise((r) => requestAnimationFrame(r)); const e = document.querySelector(`.bub-blase[data-id="${bid}"]`); if (e) out.push([performance.now() - t0, e.getBoundingClientRect().width / 2]); }
+  return out;
+}, [id, ms]);
+if (will('F')) {
+  console.log('F  Stimmen');
+  {
+    const { ctx, P } = await auf(karte(VIER, {}, { ...OFFEN, stimmen: st({ 'a|k:x': 3, 'c|k:y': 7, 'd|k:z': 40 }) }));
+    await ruhe(P);
+    const r = await radien(P, VIER);
+    pruefe('F1 mehr Punkte, größere Blase (3 Punkte gegen keinen)', r.a > r.b * 1.15, r);
+    pruefe('F2 mit Obergrenze: 40 Punkte nicht größer als 7', r.c > r.a && r.d <= r.c * 1.04, r);
+    const id = (await blase(P, 'Idee Berta')).id;
+    await P.locator(`.bub-blase[data-id="${id}"]`).focus();
+    const spur = verlauf(P, id, 1800);
+    await P.keyboard.press('Enter');
+    // Gemessen an der Zeit, nicht an Bildern: auf einem ausgelasteten Rechner fallen Bilder aus, die Feder läuft
+    // trotzdem ihre gut 100 ms. Weich heißt: vom letzten Bild unter 15 % bis zum ersten über 85 % vergehen ≥ 60 ms.
+    const sp = await spur; const v = sp.map((x) => x[1]); const ende = v[v.length - 1]; const d = ende - r.b;
+    const zwischen = v.filter((x) => x > r.b + d * 0.15 && x < r.b + d * 0.85).length;
+    const bis = sp.findIndex((x) => x[1] >= r.b + d * 0.85); const von = sp.slice(0, Math.max(0, bis)).map((x) => x[1] <= r.b + d * 0.15).lastIndexOf(true);
+    const dauer = bis > 0 && von >= 0 ? Math.round(sp[bis][0] - sp[von][0]) : 0;
+    pruefe('F3 ein Punkt lässt die Blase live und weich wachsen (Zwischengrößen)', d > r.b * 0.12 && zwischen >= 1 && dauer >= 60, { start: r.b, ende, zwischen, dauer, n: v.length });
+    await ctx.close();
+  }
+  {
+    const { ctx, P } = await auf(karte(VIER, {}, { ...OFFEN, regeln: { still: true, t: T0 }, stimmen: st({ 'a|k:x': 3, 'c|k:y': 2 }) }));
+    await ruhe(P);
+    const r = await radien(P, VIER);
+    const id = (await blase(P, 'Idee Berta')).id;
+    await P.locator(`.bub-blase[data-id="${id}"]`).focus(); await P.keyboard.press('Enter');
+    await P.waitForTimeout(300); await ruhe(P);
+    const r2 = await radien(P, VIER);
+    const gleich = (o) => Object.values(o).every((x) => Math.abs(x - o.d) / o.d < 0.03);
+    pruefe('F4 verborgener Zwischenstand: alle gleich groß – auch nach dem eigenen Punkt', gleich(r) && gleich(r2), { r, r2 });
+    await ctx.close();
+  }
+}
+
+// ══ G  Leerzustand ═════════════════════════════════════════════════════
+if (will('G')) {
+  console.log('G  Leerzustand');
+  for (const red of [false, true]) {
+    const { ctx, P } = await auf(karte({}, {}), { warten: '.bub-leer', reduziert: red });
+    const g = await P.evaluate(() => {
+      const l = document.querySelector('.bub-leer'); const bl = [...l.querySelectorAll('.bub-leer-blase')];
+      return { n: bl.length, sichtbar: bl.filter((e) => { const o = parseFloat(getComputedStyle(e).opacity); return e.getBoundingClientRect().width > 20 && o > 0.2 && o < 0.9; }).length,
+        text: l.textContent, anis: bl.map((e) => e.getAnimations().map((a) => a.effect.getComputedTiming().endTime)) };
+    });
+    if (!red) {
+      pruefe('G1 Leerzustand: 3–5 halb durchsichtige Platzhalter-Blasen', g.n >= 3 && g.n <= 5 && g.sichtbar === g.n, g);
+      pruefe('G2 … und der Satz zum Anfangen', /Noch keine Ideen/.test(g.text) && g.text.includes('Erste Idee eintragen und Enter – sie steigt als Blase auf.'), g.text);
+      pruefe('G3 sie schweben leicht – endlich (keine Dauer-Animation)', g.anis.every((a) => a.length >= 1 && a.every((t) => Number.isFinite(t) && t < 20000)), g.anis);
+    } else pruefe('G4 bei reduzierter Bewegung schwebt nichts', g.n >= 3 && g.anis.every((a) => a.length === 0), g.anis);
+    await ctx.close();
+  }
+}
+
+// ══ I  Neue Idee steigt auf ════════════════════════════════════════════
+if (will('I')) {
+  console.log('I  Neue Idee');
+  const { ctx, P } = await auf(karte({ i1: ['Messestand'], i2: ['Lounge'], i3: ['Filz'] }));
+  await ruhe(P);
+  await P.locator('.bub-eingabe').fill('Neue Leuchtidee');
+  const spur = P.evaluate(async () => {
+    const out = []; const t0 = performance.now(); const bu = document.querySelector('.bub-buehne');
+    while (performance.now() - t0 < 3000) {
+      await new Promise((r) => requestAnimationFrame(r));
+      const e = [...document.querySelectorAll('.bub-blase')].find((x) => x.querySelector('.bub-text')?.textContent === 'Neue Leuchtidee');
+      if (!e || !e.style.transform) continue;   // erst gezählt, wenn die Karte sie gesetzt hat
+      const b = bu.getBoundingClientRect(); const q = e.getBoundingClientRect();
+      out.push({ y: (q.top + q.height / 2 - b.top) / b.height, x: (q.left + q.width / 2 - b.left) / b.width, r: q.width / 2 });
+    }
+    return out;
+  });
+  await P.locator('.bub-eingabe').press('Enter');
+  const v = await spur;
+  await ruhe(P);
+  const fertig = await blase(P, 'Neue Leuchtidee');
+  const rMax = Math.max(...v.map((q) => q.r)); const yMin = Math.min(...v.map((q) => q.y));
+  pruefe('I1 die neue Idee taucht unten am Eingabefeld auf (untere Bühnenhälfte)', v.length > 3 && v[0].y > 0.62, v.slice(0, 3));
+  pruefe('I2 … steigt auf', v.length > 3 && v[0].y - yMin > 0.12, { start: v[0]?.y, hoch: yMin });
+  pruefe('I3 … ploppt auf (wächst aus klein, schwingt über ihre Größe hinaus)', v.length > 3 && v[0].r < fertig.r * 0.7 && rMax > fertig.r * 1.015, { start: v[0]?.r, max: rMax, ende: fertig.r });
+  pruefe('I4 … und kommt an (danach Ruhe)', !!fertig && (await ruhe(P)), fertig);
+  await ctx.close();
+}
+
+// ══ K  Löschen: Platzen ════════════════════════════════════════════════
+if (will('K')) {
+  console.log('K  Platzen');
+  for (const red of [false, true]) {
+    const { ctx, P } = await auf(karte({ i1: ['Messestand'], i2: ['Lounge'], i3: ['Filz'] }), { reduziert: red });
+    await ruhe(P);
+    const vor = await blase(P, 'Filz');
+    await P.locator(`.bub-blase[data-id="${vor.id}"]`).focus(); await P.keyboard.press('Enter');
+    await P.locator('[data-taste="bub-loeschen"]').click();
+    const n0 = await P.evaluate(() => document.querySelector('.bub-effekte').childElementCount);
+    if (red) { pruefe('K4 bei reduzierter Bewegung platzt nichts (keine Effekt-Stücke)', n0 === 0 && !(await blase(P, 'Filz')), n0); await ctx.close(); continue; }
+    const leer = await P.waitForFunction(() => document.querySelector('.bub-effekte').childElementCount === 0, null, { timeout: 4000 }).then(() => true, () => false);
+    pruefe('K1 Löschen: die Blase platzt – Ring und 6–10 Tröpfchen', n0 >= 7 && n0 <= 11, n0);
+    pruefe('K2 … danach ist alles weg (Effekt-Stücke entfernt, Blase gelöscht)', leer && !(await blase(P, 'Filz')));
+    await P.mouse.click(5, 5);
+    const zurueck = P.evaluate(async () => {
+      const t0 = performance.now(); let erst = null; let fx = 0;
+      while (performance.now() - t0 < 2500) {
+        await new Promise((r) => requestAnimationFrame(r));
+        fx = Math.max(fx, document.querySelector('.bub-effekte')?.childElementCount ?? 0);
+        const e = [...document.querySelectorAll('.bub-blase')].find((x) => x.querySelector('.bub-text')?.textContent === 'Filz');
+        if (e && !erst) { const q = e.getBoundingClientRect(); erst = { x: q.left + q.width / 2, y: q.top + q.height / 2 }; }
+      }
+      return { erst, fx };
+    });
+    await P.keyboard.press('Control+z');
+    const z = await zurueck;
+    pruefe('K3 Strg+Z holt sie am alten Ort zurück, die Tröpfchen kommen zusammen', !!z.erst && Math.hypot(z.erst.x - vor.x, z.erst.y - vor.y) < vor.r && z.fx >= 7, { z, vor });
+    await ctx.close();
+  }
+}
+
+// ══ L  Ergebnis ════════════════════════════════════════════════════════
+const FUENF = { ...VIER, e: ['Idee Emil'] };
+/** Ergebnis auswerten und beobachten: Feier (Klasse, Konfetti-Stücke) */
+async function auswerten(P, ms = 1200) {
+  const beob = P.evaluate(async (dauer) => {
+    const t0 = performance.now(); let feiert = false; let fx = 0; let sieger = [];
+    while (performance.now() - t0 < dauer) {
+      await new Promise((r) => requestAnimationFrame(r));
+      const b = document.querySelector('.bub');
+      if (b.classList.contains('feiert')) { feiert = true; sieger = [...document.querySelectorAll('.bub-blase.sieger')].map((e) => e.querySelector('.bub-text').textContent); }
+      fx = Math.max(fx, document.querySelector('.bub-effekte').childElementCount);
+    }
+    return { feiert, fx, sieger };
+  }, ms);
+  await P.locator('[data-taste="bub-schritt"][data-schritt="ergebnis"]').click();
+  return beob;
+}
+const treppchenLage = (P) => P.evaluate(() => {
+  const k = [...document.querySelectorAll('.bub-klotz')].map((e) => { const q = e.getBoundingClientRect(); return { platz: Number(e.dataset.platz), n: Number(e.dataset.ideen), l: q.left, r: q.right, t: q.top, text: e.textContent }; });
+  const b = Object.fromEntries([...document.querySelectorAll('.bub-blase')].map((e) => { const q = e.getBoundingClientRect(); return [e.querySelector('.bub-text').textContent, { x: q.left + q.width / 2, y: q.top + q.height / 2, unten: q.bottom, r: q.width / 2 }]; }));
+  return { k, b, an: document.querySelector('.bub').classList.contains('treppchen') };
+});
+const steht = (b, k) => !!b && !!k && b.x > k.l && b.x < k.r && b.unten <= k.t + 4 && b.unten > k.t - 26;
+if (will('L')) {
+  console.log('L  Ergebnis');
+  {
+    const { ctx, P } = await auf(karte(FUENF, {}, { ...OFFEN, stimmen: st({ 'a|k:x': 5, 'b|k:y': 3, 'c|k:z': 2, 'd|k:w': 1 }) }));
+    await ruhe(P);
+    const vorher = await radien(P, FUENF);
+    const f = await auswerten(P);
+    pruefe('L1 Auswerten feiert: die Siegerblase leuchtet, Konfetti (feste kleine Zahl)', f.feiert && f.sieger.join() === 'Idee Anton' && f.fx >= 20 && f.fx <= 40, f);
+    await P.waitForFunction(() => document.querySelector('.bub').classList.contains('treppchen') && document.querySelector('.bub-effekte').childElementCount === 0, null, { timeout: 6000 }).catch(() => {});
+    await ruhe(P);
+    const t = await treppchenLage(P);
+    const kl = (p) => t.k.find((k) => k.platz === p);
+    pruefe('L2 danach das Siegertreppchen: Klötze für Platz 1, 2, 3, Konfetti wieder weg', t.an && t.k.map((k) => k.platz).sort().join() === '1,2,3', t.k);
+    pruefe('L3 die besten Ideen stehen auf ihren Klötzen (1 Mitte, 2 links, 3 rechts)', steht(t.b['Idee Anton'], kl(1)) && steht(t.b['Idee Berta'], kl(2)) && steht(t.b['Idee Cäsar'], kl(3)) && kl(2).r < kl(1).l && kl(3).l > kl(1).r, t);
+    const oben = Math.min(...t.k.map((k) => k.t));
+    pruefe('L4 die übrigen rücken klein nach oben', t.b['Idee Emil'].r < vorher.e * 0.85 && t.b['Idee Emil'].y < oben && t.b['Idee Dora'].y < oben, { vorher, nachher: t.b, oben });
+    pruefe('L5 Klötze nennen Platz und Punkte', /1\.\s*5 Punkte/.test(kl(1).text) && /2\.\s*3 Punkte/.test(kl(2).text), t.k.map((k) => k.text));
+    const kk = await kontrastScan(P, '.bub-klotz', { grenze: 4.5 });
+    pruefe('L5b Schrift auf den Klötzen ≥ 4,5:1 (hell)', kk.length === 0, kk);
+    await P.evaluate(() => { window.__m591.raf = 0; }); await P.waitForTimeout(1200);
+    pruefe('L6 danach Ruhe (kein rAF-Takt)', (await P.evaluate(() => window.__m591.raf)) <= 2);
+    if (BILDER) await P.locator('.react-flow__node-bubbles').screenshot({ path: path.join(BILDER, 'm591-treppchen-hell.png') });
+    await P.locator('[data-taste="bub-treppchen"]').click(); await P.waitForTimeout(200);
+    const aus = await treppchenLage(P);
+    await P.locator('[data-taste="bub-treppchen"]').click(); await P.waitForTimeout(200);
+    const wieder = await treppchenLage(P);
+    pruefe('L7 umschaltbar: zurück zur bisherigen Ansicht und wieder zum Treppchen', !aus.an && aus.k.length === 0 && wieder.an && wieder.k.length === 3, { aus: aus.k.length, wieder: wieder.k.length });
+    await ctx.close();
+  }
+  {
+    const { ctx, P } = await auf(karte(FUENF, {}, { ...OFFEN, stimmen: st({ 'a|k:x': 4, 'b|k:y': 4, 'c|k:z': 1 }) }), { dunkel: true });
+    await ruhe(P);
+    await auswerten(P, 300);
+    await P.waitForFunction(() => document.querySelector('.bub').classList.contains('treppchen'), null, { timeout: 6000 }).catch(() => {});
+    await ruhe(P);
+    const t = await treppchenLage(P);
+    const k1 = t.k.find((k) => k.platz === 1);
+    pruefe('L8 Gleichstand ehrlich: beide auf Platz 1, kein Platz 2, danach Platz 3', !!k1 && k1.n === 2 && /Gleichstand/.test(k1.text) && t.k.map((k) => k.platz).sort().join() === '1,3'
+      && steht(t.b['Idee Anton'], k1) && steht(t.b['Idee Berta'], k1), t);
+    const kk = await kontrastScan(P, '.bub-klotz', { grenze: 4.5 });
+    pruefe('L8b Schrift auf den Klötzen ≥ 4,5:1 (dunkel)', kk.length === 0, kk);
+    if (BILDER) await P.locator('.react-flow__node-bubbles').screenshot({ path: path.join(BILDER, 'm591-treppchen-gleichstand-dunkel.png') });
+    await ctx.close();
+  }
+  {
+    const { ctx, P } = await auf(karte(FUENF, {}, { ...OFFEN, stimmen: st({ 'a|k:x': 5, 'b|k:y': 3, 'c|k:z': 2 }) }), { reduziert: true });
+    await ruhe(P);
+    const f = await auswerten(P, 900);
+    const t = await treppchenLage(P);
+    pruefe('L9 reduzierte Bewegung: keine Feier, kein Konfetti – das Treppchen steht sofort', !f.feiert && f.fx === 0 && t.an && t.k.length === 3 && steht(t.b['Idee Anton'], t.k.find((k) => k.platz === 1)), { f, t: t.k });
+    await ctx.close();
+  }
+}
+
+// ══ M  Pixi freut sich ═════════════════════════════════════════════════
+if (will('M')) {
+  console.log('M  Pixi');
+  const pixi = { id: 'p1', type: 'pixi', position: { x: 940, y: 120 }, width: 192, height: 192, autoFit: false, data: {} };
+  const { ctx, P } = await auf(karte(FUENF, {}, { ...OFFEN, stimmen: st({ 'a|k:x': 5, 'b|k:y': 3 }) }), { weitere: [pixi], viewport: { width: 1600, height: 900 } });
+  await P.waitForSelector('.pixi-blase', { timeout: 15000, state: 'attached' });
+  await ruhe(P);
+  await auswerten(P, 200);
+  const sagt = await P.waitForFunction(() => { const b = document.querySelector('.pixi-blase'); return b?.hasAttribute('data-an') && b.textContent; }, null, { timeout: 4000 }).then((h) => h.jsonValue(), () => null);
+  pruefe('M1 Pixi auf demselben Board freut sich über das Ergebnis: „Gewonnen!"', sagt === 'Gewonnen!', sagt);
+  await ctx.close();
+}
+
+// ══ N  Hervorheben ═════════════════════════════════════════════════════
+const LANG = 'Wir laden alle Kundinnen und Kunden persönlich ein, schicken vorab eine Karte mit Lageplan und Uhrzeit und rufen kurz vorher noch einmal an';
+const SECHS = { a: ['Idee Anton'], b: ['Idee Berta'], c: ['Idee Cäsar'], d: ['Idee Dora'], e: ['Idee Emil'], l: [LANG],
+  ...Object.fromEntries(['Flyer', 'Poster', 'Banner', 'Gewinnspiel', 'Stoffbeutel', 'Kugelschreiber', 'Lounge', 'Kaffee', 'Tee', 'Kekse', 'Musik', 'Licht',
+    'Teppich', 'Pflanzen', 'Sofa', 'Tablet', 'Bildschirm', 'Katalog', 'Muster', 'Proben'].map((t, i) => [`f${i}`, [t]])) };
+const hervorStand = (P, text) => P.evaluate((t) => {
+  const e = [...document.querySelectorAll('.bub-blase')].find((x) => x.querySelector('.bub-text')?.textContent === t);
+  if (!e) return null;
+  const tx = e.querySelector('.bub-text'); const q = e.getBoundingClientRect();
+  const andere = [...document.querySelectorAll('.bub-blase')].filter((x) => x !== e);
+  const eb = q; const mx = eb.left + eb.width / 2; const my = eb.top + eb.height / 2; const rr = eb.width / 2;
+  const ueber = [...tx.querySelectorAll('.bub-z')].filter((z) => { const r = z.getBoundingClientRect(); const dy = (r.top + r.bottom) / 2 - my; const halb = Math.sqrt(Math.max(0, rr * rr - dy * dy)); return r.left < mx - halb - 2 || r.right > mx + halb + 2 || r.top < eb.top || r.bottom > eb.bottom; }).length;
+  return { an: e.getAttribute('aria-expanded') === 'true', r: q.width / 2, fs: parseFloat(getComputedStyle(e).fontSize), ende: !!tx.querySelector('.bub-z.ende'),
+    passt: tx.scrollHeight <= tx.clientHeight + 1, ueber, detail: e.querySelector('.bub-detail')?.textContent ?? null, label: e.getAttribute('aria-label'),
+    andereOpak: Math.max(...andere.map((x) => parseFloat(getComputedStyle(x).opacity))), andereR: andere.map((x) => x.getBoundingClientRect().width / 2) };
+}, text);
+if (will('N')) {
+  console.log('N  Hervorheben');
+  for (const dunkel of [false, true]) {
+    const w = dunkel ? 'dunkel' : 'hell';
+    // eine kleinere Karte: dort reicht die Blase für den langen Text nicht (vorher „…")
+    const { ctx, P } = await auf({ ...karte(SECHS, {}, { stimmen: st({ 'l|k:x': 2 }), abstimmung: { phase: 'fertig', punkte: 3, t: T0 } }), width: 620, height: 470 }, { dunkel });
+    await P.locator('[data-taste="bub-treppchen"]').click();   // die bisherige Ansicht (ohne Treppchen)
+    await ruhe(P);
+    const vor = await hervorStand(P, LANG);
+    if (!dunkel) pruefe('N0 vorher: der lange Text ist gekürzt („…"), die kleine Blase nennt ihn ganz (aria-label)', vor.ende && vor.label === LANG, vor);
+    const b = await blase(P, LANG);
+    await P.mouse.click(b.x, b.y);
+    await ruhe(P);
+    const an = await hervorStand(P, LANG);
+    pruefe(`N1 Klick hebt hervor: ganzer Text lesbar, kein „…", nichts läuft über, Schrift ≥ 16 (${w})`, an.an && !an.ende && an.passt && an.ueber === 0 && an.fs >= 15.9 && an.r > vor.r * 1.2, an);
+    pruefe(`N2 … mit Punkten, die anderen treten zurück (gedimmt, kleiner) (${w})`, /2 Punkte/.test(an.detail ?? '') && an.andereOpak < 0.7 && an.andereR.every((x, i) => x <= vor.andereR[i] * 1.01)
+      && an.andereR.reduce((a, x, i) => a + x / vor.andereR[i], 0) / an.andereR.length < 0.88, an);
+    if (BILDER) await P.locator('.react-flow__node-bubbles').screenshot({ path: path.join(BILDER, `m591-hervor-${w}.png`) });
+    await P.keyboard.press('Escape');
+    await ruhe(P);
+    const zu = await hervorStand(P, LANG);
+    pruefe(`N3 Esc schließt: die Blase schrumpft zurück, die anderen sind wieder da (${w})`, !zu.an && zu.ende === vor.ende && Math.abs(zu.r - vor.r) / vor.r < 0.06 && zu.andereOpak > 0.95, zu);
+    if (!dunkel) {
+      await P.mouse.click(b.x, b.y); await ruhe(P);
+      const q = await blase(P, 'Idee Anton');
+      await P.mouse.click(q.x, q.y); await ruhe(P);
+      const wechsel = [await hervorStand(P, LANG), await hervorStand(P, 'Idee Anton')];
+      pruefe('N4 eine andere Idee wählen: die erste schrumpft, die neue ist groß', !wechsel[0].an && wechsel[1].an, wechsel.map((x) => x.an));
+      const q2 = await blase(P, 'Idee Anton');   // hervorgehoben steht sie anderswo (Mitte)
+      await P.mouse.click(q2.x, q2.y); await ruhe(P);
+      pruefe('N5 erneuter Klick schließt', !(await hervorStand(P, 'Idee Anton')).an);
+      const d0 = await blase(P, 'Idee Dora');
+      await P.mouse.move(d0.x, d0.y); await P.mouse.down(); await zug(P, d0, { x: d0.x + 90, y: d0.y + 40 }, 12, 25); await P.mouse.up();
+      await ruhe(P);
+      pruefe('N6 Ziehen hebt nicht hervor', !(await hervorStand(P, 'Idee Dora')).an && !(await P.$('.bub-blase.hervor')));
+    }
+    await ctx.close();
+  }
+  {
+    // Abstimmen: der Klick bleibt die Stimme, langer Druck hebt hervor
+    const { ctx, P } = await auf(karte(SECHS, {}, { ...OFFEN }));
+    await ruhe(P);
+    const b = await blase(P, LANG);
+    const punkte = () => P.evaluate((t) => Number([...document.querySelectorAll('.bub-blase')].find((x) => x.querySelector('.bub-text')?.textContent === t)?.dataset.punkte), LANG);
+    await P.mouse.click(b.x, b.y); await P.waitForTimeout(300);
+    pruefe('N7 beim Abstimmen stimmt ein Klick weiter ab (ohne hervorzuheben)', (await punkte()) === 1 && !(await hervorStand(P, LANG)).an);
+    await P.mouse.move(b.x, b.y); await P.mouse.down(); await P.waitForTimeout(700); await P.mouse.up();
+    await ruhe(P);
+    const h = await hervorStand(P, LANG);
+    pruefe('N8 … ein langer Druck hebt hervor, ohne abzustimmen', h.an && !h.ende && (await punkte()) === 1, h);
+    await ctx.close();
+  }
+  {
+    const { ctx, P } = await auf(karte(SECHS, {}), { reduziert: true });
+    await ruhe(P);
+    const b = await blase(P, LANG);
+    await P.mouse.click(b.x, b.y);
+    await P.waitForTimeout(120);
+    const a1 = await hervorStand(P, LANG); await ruhe(P); const a2 = await hervorStand(P, LANG);
+    pruefe('N9 reduzierte Bewegung: sofort groß (ohne Aufblähen)', a1.an && Math.abs(a1.r - a2.r) / a2.r < 0.03 && !a2.ende, { a1: a1.r, a2: a2.r });
+    await ctx.close();
+  }
+}
+
+// ══ O  Kleine Karte: keine Blase angeschnitten ═════════════════════════
+if (will('O')) {
+  console.log('O  Kleine Karte');
+  const KEKSE = { k: ['Kekse mit Firmenlogo bedruckt'], s: ['Stoffbeutel'] };
+  for (const [bw, bh, schritt] of [[240, 210, 'offen'], [300, 240, 'offen'], [200, 260, 'aus'], [260, 200, 'fertig']]) {
+    const k = { ...karte(KEKSE, {}, { abstimmung: { phase: schritt, punkte: 3, t: T0 }, stimmen: st({ 'k|k:x': 2, 's|k:y': 1 }) }), width: bw, height: bh };
+    const { ctx, P } = await auf(k);
+    await ruhe(P);
+    const r = await P.evaluate(() => {
+      const bu = document.querySelector('.bub-buehne').getBoundingClientRect();
+      return { h: bu.height, raus: [...document.querySelectorAll('.bub-blase')].map((e) => { const q = e.getBoundingClientRect(); return Math.max(bu.left - q.left, q.right - bu.right, bu.top - q.top, q.bottom - bu.bottom); }) };
+    });
+    pruefe(`O1 ${bw}×${bh} (${schritt}): jede Blase liegt ganz in der Bühne (Bühne ${Math.round(r.h)} hoch)`, r.raus.length === 2 && r.raus.every((x) => x <= 1), r);
+    await ctx.close();
+  }
 }
 
 // ══ H  Hilfe, Datei ════════════════════════════════════════════════════

@@ -7,8 +7,10 @@ Bestellt vom Besitzer (Paket 1), Bildschirmfoto des Stands davor: Silbentrennung
 Effekt, wenn die Bubbles miteinander verlaufen … soll noch viel mehr in den Vordergrund. Diese Design-Idee mit den
 verlaufenden Bubbles, dem Liquification, dem Übergang und dem Anziehen soll noch mehr herausgearbeitet werden."
 
-Umgesetzt in zwei Schritten: Teil 1 (dieser Stand) Flüssig-Effekt, Text, Farbe. Teil 2 (Stimmen → Größe, Leerzustand,
-Aufsteigen, Platzen, Ergebnis-Feier mit Treppchen, Pixi) folgt im selben Meilenstein.
+Umgesetzt in Schritten: Teil 1 (PR #298) Flüssig-Effekt, Text, Farbe. Teil 2 Stimmen → Größe, Leerzustand, Aufsteigen,
+Platzen, Ergebnis-Feier mit Treppchen, Pixi — dazu drei Rückmeldungen des Besitzers: ein langes Einzelwort weich trennen
+statt „Vaterlan…", eine Idee hervorheben („Lange Inhalte … man kann sie überhaupt nicht ganz lesen"), keine Blase an der
+Unterkante einer kleinen Karte anschneiden. Teil 3 (geplant): „für alle hervorheben" über den geteilten Zustand.
 
 ## Was (Teil 1)
 - **Text ganz statt getrennt.** Kein Wort wird mehr mitten im Wort umbrochen, nirgends ein Strich eingefügt. Die Zeilen
@@ -96,6 +98,62 @@ Grafikkarte, also schlechter als jedes echte Gerät), je drei Läufe abwechselnd
   weiter im DOM darüber, und bräuchte trotzdem diesen Filter als Rückfall — der Aufwand lohnt erst, wenn der Filter auf
   echten Geräten zu langsam wird. Nichts davon liegt im Start-Paket (alles in der nachgeladenen Karte).
 
+## Was (Teil 2)
+- **Langes Einzelwort:** erst kleinere Schrift, dann etwas größere Blase, dann weich getrennt — nur an Silbengrenzen
+  (`silben()` in `lib/bubblesSatz.ts`: zwischen zwei Silbenkernen kommt der letzte Mitlaut oder ein zulässiger Anlaut
+  wie „pl", „tr", „fl" zur nächsten Silbe; „sch/ch/ck/ph/th/qu" und Doppelvokale bleiben zusammen; Fugen-s nach „-ung",
+  „-heit", „-keit", „-schaft", „-tät", „-ion", „-ling", „-tum" bleibt vorn). Bevorzugt an starken Grenzen (mehrere
+  Mitlaute oder Fugen-s — dort liegen meist die Wortfugen), eine Zeile wird nicht kaum gefüllt an einer schwachen
+  Grenze beendet. Der Strich ist gezeichnet (`.bub-z.trenn::after`), nicht im Text. Getrennt wird nur ein Wort, das auch
+  bei kleinster Schrift breiter ist als die breiteste Zeile der größtmöglichen Blase; erst wenn auch so nichts passt,
+  kommt „…". Nach dem Bild entschieden: „Vater-/landsliebe-/leidampf-/hochhaus-/museum" statt „Vaterlan…".
+- **Zeilen ohne Kästen:** Eine Zeile ist ein schlichtes Inline-Stück (`.bub-z`), getrennt durch `<br>` — ein Block je
+  Zeile hatte einen eigenen Kasten über dem Text (m422 zählte drei Zeilen statt einer). Gekürzt wird in `bubblesSatz`
+  selbst (vor „…"), nicht vom Browser. Der Rest steht unsichtbar in `.bub-z-rest` (vorher `.bub-rest` — das war schon der
+  Name der Zeile „… Punkten übrig" und blendete sie aus).
+- **Stimmen → Größe:** `blasenRadius` deckelt den Punkte-Anteil (`STIMMEN_WACHSEN_MAX` = 0,66, etwa sieben Punkte);
+  solange der Zwischenstand verborgen ist, zählen keine Punkte (auch die eigenen nicht). Die Größe federt (`vr` im
+  Körper, Feder 0,09, Dämpfung 0,75 — eine neue Blase schwingt so etwa 10 % über ihre Größe hinaus); bei reduzierter
+  Bewegung wie bisher ohne Überschwingen.
+- **Leerzustand:** vier halb durchsichtige Platzhalter-Blasen in den freien Farben, sie schweben vier Takte und stehen
+  dann (keine Dauer-Animation), dazu „Erste Idee eintragen und Enter – sie steigt als Blase auf."
+- **Aufsteigen:** `ideeDazu` merkt die neue Kennung (`startAuf`); `radienSetzen` legt ihren Körper unten an die Bühne
+  (über dem Eingabefeld), mit Schwung nach oben und etwas zur Seite (Bogen), klein, mit Gelee-Schubs (wackelt). Ideen
+  anderer Geräte kommen wie bisher vom Rand. Eine neue Blase steht bis zum ersten Setzen oben links — dieses eine Bild
+  ist jetzt unsichtbar (`.bub-blase:not([style*='translate'])`).
+- **Platzen:** Verschwindet ein Körper, dessen Idee gelöscht ist (`weg`), zeichnet `platzen()` (`lib/bubblesEffekte.ts`)
+  in `.bub-effekte` einen Ring und acht Tröpfchen als Web-Animationen (nach der Uhr), danach sind alle Stücke wieder
+  aus dem DOM. Die Stelle wird gemerkt (`geplatzt`); kommt die Idee binnen zwei Minuten zurück (Strg+Z), entsteht sie
+  dort und dieselbe Animation läuft rückwärts. Verschmelzen oder Verdecken platzt nicht.
+- **Ergebnis:** Springt die Phase hier auf „fertig", leuchtet die Siegerblase (`.feiert .sieger`), `konfetti()` wirft
+  28 Stücke in den Farben der besten Ideen (gut zwei Sekunden, danach weg), Pixi bekommt `gewonnenMelden(x, y)`. Danach
+  das **Siegertreppchen** (`lib/bubblesTreppchen.ts`): Es sind die Blasen selbst — sie bekommen Anker auf ihren Klötzen
+  (Platz 2 links, 1 Mitte, 3 rechts; Gleichstand nebeneinander auf demselben Klotz, der nächste Platz zählt weiter wie
+  `platz`), die übrigen werden klein und rücken nach oben, Gruppen-Tropfen, Ringe und Namen treten zurück. Antippen,
+  Ziehen, Hervorheben bleiben. Der Knopf oben (`bub-treppchen`, Klasse `bub-ansicht` → steht schon in allen fünf
+  M421-Listen) schaltet zur bisherigen Ansicht. Wer ein ausgewertetes Board öffnet, sieht das Treppchen ohne Feier.
+  Klötze in Gold, Silber, Bronze als Tokens (`--bub-klotz-*`, hell und dunkel). Auf der Folie (`gross`) größer.
+- **Pixi** (M590 baut die Figur weiter, darum minimal): `lib/arbeitsEreignis.ts` kennt den Anlass `gewonnen` mit
+  Bildschirm-Punkt; `PixiCard` schaut dorthin, sagt „Gewonnen!" in seiner Sprechblase und jubelt.
+- **Hervorheben:** Außerhalb der Abstimmung ist die gewählte Idee hervorgehoben (Klick ohne Bewegung, Enter, Leertaste);
+  beim Abstimmen bleibt der Klick die Stimme (so war es, Prüfreihen und Gewohnheit hängen daran) — dort hebt ein langer
+  Druck (0,45 s ohne Bewegung) oder die Leertaste hervor, Enter stimmt ab. `satzHervor()` sucht den Radius, bei dem der
+  ganze Text mit mindestens 16 Punkten (Folie 22) passt (mindestens 1,35-mal so groß, höchstens 44 % der kurzen
+  Bühnenseite), Zeilen für 86 % des Radius — unten bleibt Platz für `.bub-detail` (Punkte, Gruppe, Namen; hier ist auch
+  der Platz für Beschreibung oder Kommentare aus Paket 2). Passt es auch so nicht, läuft der ganze Text scrollbar in der
+  Blase (`.bub-z-voll`). Die Blase rückt in die Mitte, die anderen werden auf 72 % verkleinert und gedimmt. Schließen:
+  erneuter Klick, Klick daneben, Esc (hinter `overlayOffen()`), eine andere Idee. `aria-expanded` an der Blase,
+  `aria-label` mit dem ganzen Text. Nur auf diesem Gerät (geteilt: Teil 3). Vor einer Silbentrennung wächst die
+  hervorgehobene Blase lieber noch bis um die Hälfte („Messestand" in einer Zeile statt „Mes-/sestand").
+- **Leiste unten:** Mit einer Wahl erscheint unten die Leiste (Gruppe, Bearbeiten, Löschen) über der Bühne. Seit der
+  Tipp die Idee hervorhebt, ordnen sich die übrigen neu — und landeten in einer kleinen Karte unter der Leiste, wo sie
+  niemand mehr antippen konnte (gefunden in m373). Jetzt misst ein Layout-Effekt, wie viel der Bühne die Leiste deckt
+  (`leiste`, nur wenn eine Leiste da ist, sonst keine Messung), und die Wände der Physik liegen darüber (`hoeheFrei`);
+  bleiben dann weniger als 96 Punkte, gilt die ganze Bühne.
+- **Kleine Karte:** Kein Satz wird größer als die Bühne (`rMax` in `blasenSatz`, `rGrenze` = halbe kurze Seite − 6) —
+  in einer kleinen Karte, deren Schrittleiste umbricht, wuchs eine Blase für ihren Text über die Unterkante.
+- `mitmachen.html` (Teilnehmer-Seite) ist unverändert: dort gibt es keine Blasen, nur eine Liste.
+
 ## Prüfreihe
 `pruefungen/m591-bubbles-schoener.mjs` (Port 5591 + `PN_PORT_VERSATZ`, `M591_BILDER=<ordner>` legt Bilder ab,
 `M591_DROSSEL` ändert die Drosselung in E):
@@ -103,4 +161,8 @@ A Text (Zeilen an Wortgrenzen, unveränderter Text, kein Überlauf, ≥ 11 Punkt
 B Farbe (Sättigung als Bildpunkt, mehrere Töne, stabil nach Neuladen und auf zweitem Gerät, Kontrast ≥ 4,5:1, Reflex,
 Gruppen unterscheidbar — hell und dunkel), C Flüssig (vorher Abstand, Brücke beim Annähern, Farbverlauf an der Naht,
 Gelee, Riss beim Wegziehen, Ruhe danach, kein rAF-Takt — hell und dunkel), D Bewegung reduzieren, E Leistung,
+A10 langes Einzelwort getrennt, F Stimmen (größer, Obergrenze, weich, verborgen gleich groß), G Leerzustand,
+I Aufsteigen und Ploppen, K Platzen und Strg+Z, L Feier, Treppchen, Umschalten, Gleichstand, Kontrast der Klötze, Ruhe,
+reduzierte Bewegung, M Pixi „Gewonnen!", N Hervorheben (ganzer Text, Detail, andere zurück, Esc, Wechsel, Ziehen hebt
+nicht hervor, Abstimmen-Klick bleibt, langer Druck, reduzierte Bewegung — hell und dunkel), O kleine Karten,
 H Hilfe/Datei.

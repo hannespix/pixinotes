@@ -101,6 +101,9 @@
   --bub-glanz: rgba(255, 255, 255, 0.9);
   --bub-tiefe: rgba(22, 25, 30, 0.1);
   --bub-reflex: rgba(255, 255, 255, 0.75);
+  /* M591: Klötze des Siegertreppchens (Gold, Silber, Bronze — ruhig, Schrift lesbar) */
+  --bub-klotz-1: #f7d670; --bub-klotz-2: #dde2e8; --bub-klotz-3: #ebb58a;
+  --bub-klotz-schrift-1: #3b2a00; --bub-klotz-schrift-2: #23282e; --bub-klotz-schrift-3: #3a1c05;
   /* M494: Rand eines Eingabefelds (Nicht-Text-Kontrast, WCAG 1.4.11) — ≥ 3:1 auf Weiß, --bg, --surface-3 und
      --surface-2. --border-soft (1,4:1) bleibt für Trennlinien und Karten, wo der Rand nichts bedienbar macht. */
   --feld-rand: #80868f;
@@ -276,6 +279,8 @@
   --bub-glanz: rgba(255, 255, 255, 0.3);
   --bub-tiefe: rgba(0, 0, 0, 0.32);
   --bub-reflex: rgba(255, 255, 255, 0.22);
+  --bub-klotz-1: #6e5300; --bub-klotz-2: #47505a; --bub-klotz-3: #73401f;
+  --bub-klotz-schrift-1: #fff3c4; --bub-klotz-schrift-2: #eef1f4; --bub-klotz-schrift-3: #ffe6d3;
 }
 [data-theme='dark'][data-accent='gruen'] { --accent-strong: #5fcf93; }
 [data-theme='dark'][data-accent='violett'] { --accent-strong: #ab98ff; }

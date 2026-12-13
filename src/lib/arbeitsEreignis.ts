@@ -8,17 +8,24 @@
  *   · `pause`     eine Fokus-Runde ist zu Ende
  *   · `weiter`    die Pause danach ist vorbei
  *   · `phase`     die laufende Arbeitsphase hat sich geändert (Start, Stop, Pause) — siehe `phasen()`
+ *   · `gewonnen`  eine Ideen-Runde ist ausgewertet (M591) — `x`/`y`: wo die Siegerblase auf dem Bildschirm steht
  * Was vom Abgleich, vom Live-Team oder aus „Rückgängig" kommt, läuft nicht über diese Stellen und meldet nichts.
  *
  * Bewusst winzig und ohne Zeitgeber: Hört niemand zu (kein Hund, kein Pixi auf dem Board), kostet eine Meldung nichts.
  */
 export const ARBEIT_EREIGNIS = 'pixinotes:arbeit';
-export type ArbeitAnlass = 'erledigt' | 'pause' | 'weiter' | 'phase';
-export interface ArbeitDetail { anlass: ArbeitAnlass; klein?: boolean }
+export type ArbeitAnlass = 'erledigt' | 'pause' | 'weiter' | 'phase' | 'gewonnen';
+export interface ArbeitDetail { anlass: ArbeitAnlass; klein?: boolean; x?: number; y?: number }
 
 export function arbeitMelden(anlass: ArbeitAnlass, klein = false): void {
   if (typeof window === 'undefined') return;
   try { window.dispatchEvent(new CustomEvent<ArbeitDetail>(ARBEIT_EREIGNIS, { detail: klein ? { anlass, klein } : { anlass } })); } catch { /* sehr alter Browser */ }
+}
+
+/** M591: Die Abstimmung einer Ideen-Runde ist ausgewertet — Pixi schaut zur Siegerblase (Bildschirm-Punkt) und freut sich */
+export function gewonnenMelden(x: number, y: number): void {
+  if (typeof window === 'undefined') return;
+  try { window.dispatchEvent(new CustomEvent<ArbeitDetail>(ARBEIT_EREIGNIS, { detail: { anlass: 'gewonnen', x, y } })); } catch { /* sehr alter Browser */ }
 }
 
 /**

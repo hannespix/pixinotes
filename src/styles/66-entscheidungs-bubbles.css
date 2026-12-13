@@ -55,13 +55,25 @@
 .bub-text { display: block; flex: none; text-align: center; width: calc(100% + 1.1em); margin: 0 -0.55em; overflow: hidden; overflow-wrap: normal; word-break: normal; hyphens: manual; pointer-events: none; position: relative; z-index: 1; }
 .bub-z { white-space: nowrap; }
 .bub-z.ende::after { content: '…'; }
+/* weich getrennt (nur an Silbengrenzen, lib/bubblesSatz.ts silben()): der Strich wird gezeichnet, steht nicht im Text */
+.bub-z.trenn::after { content: '-'; }
 .bub-z-rest { display: none; }
+/* M591: hervorgehoben — die Idee ist groß, die anderen treten zurück (kleiner und gedimmt) */
+.bub.hat-hervor .bub-blase:not(.hervor) { opacity: .55; }
+.bub-blase.hervor { z-index: 4; flex-direction: column; }
+.bub-detail { display: block; flex: none; max-width: 80%; margin-top: .45em; font-size: .62em; font-weight: 600; line-height: 1.3; opacity: .85; text-align: center; overflow-wrap: anywhere; pointer-events: none; position: relative; z-index: 1; }
+.bub-detail > span + span::before { content: ' · '; }
+.bub-klotz small { font-size: 10.5px; font-weight: 600; opacity: .85; }
+.bub.gross .bub-klotz small { font-size: 14px; }
+.bub-z-voll { display: block; max-height: 9.5em; overflow-y: auto; padding: 0 14%; white-space: normal; overflow-wrap: normal; hyphens: manual; pointer-events: auto; }
 /* M591: Lichtreflex wie bei einer Seifenblase — oben links, flach und ruhig */
 .bub-blase::before {
   content: ''; position: absolute; left: 17%; top: 11%; width: 30%; height: 19%; border-radius: 50%; pointer-events: none;
   background: radial-gradient(closest-side, var(--bub-reflex), transparent); transform: rotate(-32deg); opacity: .9;
 }
 .bub-blase.verdeckt::before { display: none; }
+/* M591: Eine neue Blase steht, bis die Karte sie zum ersten Mal setzt, oben links — dieses eine Bild nicht zeigen */
+.bub-blase:not([style*='translate']) { visibility: hidden; }
 .bub-mal, .bub-punkte {
   position: absolute; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 10px;
   background: var(--surface-card); color: var(--ink); font-size: 11px; font-weight: 700; line-height: 20px; box-shadow: 0 1px 3px rgba(22, 25, 30, 0.3); pointer-events: none; white-space: nowrap;
@@ -77,6 +89,40 @@
 .bub-ring-name { position: absolute; left: 0; top: 0; z-index: 4; opacity: 0; background: var(--surface); padding: 1px 8px; border-radius: 9px; font-size: 11.5px; font-weight: 700; line-height: 1.35; white-space: nowrap; max-width: 60%; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .bub-leer { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 0 12%; text-align: center; color: var(--muted); font-size: 12.5px; line-height: 1.45; pointer-events: none; }
 .bub-leer b { color: var(--ink); font-size: 14px; }
+/* M591: Leerzustand — ein paar halb durchsichtige Platzhalter-Blasen schweben leicht (vier Takte, dann Ruhe) */
+.bub-leer > b, .bub-leer > span:not(.bub-leer-blasen) { position: relative; }
+.bub-leer-blasen { position: absolute; inset: 0; pointer-events: none; }
+.bub-leer-blase { position: absolute; border-radius: 50%; opacity: .5; border: 1px solid color-mix(in srgb, var(--bub-kontur) 50%, transparent); animation: bub-schweben 3.4s ease-in-out 4 alternate both; }
+.bub-leer-blase.n1 { width: 76px; height: 76px; left: 12%; top: 14%; background: var(--bub-frei-1); }
+.bub-leer-blase.n2 { width: 52px; height: 52px; right: 15%; top: 11%; background: var(--bub-frei-3); animation-delay: .9s; }
+.bub-leer-blase.n3 { width: 92px; height: 92px; left: 21%; bottom: 9%; background: var(--bub-frei-2); animation-delay: .4s; }
+.bub-leer-blase.n4 { width: 44px; height: 44px; right: 24%; bottom: 16%; background: var(--bub-frei-5); animation-delay: 1.4s; }
+@keyframes bub-schweben { to { transform: translateY(-10px); } }
+/* M591: Effekte (lib/bubblesEffekte.ts) — Stücke kommen und gehen, die Ebene selbst ist leer */
+.bub-effekte { position: absolute; inset: 0; pointer-events: none; z-index: 6; overflow: hidden; }
+.bub-fx-ring { position: absolute; border: 2px solid; border-radius: 50%; box-sizing: border-box; }
+.bub-fx-tropfen { position: absolute; border-radius: 50%; box-shadow: 0 0 0 1px color-mix(in srgb, var(--bub-kontur) 45%, transparent); }
+.bub-fx-konfetti { position: absolute; border-radius: 2px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--bub-kontur) 35%, transparent); }
+/* M591: Siegertreppchen — Klötze unter den Blasen, die Gruppen treten zurück */
+.bub-klotz {
+  position: absolute; z-index: 0; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 6px;
+  border: 1px solid var(--bub-kontur); border-radius: 10px 10px 3px 3px; font-weight: 700; pointer-events: none; transform-origin: bottom;
+  animation: bub-klotz-auf .5s cubic-bezier(.2,.8,.3,1.15) both;
+}
+.bub-klotz b { font-size: 18px; line-height: 1; }
+.bub-klotz span { font-size: 11.5px; line-height: 1.2; text-align: center; }
+.bub-klotz.p1 { background: var(--bub-klotz-1); color: var(--bub-klotz-schrift-1); }
+.bub-klotz.p2 { background: var(--bub-klotz-2); color: var(--bub-klotz-schrift-2); }
+.bub-klotz.p3 { background: var(--bub-klotz-3); color: var(--bub-klotz-schrift-3); }
+.bub.gross .bub-klotz b { font-size: 28px; }
+.bub.gross .bub-klotz span { font-size: 16px; }
+@keyframes bub-klotz-auf { from { transform: scaleY(0.15); opacity: 0; } }
+.bub.treppchen :is(.bub-ring, .bub-ring-name, .bub-form:not([data-idee], .bub-hals)) { opacity: 0 !important; pointer-events: none !important; }
+/* die Siegerblase leuchtet, solange gefeiert wird */
+.bub.feiert .bub-blase.sieger { z-index: 5; animation: bub-leuchten .45s ease-in-out 4 alternate; }
+@keyframes bub-leuchten {
+  to { box-shadow: 0 0 0 5px color-mix(in srgb, var(--bub-farbe) 60%, transparent), 0 0 28px 10px color-mix(in srgb, var(--bub-farbe) 75%, transparent); }
+}
 .bub-pille {
   position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 5; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
   background: var(--surface-card); border: 1px solid var(--border); border-radius: var(--r); box-shadow: var(--pop-shadow); padding: 6px 8px; font-size: 12px;
@@ -279,11 +325,12 @@
 .bub.wirbelt .bub-ring, .bub.wirbelt .bub-ring-name { opacity: 0 !important; pointer-events: none; }
 /* Wechselt eine Idee die Gruppe, wechselt ihre Farbe weich (nicht beim Ziehen: da löst sie sich sofort)
    M591: der Tropfen darunter langsamer — an der Naht zur Gruppe bleibt so gut eine Sekunde ein Farbverlauf stehen */
-.bub.tropfen .bub-blase { transition: background-color .45s ease, border-color .45s ease; }
+.bub.tropfen .bub-blase { transition: background-color .45s ease, border-color .45s ease, opacity .3s ease; }
 .bub-form { transition: background-color 1.2s ease; }
 .bub.tropfen .bub-blase.zieht { transition: none; }
 @media (prefers-reduced-motion: reduce) {
   .bub-ring, .bub-ring-name, .bub.tropfen .bub-blase, .bub-form { transition: none; }
+  .bub-leer-blase, .bub-klotz, .bub.feiert .bub-blase.sieger { animation: none; }
 }
 /* M415: Farbe einer Gruppe */
 .bub-farben { display: inline-flex; gap: 4px; flex-wrap: wrap; align-items: center; }

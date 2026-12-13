@@ -21,7 +21,7 @@
 // fließt sie hinein. Ideen in einer Gruppe bleiben einzeln lesbar (Pastell, Kontur, Schein). Angeregt vom Look des
 // Verantwortungsplaners (github.com/matthiassuetterlin) — dessen Code ist ohne Lizenz und hier nicht übernommen.
 // „Klar" (⋯) zeigt die Blasen wie bisher.
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { NodeProps } from '@xyflow/react';
 import { gruppeVon, GRUPPE_EREIGNIS, mutedHistory, selectActiveBoard, useBoard, useKarteFest } from '../../store';
@@ -45,6 +45,10 @@ import { supabaseKonfiguriert } from '../../lib/kontoSupabase';
 import { zahlWort } from '../../lib/sprache';
 import { lesbareSchrift, tokenFarbe, useThema } from '../../lib/lesbareSchrift';
 import { blasenSatz, type Satz } from '../../lib/bubblesSatz';
+import { konfetti, KONFETTI_MS, platzen } from '../../lib/bubblesEffekte';
+import { treppchenPlan, type Klotz } from '../../lib/bubblesTreppchen';
+import { gewonnenMelden } from '../../lib/arbeitsEreignis';
+import { overlayOffen } from '../../lib/overlay';
 import {
   anstossen, atmen, geleeNeu, geleeSchritt, halsDicke, halsScheiben, HALS_N, HALS_RISS, reichweite, RISS_MS, schubsen, verformung,
   type Gelee, type Hals, type Riss,
@@ -93,7 +97,7 @@ const TROPFEN_KUPPE = 26;
 const pastell = (farbe: string, anteil: number): string => `color-mix(in srgb, ${farbe} ${anteil}%, var(--bub-grund))`;
 /** `rand` (M543): wie weit der Tropfen-Rand seiner Gruppe gerade um die Idee liegt (0 = frei, 1 = ganz in der Gruppe) */
 /** `gel` (M591): Verformung wie Gelee; `ph`: eigene Phase fürs Atmen; `ox/oy`: die Form streckt sich einem Nachbarn entgegen */
-interface Koerper { x: number; y: number; vx: number; vy: number; r: number; ziel: number; g: string | null; rand: number; gel: Gelee; ph: number; ox: number; oy: number; leb: number }
+interface Koerper { x: number; y: number; vx: number; vy: number; r: number; ziel: number; g: string | null; rand: number; gel: Gelee; ph: number; ox: number; oy: number; leb: number; vr: number }
 /** M591: freie Ideen bekommen eine eigene sanfte Farbe aus dieser Palette (Tokens --bub-frei-1 … in 00-tokens.css) */
 const FREI_FARBEN = 8;
 const freiFarbe = (bid: string): number => {
@@ -236,7 +240,22 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
   const [hier, setHier] = useState<{ x: number; y: number; g: string | null } | null>(null);
   /** M415: neue Ideen, die an einer bestimmten Stelle entstehen sollen (statt vom Rand hereinzufliegen) */
   const startHier = useRef(new Map<string, { x: number; y: number }>());
+  /** M591: neue Ideen, die hier eingetippt wurden — sie steigen aus dem Eingabefeld auf */
+  const startAuf = useRef(new Set<string>());
   const gewaehlt = wahl ? blasen.find((b) => b.id === wahl) ?? null : null;
+  /* M591: Hervorheben — eine Idee wächst, bis ihr ganzer Text lesbar ist (Rückmeldung: „Lange Inhalte werden einfach mit
+     … abgeschnitten"). Außerhalb der Abstimmung ist es die gewählte Idee (Klick, Enter); beim Abstimmen bleibt der Klick
+     die Stimme — dort hebt ein langer Druck (oder die Leertaste) hervor (`lupe`). Nur auf diesem Gerät. */
+  const [lupe, setLupe] = useState<string | null>(null);
+  const hervor0 = phase === 'offen' ? lupe : wahl;
+  const hervor = hervor0 && blasen.some((b) => b.id === hervor0 && !zu(b)) ? hervor0 : null;
+  useEffect(() => { if (phase !== 'offen') setLupe(null); }, [phase]);
+  useEffect(() => {
+    if (!hervor) return;
+    const taste = (e: KeyboardEvent) => { if (e.key === 'Escape' && !overlayOffen()) { setWahl(null); setLupe(null); } };
+    window.addEventListener('keydown', taste);
+    return () => window.removeEventListener('keydown', taste);
+  }, [hervor]);
   // M513: Mitmachen per QR — nur diese Karte teilen (Teilnehmer-Seite mitmachen.html, Gastgeber: lib/mitmachenHost.ts)
   const mit = mitmachenVon(roh, id);   // M520: nur die Runde DIESER Karte (eine Kopie trägt das Feld ihres Originals)
   // M531: Ging die Runde hier zu Ende (Karte gelöscht, mit Strg+Z zurück), läuft sie nirgends mehr — die Karte zeigt sie
@@ -272,7 +291,10 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
     if (!text || fest) return;
     if (regeln.zu && !leiten) { showToast('Die Sammlung ist geschlossen – gerade wird gruppiert oder abgestimmt.'); return; }
     // anonym: der Name wird gar nicht erst vermerkt
-    updateNodeData(id, { ideen: { ...d.ideen, [uid()]: { text, von: wer, ...(regeln.anonym ? {} : { name: ich().name }), t: jetzt() } } });
+    const neu = uid();
+    // M591: sie steigt aus dem Eingabefeld als Blase auf (nur hier, wo sie eingetragen wurde; andere sehen sie vom Rand kommen)
+    startAuf.current.add(neu);
+    updateNodeData(id, { ideen: { ...d.ideen, [neu]: { text, von: wer, ...(regeln.anonym ? {} : { name: ich().name }), t: jetzt() } } });
     setEingabe('');
   };
   /** M415: Idee an der Stelle des Doppelklicks — dort entsteht sie, in der Gruppe, in deren Tropfen geklickt wurde */
@@ -438,6 +460,12 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
   const ringe = useRef(new Map<string, HTMLElement>());
   const namen = useRef(new Map<string, HTMLElement>());
   const mass = useRef({ w: 600, h: 360 });
+  /** M591: so viel der Bühne (unten, Layout-Maß) deckt gerade die Leiste einer gewählten Idee zu. Die Blasen weichen
+      darüber aus: Seit ein Tipp die Idee hervorhebt, ordnen sich die übrigen neu — und landeten sonst unter der Leiste,
+      wo sie niemand mehr antippen kann. */
+  const leiste = useRef(0);
+  /** Höhe, in der die Blasen liegen dürfen (ohne die Leiste; bleibt zu wenig, die ganze Bühne) */
+  const hoeheFrei = (h: number) => (leiste.current && h - leiste.current >= 96 ? h - leiste.current : h);
   const zug = useRef<{ id: string; dx: number; dy: number; bewegt: boolean; vx: number; vy: number; px: number; py: number; pt: number } | null>(null);
   /** M378: Gruppen, die ich auf DIESEM Gerät von Hand verschoben habe (Board-unabhängig, nicht geteilt) */
   const versatz = useRef(new Map<string, { x: number; y: number }>());
@@ -456,6 +484,23 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
   const imBild = useRef(true);
   /** M543: wie weit der langsamste Tropfen-Rand noch von seinem Ziel weg ist (solange rechnet die Bühne weiter) */
   const randRest = useRef(0);
+  /** M591: Ebene für kurze Effekte (Platzen, Konfetti) — lib/bubblesEffekte.ts hängt dort Stücke ein und wieder aus */
+  const effekte = useRef<HTMLDivElement | null>(null);
+  /** M591: der Stand der Ideen (war eine verschwundene Blase gelöscht?) und ob der Zwischenstand verborgen ist */
+  const ideenRef = useRef(d.ideen);
+  ideenRef.current = d.ideen;
+  const stillRef = useRef(still);
+  stillRef.current = still;
+  /** M591: wo eine Blase geplatzt ist — kommt sie mit Strg+Z zurück, entsteht sie dort */
+  const geplatzt = useRef(new Map<string, { x: number; y: number; r: number; farbe: string; t: number }>());
+  /** M591: Siegertreppchen — an? Plätze, Anker je Idee, Klötze zum Zeichnen */
+  const treppRef = useRef(false);
+  const platzRef = useRef<ReadonlyMap<string, number>>(new Map());
+  const podAnker = useRef(new Map<string, { x: number; y: number }>());
+  const kloetzeRef = useRef<Klotz[]>([]);
+  const [kloetze, setKloetze] = useState<Klotz[]>([]);
+  /** M591: die hervorgehobene Idee (siehe `hervor`) */
+  const hervorRef = useRef<string | null>(null);
 
   /**
    * Wo eine Blase hingehört. Ohne Gruppen: die Mitte. Mit Gruppen bekommt jede ein eigenes Feld der Bühne — so
@@ -822,7 +867,10 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
     const unter = Math.min(18, h * 0.05);
     const kreis = Math.max(20, Math.min(Math.min(w, h) * 0.3, Math.min(w, h) / 2 - rMax - 14 - unter));
     for (const [bid, k] of ks) {
-      k.r += (k.ziel - k.r) * 0.18;
+      // M591: Größe federt (eine neue Blase ploppt mit etwas Überschwingen auf, Stimmen lassen sie weich wachsen);
+      // bei „Bewegung reduzieren" wie bisher ohne Überschwingen
+      if (ruhig) k.r += (k.ziel - k.r) * 0.18;
+      else { k.vr = (k.vr + (k.ziel - k.r) * 0.09) * 0.75; k.r += k.vr; if (Math.abs(k.vr) < 0.01 && Math.abs(k.ziel - k.r) < 0.05) { k.r = k.ziel; k.vr = 0; } }
       if (bid === gezogen) { k.vx = 0; k.vy = 0; continue; }
       if (wb != null) {
         const dx = k.x - w / 2; const dy = k.y - (h / 2 + unter); const dist = Math.hypot(dx, dy) || 1;
@@ -832,12 +880,14 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
         k.vy += (dx / dist) * schub + (dy / dist) * hin;
         continue;
       }
-      const a = anker(k.g);
-      const zugkraft = 0.0045 + 0.004 * (k.ziel / rMax);
+      // M591: auf dem Treppchen hat jede Idee ihren eigenen Platz (fester gezogen, sie soll dort stehen)
+      const pa = podAnker.current.get(bid);
+      const a = pa ?? anker(treppRef.current ? null : k.g);
+      const zugkraft = pa ? 0.03 : 0.0045 + 0.004 * (k.ziel / rMax);
       k.vx += (a.x - k.x) * zugkraft; k.vy += (a.y - k.y) * zugkraft;
     }
     const gs = gruppenRef.current;
-    if (gs.length && wb == null) {
+    if (gs.length && wb == null && !treppRef.current) {
       /* M543: Wie fest steht jede Gruppe schon (Mittel der Tropfen-Ränder ihrer Ideen, 0…1)? Bekommen verstreute Ideen eine
          neue Gruppe (Ergebnis der KI), ist der Kreis um sie riesig — als Ganzes abgestoßen und in die Bühne geschoben,
          flogen sie im ersten Augenblick bis zu 40 Punkte je Bild. Diese Kräfte wachsen jetzt mit der Gruppe heran; bis
@@ -872,7 +922,7 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
         const rx = c.x - c.r < 3 ? 3 - (c.x - c.r) : c.x + c.r > w - 3 ? (w - 3) - (c.x + c.r) : 0;
         const ry = c.y - c.r < oben ? oben - (c.y - c.r) : c.y + c.r > h - 3 ? (h - 3) - (c.y + c.r) : 0;
         const rxf = Math.max(-50, Math.min(50, rx)) * 0.05 * f; const ryf = Math.max(-50, Math.min(50, ry)) * 0.05 * f;   // M543: ebenso begrenzt
-        for (const [bid, k] of ks) if (k.g === g && bid !== gezogen) { k.vx += (c.x - k.x) * 0.012 + rxf; k.vy += (c.y - k.y) * 0.012 + ryf; }
+        for (const [bid, k] of ks) if (k.g === g && bid !== gezogen && bid !== hervorRef.current) { k.vx += (c.x - k.x) * 0.012 + rxf; k.vy += (c.y - k.y) * 0.012 + ryf; }
       }
       for (const [bid, k] of ks) {
         if (k.g || bid === gezogen) continue;
@@ -899,7 +949,7 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
         if (v > vMax) { k.vx *= vMax / v; k.vy *= vMax / v; }
         k.x += k.vx; k.y += k.vy;
       }
-      energie += k.vx * k.vx + k.vy * k.vy + Math.abs(k.ziel - k.r) * 0.05;
+      energie += k.vx * k.vx + k.vy * k.vy + Math.abs(k.ziel - k.r) * 0.05 + Math.abs(k.vr);
     }
     // 3) Überlappungen auflösen — als Letztes und zweimal, damit im Ruhezustand wirklich keine bleibt —, dann die
     //    Wände. Jede Blase weicht im umgekehrten Verhältnis ihrer Masse (Fläche): Eine große schiebt eine kleine
@@ -931,6 +981,7 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
           if (rel < 0) { const st = rel * 0.9; a.vx += nx * st * ta; a.vy += ny * st * ta; b.vx -= nx * st * (1 - ta); b.vy -= ny * st * (1 - ta); }
         }
       }
+      const hu = hoeheFrei(h);
       for (const [bid, k] of ks) {
         if (bid === gezogen) continue;
         // M422: Im Tropfen-Look ragt die Form einer Gruppe um TROPFEN_RAND über ihre Ideen hinaus, und oben wächst die
@@ -942,7 +993,7 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
         const rand = (TROPFEN_RAND + 2) * anteil;
         const kuppe = TROPFEN_KUPPE * anteil;
         const xMin = k.r + 4 + rand; const xMax = Math.max(xMin, w - k.r - 4 - rand);
-        const yMin = k.r + 4 + rand + kuppe; const yMax = Math.max(yMin, h - k.r - 4 - rand);
+        const yMin = k.r + 4 + rand + kuppe; const yMax = Math.max(yMin, hu - k.r - 4 - rand);
         // weich von der Wand zurück
         if (k.x < xMin) { k.x = xMin; if (k.vx < 0) k.vx *= -0.35; } else if (k.x > xMax) { k.x = xMax; if (k.vx > 0) k.vx *= -0.35; }
         if (k.y < yMin) { k.y = yMin; if (k.vy < 0) k.vy *= -0.35; } else if (k.y > yMax) { k.y = yMax; if (k.vy > 0) k.vy *= -0.35; }
@@ -1039,10 +1090,35 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
   const [, setSatzTakt] = useState(0);
   const zuRef = useRef(zu);
   zuRef.current = zu;
+  /**
+   * M591: Der Satz einer hervorgehobenen Idee: der ganze Text bei mindestens 16 Punkten (Folie 22), die Blase so groß
+   * wie nötig (aber mindestens gut ein Drittel größer als sonst, höchstens 44 % der kurzen Bühnenseite). Unten bleibt
+   * ein Rand für Punkte und Gruppe (`.bub-detail`): Die Zeilen werden für 86 % des Radius gesetzt.
+   */
+  const satzHervor = useCallback((text: string, r0: number, schrift: string): Satz => {
+    const { w } = mass.current; const h = hoeheFrei(mass.current.h);
+    const fsMin = gross ? 22 : 16;
+    const rMax = Math.max(20, Math.min(Math.min(w, h) * 0.44, Math.min(w, h) / 2 - 6));   // nie über den Rand der Bühne
+    let rr = Math.min(rMax, Math.max(r0 * 1.35, 56));
+    const satz = (r: number) => blasenSatz(text, r * 0.86, { fsMax: fsMin + 4, fsMin, messen: (x) => wortBreite(x, schrift), wachsen: false });
+    let s = satz(rr);
+    // wächst, bis der Text ganz drin steht — und vor einer Trennung im Wort lieber noch ein Stück (höchstens um die Hälfte)
+    const rTrenn = Math.min(rMax, rr * 1.5);
+    while ((s.gekuerzt && rr < rMax) || (s.trenn.some(Boolean) && rr < rTrenn)) {
+      const r2 = Math.min(s.gekuerzt ? rMax : rTrenn, rr * 1.1);
+      const s2 = satz(r2);
+      if (!s.gekuerzt && s2.trenn.some(Boolean) && r2 >= rTrenn) break;   // auch größer bliebe die Trennung: dann die kleinere
+      rr = r2; s = s2;
+    }
+    // passt es auch so nicht (sehr langer Text), läuft der ganze Text in der Blase und lässt sich dort lesen (scrollen)
+    return { ...s, r: rr, ...(s.gekuerzt ? { scroll: true } : {}) };
+  }, [gross]);
   const radienSetzen = useCallback(() => {
     const { w, h } = mass.current;
     const bs = blasenRef.current;
-    const roh = bs.map((b) => blasenRadius(b, bs.length, 1));
+    // M591: Stimmen machen eine Blase größer — aber nicht, solange der Zwischenstand verborgen ist (sonst verriete
+    // die Größe, was die anderen vergeben haben; auch die eigenen Punkte zeigen sich nur an der Blase)
+    const roh = bs.map((b) => blasenRadius(stillRef.current ? { ...b, punkte: 0 } : b, bs.length, 1));
     const flaeche = roh.reduce((s, r) => s + Math.PI * r * r, 0);
     const voll = flaeche / Math.max(1, w * h);
     freiRef.current = gruppenRef.current.length > 0 && bs.some((b) => !b.gruppe);
@@ -1069,8 +1145,33 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
       }
     }
     const schrift = getComputedStyle(document.body).fontFamily;
+    /* M591: Keine Blase größer, als die Bühne hoch und breit ist (abzüglich Wandabstand) — in einer kleinen Karte, deren
+       Schrittleiste umbricht, wuchs eine Blase für ihren Text über die Unterkante hinaus und wurde angeschnitten */
+    const rGrenze = Math.max(10, Math.min(w, h) / 2 - 6);
     const da = new Set(bs.map((b) => b.id));
-    for (const k of [...koerper.current.keys()]) if (!da.has(k)) koerper.current.delete(k);
+    const effektAn = !ruhig && imBild.current && !!effekte.current;
+    for (const [kid, k] of [...koerper.current.entries()]) {
+      if (da.has(kid)) continue;
+      // M591: gelöscht (nicht nur verschmolzen oder verdeckt) — die Blase platzt; Strg+Z holt sie rückwärts zurück
+      if (ideenRef.current[kid]?.weg) {
+        const farbe = formen.current.get(kid)?.style.background || knoten.current.get(kid)?.style.getPropertyValue('--bub-farbe') || 'var(--bub-frei-1)';
+        if (effektAn) platzen(effekte.current!, k.x, k.y, k.r, farbe);
+        if (geplatzt.current.size > 40) geplatzt.current.clear();
+        geplatzt.current.set(kid, { x: k.x, y: k.y, r: k.r, farbe, t: Date.now() });
+      }
+      koerper.current.delete(kid);
+    }
+    // M591: Siegertreppchen — die besten Ideen bekommen ihren Platz auf dem Podest, die übrigen rücken klein nach oben
+    podAnker.current.clear();
+    let plan: ReturnType<typeof treppchenPlan> | null = null;
+    if (treppRef.current) {
+      plan = treppchenPlan(w, h, platzRef.current);
+      for (const b of bs) { const a = plan.anker.get(b.id); podAnker.current.set(b.id, a ?? plan.rest); }
+    }
+    // M591: die hervorgehobene Idee rückt in die Mitte (über die Leiste unten, die beim Wählen erscheint)
+    if (hervorRef.current) podAnker.current.set(hervorRef.current, { x: w / 2, y: hoeheFrei(h) * 0.47 });
+    const kl = plan ? plan.kloetze : [];
+    if (JSON.stringify(kl) !== JSON.stringify(kloetzeRef.current)) { kloetzeRef.current = kl; setKloetze(kl); }
     for (const k of [...satzRef.current.keys()]) if (!da.has(k)) satzRef.current.delete(k);
     let satzNeu = false;
     bs.forEach((b, i) => {
@@ -1078,11 +1179,17 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
          SCHRIFT_MIN), wenn nötig wächst die Blase ein wenig, sonst endet der Text mit „…" (lib/bubblesSatz.ts). Einmal
          je Text und Zielgröße — zeichnen() skaliert die Schrift danach nur noch mit dem Radius. */
       const text = zuRef.current(b) ? '•••' : b.text;
-      const satz = blasenSatz(text, Math.max(14, roh[i] * f), { fsMax: gross ? 26 : 16, fsMin: gross ? SCHRIFT_MIN_GROSS : SCHRIFT_MIN, messen: (x) => wortBreite(x, schrift) });
+      const pa = plan?.anker.get(b.id);
+      const rz0 = plan ? (pa ? Math.min(roh[i] * f * 1.2, pa.rMax) : roh[i] * f * 0.6) : roh[i] * f;
+      // M591: Hebt jemand eine Idee hervor, treten die anderen zurück (kleiner, gedimmt per CSS)
+      const rz = hervorRef.current && hervorRef.current !== b.id ? rz0 * 0.72 : rz0;
+      const satz = hervorRef.current === b.id ? satzHervor(text, rz0, schrift) : blasenSatz(text, Math.min(rGrenze, Math.max(14, rz)), { fsMax: gross ? 26 : 16, fsMin: gross ? SCHRIFT_MIN_GROSS : SCHRIFT_MIN, messen: (x) => wortBreite(x, schrift), rMax: rGrenze });
       const zielR = satz.r;
       const alt0 = satzRef.current.get(b.id);
       if (!alt0 || alt0.text !== text || alt0.zeilen.join('\n') !== satz.zeilen.join('\n') || alt0.gekuerzt !== satz.gekuerzt) satzNeu = true;
       satzRef.current.set(b.id, { ...satz, text });
+      const auf = b.ids.some((x) => startAuf.current.has(x));
+      for (const x of b.ids) startAuf.current.delete(x);
       const k = koerper.current.get(b.id);
       if (k) {
         // M591: in eine Gruppe gefallen — der Tropfen schwappt nach, die Nachbarn in der Gruppe wackeln mit
@@ -1092,19 +1199,35 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
         }
         k.ziel = zielR; k.g = b.gruppe; return;
       }
+      // M591: eben hier eingetippt — sie steigt aus dem Eingabefeld (unten) in einem kleinen Bogen auf und ploppt auf
+      if (auf && !ruhig) {
+        const seit = (zahlAus(`auf|${b.id}`) - 0.5) * 2;
+        const kn: Koerper = { x: w / 2 + seit * w * 0.12, y: h - zielR * 0.25, vx: -seit * 3, vy: -Math.min(17, h * 0.045), r: zielR * 0.3, ziel: zielR, g: b.gruppe, rand: b.gruppe ? 1 : 0, gel: geleeNeu(), ph: zahlAus(`ph|${b.id}`), ox: 0, oy: 0, leb: 1, vr: 0 };
+        schubsen(kn.gel, Math.PI / 2, 0.14);   // wackelt beim Aufsteigen
+        koerper.current.set(b.id, kn);
+        return;
+      }
+      // M591: mit Strg+Z zurückgeholt — sie entsteht, wo sie geplatzt ist, die Tröpfchen kommen zusammen
+      const alt = geplatzt.current.get(b.id);
+      if (alt && Date.now() - alt.t < 120_000) {
+        geplatzt.current.delete(b.id);
+        if (effektAn) platzen(effekte.current!, alt.x, alt.y, alt.r, alt.farbe, true);
+        koerper.current.set(b.id, { x: alt.x, y: alt.y, vx: 0, vy: 0, r: ruhig ? zielR : zielR * 0.25, ziel: zielR, g: b.gruppe, rand: b.gruppe ? 1 : 0, gel: geleeNeu(), ph: zahlAus(`ph|${b.id}`), ox: 0, oy: 0, leb: 0, vr: 0 });
+        return;
+      }
       // Neue fliegen vom Rand herein — von einer Stelle, die aus ihrer Kennung folgt (auf jedem Gerät dieselbe)
       const winkel = zahlAus(b.id) * Math.PI * 2;
       // M415: per Doppelklick angelegt — sie entsteht genau dort
       const st = b.ids.map((x) => startHier.current.get(x)).find(Boolean);
       for (const x of b.ids) startHier.current.delete(x);
       koerper.current.set(b.id, st
-        ? { x: st.x, y: st.y, vx: 0, vy: 0, r: zielR * 0.3, ziel: zielR, g: b.gruppe, rand: b.gruppe ? 1 : 0, gel: geleeNeu(), ph: zahlAus(`ph|${b.id}`), ox: 0, oy: 0, leb: 0 }
-        : { x: w / 2 + Math.cos(winkel) * w * 0.42, y: h / 2 + Math.sin(winkel) * h * 0.42, vx: 0, vy: 0, r: zielR * 0.4, ziel: zielR, g: b.gruppe, rand: b.gruppe ? 1 : 0, gel: geleeNeu(), ph: zahlAus(`ph|${b.id}`), ox: 0, oy: 0, leb: 0 });
+        ? { x: st.x, y: st.y, vx: 0, vy: 0, r: zielR * 0.3, ziel: zielR, g: b.gruppe, rand: b.gruppe ? 1 : 0, gel: geleeNeu(), ph: zahlAus(`ph|${b.id}`), ox: 0, oy: 0, leb: 0, vr: 0 }
+        : { x: w / 2 + Math.cos(winkel) * w * 0.42, y: h / 2 + Math.sin(winkel) * h * 0.42, vx: 0, vy: 0, r: zielR * 0.4, ziel: zielR, g: b.gruppe, rand: b.gruppe ? 1 : 0, gel: geleeNeu(), ph: zahlAus(`ph|${b.id}`), ox: 0, oy: 0, leb: 0, vr: 0 });
     });
     felderLegen();
     if (satzNeu) setSatzTakt((n) => n + 1);
     wecken();
-  }, [gross, wecken, felderLegen, ruhig]);
+  }, [gross, wecken, felderLegen, ruhig, satzHervor]);
 
   // Größe der Bühne (Layout-Maß, unabhängig vom Zoom des Boards)
   useEffect(() => {
@@ -1127,6 +1250,62 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
   // M591: der ganze Text (nicht nur seine Länge) und ob er verdeckt ist — beides ändert den Satz der Blase
   const blasenStand = useMemo(() => JSON.stringify(blasen.map((b) => [b.id, b.gruppe, b.text, b.mal, b.punkte, zu(b)])), [blasen, zu]);
   useEffect(() => { radienSetzen(); }, [blasenStand, radienSetzen, gruppen.length]);
+
+  // ───── M591: das Ergebnis feiern, dann das Siegertreppchen ─────
+  /** von Hand zurück zur bisherigen Ansicht (gilt bis zum nächsten Wechsel der Phase) */
+  const [treppchenAus, setTreppchenAus] = useState(false);
+  /** gerade läuft die Feier (Siegerblase leuchtet, Konfetti) — danach stellt sich das Treppchen auf */
+  const [feiert, setFeiert] = useState(false);
+  const treppchen = phase === 'fertig' && rang.length > 0 && !liste && !treppchenAus && !feiert;
+  treppRef.current = treppchen;
+  platzRef.current = platz;
+  const platzStand = useMemo(() => JSON.stringify([...platz]), [platz]);
+  useEffect(() => { radienSetzen(); }, [treppchen, platzStand, radienSetzen]);
+  // M591: hervorheben — neu setzen; die Blase bläht sich flüssig auf (Gelee-Schubs, die Größe federt)
+  hervorRef.current = hervor;
+  // M591: Leiste unten messen (nach jedem Zeichnen; sie erscheint mit einer Wahl und wächst mit ihrem Inhalt)
+  useLayoutEffect(() => {
+    const st = buehne.current;
+    if (!st) return;
+    const p = st.closest('.bub')?.querySelector<HTMLElement>('.bub-pille:not(.am-schirm)');
+    let neu = 0;
+    if (p && st.offsetHeight) {
+      const sr = st.getBoundingClientRect(); const pr = p.getBoundingClientRect();
+      neu = Math.max(0, Math.round((sr.bottom - pr.top) / (sr.height / st.offsetHeight || 1)));
+    }
+    if (Math.abs(neu - leiste.current) < 3) return;
+    leiste.current = neu;
+    radienSetzen(); wecken();
+  });
+  useEffect(() => {
+    const k = hervor ? koerper.current.get(hervor) : undefined;
+    if (k && !ruhig && tropfenRef.current) schubsen(k.gel, Math.PI / 2, 0.09);
+    radienSetzen();
+  }, [hervor, radienSetzen, ruhig]);
+  const rangRef = useRef(rang);
+  rangRef.current = rang;
+  const phaseVor = useRef(phase);
+  useEffect(() => {
+    const vor = phaseVor.current;
+    phaseVor.current = phase;
+    if (vor === phase) return;
+    setTreppchenAus(false);
+    // gefeiert wird nur, wenn das Ergebnis hier gerade feststeht (nicht beim Öffnen eines ausgewerteten Boards)
+    const erste = rangRef.current.filter((b) => platzRef.current.get(b.id) === 1);
+    if (phase !== 'fertig' || !erste.length) return;
+    // Pixi (falls er auf dem Board steht) schaut zur Siegerblase und freut sich
+    const el = knoten.current.get(erste[0].id);
+    if (el) { const r = el.getBoundingClientRect(); gewonnenMelden(r.left + r.width / 2, r.top + r.height / 2); }
+    if (ruhig || !imBild.current || !effekte.current) return;
+    setFeiert(true);
+    const { w, h } = mass.current;
+    // Konfetti in den Farben der Karte: der Siegerideen und der Plätze dahinter
+    const farben = rangRef.current.slice(0, 4).map((b) => knoten.current.get(b.id)?.style.getPropertyValue('--bub-farbe') || '').filter(Boolean);
+    const k = koerper.current.get(erste[0].id);
+    konfetti(effekte.current, w, h, farben.length ? farben : ['var(--accent)'], k ? { x: k.x, y: k.y } : undefined);
+    const z = window.setTimeout(() => setFeiert(false), Math.round(KONFETTI_MS * 0.75));
+    return () => { window.clearTimeout(z); setFeiert(false); };
+  }, [phase, ruhig]);
 
   // Ziehen: die Blase folgt dem Zeiger; losgelassen über einer anderen Gruppe wechselt sie dorthin
   const punkt = (e: { clientX: number; clientY: number }) => {
@@ -1165,10 +1344,13 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
     zug.current = { id: b.id, dx: k.x - p.x, dy: k.y - p.y, bewegt: false, vx: 0, vy: 0, px: p.x, py: p.y, pt: performance.now() };
     const start = { x: e.clientX, y: e.clientY };
     const el = knoten.current.get(b.id);
+    // M591: beim Abstimmen hebt ein langer Druck ohne Bewegung hervor (der kurze Klick bleibt die Stimme)
+    let lang = false;
+    const langZeit = phase === 'offen' && !zu(b) ? window.setTimeout(() => { if (zug.current && !zug.current.bewegt) { lang = true; setLupe((l) => (l === b.id ? null : b.id)); } }, 450) : 0;
     const bewegen = (ev: PointerEvent) => {
       const z = zug.current; if (!z) return;
       if (!z.bewegt && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 5) return;
-      if (!z.bewegt) { z.bewegt = true; el?.classList.add('zieht'); }
+      if (!z.bewegt) { z.bewegt = true; el?.classList.add('zieht'); window.clearTimeout(langZeit); }
       const q = punkt(ev); const kk = koerper.current.get(z.id);
       if (kk) { kk.x = q.x + z.dx; kk.y = q.y + z.dy; }
       // Schwung mitschreiben (geglättet) — beim Loslassen fliegt die Blase weiter
@@ -1182,8 +1364,9 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
       window.removeEventListener('pointermove', bewegen); window.removeEventListener('pointerup', ende); window.removeEventListener('pointercancel', ende);
       const z = zug.current; zug.current = null;
       el?.classList.remove('zieht'); zielZeigen({});
+      window.clearTimeout(langZeit);
       if (!z) return;
-      if (!z.bewegt) { tippen(b); return; }
+      if (!z.bewegt) { if (!lang) tippen(b); return; }
       const kk = koerper.current.get(z.id);
       // Wurf: nur, wenn der Zeiger bis zuletzt in Bewegung war
       if (kk && performance.now() - z.pt < 90) { kk.vx = Math.max(-32, Math.min(32, z.vx * 1.3)); kk.vy = Math.max(-32, Math.min(32, z.vy * 1.3)); }
@@ -1269,6 +1452,8 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
     const text = zu(b) ? '•••' : b.text;
     const st = satzRef.current.get(b.id);
     if (!st || st.text !== text || !st.zeilen.length) return text;
+    // M591: hervorgehoben und auch groß zu lang — der ganze Text, in der Blase scrollbar
+    if (st.scroll) return <span className="bub-z-voll" tabIndex={0}>{text}</span>;
     const n = st.zeilen.length;
     // M591: Eine Zeile = ein schlichtes Inline-Stück, getrennt durch <br>. Ein Block je Zeile hätte einen eigenen Kasten
     // über dem Text (wer Zeilen zählt, sähe zwei je Zeile); umbrochen wird innerhalb einer Zeile nie (nowrap). Das
@@ -1278,7 +1463,7 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
       return (
         <Fragment key={i}>
           {i > 0 ? <br /> : null}
-          <span className={`bub-z${letzte && st.gekuerzt ? ' ende' : ''}`}>
+          <span className={`bub-z${letzte && st.gekuerzt ? ' ende' : st.trenn[i] ? ' trenn' : ''}`}>
             {(st.leer[i] ? ' ' : '') + z}{letzte && st.rest ? <span className="bub-z-rest">{st.rest}</span> : null}
           </span>
         </Fragment>
@@ -1287,7 +1472,7 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
   };
 
   return (
-    <div className={`bub ${gross ? 'gross' : ''}${tropfen ? ' tropfen' : ''}${wirbelt ? ' wirbelt' : ''}`} data-ohne-sperre="" data-taste="bubbles" data-phase={phase}>
+    <div className={`bub ${gross ? 'gross' : ''}${tropfen ? ' tropfen' : ''}${wirbelt ? ' wirbelt' : ''}${treppchen ? ' treppchen' : ''}${feiert ? ' feiert' : ''}${hervor ? ' hat-hervor' : ''}`} data-ohne-sperre="" data-taste="bubbles" data-phase={phase}>
       <div className="bub-frage">
         <input
           className="bub-frage-feld nodrag" value={d.frage ?? ''} disabled={fest} placeholder="Worum geht es? Frage hier eintragen …" translate="no"
@@ -1303,6 +1488,13 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
         <span className="bub-zahl" data-taste="bub-zahl">{zahlWort(blasen.length, 'Idee', 'Ideen')}{personen > 1 ? ` · ${personen} Personen` : ''}</span>
         <button className={`bub-ansicht nodrag${liste ? ' an' : ''}`} onClick={() => { setListe((l) => !l); setWahl(null); setGWahl(null); setFallen(null); }} aria-pressed={liste}
           title={liste ? 'Zurück zu den Blasen' : 'Als Liste zeigen – nach Gruppen und Punkten geordnet'} data-taste="bub-ansicht">{liste ? <IBubbles size={15} /> : '☰'}</button>
+        {/* M591: nach dem Auswerten zwischen Siegertreppchen und der bisherigen Ansicht (Gruppen) wechseln */}
+        {phase === 'fertig' && rang.length > 0 && !liste && (
+          <button className={`bub-ansicht nodrag${treppchen ? ' an' : ''}`} onClick={() => { setFeiert(false); setTreppchenAus(treppchen); }} aria-pressed={treppchen}
+            title={treppchen ? 'Zurück zur bisherigen Ansicht' : 'Siegertreppchen zeigen'} data-taste="bub-treppchen">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="M3 20v-6h6v6M9 20V8h6v12M15 20v-9h6v9M2 20h20" /></svg>
+          </button>
+        )}
         {/* M513: nur diese Karte teilen — oben neben der Ansicht (die Leiste unten ist schon voll) */}
         {leiten && (
           <button className={`bub-ansicht bub-mitmachen nodrag${mitAn ? ' an' : ''}`} onClick={() => void mitmachen()} aria-label="Mitmachen per QR"
@@ -1323,7 +1515,7 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
         )}
       </div>
       <div className="bub-mitte">
-      <div className="bub-buehne nodrag nopan" ref={buehne} onPointerDown={(e) => { if (e.target === e.currentTarget) { setWahl(null); setMenue(false); setGWahl(null); setFallen(null); } }}
+      <div className="bub-buehne nodrag nopan" ref={buehne} onPointerDown={(e) => { if (e.target === e.currentTarget) { setWahl(null); setLupe(null); setMenue(false); setGWahl(null); setFallen(null); } }}
         onDoubleClick={(e) => {
           // M415: Doppelklick auf die Fläche (oder einen Tropfen) — hier eine Idee eintragen
           if (e.target !== e.currentTarget || fest || liste || (regeln.zu && !leiten)) return;
@@ -1377,13 +1569,23 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
             </div>
           </>
         )}
+        {/* M591: die Klötze des Siegertreppchens — schlichte Flächen unter den Blasen, die darauf stehen */}
+        {treppchen && kloetze.map((k) => {
+          const pkt = blasen.find((b) => b.id === k.ids[0])?.punkte ?? 0;
+          return (
+            <div key={k.platz} className={`bub-klotz p${k.platz}`} data-taste="bub-klotz" data-platz={k.platz} data-ideen={k.ids.length}
+              style={{ left: k.x - k.breite / 2, top: k.y, width: k.breite, height: k.hoehe }}>
+              <b>{k.platz}.</b><span>{punkteText(pkt)}</span>{k.ids.length > 1 && <small>Gleichstand</small>}
+            </div>
+          );
+        })}
         {gruppen.map(([gid, g]) => (
           <div key={gid} className={`bub-ring${gWahl === gid ? ' gewaehlt' : ''}`} ref={(el) => { if (el) ringe.current.set(gid, el); else ringe.current.delete(gid); }}
             style={{ borderColor: BUBBLE_FARBEN[g.farbe % BUBBLE_FARBEN.length], background: `color-mix(in srgb, ${BUBBLE_FARBEN[g.farbe % BUBBLE_FARBEN.length]} 9%, transparent)` }} data-taste="bub-ring" data-gruppe={gid} />
         ))}
         {blasen.map((b) => (
           <div
-            key={b.id} className={`bub-blase ${wahl === b.id ? 'gewaehlt' : ''} ${(platz.get(b.id) ?? 9) <= 3 ? 'vorn' : ''}${zu(b) ? ' verdeckt' : ''}`}
+            key={b.id} className={`bub-blase ${wahl === b.id ? 'gewaehlt' : ''} ${(platz.get(b.id) ?? 9) <= 3 ? 'vorn' : ''}${zu(b) ? ' verdeckt' : ''}${phase === 'fertig' && platz.get(b.id) === 1 ? ' sieger' : ''}${hervor === b.id ? ' hervor' : ''}`}
             ref={(el) => { if (el) knoten.current.set(b.id, el); else knoten.current.delete(b.id); }}
             // M415: Im Tropfen-Look trägt eine Idee in einer Gruppe ihre Fläche selbst (Pastell, Kontur); eine freie ist
             // der Tropfen darunter — die Blase darüber nur Schrift und Bedienung
@@ -1395,11 +1597,22 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
             data-gruppe={b.gruppe ?? undefined}
             role="button" tabIndex={0} data-taste="bub-blase" data-id={b.id} data-punkte={b.punkte} data-mal={b.mal}
             title={zu(b) ? 'Idee von jemand anderem – noch verdeckt' : b.namen.length && !regeln.anonym ? `${b.text} – von ${b.namen.join(', ')}` : b.text}
+            aria-label={zu(b) ? 'Idee von jemand anderem – noch verdeckt' : b.text}
             data-verdeckt={zu(b) ? '' : undefined}
             onPointerDown={(e) => ziehStart(e, b)}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tippen(b); } }}
+            // M591: beim Abstimmen stimmt Enter ab, die Leertaste hebt hervor; sonst wählen beide (= hervorheben)
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (e.key === ' ' && phase === 'offen') { if (!zu(b)) setLupe((l) => (l === b.id ? null : b.id)); } else tippen(b); } }}
+            aria-expanded={hervor === b.id}
           >
             <span className="bub-text" translate="no">{textVon(b)}</span>
+            {/* M591: hervorgehoben — Punkte, Gruppe, Namen; hier ist später auch Platz für Beschreibung oder Kommentare */}
+            {hervor === b.id && (
+              <span className="bub-detail" data-taste="bub-detail">
+                {phase !== 'aus' || b.punkte > 0 ? <span>{punkteText(b.punkte)}</span> : null}
+                {b.gruppe && d.gruppen[b.gruppe] ? <span translate="no">{d.gruppen[b.gruppe].name}</span> : null}
+                {!regeln.anonym && b.namen.length ? <span translate="no">{b.namen.slice(0, 3).join(', ')}</span> : null}
+              </span>
+            )}
             {b.mal > 1 && <span className="bub-mal" title={`${b.mal}-mal genannt`}>×{b.mal}</span>}
             {/* Beim Abstimmen: die Punkte, als Punkte kenntlich. Nach dem Auswerten: der Platz groß, die Punkte darunter. */}
             {b.punkte > 0 && phase !== 'fertig' && <span className="bub-punkte" data-taste="bub-punkte" title={punkteText(b.punkte)}><i aria-hidden="true">●</i>{b.punkte}</span>}
@@ -1422,6 +1635,8 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
             style={{ color: BUBBLE_FARBEN[g.farbe % BUBBLE_FARBEN.length], ['--g' as string]: BUBBLE_FARBEN[g.farbe % BUBBLE_FARBEN.length], ...(tropfen ? { fontSize: `${Math.min(19, 12.5 + blasen.filter((b) => b.gruppe === gid).length * 0.9).toFixed(1)}px` } : {}) }} data-taste="bub-ring-name" data-gruppe={gid}
             title="Ziehen verschiebt die Gruppe · Tippen: umbenennen, auflösen" onPointerDown={(e) => gruppeZiehen(e, gid)}>{g.name}</span>
         ))}
+        {/* M591: Ebene für Platzen und Konfetti (leer, solange nichts passiert) */}
+        <div className="bub-effekte" ref={effekte} aria-hidden="true" />
         {/* M543: zeigt einen Zustand (wie „Mitmachen läuft") — auch außerhalb des Fokus und bei reduzierter Bewegung */}
         {kiSichtbar && (
           <div className="bub-ki-hinweis" role="status" data-taste="bub-ki-hinweis">
@@ -1437,11 +1652,13 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
             onBlur={(e) => ideeHier(e.target.value)} />
         )}
         {blasen.length === 0 && (
-          <div className="bub-leer">
+          <div className="bub-leer" data-taste="bub-leer">
+            {/* M591: ein paar halb durchsichtige Platzhalter-Blasen, die leicht schweben (endlich, nicht bei reduzierter Bewegung) */}
+            <span className="bub-leer-blasen" aria-hidden="true">{[1, 2, 3, 4].map((n) => <i key={n} className={`bub-leer-blase n${n}`} />)}</span>
             <b>Noch keine Ideen</b>
             <span>{tropfen
-              ? 'Unten eintragen und Enter drücken – oder doppelt auf die Fläche klicken. Gleiche Ideen verschmelzen und wachsen – in einem gemeinsamen Board können alle gleichzeitig beitragen.'
-              : 'Unten eintragen und Enter drücken. Gleiche Ideen verschmelzen und wachsen – in einem gemeinsamen Board können alle gleichzeitig beitragen.'}</span>
+              ? 'Erste Idee eintragen und Enter – sie steigt als Blase auf. Oder doppelt auf die Fläche klicken. Gleiche Ideen verschmelzen und wachsen.'
+              : 'Erste Idee eintragen und Enter – sie steigt als Blase auf. Gleiche Ideen verschmelzen und wachsen.'}</span>
           </div>
         )}
         {!fest && !kiSichtbar && phase === 'aus' && blasen.length > 0 && !gewaehlt && !gGewaehlt && !fallen && (
