@@ -1,5 +1,5 @@
 # M583 — Das App-Zeichen ist wieder blau und freundlich
-PR: #… · Prüfreihe: `pruefungen/m583-app-zeichen.mjs` · Datum: 2026-12-13
+PR: #287 · Prüfreihe: `pruefungen/m583-app-zeichen.mjs` · Datum: 2026-12-13
 
 ## Warum
 Mit M397 (ruhigeres Erscheinungsbild) wurde das App-Zeichen dunkel: Grund `#1b1e24`, weißes P, kleines gelbes
