@@ -383,6 +383,16 @@ export function TimeBody({ id, data: daten }: { id: string; data: TimeData }) {
                   value={s.note ?? ''}
                   onChange={(e) => patchSeg(s.id, { note: e.target.value })}
                 />
+                {/* M580: Fokus-Runde auf ein Ticket — Rückverweis (Daten von außen: nur Texte zählen) */}
+                {s.ticket && typeof s.ticket.boardId === 'string' && typeof s.ticket.nodeId === 'string' && (
+                  <button
+                    className="time-ticket nodrag"
+                    data-taste="zeit-ticket"
+                    title="Zum Ticket im Kanban springen"
+                    aria-label="Zum Ticket im Kanban springen"
+                    onClick={() => { const t = s.ticket as NonNullable<TimeSeg['ticket']>; useBoard.getState().openBoard(t.boardId); useBoard.getState().focusNode(t.boardId, t.nodeId); }}
+                  >Ticket ↗</button>
+                )}
                 <span className="time-dur">{fmtDur(durOf(s))}</span>
                 <button className="time-del" title="Eintrag löschen" onClick={() => patch(segs.filter((x) => x.id !== s.id))}><IX size={12} /></button>
               </div>

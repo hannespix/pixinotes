@@ -87,6 +87,24 @@
 .pfeil-vorschau .pv-ki-frage p { margin: 0 0 6px; }
 .pfeil-vorschau .pv-ki-frage ul { margin: 0 0 6px; padding-left: 18px; color: var(--muted); }
 .pfeil-vorschau .pv-ki-stand { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+/* M580: „Neues in der Quelle" — ruhiger Punkt oben rechts an der Ziel-Karte; der Text „2 neu · Übernehmen" kommt mit dem
+   Zeiger, im Fokus oder an der markierten Karte (Liste in 99-bedienung-im-fokus.css). Bildschirm-Größe in jeder
+   Zoomstufe (M527: `--pn-inv`), Ursprung an der Ecke. */
+.pfeil-neu {
+  position: absolute; top: -9px; right: -9px; z-index: 7;
+  display: flex; align-items: center; gap: 6px; min-width: 22px; min-height: 22px; padding: 4px;
+  border: 0; border-radius: 999px; background: transparent; color: var(--ink); font: inherit; font-size: 12px; cursor: pointer;
+  transform-origin: 100% 0; scale: var(--pn-inv, 1);
+}
+.pfeil-neu-punkt { width: 12px; height: 12px; border-radius: 50%; background: var(--accent-fill); border: 2px solid var(--surface); flex: none; order: 2; }
+.pfeil-neu-text {
+  order: 1; white-space: nowrap; padding: 2px 8px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--border); box-shadow: var(--chrome-shadow); font-weight: 600;
+}
+.pfeil-neu:hover .pfeil-neu-text { background: var(--surface-2); }
+.pfeil-neu:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+@media (pointer: coarse) { .pfeil-neu { min-width: 32px; min-height: 32px; } }
+@media print { .pfeil-neu { display: none; } }
 
 /* ---------- Sichtbarer Verschiebe-Griff ---------- */
 .card-grip {

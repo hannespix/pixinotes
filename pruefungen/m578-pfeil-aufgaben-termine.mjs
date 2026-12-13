@@ -125,6 +125,10 @@ const kanten = async (P) => (await stand(P)).edges;
 const vorschau = (P) => P.locator('.pfeil-vorschau');
 const warteVorschau = async (P) => { await vorschau(P).waitFor({ timeout: 15000 }).catch(() => {}); return (await vorschau(P).count()) ? vorschau(P).innerText() : ''; };
 const annehmen = (P) => P.locator('.pfeil-vorschau [data-taste="pfeil-vorschau-ja"]').click();
+async function menue(P, id) {
+  await P.locator(`.react-flow__node[data-id="${id}"]`).click({ button: 'right', position: { x: 60, y: 14 } });
+  await P.waitForTimeout(450);
+}
 
 /** Pfeil ziehen — Maus oder Finger (CDP-Berührung), vom rechten Anschlusspunkt (wie m577) */
 async function verbinde(P, von, nach, { touch = false } = {}) {
@@ -196,11 +200,12 @@ if (will('B')) {
     await annehmen(P);
     await warteBis(async () => (await k(P, 'k1'))?.items?.length === 3);
     const zahl = (await toasts(P)).length;
-    // zweiter Pfeil (andere Richtung) zwischen denselben Karten
-    await verbinde(P, 'k1', 'n1');
+    // noch einmal holen (M580: ein Pfeil Kanban → Notiz ist jetzt der Statusbericht — darum über das ⋯ des Kanbans)
+    await menue(P, 'k1');
+    await P.locator('.sel-more-menu [data-taste="aus-verbundener"]').click();
     await warteToast(P, /Nichts Neues/);
     const t = await toasts(P);
-    pruefe('B1 zweiter Pfeil: „Nichts Neues aus der Notiz: 2 Aufgaben schon im Kanban."', t.slice(zahl).some((x) => /Nichts Neues aus der Notiz: 2 Aufgaben schon im Kanban\./.test(x)) && (await vorschau(P).count()) === 0, t);
+    pruefe('B1 noch einmal holen: „Nichts Neues aus der Notiz: 2 Aufgaben schon im Kanban."', t.slice(zahl).some((x) => /Nichts Neues aus der Notiz: 2 Aufgaben schon im Kanban\./.test(x)) && (await vorschau(P).count()) === 0, t);
     await P.waitForTimeout(1500);
     pruefe('B2 keine Doppel im Kanban', (await k(P, 'k1')).items.length === 3, (await k(P, 'k1')).items.map((i) => i.text));
     await ctx.close();
@@ -578,7 +583,7 @@ if (will('L')) {
   const tabelle = readFileSync(path.join(__repo, 'src/lib/pfeilUebernahme.ts'), 'utf8');
   const paare = [...arten.matchAll(/\['(\w+)', '(\w+)'\]/g)].map((m) => `${m[1]}>${m[2]}`).sort();
   const eintraege = [...tabelle.matchAll(/\{ quelle: '(\w+)', ziel: '(\w+)'/g)].map((m) => `${m[1]}>${m[2]}`).sort();
-  pruefe('L5 Paare im Start-Paket = Einträge der Tabelle (17)', JSON.stringify(paare) === JSON.stringify(eintraege) && paare.length === 17, { paare, eintraege });
+  pruefe('L5 Paare im Start-Paket = Einträge der Tabelle (24 seit M580)', JSON.stringify(paare) === JSON.stringify(eintraege) && paare.length === 24, { paare, eintraege });
   pruefe('L6 keine Seitenfehler', fehler.length === 0, fehler);
 }
 

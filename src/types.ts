@@ -448,6 +448,8 @@ export interface TimeSeg {
    *  werden per Migration v5 zu Arbeit mit Vermerk in der Bemerkung) */
   kind: 'arbeit' | 'pause';
   note?: string;
+  /** M580: Fokus-Runde auf ein Ticket (Pfeil Kanban → Zeiterfassung) — Rückverweis auf das Ticket */
+  ticket?: { boardId: string; nodeId: string; itemId: string };
 }
 /**
  * M574: Fokus-Runde der Zeiterfassung (25 oder 50 Minuten an einer Sache) und die kurze Pause danach. Gespeichert wird

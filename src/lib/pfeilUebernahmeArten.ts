@@ -24,12 +24,25 @@ export const PFEIL_UEBERNAHME_PAARE: ReadonlyArray<readonly [string, string]> = 
   ['kanban', 'gantt'],
   ['kontakt', 'kanban'],
   ['kontakt', 'gantt'],
+  // M580: Statusbericht, Diagramm, Tabelle, Sitzung, Fokus-Runde auf ein Ticket
+  ['kanban', 'note'],
+  ['minutes', 'note'],
+  ['sheet', 'mermaid'],
+  ['file', 'sheet'],
+  ['note', 'minutes'],
+  ['email', 'minutes'],
+  ['kanban', 'time'],
 ];
 
-/** Fließen zwischen diesen beiden Kartenarten Daten? Liefert [Quelle, Ziel] oder null */
+/**
+ * Fließen zwischen diesen beiden Kartenarten Daten? Liefert [Quelle, Ziel] oder null. `a` = Anfang, `b` = Spitze des
+ * Pfeils. M580: Gibt es beide Richtungen (Notiz → Kanban: Aufgaben, Kanban → Notiz: Statusbericht), entscheidet die
+ * Richtung des Pfeils — die Spitze zeigt aufs Ziel. Gibt es nur eine, ist die Richtung egal (wie seit M577).
+ */
 export function pfeilUebernahmePaar(a?: string, b?: string): readonly [string, string] | null {
   if (!a || !b) return null;
-  return PFEIL_UEBERNAHME_PAARE.find(([q, z]) => (q === a && z === b) || (q === b && z === a)) ?? null;
+  return PFEIL_UEBERNAHME_PAARE.find(([q, z]) => q === a && z === b)
+    ?? PFEIL_UEBERNAHME_PAARE.find(([q, z]) => q === b && z === a) ?? null;
 }
 
 /** Kartenarten, aus denen ein Ziel dieser Art Daten übernehmen kann (für den Menüpunkt am Ziel) */
@@ -47,6 +60,7 @@ export const QUELLE_NAME: Record<string, { menue: string; dativ: string }> = {
   bubbles: { menue: 'Aus verbundener Ideen-Sammlung übernehmen', dativ: 'der Ideen-Sammlung' },
   kanban: { menue: 'Aus verbundenem Kanban übernehmen', dativ: 'dem Kanban' },
   kontakt: { menue: 'Person aus verbundenem Kontakt eintragen', dativ: 'dem Kontakt' },
+  sheet: { menue: 'Aus verbundener Tabelle übernehmen', dativ: 'der Tabelle' },
 };
 
 /** Arten der verbundenen Karten, aus denen dieses Ziel übernehmen kann (Pfeil in beide Richtungen) */
@@ -57,5 +71,25 @@ export function verbundeneQuellArten(nodes: ReadonlyArray<{ id: string; type?: s
   return [...new Set(nodes.filter((n) => ids.has(n.id) && arten.has(n.type ?? '') && !n.archived).map((n) => n.type as string))];
 }
 
-/** M579: Quellen mit Text — dort kann die eingerichtete KI genauer lesen (in der Tabelle: die Einträge mit `ki`) */
-export const PFEIL_KI_QUELLEN: ReadonlySet<string> = new Set(['note', 'email', 'minutes', 'file', 'image']);
+/**
+ * M579/M580: Paare „Quelle>Ziel", bei denen die eingerichtete KI genauer lesen kann (in der Tabelle: die Einträge mit
+ * `ki`; Prüfreihe m579 J1 vergleicht). M579 hatte hier die Quell-Arten — seit M580 liest die KI auch aus dem Kanban
+ * (Statusbericht), aber nicht für jedes Ziel; darum die Paare.
+ */
+export const PFEIL_KI_PAARE: ReadonlySet<string> = new Set([
+  'note>kontakt', 'email>kontakt', 'image>kontakt',
+  'note>kanban', 'email>kanban', 'minutes>kanban', 'file>kanban',
+  'note>calendar', 'email>calendar', 'minutes>calendar',
+  'note>week', 'email>week', 'minutes>week',
+  'kanban>note', 'minutes>note', 'note>minutes', 'email>minutes', 'file>sheet',
+]);
+
+/**
+ * M578/M580: Beschriftung, die die Übernahme selbst setzt („3 Aufgaben", „1 Bericht") — nur die darf sie später
+ * überschreiben. M580: Ein Pfeil mit so einer Beschriftung hat schon einmal Daten getragen; ändert sich seine Quelle,
+ * meldet das Ziel „Neues" (lib/pfeilNeuStand.ts).
+ */
+export const ZAHL_ETIKETT = /^\d+(?:[.,]\d+)? (?:Aufgaben?|Termine?|Vorgang|Vorgänge|Berichte?|Diagramme?|Zeilen?|Sitzungen?|Fokus-Runden?|Tasks?|Appointments?|Events?|Activit(?:y|ies)|Reports?|Charts?|Rows?|Meetings?|Focus sessions?)$/i;
+
+/** M580: Ziele, die „Neues in der Quelle" melden (Listen mit Doppel-Schutz; nicht Kontakt und Zeiterfassung) */
+export const NEUES_ZIELE: ReadonlySet<string> = new Set(['kanban', 'calendar', 'week', 'gantt', 'note', 'mermaid', 'sheet', 'minutes']);

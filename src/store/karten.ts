@@ -19,6 +19,7 @@ import { selectActiveBoard } from './selektoren';
 import { snapBoards, HISTORY_LIMIT, historyMuted, mutedHistory, lastEditKey, lastEditAt, tippBuendelEnde, tippBuendelMerken, EDIT_COALESCE_MS } from './verlauf';
 import { runDerived, inDerived } from './speicher';
 import { wordVon } from '../lib/wordBezug';
+import { quelleGeaendert } from '../lib/pfeilNeuStand';
 
 const VORLAGEN_MAX = 40;
 
@@ -111,6 +112,8 @@ export function kartenScheibe(set: Setzen, get: Holen, patchActive: AufsOffene) 
             : b,
         ),
       });
+      // M580: eigene Änderung — trägt ein Pfeil Daten von dieser Karte weg, sieht „Neues in der Quelle" gebündelt nach
+      if (!inDerived()) quelleGeaendert(boardId, nodeId, get);
     },
     textRueckgaengig: (id, blocks) => {
       /**
@@ -595,6 +598,8 @@ export function kartenScheibe(set: Setzen, get: Holen, patchActive: AufsOffene) 
           n.id === id ? zeitNachPatch({ ...n, data: { ...n.data, ...mitFristAnker(n, data) } } as AppNode, n, data) : n,
         ),
       }));
+      // M580: siehe updateNodeDataOnBoard
+      if (!inDerived()) quelleGeaendert(get().activeId, id, get);
     },
 
     setNodePosition: (id, x, y) =>

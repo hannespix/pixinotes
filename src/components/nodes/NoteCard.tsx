@@ -9,6 +9,7 @@ import { de as blockNoteDe, en as blockNoteEn } from '@blocknote/core/locales';
 import { sprache } from '../../lib/sprache';
 import { notizSchrift } from '../../lib/lesbareSchrift';
 import { kamVonAussen, NOTIZ_EXTERN, selectActiveBoard, useBoard, useKarteFest } from '../../store';
+import { useImZugFest } from '../../lib/imZugFest';
 import { notizEditoren } from '../../lib/notizEditoren';
 import { wordVon } from '../../lib/wordBezug';
 import { liveVerbunden, TEILNEHMER_EREIGNIS } from '../../lib/liveStand';
@@ -141,7 +142,8 @@ function NoteLinkChipsInnen({ links }: { links: string[] }) {
  *  📟 Eigene App: lesbarer Auszug aus ihrem Speicherstand (live, sobald die
  *  App speichert). Reine Anzeige — der Notiz-Text bleibt unberührt. */
 function NoteAboFeeds({ id }: { id: string }) {
-  const boards = useBoard((s) => s.boards);
+  // M580: im Zug festgehalten (M525) — sonst zeichnete jede Notiz des Boards je Mausbewegung neu (gemessen: 200 Karten)
+  const boards = useImZugFest((s) => s.boards);
   const times = linkedOfType(boards, id, 'time');
   const apps = linkedOfType(boards, id, 'htmlapp');
   const [states, setStates] = useState<Record<string, Record<string, string>>>({});
@@ -267,6 +269,8 @@ export function NotizEditor({ id, data, startPunkt, sitzung }: {
   // jedem externen Write hoch; wir übernehmen den Stand in den Editor.
   const extEpoch = data.extEpoch as number | undefined;
   const lastEpoch = useRef(extEpoch);
+  // M364/M580: Während der Editor einen Stand von außen übernimmt, schreibt onChange nichts zurück
+  const externRef = useRef(false);
   useEffect(() => {
     if (extEpoch === lastEpoch.current) return;
     lastEpoch.current = extEpoch;
@@ -278,14 +282,17 @@ export function NotizEditor({ id, data, startPunkt, sitzung }: {
       // erst zur Laufzeit bekannt — seit M289 ist das Schema enger als die
       // Standard-Blöcke (kein video/audio/file), und TypeScript kann die
       // Zuordnung deshalb nicht mehr selbst herstellen.
+      // M580: Das Zurückschreiben des eben übernommenen Stands (mit Block-Kennungen des Editors) war ein eigener
+      // Schritt im Verlauf — Strg+Z nahm dann nur ihn zurück, nicht die Übernahme (Statusbericht in eine Notiz)
+      externRef.current = true;
       try { editor.replaceBlocks(editor.document, blocks as never); } catch { /* Editor gerade im Umbau */ }
+      finally { setTimeout(() => { externRef.current = false; }, 60); }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [extEpoch]);
 
   // M364: Der Inhalt wurde von außen geändert (Abgleich, Mitschreiben eines anderen in der Gruppenarbeit) — der
   // lebende Editor übernimmt ihn an Ort und Stelle. Währenddessen schreibt onChange nichts zurück.
-  const externRef = useRef(false);
   const textRueckAm = useRef(0);   // M390: Zeitpunkt des letzten Strg+Z/Y im Text
   useEffect(() => {
     // M477: gemeinsam ist das Y-Dokument die Quelle — der gespeicherte Stand, der hier ankommt, ist der eigene (vom

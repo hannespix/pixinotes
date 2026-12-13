@@ -37,7 +37,8 @@ import { mutedHistory, useBoard, type BoardDoc } from '../store';
 import type { AppNode, EmailData } from '../types';
 import { blocksToText } from './serialize';
 import { kontakteInText } from './kontaktAusText';
-import { pfeilUebernahmePaar, verbundeneQuellArten, QUELLE_NAME } from './pfeilUebernahmeArten';
+import { pfeilUebernahmePaar, verbundeneQuellArten, QUELLE_NAME, ZAHL_ETIKETT } from './pfeilUebernahmeArten';
+import { neuSetzen, pfeilBenutzt } from './pfeilNeuStand';
 import { kontaktZiel } from './kontaktUebernahme';
 import { zahlWort } from './sprache';
 import type { ListenZiel } from './pfeilListenZiele';
@@ -158,6 +159,36 @@ const personLeser: PfeilLeser = {
   leer: (q) => (typeof q.data.name === 'string' && q.data.name.trim()
     ? 'Alle offenen Einträge haben schon eine Person – der Pfeil bleibt.' : 'Im Kontakt steht noch kein Name – der Pfeil bleibt.'),
 };
+/* M580: Statusbericht, Diagramm, Tabelle, Sitzung, Fokus-Runde — Leser und Ziele in lib/pfeilWeitere.ts (nachgeladen) */
+const weitere = () => import('./pfeilWeitere');
+const berichtLeser: PfeilLeser = {
+  art: 'geraet',
+  lesen: async (q) => (await weitere()).berichtAus(q),
+  leer: (q) => (q.type === 'kanban' ? 'Im Kanban stehen noch keine Tickets – der Pfeil bleibt.' : 'In der neuesten Sitzung stehen weder Punkte noch Beschlüsse – der Pfeil bleibt.'),
+};
+const diagrammLeser: PfeilLeser = {
+  art: 'geraet',
+  lesen: async (q) => (await weitere()).diagrammAus(q),
+  leer: () => 'In der Tabelle steht keine Zahlenspalte, aus der sich ein Diagramm bauen ließe – der Pfeil bleibt.',
+};
+const zeilenLeser: PfeilLeser = {
+  art: 'geraet',
+  lesen: async (q) => ((await weitere()).zeilenAus(q)).then((k) => k ?? []),
+  leer: (q) => (/\.pdf$/i.test(String((q.data as { name?: unknown }).name ?? ''))
+    ? 'Tabellen in PDF-Dateien liest PixiNotes nicht selbst – mit eingerichteter KI: „Mit KI genauer lesen". Der Pfeil bleibt.'
+    : 'Aus dieser Datei lassen sich keine Zeilen lesen (CSV oder Excel) – der Pfeil bleibt.'),
+};
+const sitzungLeser: PfeilLeser = {
+  art: 'geraet',
+  lesen: async (q) => (await weitere()).sitzungAus(q),
+  leer: () => 'Keine Marken für ein Protokoll gefunden („Teilnehmer:", „Beschluss:", „TODO:") – der Pfeil bleibt.',
+};
+const fokusLeser: PfeilLeser = {
+  art: 'geraet',
+  lesen: async (q) => (await weitere()).ticketsAus(q),
+  leer: () => 'Im Kanban steht kein offenes Ticket – der Pfeil bleibt.',
+};
+
 /** Vom Abo erwartete Punkte je Quelle>Ziel (vor dem Lesen gezählt, lib/pfeilLeser.ts `vomAboNoch`) */
 const selbstZahl = new Map<string, number>();
 
@@ -213,11 +244,22 @@ export const EINTRAEGE: PfeilEintrag[] = [
   { quelle: 'kanban', ziel: 'gantt', leser: vorgangLeser },
   { quelle: 'kontakt', ziel: 'kanban', leser: personLeser },
   { quelle: 'kontakt', ziel: 'gantt', leser: personLeser },
+  // M580: Statusbericht, Diagramm, Tabelle, Sitzung, Fokus-Runde
+  { quelle: 'kanban', ziel: 'note', leser: berichtLeser, ki: kiLeser },
+  { quelle: 'minutes', ziel: 'note', leser: berichtLeser, ki: kiLeser },
+  { quelle: 'sheet', ziel: 'mermaid', leser: diagrammLeser },
+  { quelle: 'file', ziel: 'sheet', leser: zeilenLeser, ki: kiLeser },
+  { quelle: 'note', ziel: 'minutes', leser: sitzungLeser, ki: kiLeser },
+  { quelle: 'email', ziel: 'minutes', leser: sitzungLeser, ki: kiLeser },
+  { quelle: 'kanban', ziel: 'time', leser: fokusLeser },
 ];
 export const ZIELE: Record<string, PfeilZiel> = { kontakt: kontaktZiel };
 /** M578: Ziele, die Listen annehmen — nachgeladen (lib/pfeilListenZiele.ts) */
 const LISTEN_ARTEN = new Set(['kanban', 'calendar', 'week', 'gantt']);
-const listenZiel = async (art: string): Promise<ListenZiel | undefined> => (LISTEN_ARTEN.has(art) ? (await import('./pfeilListenZiele')).LISTEN_ZIELE[art] : undefined);
+/** M580: weitere Listen-Ziele (lib/pfeilWeitere.ts) */
+const WEITERE_ARTEN = new Set(['note', 'mermaid', 'sheet', 'minutes', 'time']);
+const listenZiel = async (art: string): Promise<ListenZiel | undefined> => (LISTEN_ARTEN.has(art) ? (await import('./pfeilListenZiele')).LISTEN_ZIELE[art]
+  : WEITERE_ARTEN.has(art) ? (await weitere()).WEITERE_ZIELE[art] : undefined);
 
 /* ───────────── Ablauf ───────────── */
 
@@ -441,8 +483,6 @@ export function wahlTreffen(zielId: string, i: number | null): void {
 
 /* ───────────── M578: Listen-Ziele (Kanban, Kalender, Wochenplan, Zeitplan) ───────────── */
 
-/** Beschriftung, die dieser Ablauf selbst setzt („3 Aufgaben") — nur die darf er später überschreiben */
-const ZAHL_ETIKETT = /^\d+(?:[.,]\d+)? (?:Aufgaben?|Termine?|Vorgang|Vorgänge|Tasks?|Appointments?|Events?|Activit(?:y|ies))$/i;
 
 /** Ein Schritt im Verlauf — auch wenn die Karte auf einem anderen als dem offenen Board liegt */
 function schritt(boardId: string, f: () => void): void {
@@ -460,7 +500,8 @@ function beschriften(boardId: string, zielId: string, quelle: AppNode, ziel: Lis
   if (!bd || !z) return;
   const n = ziel.zaehlen(z, quelle) + dazu;
   if (n <= 0) return;
-  const text = zahlWort(n, ziel.einzahl, ziel.mehrzahl);
+  const [ein, mehr] = ziel.etikett ?? [ziel.einzahl, ziel.mehrzahl];
+  const text = zahlWort(n, ein, mehr);
   for (const e of bd.edges) {
     if (!((e.source === quelle.id && e.target === zielId) || (e.target === quelle.id && e.source === zielId))) continue;
     const alt = typeof e.data?.label === 'string' ? e.data.label.trim() : '';
@@ -481,13 +522,20 @@ function listeAnwenden(boardId: string, zielId: string, quellen: AppNode[], ziel
   const was = zahlWort(wahl.length, person ? (ziel.art === 'gantt' ? 'Vorgang' : 'Ticket') : ziel.einzahl, person ? (ziel.art === 'gantt' ? 'Vorgänge' : 'Tickets') : ziel.mehrzahl);
   const name = person ? String((wahl[0].felder as { person?: string }).person ?? '') : '';
   const perKi = wahl.filter((k) => k.ki).length;
-  toast(person ? `${name} eingetragen: ${was}` : `${ziel.wohin} übernommen: ${was} (aus ${aus}${perKi ? `, ${perKi} per KI` : ''})`, 'schritt', 6000);
+  for (const q of quellen) { pfeilBenutzt(q.id, zielId); gesehenMerken(q.id, zielId, wahl); }
+  neuSetzen(zielId, undefined);
+  toast(ziel.meldung ? ziel.meldung(wahl, aus)
+    : person ? `${name} eingetragen: ${was}` : `${ziel.wohin} übernommen: ${was} (aus ${aus}${perKi ? `, ${perKi} per KI` : ''})`, 'schritt', 6000);
 }
 
-async function listenUebernahme(boardId: string, z: AppNode, quellIds: string[], anlass: 'pfeil' | 'menue', ziel: ListenZiel, mitKi = false): Promise<void> {
-  const bd = board(boardId)!;
-  const quellen = quellIds.map((id) => bd.nodes.find((n) => n.id === id)).filter((n): n is AppNode => !!n && !!eintrag(n.type, z.type));
-  if (!quellen.length) return;
+/** M580: Was manche Ziele vor dem (synchronen) Sichten asynchron wissen müssen — Tabelle: belegte Zeilen; Diagramm: Vorlage? */
+async function zielVorab(z: AppNode): Promise<void> {
+  if (z.type === 'sheet') await (await weitere()).tabelleVorab(z);
+  else if (z.type === 'mermaid') await (await weitere()).diagrammVorab(z);
+}
+
+/** Quellen lesen und sichten — gemeinsam für die Übernahme und „Neues in der Quelle" (M580) */
+async function listenLesen(boardId: string, z: AppNode, quellen: AppNode[], ziel: ListenZiel) {
   leseInfo.erledigt = 0; leseInfo.vergangen = 0;
   const kandidaten: PfeilKandidat[] = [];
   let leerText = '';
@@ -503,9 +551,70 @@ async function listenUebernahme(boardId: string, z: AppNode, quellIds: string[],
     for (const k of gelesen) kandidaten.push({ ...k, quelleId: q.id });
   }
   const zJetzt = board(boardId)?.nodes.find((n) => n.id === z.id);
-  if (!zJetzt) return;
+  if (!zJetzt) return null;
+  await zielVorab(zJetzt);
+  const zFrisch = board(boardId)?.nodes.find((n) => n.id === z.id) ?? zJetzt;
+  return { kandidaten, leerText, selbst, zJetzt: zFrisch, ...ziel.sichten(zFrisch, kandidaten) };
+}
+
+/* ───────────── M580: „Neues in der Quelle" ───────────── */
+
+/** Gesehene Einträge je Quelle>Ziel (auf diesem Gerät) — was man schon in einer Vorschau hatte, ist nicht „neu" */
+const GESEHEN_KEY = 'pixinotes-pfeil-gesehen';
+let gesehenStand: Record<string, string[]> | null = null;
+function gesehen(): Record<string, string[]> {
+  if (!gesehenStand) {
+    try { const roh = JSON.parse(localStorage.getItem(GESEHEN_KEY) ?? '{}') as unknown; gesehenStand = roh && typeof roh === 'object' && !Array.isArray(roh) ? roh as Record<string, string[]> : {}; } catch { gesehenStand = {}; }
+  }
+  return gesehenStand;
+}
+/** Einträge als gesehen merken (höchstens 300 je Paar, 200 Paare) */
+function gesehenMerken(quelleId: string, zielId: string, ks: PfeilKandidat[]): void {
+  const g = gesehen();
+  const k = `${quelleId}>${zielId}`;
+  const s = new Set(g[k] ?? []);
+  for (const x of ks) if (x.schluessel && (x.quelleId ?? quelleId) === quelleId) s.add(x.schluessel);
+  g[k] = [...s].slice(-300);
+  const schluessel = Object.keys(g);
+  if (schluessel.length > 200) for (const alt of schluessel.slice(0, schluessel.length - 200)) delete g[alt];
+  try { localStorage.setItem(GESEHEN_KEY, JSON.stringify(g)); } catch { /* voll — dann nur im Speicher */ }
+}
+
+/**
+ * Wie viel ist in der Quelle neu, seit zuletzt übernommen bzw. eine Vorschau gezeigt wurde? Nur die Regeln (nie KI),
+ * aufgerufen von lib/pfeilNeuStand.ts — gebündelt nach eigenen Änderungen an der Quelle, nie im Zug.
+ */
+export async function neuesZaehlen(boardId: string, zielId: string, quelleId: string): Promise<{ anzahl: number; text: string } | null> {
+  const bd = board(boardId);
+  const z = bd?.nodes.find((n) => n.id === zielId);
+  const q = bd?.nodes.find((n) => n.id === quelleId);
+  if (!bd || !z || !q || q.archived || !eintrag(q.type, z.type) || bd.geteiltRolle === 'lesen') return null;
+  const ziel = await listenZiel(z.type ?? '');
+  if (!ziel) return null;
+  const r = await listenLesen(boardId, z, [q], ziel);
+  if (!r) return null;
+  const g = new Set(gesehen()[`${quelleId}>${zielId}`] ?? []);
+  const neu = r.neu.filter((k) => !k.eindeutig && !(k.schluessel && g.has(k.schluessel)));
+  return { anzahl: neu.length, text: `Neu ${dativ(q.type ?? '').replace(/^(der|dem) /, (m) => (m === 'der ' ? 'in der ' : 'im '))}: ${zahlWort(neu.length, ziel.einzahl, ziel.mehrzahl)}` };
+}
+
+/** „Übernehmen" am Hinweis „Neues in der Quelle" — die Vorschau für genau diese Quelle */
+export async function ausQuelle(boardId: string, zielId: string, quelleId: string): Promise<void> {
+  neuSetzen(zielId, undefined);
+  await uebernahme(boardId, zielId, [quelleId], 'menue');
+}
+
+async function listenUebernahme(boardId: string, z: AppNode, quellIds: string[], anlass: 'pfeil' | 'menue', ziel: ListenZiel, mitKi = false): Promise<void> {
+  const bd = board(boardId)!;
+  const quellen = quellIds.map((id) => bd.nodes.find((n) => n.id === id)).filter((n): n is AppNode => !!n && !!eintrag(n.type, z.type));
+  if (!quellen.length) return;
+  const r = await listenLesen(boardId, z, quellen, ziel);
+  if (!r) return;
+  const { leerText, selbst, neu, schon, hinweise } = r;
+  // M580: Alles, was diese Vorschau zeigt oder schon im Ziel steht, gilt als gesehen — „Neues" meldet erst wieder Neues
+  for (const q of quellen) { pfeilBenutzt(q.id, z.id); gesehenMerken(q.id, z.id, r.kandidaten); }
+  neuSetzen(z.id, undefined);
   const aus = quellen.length === 1 ? dativ(quellen[0].type ?? '') : 'den verbundenen Karten';
-  const { neu, schon, hinweise } = ziel.sichten(zJetzt, kandidaten);
   if (leseInfo.erledigt) hinweise.push(`${zahlWort(leseInfo.erledigt, 'abgehakter Punkt', 'abgehakte Punkte')} nicht übernommen – schon erledigt.`);
   if (leseInfo.vergangen) hinweise.push(`${zahlWort(leseInfo.vergangen, 'Termin', 'Termine')} in der Vergangenheit nicht übernommen.`);
   if (selbst) hinweise.unshift(`Von selbst über die Verbindung: ${zahlWort(selbst, 'Checklisten-Punkt', 'Checklisten-Punkte')}.`);
@@ -518,13 +627,15 @@ async function listenUebernahme(boardId: string, z: AppNode, quellIds: string[],
   const quellIdsJetzt = quellen.map((q) => q.id);
   const gilt = giltFuer(boardId, z.id, quellIdsJetzt, anlass);
   const annehmen = (wahl: PfeilKandidat[]) => listeAnwenden(boardId, z.id, quellen, ziel, wahl, aus);
+  const zJ = r.zJetzt;
+  const knopf = ziel.knopf ? (n: number) => ziel.knopf!(zJ, n) : undefined;
   if (zeigen.length || (mitKi && kiQ.length)) {
     const { vorschauZeigen } = await import('../components/PfeilVorschau');
     const person = zeigen.length > 0 && zeigen.every((k) => (k.felder as { art?: string }).art === 'person');
     const name = person ? String((zeigen[0].felder as { person?: string }).person ?? '') : '';
     const titel = person
       ? `${name} als Person eintragen – bei welchen ${ziel.art === 'gantt' ? 'Vorgängen' : 'Tickets'}?`
-      : zeigen.length ? `Aus ${aus}: ${zahlWort(zeigen.length, ziel.einzahl, ziel.mehrzahl)} gefunden – übernehmen?`
+      : zeigen.length ? (ziel.titel ? ziel.titel(aus, zeigen.length) : `Aus ${aus}: ${zahlWort(zeigen.length, ziel.einzahl, ziel.mehrzahl)} gefunden – übernehmen?`)
         : `Mit KI genauer lesen: ${ziel.mehrzahl} aus ${aus}`;
     if (schon) hinweise.push(`Schon ${ziel.imZiel}: ${zahlWort(schon, ziel.einzahl, ziel.mehrzahl)}.`);
     if (!zeigen.length) hinweise.unshift(selbst ? `Die Regeln finden nichts Neues; die Verbindung holt ${zahlWort(selbst, 'Checklisten-Punkt', 'Checklisten-Punkte')} von selbst.` : 'Die Regeln finden nichts Neues.');
@@ -532,6 +643,7 @@ async function listenUebernahme(boardId: string, z: AppNode, quellIds: string[],
       zielId: z.id, titel, hinweise, kandidaten: zeigen, aktion: person ? 'eintragen' : 'uebernehmen', annehmen,
       // Nach einem eigenen Pfeil gilt die Vorschau, solange der Pfeil steht (Strg+Z nimmt ihn — dann ist sie weg)
       gilt,
+      ...(knopf ? { knopf } : {}), ...(ziel.nurEins ? { nurEins: true } : {}),
       ...(kiQ.length && !person ? { ki: listenKi(boardId, z.id, kiQ, ziel, zeigen, aus, mitKi) } : {}),
     });
     return;
@@ -541,7 +653,7 @@ async function listenUebernahme(boardId: string, z: AppNode, quellIds: string[],
   const melden = async (titel: string, ms: number, extra: string[] = []) => {
     if (!kiQ.length) { toast([titel, ...extra].join(' '), undefined, ms); return; }
     const { vorschauZeigen } = await import('../components/PfeilVorschau');
-    vorschauZeigen({ zielId: z.id, titel, hinweise: extra, kandidaten: [], aktion: 'uebernehmen', annehmen, gilt, ki: listenKi(boardId, z.id, kiQ, ziel, [], aus, false) });
+    vorschauZeigen({ zielId: z.id, titel, hinweise: extra, kandidaten: [], aktion: 'uebernehmen', annehmen, gilt, ...(knopf ? { knopf } : {}), ki: listenKi(boardId, z.id, kiQ, ziel, [], aus, false) });
   };
   if (selbst) {
     // Nur die Checklisten (das Abo holt sie gleich): die Beschriftung gehört zum Pfeil, kein eigener Schritt
