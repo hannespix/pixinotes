@@ -385,6 +385,10 @@ if (will('C')) {
   await warteBis(() => A.toasts.some((t) => ZU_GROSS_HINWEIS.test(t) && /Galerie/.test(t)), 30000);
   pruefe('C1 im Konto bleibt die alte Fassung, Hinweis: Änderungen bleiben auf diesem Gerät', (serverBoard(uid, 'c2')?.nodes ?? []).length === 1
     && A.toasts.some((t) => /Galerie/.test(t) && /Änderungen daran bleiben auf diesem Gerät/.test(t)) && sb.abgewiesen === 0, { server: (serverBoard(uid, 'c2')?.nodes ?? []).length, toasts: A.toasts, abgewiesen: sb.abgewiesen });
+  // Auch das Einspielen selbst legt die Bilder in die Geräte-Ablage (vorher: „Speicher voll", Stand nur im Ersatzspeicher)
+  const roh = await A.P.evaluate(() => localStorage.getItem('pixinotes-board') ?? '');
+  pruefe('C1b das Einspielen meldet nicht „Speicher voll", im localStorage stehen nur Verweise', !A.toasts.some((t) => /Speicher voll/.test(t)) && !/"data:[^"]{10000,}"/.test(roh) && roh.length < 500_000,
+    { toasts: A.toasts.filter((t) => /Speicher/.test(t)), laenge: roh.length });
   const vorher = zeile(uid, 'umgebung.json')?.version;
   await boardOeffnen(A.P, 'Team');
   const neuId = await bildEinfuegen(A, 'c1');

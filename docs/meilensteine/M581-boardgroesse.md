@@ -54,6 +54,9 @@ Wolke wurde gelb. Jeder weitere Versuch scheiterte genauso; ein zweites Gerät b
   (dieselbe Gestalt, Kurzform am Telefon, ausgeblendet mit `data-nur-board`), `data-taste="zu-gross-band"`,
   `data-zeichen`. „Größte Karten zeigen": Karten nach `JSON.stringify(n).length` absteigend, Auswahl über
   `onNodesChange` (`select`), `fitView` auf die Auswahl.
+- **Sicherung einspielen** (`src/lib/sicherung.ts` → `sicherungEinspielen`): legt vor dem Übernehmen die großen Bilder
+  über `ablageVorab` in die Geräte-Ablage (Regel aus M532). Vorher schlug das Speichern danach am vollen localStorage
+  fehl („Speicher voll", der Stand lag nur im Ersatzspeicher), sobald die Sicherung ein Board mit vielen Bildern trug.
 - **MCP** (`mcp/kontoSpeicher.ts` → `sichern`): vor allem anderen (auch vor dem Hochladen von Anhängen) wirft ein
   geändertes Board über `KONTO_ZEILE_MAX` einen Fehler mit klarer Meldung; geschrieben wird nichts. `mcp/hochladen.ts`:
   nur der Kommentar zu `BOARD_EINBETTEN_MAX` (3 Mio.) ist nachgezogen – das Hochladen bettete schon vorher nur unter
@@ -71,11 +74,14 @@ Wolke wurde gelb. Jeder weitere Versuch scheiterte genauso; ein zweites Gerät b
   große Board bleibt vollständig im Projekt; A10 „Größte Karten zeigen" wählt die fünf nötigen Karten; A11 löschen →
   Board im Konto, Band weg; A12 Gerät B bekommt es; A13 nie abgewiesen.
 - **C** Board im Konto wird über eine Sicherung („ersetzen") zu groß: C1 Konto behält die alte Fassung, Hinweis;
-  C2 anderes Board gleicht ab; C3 Band; C4/C5 Gerät B ändert die alte Fassung im Konto, A führt zusammen und behält alle
+  C1b das Einspielen meldet nicht „Speicher voll", im localStorage nur Verweise; C2 anderes Board gleicht ab; C3 Band; C4/C5 Gerät B ändert die alte Fassung im Konto, A führt zusammen und behält alle
   30 Bilder (auch nach dem Neuladen); C6 nie abgewiesen.
 - **M** MCP (`kontoSpeicher` gebündelt, `fetch` nachgebaut): M1 klare Meldung, kein `konto_schreiben`; M2 darunter wird
   geschrieben; M3 `BOARD_EINBETTEN_MAX` + ein eingebettetes Bild bleibt unter 6 MiB.
-- Gegen den Hauptzweig vor M581 (A und C): VORHER_ERGEBNIS
+- Gegen den Hauptzweig vor M581: **A** 6 von 8 Punkten rot, dann Abbruch (A1: weder `b1` noch `b3` im Konto, der Zug
+  abgewiesen; A3 einziger Hinweis „Abgebrochen: PixiNotes-Konto: Schreiben fehlgeschlagen (HTTP 400)."; A6 auch die
+  spätere Änderung an `b1` abgewiesen, drei Züge abgewiesen; A8 Gerät B fand ein leeres Konto und legte seinen eigenen
+  Stand als Konto-Stand ab). **C** 4 von 7 rot (C1–C3, C6: acht abgewiesene Züge; beim Einspielen „Speicher voll").
 
 Nebenbei: **m558** war seit M563 rot. Die Reihe klickte in der Anzeigegröße auf den Segment-Knopf „175 %"; seit M563
 („Einstellungen als ein Blatt …", Commit f60549b) ist die Anzeigegröße ein Auswahlfeld (`select[data-taste="anzeige"]`,
