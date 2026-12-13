@@ -10,6 +10,7 @@ import { zeigerAbonnieren } from '../../lib/pixiZeiger';
 import { istHell } from '../../lib/lesbareSchrift';
 import { ARBEIT_EREIGNIS, type ArbeitDetail } from '../../lib/arbeitsEreignis';
 import { t } from '../../lib/sprache';
+import { blaseEinpasser } from '../../lib/blaseLage';
 import { blaseDauer, maskottchenAnmelden, planen as kommentarPlanen, type Geste, type Kommentar } from '../../lib/maskottchenNachbarn';
 import { KommentarSchalter } from './KommentarSchalter';
 import { CardShell } from './CardShell';
@@ -62,13 +63,19 @@ function beleben(wurzel: HTMLElement, svg: SVGSVGElement, blickG: SVGGElement, b
   let gespieltBis = -Infinity;
   let blaseTimer = 0;
   const aktiv = () => sichtbar && !document.hidden;
-  // M590: Sprechblase wie bei den Hunden — EIN Textknoten, nur sein Inhalt und die Sichtbarkeit wechseln (M491)
+  // M590: Sprechblase wie bei den Hunden — EIN Textknoten, nur sein Inhalt und die Sichtbarkeit wechseln (M491).
+  // M594: Der Text steht in einem inneren Span, der auf drei Zeilen kürzt (die Blase selbst darf nicht abschneiden,
+  // sonst fiele ihre Spitze weg); die Lage im Bild bestimmt blaseEinpasser.
   const blaseText = document.createTextNode('');
-  blase.replaceChildren(blaseText);
+  const blaseInnen = document.createElement('span');
+  blaseInnen.className = 'pixi-blase-text';
+  blaseInnen.append(blaseText);
+  blase.replaceChildren(blaseInnen);
+  const einpasser = blaseEinpasser(blase);
   const sagen = (text: string, ms: number) => {
     if (blaseText.data !== text) blaseText.data = text;
-    if (text.length > 16) blase.dataset.lang = ''; else delete blase.dataset.lang;
     blase.dataset.an = '';
+    einpasser.planen();
     window.clearTimeout(blaseTimer);
     blaseTimer = window.setTimeout(() => { delete blase.dataset.an; }, ms);
   };
@@ -220,6 +227,7 @@ function beleben(wurzel: HTMLElement, svg: SVGSVGElement, blickG: SVGGElement, b
       abmelden();
       abmeldenKommentar?.();
       window.clearTimeout(blaseTimer);
+      einpasser.weg();
       window.removeEventListener(ARBEIT_EREIGNIS, arbeit);
       io?.disconnect();
       document.removeEventListener('visibilitychange', sichtWechsel);
