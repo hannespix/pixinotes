@@ -50,7 +50,8 @@ lange Listen offen. „Das macht PixiNotes bisweilen sehr überfordernd und unü
   zeigen", alle / weniger, Boardwechsel, gewählte Karte, Neuladen, Symbole statt Präfix; B Tastatur (→, ↓ bis
   „Alle … zeigen", Enter, ←); C Ausstülpung am Telefon.
 - Angepasst (klappen jetzt erst auf bzw. merken ein aufgeklapptes Board vor, ohne ihr Prüfziel zu ändern):
-  m297 (A6 klappt das aktive Board per Pfeil auf), m309, m345, m381, m561 (`pixinotes-baum-offen` vorbelegt).
+  m285 und m523 (klicken vorher den Pfeil des Boards), m297 (A6 klappt das aktive Board per Pfeil auf), m309, m345,
+  m381, m561 (`pixinotes-baum-offen` vorbelegt).
 
 ## Grenzen / offen
 - Ob ein Board aufgeklappt ist, gleicht nicht zwischen Geräten ab (gewollt).
