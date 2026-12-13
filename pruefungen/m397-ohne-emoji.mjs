@@ -51,8 +51,9 @@ console.log('A  Regel im Quelltext');
   const woerter = lies('src/sprache/en.json');
   pruefe('A3 das Wörterbuch ist frei von Emojis und Geviertstrichen', !BUNT.test(woerter) && !woerter.includes('—'), (woerter.match(new RegExp(`.{0,30}(?:${BUNT.source}).{0,30}`, 'u')) ?? [''])[0]);
   const start = lies('index.html'); const manifest = lies('public/manifest.webmanifest');
+  // M583: das Manifest trägt wieder das Blau des App-Zeichens; die Statusleiste der laufenden App bleibt beim Grund
   pruefe('A4 Startseite und Manifest: kein Emoji, die Leistenfarbe ist der App-Grund', !BUNT.test(start) && !BUNT.test(manifest)
-    && /name="theme-color" content="#f3f4f6"/.test(start) && /"theme_color": "#f3f4f6"/.test(manifest) && !manifest.includes('—'));
+    && /name="theme-color" content="#f3f4f6"/.test(start) && /"theme_color": "#4f7cff"/.test(manifest) && !manifest.includes('—'));
   const css = cssQuelle(__repo).split('\n').filter((z) => !/data-accent='violett'/.test(z)).join('\n');
   pruefe('A5 kein eigenes Violett für KI und Portal – sie tragen die Akzentfarbe', !/#5b3fd4|#4a30b8|124, ?92, ?255|#f4efff|#453c63|#beadff/.test(css));
   const portal = css.slice(css.indexOf('.portal-card {'), css.indexOf('.portal-icon'));
@@ -153,7 +154,8 @@ console.log('C  Marke');
   });
   pruefe('C1 die Wortmarke steht in einer Farbe', marke.text === 'PixiNotes' && marke.gleich, marke);
   pruefe('C2 die Statusleiste trägt die Farbe des App-Grunds', marke.leiste === '#f3f4f6' && marke.grund === '#f3f4f6', marke);
-  pruefe('C3 das Symbol im Tab ist gezeichnet – kein Emoji, kein Verlauf', /<path /.test(marke.symbol) && !/<text|Gradient/.test(marke.symbol) && !BUNT.test(marke.symbol), marke.symbol.slice(0, 120));
+  // M583: der Verlauf ist im App-Zeichen wieder erwünscht (Ausnahme nur dort)
+  pruefe('C3 das Symbol im Tab ist gezeichnet – kein Emoji', /<path /.test(marke.symbol) && !/<text/.test(marke.symbol) && !BUNT.test(marke.symbol), marke.symbol.slice(0, 120));
   const D = await auf({ colorScheme: 'dark' });
   const dunkel = await D.P.evaluate(() => ({ leiste: document.querySelector('meta[name="theme-color"]').content, grund: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() }));
   pruefe('C4 … auch im dunklen Design', dunkel.leiste === '#141618' && dunkel.grund === '#141618', dunkel);
@@ -161,7 +163,8 @@ console.log('C  Marke');
   // Akzentfarbe wechseln: die Leiste bleibt beim Grund
   await P.evaluate(() => { document.documentElement.dataset.accent = 'rosa'; });
   const pngs = ['icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'].map((n) => statSync(path.join(__repo, 'public/icons', n)).size);
-  pruefe('C5 die App-Symbole sind flach gezeichnet (kleine Dateien ohne Verlauf)', pngs.every((g) => g > 800 && g < 20000), pngs);
+  // M583: mit Verlauf sind die Dateien größer, bleiben aber schlank
+  pruefe('C5 die App-Symbole sind gezeichnet und schlank', pngs.every((g) => g > 800 && g < 120000), pngs);
   await P.evaluate(() => { document.documentElement.dataset.accent = 'blau'; });
 }
 
