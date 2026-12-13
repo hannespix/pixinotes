@@ -27,8 +27,6 @@ const patchen = (obj) => {
       const e = je.get(ort) ?? { ms: 0, n: 0 }; e.ms += Date.now() - t; e.n += 1; je.set(ort, e);
     }
   };
-  // Frames teilen die Methode nicht mit Seiten – mainFrame() hat eigene
-  try { const f = obj.mainFrame?.(); if (f) { const fp = Object.getPrototypeOf(f); const fa = fp.waitForTimeout; if (fa) fp.waitForTimeout = async function (ms) { const ort = quelle(); const t = Date.now(); try { return await fa.call(this, ms); } finally { const e = je.get(ort) ?? { ms: 0, n: 0 }; e.ms += Date.now() - t; e.n += 1; je.set(ort, e); } }; } } catch { /* ohne Frame */ }
 };
 const kontextHaken = (ctx) => {
   if (!ctx || ctx.__wzHaken) return ctx;
