@@ -7,7 +7,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
 
-const PORT = 5552;
+const PORT = 5552 + Number(process.env.PN_PORT_VERSATZ || 0);
 const HOST = '127.0.0.1';
 const DIST = process.env.PN_DIST ? pathToFileURL(path.resolve(process.env.PN_DIST) + path.sep) : new URL('../dist/', import.meta.url);
 const TYPEN = { html: 'text/html', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2' };

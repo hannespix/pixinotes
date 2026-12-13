@@ -41,8 +41,8 @@ const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
 const BILDER = process.env.M566_BILDER ?? '';
 if (BILDER) mkdirSync(BILDER, { recursive: true });
-const PORT = 5566;
-const SB_PORT = 7566;   // 6566 steht auf der Sperrliste von fetch („bad port")
+const PORT = 5566 + Number(process.env.PN_PORT_VERSATZ || 0);
+const SB_PORT = 7566 + Number(process.env.PN_PORT_VERSATZ || 0);   // 6566 steht auf der Sperrliste von fetch („bad port")
 const APP = `http://localhost:${PORT}`;
 const SB_URL = `http://localhost:${SB_PORT}`;
 const SB_KEY = 'anon-test-key';

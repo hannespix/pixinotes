@@ -28,7 +28,7 @@ import { chromium } from 'playwright-core';
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
-const PORT = 5447;
+const PORT = 5447 + Number(process.env.PN_PORT_VERSATZ || 0);
 const ERKUNDEN = process.env.ERKUNDEN === '1';
 let ok = 0; let bad = 0;
 const pruefe = (n, gut, info = '') => {

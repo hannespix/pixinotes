@@ -30,7 +30,7 @@ const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
 const SINGLE = process.env.PN_SINGLE ?? path.join(__repo, 'release', 'pixinotes.html');
 const SD = path.join(__repo, 'pruefungen', 'ablage');
 mkdirSync(SD, { recursive: true });
-const PORT = 5476;
+const PORT = 5476 + Number(process.env.PN_PORT_VERSATZ || 0);
 const TAG = 24 * 60 * 60 * 1000;
 let ok = 0; let bad = 0;
 const pruefe = (n, gut, info = '') => {

@@ -27,7 +27,7 @@ import http from 'node:http';
 import { extname, join } from 'node:path';
 
 const DIST = path.join(__repo, 'dist');
-const PORT = 4543;
+const PORT = 4543 + Number(process.env.PN_PORT_VERSATZ || 0);
 let anfragen = [];
 const app = http.createServer((q, r) => {
   const pfad = q.url.split('?')[0];

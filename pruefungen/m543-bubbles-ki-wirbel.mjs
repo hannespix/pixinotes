@@ -35,7 +35,7 @@ const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
 const SRC = process.env.M543_SRC ?? path.join(__repo, 'src');
-const PORT = 5543;
+const PORT = 5543 + Number(process.env.PN_PORT_VERSATZ || 0);
 const BILDER = process.env.M543_BILDER ?? '';
 const nur = (process.argv[2] ?? '').toUpperCase();
 const will = (t) => !nur || nur.includes(t);

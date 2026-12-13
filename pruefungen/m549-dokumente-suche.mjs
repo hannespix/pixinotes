@@ -28,7 +28,7 @@ const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
 const BILDER = process.env.PN_BILDER ?? '';
 if (BILDER) mkdirSync(BILDER, { recursive: true });
-const PORT = 5549;
+const PORT = 5549 + Number(process.env.PN_PORT_VERSATZ || 0);
 
 let anfragen = [];
 const app = http.createServer((q, r) => {

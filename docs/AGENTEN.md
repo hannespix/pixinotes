@@ -13,13 +13,19 @@ Jeder Arbeits-Agent liefert selbstständig bis zum Merge.
 
 ## Regeln gegen Konflikte
 1. **Eine Nummer, ein Branch, ein PR, eine Datei in `docs/meilensteine/`.**
-2. **Ports:** Die Prüfreihe von Meilenstein N lauscht auf **5000 + N**
+2. **Ports:** Die Prüfreihe von Meilenstein N lauscht auf **5000 + N + Versatz**
    (M444 → 5444; zwei Server → 5444 und 6444). Alte Reihen nutzen 4431–4776.
-   **Alte Reihen immer über `node werkzeug/alle-pruefungen.mjs …` starten**, nie
-   direkt mit `node pruefungen/…`: der Läufer sperrt Ports über alle Worktrees
+   Schreibweise (M585): `const PORT = 5444 + Number(process.env.PN_PORT_VERSATZ || 0);`
+   – der Versatz gilt für **jeden** Port der Reihe (zweiter Server, Datenbank-Ersatz,
+   Adressen im Text als `${PORT}`, nie die Zahl ausgeschrieben).
+   **Reihen immer über `node werkzeug/alle-pruefungen.mjs …` starten**, nie
+   direkt mit `node pruefungen/…`: der Läufer gibt jedem Worktree einen eigenen
+   Port-Bereich (+8000, +16000 oder +24000; der Hauptstand +0) und setzt
+   `PN_PORT_VERSATZ` – zwei Agenten mit derselben Reihe kommen sich nicht mehr in
+   die Quere. Sind alle Bereiche belegt, teilen sich Läufe einen Bereich; dann
+   greifen wie bisher die Port-Sperren über alle Worktrees
    (`$TMPDIR/pixinotes-pruef-sperren/`, PID des Halters, tote Halter werden
-   übernommen) – parallele Agenten warten aufeinander statt an EADDRINUSE zu
-   scheitern.
+   übernommen).
 3. **CSS:** das Stylesheet liegt in Teildateien `src/styles/NN-bereich.css`
    (M475); `src/index.css` bindet sie nur per @import ein (nie Regeln dort).
    Neue Regeln in die Datei ihres Bereichs, dort an den thematisch passenden

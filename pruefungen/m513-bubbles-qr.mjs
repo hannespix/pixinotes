@@ -38,7 +38,7 @@ const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
 const BILDER = process.env.PN_BILDER ?? path.join(__repo, 'pruefungen', 'ablage', 'm513');
 mkdirSync(BILDER, { recursive: true });
-const PORT = 5513;
+const PORT = 5513 + Number(process.env.PN_PORT_VERSATZ || 0);
 let ok = 0; let bad = 0;
 const pruefe = (n, gut, info = '') => {
   if (gut) { ok += 1; console.log(`  ✓ ${n}`); } else { bad += 1; console.log(`  ✗ ${n} ${typeof info === 'string' ? info : JSON.stringify(info)}`); }
@@ -172,10 +172,10 @@ await H.waitForSelector('[data-taste="mit-qr-code"] svg', { timeout: 10000 });
 const adresse = (await H.locator('[data-taste="mit-qr-adresse"]').textContent()) ?? '';
 const gelesen = await qrLesen(H, '[data-taste="mit-qr-code"]');
 pruefe('A3 Der gelesene Code ist der angezeigte Link', !!gelesen && gelesen === adresse, `${gelesen} / ${adresse}`);
-pruefe('A4 Link führt auf die Teilnehmer-Seite (mitmachen.html#m=…&k=…)', /^http:\/\/localhost:5513\/mitmachen\.html#m=[\w-]{22}&k=[\w-]{22}(&|$)/.test(adresse), adresse);
+pruefe('A4 Link führt auf die Teilnehmer-Seite (mitmachen.html#m=…&k=…)', new RegExp(`^http://localhost:${PORT}/mitmachen\\.html#m=[\\w-]{22}&k=[\\w-]{22}(&|$)`).test(adresse), adresse);
 // Ohne eigenen Server (Fassung mit vorgegebenem Server) bleibt der Link kurz — der Code gut lesbar per Bildschirmfreigabe
 const kurz = adresse.replace(/&u=.*$/, '');
-pruefe('A4b Link kurz (ohne Server-Angabe unter 110 Zeichen an der Web-Adresse, QR-Version 7)', kurz.replace('http://localhost:5513/', 'https://hannespix.github.io/pixinotes/').length < 110, String(kurz.length));
+pruefe('A4b Link kurz (ohne Server-Angabe unter 110 Zeichen an der Web-Adresse, QR-Version 7)', kurz.replace(`http://localhost:${PORT}/`, 'https://hannespix.github.io/pixinotes/').length < 110, String(kurz.length));
 const d0 = await kartenDaten();
 pruefe('A5 Karte vermerkt die Runde (Token, öffentlicher Schlüssel), ohne privaten Schlüssel', d0.mitmachen?.an === true && !!d0.mitmachen.token && !JSON.stringify(d0).includes('"d":"'), JSON.stringify(d0.mitmachen));
 const gemerkt = await H.evaluate(() => JSON.parse(localStorage.getItem('pixinotes-mitmachen') ?? '{}'));

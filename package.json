@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "check": "tsc -b",
-    "build": "tsc -b && vite build",
+    "check": "node werkzeug/bauen.mjs --nur-typen",
+    "build": "node werkzeug/bauen.mjs",
+    "build:dist": "node werkzeug/bauen.mjs --nur-vite",
     "build:mcp": "node werkzeug/mcp-bauen.mjs",
     "build:mcp-remote": "node werkzeug/mcp-fern-bauen.mjs",
     "build:erweiterung": "node werkzeug/erweiterung-packen.mjs",

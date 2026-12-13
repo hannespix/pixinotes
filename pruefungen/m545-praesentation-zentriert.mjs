@@ -35,7 +35,7 @@ const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
 const BILDER = process.env.M545_BILDER ?? '';
 if (BILDER) mkdirSync(BILDER, { recursive: true });
-const PORT = 5545;
+const PORT = 5545 + Number(process.env.PN_PORT_VERSATZ || 0);
 const GRENZE = 8;
 let ok = 0; let bad = 0;
 const pruefe = (n, gut, info = '') => {

@@ -17,6 +17,8 @@
 //                                                     → Auswahl zehnmal unter Last, ohne Einzelwiederholung;
 //                                                       meldet je Reihe „x von 10 grün" und Flattern (M484)
 //   node werkzeug/alle-pruefungen.mjs … --ablage ordner → volle Ausgabe jedes roten Laufs als Datei dorthin (M484)
+//   node werkzeug/alle-pruefungen.mjs m383 --wartezeiten → misst je Reihe die echten festen Pausen (waitForTimeout)
+//                                                       je Quelltextzeile (M585, werkzeug/wartezeiten-haken.mjs)
 //
 // M518: Reihen mit Zeitmessung (sie binden werkzeug/maschinen-last.mjs ein) laufen allein, wenn sonst keine Bahn belegt
 // ist – meist am Ende. Die Schlusszeile und das JSON zählen die Prüfpunkte (Zeilen ✓/✗) über alle Reihen.
@@ -45,8 +47,11 @@ const nurZeigen = args.includes('--nur-zeigen');
 // unter Last (rot neben grün) statt im „beim zweiten Mal grün" unterzugehen.
 const wiederhole = Math.max(1, Number(wert('--wiederhole', 1)) || 1);
 const ablage = wert('--ablage', '');
+const mitWartezeiten = args.includes('--wartezeiten');
 if (ablage) mkdirSync(ablage, { recursive: true });
 const filter = args.filter((a) => !a.startsWith('--'));
+// M585: Port-Versatz dieses Laufs (unten je Worktree gewählt, siehe BEREICHE)
+let versatz = Number(process.env.PN_PORT_VERSATZ || 0);
 
 let dateien = readdirSync(path.join(repo, 'pruefungen'))
   .filter((n) => /^m\d.*\.mjs$/.test(n) && (filter.length === 0 || filter.some((f) => n.startsWith(f))))
@@ -109,7 +114,11 @@ if (nurGeaendert) {
 const sperren = (name) => {
   const text = readFileSync(path.join(repo, 'pruefungen', name), 'utf-8');
   const s = new Set();
-  for (const m of text.matchAll(/\bPORT\w*\s*=\s*(\d{4,5})\b|listen\(\s*(\d{4,5})\b|localhost:(\d{4,5})\b|127\.0\.0\.1:(\d{4,5})\b/g)) s.add(`port:${m[1] ?? m[2] ?? m[3] ?? m[4]}`);
+  // M585: Ports, die die Reihe um PN_PORT_VERSATZ verschiebt (const PORT = 5444 + Number(process.env.PN_PORT_VERSATZ …),
+  // werden mit dem Versatz dieses Laufs gesperrt; fest im Text stehende Ports (listen(4703), localhost:…) wie bisher
+  const schiebt = /PN_PORT_VERSATZ|mitTimerTeam\(/.test(text) ? versatz : 0;
+  for (const m of text.matchAll(/\b(?:[A-Z_]*PORT[A-Z_0-9]*|DAV|ALLEIN)\s*=\s*(?:Number\(process\.env\.\w+\s*\?\?\s*\(?)?(\d{4,5})\b|mitTimerTeam\(\s*(\d{4,5})\b/g)) s.add(`port:${Number(m[1] ?? m[2]) + schiebt}`);
+  for (const m of text.matchAll(/listen\(\s*(\d{4,5})\b|localhost:(\d{4,5})\b|127\.0\.0\.1:(\d{4,5})\b/g)) s.add(`port:${m[1] ?? m[2] ?? m[3]}`);
   // nur, wer wirklich die lokale Datenbank startet – „postgres_changes" in den Gruppen-Prüfungen ist ein Ereignisname
   if (/\bpsql\b|pntest/.test(text)) s.add('datenbank');
   // M518: Reihen, die ZEIT messen (Bildzeit, Bilder je Sekunde) und dafür die Maschine mitmessen
@@ -131,9 +140,6 @@ if (nurZeigen) {
   if (!nurGeaendert) { console.log(`${dateien.length} Reihe(n):`); for (const n of dateien) console.log(`  ${n.replace(/\.mjs$/, '')}  [${sperren(n).join(', ') || 'ohne Sperre'}]`); }
   process.exit(0);
 }
-// M484: bei --wiederhole stehen die Durchgänge hintereinander (erst alle Reihen einmal, dann alle ein zweites Mal …),
-// damit jede Reihe in jedem Durchgang neben anderen läuft und nicht ihre eigenen Wiederholungen abwartet.
-const offen = Array.from({ length: wiederhole }, (_, d) => dateien.map((name) => ({ name, durchgang: d + 1, sperren: sperren(name) }))).flat();
 const verlauf = new Map(dateien.map((n) => [n, []]));
 const belegt = new Set();
 // Sperren über alle Worktrees: Mehrere Agenten starten dieselben alten Reihen (feste Ports 4431–4776) zugleich.
@@ -157,7 +163,30 @@ const allesNehmen = (liste) => {
   for (const s of liste) { if (nehmen(s)) genommen.push(s); else { genommen.forEach(freigeben); return false; } }
   return true;
 };
-process.on('exit', () => { for (const s of belegt) freigeben(s); });
+// M585: Eigener Port-Bereich je Worktree. Jede Reihe lauscht auf Basis + PN_PORT_VERSATZ (Basis 4431–7573). Ohne
+// Versatz liefen zwei Agenten mit derselben Reihe auf denselben Port und warteten über die Sperren aufeinander (oder
+// früher an EADDRINUSE je 20 s). Die Bereiche: 0 (Hauptstand), 8000, 16000, 24000 → 12431–31573. Sie überlappen sich
+// nicht (Breite der Basis ~3 200), liegen über allen Ports, die fetch/Chromium sperren (höchster: 10080), und unter
+// dem Bereich, aus dem Linux die Absender-Ports nimmt (32768–60999). Ein Worktree nimmt seinen Wunschbereich (aus dem
+// Pfad), sonst einen freien; sind alle belegt, teilen sich zwei Läufe einen Bereich – die Port-Sperren halten sie dann
+// wie bisher auseinander. PN_PORT_VERSATZ von außen gesetzt: gilt unverändert.
+const BEREICHE = [0, 8000, 16000, 24000];
+const bereichSperren = [];
+if (process.env.PN_PORT_VERSATZ === undefined) {
+  const imWorktree = /[\\/]\.claude[\\/]worktrees[\\/]/.test(repo) || /[\\/]worktrees?[\\/]/.test(repo);
+  let h = 0; for (const z of repo) h = (h * 31 + z.charCodeAt(0)) >>> 0;
+  const wunsch = imWorktree ? 1 + (h % (BEREICHE.length - 1)) : 0;
+  const reihenfolge = [wunsch, ...BEREICHE.keys()].filter((k, i, a) => a.indexOf(k) === i && (k > 0 || !imWorktree));
+  const frei = reihenfolge.find((k) => nehmen(`bereich:${k}`));
+  if (frei !== undefined) bereichSperren.push(`bereich:${frei}`);
+  versatz = BEREICHE[frei ?? wunsch];
+  process.env.PN_PORT_VERSATZ = String(versatz);
+}
+if (versatz) console.log(`Ports: Bereich +${versatz} (PN_PORT_VERSATZ) – eigene Ports, kein Warten auf andere Worktrees`);
+// M484: bei --wiederhole stehen die Durchgänge hintereinander (erst alle Reihen einmal, dann alle ein zweites Mal …),
+// damit jede Reihe in jedem Durchgang neben anderen läuft und nicht ihre eigenen Wiederholungen abwartet.
+const offen = Array.from({ length: wiederhole }, (_, d) => dateien.map((name) => ({ name, durchgang: d + 1, sperren: sperren(name) }))).flat();
+process.on('exit', () => { for (const s of [...belegt, ...bereichSperren]) freigeben(s); });
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit(130));
 const ergebnis = new Map();
 if (bericht) writeFileSync(bericht, '');
@@ -184,7 +213,9 @@ jsonSchreiben();
 const einmal = (name) => new Promise((fertig) => {
   const t0 = Date.now();
   let aus = '';
-  const kind = spawn('timeout', ['600', process.execPath, path.join('pruefungen', name)], { cwd: repo, env: process.env });
+  // M585: --wartezeiten misst je Reihe die echten festen Pausen (werkzeug/wartezeiten-haken.mjs)
+  const haken = mitWartezeiten ? ['--import', path.join(repo, 'werkzeug', 'wartezeiten-haken.mjs')] : [];
+  const kind = spawn('timeout', ['600', process.execPath, ...haken, path.join('pruefungen', name)], { cwd: repo, env: process.env });
   kind.stdout.on('data', (d) => { aus += d; });
   kind.stderr.on('data', (d) => { aus += d; });
   kind.on('close', (rc) => fertig({ rc: rc ?? 1, sek: Math.round((Date.now() - t0) / 1000), aus }));
@@ -204,6 +235,7 @@ const zeile = (name, r, zusatz = '') => {
   const summe = (r.aus.match(/^.*\d+ bestanden.*$/gm) ?? []).pop()?.trim() ?? '';
   const kurz = `${name.replace(/\.mjs$/, '')} | rc=${r.rc} | ${r.sek}s | ${summe}${zusatz}`;
   console.log(kurz);
+  if (mitWartezeiten) console.log(r.aus.split('\n').filter((z) => z.startsWith('[wartezeiten]')).map((z) => `    ${z.slice(14)}`).join('\n'));
   if (bericht) {
     appendFileSync(bericht, `${kurz}\n`);
     if (r.rc !== 0) appendFileSync(bericht, `${r.aus.split('\n').filter((z) => /✗|Error|error/.test(z)).slice(0, 12).map((z) => z.slice(0, 400)).join('\n')}\n`);

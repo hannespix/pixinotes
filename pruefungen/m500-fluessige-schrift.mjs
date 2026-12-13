@@ -27,7 +27,7 @@ const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
 const SD = process.env.PN_BILDER ?? path.join(__repo, 'pruefungen', 'ablage');
 mkdirSync(SD, { recursive: true });
-const PORT = 5500;
+const PORT = 5500 + Number(process.env.PN_PORT_VERSATZ || 0);
 const START_JS_GRENZE = 2_120_000;
 /** NUR=K (oder NUR=AF …) lässt nur diese Abschnitte laufen — zum schnellen Nachprüfen */
 const laufe = (teil) => !process.env.NUR || [...teil].some((b) => process.env.NUR.includes(b));

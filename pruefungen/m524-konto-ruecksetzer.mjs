@@ -39,7 +39,7 @@ import http from 'node:http';
 import { extname, join } from 'node:path';
 
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
-const PORT = 5524;
+const PORT = 5524 + Number(process.env.PN_PORT_VERSATZ || 0);
 const NUR = process.argv.slice(2).filter((a) => !a.startsWith('--')).map((a) => a.toUpperCase());
 const will = (abschnitt) => NUR.length === 0 || NUR.includes(abschnitt);
 const LAUT = process.argv.includes('--laut');

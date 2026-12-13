@@ -8,9 +8,10 @@ jede Umgebung überleben.
 ## Ausführen
 
 ```bash
-npm run build                      # die Reihen prüfen den dist/-Stand
-node pruefungen/m266-schatten.mjs  # eine einzelne Reihe
-node werkzeug/alle-pruefungen.mjs --bahnen 4   # alle, vier parallel (M448)
+npm run build                      # Typen + Web-Build gleichzeitig; die Reihen prüfen den dist/-Stand
+npm run build:dist                 # nur der Web-Build (schnelle Prüfrunde, M585)
+node werkzeug/alle-pruefungen.mjs m266          # eine Reihe (eigener Port-Bereich je Worktree)
+node werkzeug/alle-pruefungen.mjs --bahnen 3   # alle, drei parallel (M448, M585)
 node werkzeug/alle-pruefungen.mjs --geaendert   # nur Reihen zu den geänderten Dateien
 ```
 
@@ -38,6 +39,11 @@ Zahl der Prüfpunkte über alle Reihen.
 **Nachtlauf (M468):** `.github/workflows/nachtlauf.yml` fährt jede Nacht alle
 Reihen ohne Datenbank auf einem GitHub-Runner; rote Reihen stehen im Issue
 „Nachtlauf rot" (siehe `docs/AGENTEN.md`, „Nachtlauf").
+
+**Ports (M585):** Jede Reihe liest ihren Port als `Basis + Number(process.env.PN_PORT_VERSATZ || 0)`.
+`alle-pruefungen.mjs` setzt den Versatz je Worktree (Hauptstand 0, Worktrees 8000/16000/24000 – über
+allen von Chromium gesperrten Ports, unter den Absender-Ports von Linux). `node pruefungen/mNNN.mjs` allein
+läuft auf dem Basis-Port wie bisher.
 
 Chromium: Standardpfad `/opt/pw-browsers/chromium` (Claude-Umgebung) —
 anderswo per Umgebungsvariable `PW_CHROMIUM=/pfad/zu/chromium` setzen.

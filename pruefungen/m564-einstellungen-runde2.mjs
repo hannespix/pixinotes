@@ -37,7 +37,7 @@ const SD = path.join(__repo, 'pruefungen', 'ablage');
 mkdirSync(SD, { recursive: true });
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
-const PORT = 5564;
+const PORT = 5564 + Number(process.env.PN_PORT_VERSATZ || 0);
 /** Ein kleiner Server je Bau; `port` 0 = irgendein freier (die beiden Wegwerf-Bauten brauchen keinen festen) */
 const server = async (ordner, port) => {
   const s = http.createServer((q, r) => {
