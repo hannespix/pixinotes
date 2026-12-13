@@ -4273,4 +4273,12 @@
 "ohne Person":"no person",
 "das Kanban{0}":"the Kanban{0}",
 "Kanban{0}":"Kanban{0}",
-"Protokoll{0}":"Minutes{0}"}
+"Protokoll{0}":"Minutes{0}",
+"Diese Karte braucht {0} – löschen oder auf ein anderes Board legen, dann gleicht das Board wieder ab.":"This card takes {0} – delete it or move it to another board, then the board syncs again.",
+"Diese {0} Karten brauchen zusammen {1} – löschen oder auf ein anderes Board legen, dann gleicht das Board wieder ab.":"These {0} cards take {1} together – delete them or move them to another board, then the board syncs again.",
+"Zu groß für den Abgleich":"Too large to sync",
+"· {0}, Grenze 6 MB · Änderungen bleiben auf diesem Gerät":"· {0}, limit 6 MB · changes stay on this device",
+"· {0}, Grenze 6 MB · bleibt nur auf diesem Gerät":"· {0}, limit 6 MB · stays on this device only",
+"Größte Karten zeigen":"Show largest cards",
+"Board „{0}\" ist zu groß für den Abgleich ({1}, Grenze 6 MB) – Änderungen daran bleiben auf diesem Gerät. Die anderen Boards gleichen weiter ab.":"Board “{0}” is too large to sync ({1}, limit 6 MB) – changes to it stay on this device. The other boards keep syncing.",
+"Board „{0}\" ist zu groß für den Abgleich ({1}, Grenze 6 MB) – es bleibt nur auf diesem Gerät. Die anderen Boards gleichen weiter ab.":"Board “{0}” is too large to sync ({1}, limit 6 MB) – it stays on this device only. The other boards keep syncing."}

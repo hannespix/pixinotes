@@ -31358,6 +31358,13 @@ function quelltextBytes(text3, vorher) {
   return aus;
 }
 
+// src/lib/abgleichGroesse.ts
+init_define_import_meta_env();
+var KONTO_ZEILE_MAX = 6 * 1024 * 1024;
+function mbText(zeichen2) {
+  return `${(zeichen2 / (1024 * 1024)).toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`;
+}
+
 // mcp/kontoSpeicher.ts
 var BUCKET = "pixinotes";
 var KONTO_DATEI_MAX = 50 * 1024 * 1024;
@@ -31589,6 +31596,9 @@ function kontoSpeicher(o) {
       for (const b of stand.boards) {
         if (!geaendert.has(b.id)) continue;
         const text4 = JSON.stringify(b);
+        if (text4.length > KONTO_ZEILE_MAX) {
+          throw new Error(`Das Board \u201E${b.name}" w\xE4re zu gro\xDF f\xFCr das PixiNotes-Konto (${mbText(text4.length)}, Grenze 6 MB) \u2013 nichts gespeichert. Gro\xDFe Bilder als Datei-Karte ablegen (sie liegen dann im Dateispeicher statt im Board) oder Karten auf ein anderes Board legen.`);
+        }
         neueStempel[b.id] = stempel(text4);
         dateien.push({ name: `board-${b.id}.json`, inhalt: text4, mime: "application/json", groesse: text4.length });
       }

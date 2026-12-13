@@ -28,6 +28,7 @@ import { NetzFehler, sbAbmelden, sbCodeTauschen, sbErneuern, sbKontoLoeschen, sb
 import { nurAuswahlAnders } from './syncMerge';
 import { patchFuer, type Patch } from './gastPatch';
 import { anhangLokal } from './htmlStore';
+import { KONTO_ZEILE_MAX, mbText, zuGrossSetzen, type ZuGross } from './abgleichGroesse';
 
 // M459: Sitzung und Anzeige liegen in lib/kontoSitzung.ts (ohne den Abgleich, für den Start) — hier weitergereicht
 import { KONTO_LS_KEY, kontoIstEigenes, kontoLabel, loadKonto, type Anbieter, type KontoSitzung } from './kontoSitzung';
@@ -79,6 +80,7 @@ export function kontoAbmelden(): void {
   void basisVergessen('konto');
   void idbDel(KENN_KEY);
   void basenVergessen();
+  zuGrossSetzen({});   // M581: ohne Konto bleibt kein Board „zu groß für den Abgleich"
   anmeldungNoetig = false;
   angewandt = null;
 }
@@ -152,6 +154,7 @@ export async function kontoLoeschen(): Promise<void> {
   void basisVergessen('konto');
   void idbDel(KENN_KEY);
   void basenVergessen();
+  zuGrossSetzen({});   // M581: ohne Konto bleibt kein Board „zu groß für den Abgleich"
   anmeldungNoetig = false;
   angewandt = null;
 }
@@ -1400,6 +1403,12 @@ async function kontoWriteRoh(nochmal: boolean, nachMerge = false): Promise<strin
   const stempelNeu: Record<string, string> = {};
   const aliasBleibt: NonNullable<Kenn['alias']> = {};
   const texte = new Map<string, string>();
+  // M581: Die Tabelle des Kontos nimmt je Board höchstens 6 MiB Zeichen, und konto_schreiben schreibt alle Boards eines
+  // Zugs in EINER Transaktion — ein zu großes Board ließ bisher den ganzen Abgleich scheitern. Es bleibt jetzt beim
+  // Hochladen draußen (für den Zug gilt es als unverändert: alter Stempel, oder gar nicht im Konto, wenn es dort noch
+  // nicht liegt), die übrigen gehen hinaus. Hier bleibt es vollständig; das Band am Board sagt, was los ist.
+  const mitGrenze = sitz?.anbieter === 'supabase';
+  const zuGross: Record<string, ZuGross> = {};
   for (const b of eigene) {
     const t = JSON.stringify(b);
     texte.set(b.id, t);
@@ -1407,6 +1416,12 @@ async function kontoWriteRoh(nochmal: boolean, nachMerge = false): Promise<strin
     // M366: Der Stempel stammt vom Server und der Inhalt ist noch der gelesene → unverändert, nichts schreiben
     const al = kenn.alias?.[b.id];
     if (al && kenn.boards[b.id] === al.st && al.hash === fingerabdruck(b)) { stempelNeu[b.id] = al.st; aliasBleibt[b.id] = al; }
+    if (mitGrenze && stempelNeu[b.id] !== kenn.boards[b.id] && t.length > KONTO_ZEILE_MAX) {
+      const imKonto = !!kenn.boards[b.id];
+      zuGross[b.id] = { zeichen: t.length, imKonto };
+      if (imKonto) stempelNeu[b.id] = kenn.boards[b.id]; else delete stempelNeu[b.id];
+      delete aliasBleibt[b.id];
+    }
   }
   const fremdPlan: Array<{ b: BoardDoc; text: string; st: string }> = [];
   for (const b of fremde) {
@@ -1414,8 +1429,12 @@ async function kontoWriteRoh(nochmal: boolean, nachMerge = false): Promise<strin
     const text = JSON.stringify(rein);
     const st = stempel(text);
     if (kenn.fremd?.[b.id]?.stempel === st) continue;
+    // M581: dieselbe Grenze für geteilte Boards anderer Konten (freigabe_schreiben schreibt in dieselbe Tabelle)
+    if (mitGrenze && text.length > KONTO_ZEILE_MAX) { zuGross[b.id] = { zeichen: text.length, imKonto: !!kenn.fremd?.[b.id] }; continue; }
     fremdPlan.push({ b, text, st });
   }
+  /** M581: ausgelassene Boards, die das Konto noch gar nicht kennt — sie stehen auch nicht in Reihe und Projekten der Umgebung */
+  const nieImKonto = new Set(Object.entries(zuGross).filter(([id, z]) => !z.imKonto && eigene.some((b) => b.id === id)).map(([id]) => id));
   // M383: was kartenweise hinausging — eigene Boards (Kennung → Stempel davor) und geteilte Boards anderer
   const gepatcht = new Map<string, string>();
   const fremdErledigt = new Set<string>();
@@ -1533,8 +1552,8 @@ async function kontoWriteRoh(nochmal: boolean, nachMerge = false): Promise<strin
     }
     // 4) Die Umgebung zuletzt — sie macht den neuen Stand gültig
     const u: Umgebung = {
-      app: 'pixinotes', version: 1, savedAt: payload.savedAt, activeId: payload.activeId, spaces: payload.spaces,
-      reihe: eigene.map((b) => b.id), boards: stempelNeu, dateien: dateienMeta, basisEtag: kenn.etag,
+      app: 'pixinotes', version: 1, savedAt: payload.savedAt, activeId: payload.activeId, spaces: ohneBoardsInSpaces(payload.spaces, nieImKonto),
+      reihe: eigene.filter((b) => !nieImKonto.has(b.id)).map((b) => b.id), boards: stempelNeu, dateien: dateienMeta, basisEtag: kenn.etag,
     };
     const kern = umgebungKern(u);
     // M330: Erst die geteilten Boards in die Zeilen ihrer Besitzer (jedes mit Vorbedingung auf seine Version)
@@ -1556,12 +1575,17 @@ async function kontoWriteRoh(nochmal: boolean, nachMerge = false): Promise<strin
     if (gepatcht.size > 0 || fremdErledigt.size > 0) { kenn = { ...kenn, fremd: fremdNeu }; await idbSet(KENN_KEY, kenn); }
     // M328: Nichts Eigenes geändert (gleiche Boards, Bereiche, Reihe, Dateien)? Dann die Umgebung nicht schreiben —
     // jeder Schreibvorgang bumpt sonst die Version und lässt andere Geräte unnötig zusammenführen.
+    // M581: Der Stand, wie er nach diesem Zug im Konto liegt — ausgelassene Boards in ihrer Fassung dort (oder ohne).
+    // Daraus werden die Vorfahren der Zusammenführung: Stünde dort die hiesige, nie hochgeladene Fassung, hielte der
+    // nächste Abgleich die ältere im Konto für eine fremde Änderung und schriebe sie über die hiesige.
+    const imKontoStand = Object.keys(zuGross).length ? await kontoFassung(payload, zuGross, nieImKonto, kenn.etag) : payload;
     if (kenn.etag && kenn.kern === kern && plan.schreiben.length === 0 && plan.loeschen.length === 0 && kenn.savedAt) {
       angewandt = kennMarke(kenn);
       localStorage.setItem(STAMP_KEY, kenn.savedAt);
-      await basisMerken('konto', payload);
+      await basisMerken('konto', imKontoStand);
       const jetzt = useBoard.getState();
-      if (jetzt.spaces === s.spaces && nurAuswahlAnders(s.boards, jetzt.boards)) localStorage.removeItem(KONTO_DIRTY_KEY);
+      if (jetzt.spaces === s.spaces && nurAuswahlAnders(s.boards, jetzt.boards) && !Object.keys(zuGross).length) localStorage.removeItem(KONTO_DIRTY_KEY);
+      zuGrossMelden(zuGross, payload.boards);
       emitSyncStatus('konto', 'ok', kenn.savedAt);
       return kenn.savedAt;
     }
@@ -1578,7 +1602,9 @@ async function kontoWriteRoh(nochmal: boolean, nachMerge = false): Promise<strin
     const groessen = Object.fromEntries(Object.entries(dateienMeta).filter(([, m]) => !!m.groesse).map(([id, m]) => [id, m.groesse as number]));
     await idbSet(KENN_KEY, { boards: stempelNeu, dateien: Object.keys(dateienMeta), etag, savedAt: payload.savedAt, kern, fremd: fremdNeu, groessen, ...(Object.keys(aliasBleibt).length ? { alias: aliasBleibt } : {}) } satisfies Kenn);
     angewandt = kennMarke({ etag, fremd: fremdNeu });
-    await basenMerken(etag, { boards: payload.boards, spaces: payload.spaces }, angewandt, true);
+    await basenMerken(etag, { boards: imKontoStand.boards, spaces: imKontoStand.spaces }, angewandt, true);
+    if (Object.keys(zuGross).length) await basisMerken('konto', imKontoStand);
+    zuGrossMelden(zuGross, payload.boards);
   } catch (e) {
     if (e instanceof VorbedingungFehler && nochmal) {
       // Ein anderes Gerät hat zwischendurch geschrieben: dessen Stand einarbeiten —
@@ -1596,11 +1622,59 @@ async function kontoWriteRoh(nochmal: boolean, nachMerge = false): Promise<strin
     throw e;
   }
   localStorage.setItem(STAMP_KEY, payload.savedAt);
-  await basisMerken('konto', payload);
+  // M581: Wurden Boards ausgelassen, steht der Vorfahre schon (oben, mit deren Fassung im Konto) — hier nicht überschreiben,
+  // und das Merkzeichen „Ungesichertes" bleibt: Hier liegt etwas, das das Konto nicht hat (ohne das Zeichen übernähme
+  // ein Abgleich ohne Vorfahren den Stand des Kontos ungefragt)
+  const ausgelassen = Object.keys(zuGross).length > 0;
+  if (!ausgelassen) await basisMerken('konto', payload);
   const cur = useBoard.getState();
-  if (cur.spaces === s.spaces && nurAuswahlAnders(s.boards, cur.boards)) localStorage.removeItem(KONTO_DIRTY_KEY);
+  if (cur.spaces === s.spaces && nurAuswahlAnders(s.boards, cur.boards) && !ausgelassen) localStorage.removeItem(KONTO_DIRTY_KEY);
   emitSyncStatus('konto', 'ok', payload.savedAt);
   return payload.savedAt;
+}
+
+/** M581: Projekte ohne die genannten Boards (für die Umgebung: Boards, die das Konto nicht bekommt) */
+function ohneBoardsInSpaces(spaces: Space[], ids: Set<string>): Space[] {
+  if (!ids.size) return spaces;
+  return spaces.map((sp) => ({ ...sp, projects: sp.projects.map((pr) => (pr.boardIds.some((id) => ids.has(id)) ? { ...pr, boardIds: pr.boardIds.filter((id) => !ids.has(id)) } : pr)) }));
+}
+
+/**
+ * M581: Der Stand, wie er nach einem Zug mit ausgelassenen Boards im Konto liegt: jedes ausgelassene Board in der
+ * Fassung, die das Konto hat (aus dem Ring der Server-Stände, sonst dem Vorfahren, sonst zuletzt gelesen) — kennt das
+ * Konto es noch nicht oder findet sich keine Fassung, fehlt es (die Zusammenführung hält es dann für hier angelegt,
+ * nie für drüben gelöscht).
+ */
+async function kontoFassung(stand: { boards: BoardDoc[]; spaces: Space[] }, zuGross: Record<string, ZuGross>, nieImKonto: Set<string>, etagVorher: string | null): Promise<{ boards: BoardDoc[]; spaces: Space[] }> {
+  const ring = await basisFinden(etagVorher).catch(() => null);
+  const vorfahre = await basisLesen('konto');
+  const boards: BoardDoc[] = [];
+  for (const b of stand.boards) {
+    const z = zuGross[b.id];
+    if (!z) { boards.push(b); continue; }
+    if (!z.imKonto) continue;
+    const fremd = !!b.geteiltVon;
+    const passt = (x: BoardDoc) => x.id === b.id && !!x.geteiltVon === fremd;
+    const g = gelesen.get(b.id)?.board;
+    const alt = ring?.boards.find(passt) ?? vorfahre?.boards.find(passt)
+      ?? (g ? (fremd ? { ...g, geteiltVon: b.geteiltVon, geteiltVonName: b.geteiltVonName, ...(b.geteiltRolle ? { geteiltRolle: b.geteiltRolle } : {}) } as BoardDoc : g) : undefined);
+    if (alt) boards.push(alt);
+  }
+  return { boards, spaces: ohneBoardsInSpaces(stand.spaces, nieImKonto) };
+}
+
+/** M581: welche Boards diesmal draußen blieben — für das Band am Board und einmal je Sitzung als Hinweis */
+const zuGrossGemeldet = new Set<string>();
+function zuGrossMelden(zuGross: Record<string, ZuGross>, boards: BoardDoc[]): void {
+  zuGrossSetzen(zuGross);
+  for (const [id, z] of Object.entries(zuGross)) {
+    if (zuGrossGemeldet.has(id)) continue;
+    zuGrossGemeldet.add(id);
+    const name = boards.find((b) => b.id === id)?.name ?? '';
+    useBoard.getState().showToast(z.imKonto
+      ? `Board „${name}" ist zu groß für den Abgleich (${mbText(z.zeichen)}, Grenze 6 MB) – Änderungen daran bleiben auf diesem Gerät. Die anderen Boards gleichen weiter ab.`
+      : `Board „${name}" ist zu groß für den Abgleich (${mbText(z.zeichen)}, Grenze 6 MB) – es bleibt nur auf diesem Gerät. Die anderen Boards gleichen weiter ab.`, false, 9000);
+  }
 }
 
 /** Geladenen Stand ohne Zusammenführung übernehmen (Umstieg ohne Basis). */

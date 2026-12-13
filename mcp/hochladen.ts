@@ -16,7 +16,10 @@ export const BILD_EINBETTEN_MAX = 400_000;
 /** Bis hierhin (Bytes) steht der Inhalt einer Datei-Karte zusätzlich im Board — dann reist er auch über Teilen-Link
  *  und Export mit. Die App bettet bis 1,5 MB ein; der Server ist sparsamer, er schreibt bei jeder Änderung das ganze Board. */
 export const DATEI_EINBETTEN_MAX = 300_000;
-/** Ist das Board (als JSON) schon so groß, wird nichts mehr eingebettet (App: canEmbed, 4 MB über alle Boards) */
+/** Ist das Board (als JSON, mit allen Bildern) schon so groß, wird nichts mehr eingebettet — das Bild wird eine Datei-Karte,
+ *  sein Inhalt liegt im Dateispeicher. Die App bettet seit M576 bis 5 Mio. Zeichen je Board ein (store/ablageIdb.ts
+ *  BOARD_BUDGET); der Server bleibt darunter, weil er bei jeder Änderung das ganze Board schreibt. Die Tabelle des Kontos
+ *  nimmt höchstens 6 MiB je Board (M581, kontoSpeicher.ts prüft das vor dem Schreiben). */
 export const BOARD_EINBETTEN_MAX = 3_000_000;
 /** Text, den das Modell selbst schreibt (Zeichen) */
 export const TEXT_MAX = 1_000_000;

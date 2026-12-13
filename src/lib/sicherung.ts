@@ -16,6 +16,7 @@
 //
 // Diese Datei wird nur nachgeladen (Board-⋯, Einstellungen, Strg+K, Ablegen einer Datei, Auto-Sicherung).
 import { claimWriter, flushPersist, useBoard, hinweisMitKnopf, type BoardDoc, type CardTemplate, type Space } from '../store';
+import { ablageVorab } from '../store/speicher';
 import { uid, type AppNode, type KanbanData } from '../types';
 import { boardVonAussen, karteEntschaerfen, karteGueltig } from './sicher';
 import './sicherGestalt';   // M522: hängt die Gestalt-Prüfung in lib/sicher.ts ein
@@ -475,6 +476,9 @@ export type Modus = 'kopie' | 'ersetzen';
  */
 export async function sicherungEinspielen(s: Sicherung, modus: Modus): Promise<string> {
   claimWriter();
+  // M581: große Bilder der Sicherung zuerst in die Geräte-Ablage (Regel aus M532) — sonst scheitert das Speichern unten
+  // am vollen localStorage („Speicher voll", der Stand liegt nur im Ersatzspeicher), sobald ein Board viele Bilder trägt
+  await ablageVorab({ boards: s.boards, templates: s.templates });
   const st = useBoard.getState();
   const vorher: Rueck = { boards: st.boards, spaces: st.spaces, activeId: st.activeId, templates: st.templates, speicher: new Map() };
   const datum = datumDe(s.savedAt);
