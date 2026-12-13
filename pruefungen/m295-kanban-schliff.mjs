@@ -77,6 +77,12 @@ async function seite() {
   return { ctx, P };
 }
 const gespeichert = (P) => P.evaluate(() => JSON.parse(localStorage.getItem('pixinotes-board')).state.boards[0].nodes[0].data);
+/** M593: Gespeichert wird gebündelt (store/speicher.ts) – unter Last später als nach einer festen Pause. Darauf warten,
+ *  dass der Stand die Bedingung erfüllt (bis 5 s), statt einmal nachzusehen. */
+const gespeichertBis = async (P, bed) => {
+  for (let i = 0; i < 50; i += 1) { const d = await gespeichert(P); if (bed(d)) return d; await P.waitForTimeout(100); }
+  return gespeichert(P);
+};
 
 console.log('════ A: Kopfzeile, Menü, Statuszeile ════');
 {
@@ -145,8 +151,7 @@ console.log('════ C: Erledigt nach Zeit ════');
   pruefe('C5 Aufklappen zeigt sie', (await P.locator('.kanban-item[data-kid="d3"]').count()) === 1);
   await aelter.hover();
   await aelter.locator('.k-done-archiv').click();
-  await P.waitForTimeout(600);
-  const g = await gespeichert(P);
+  const g = await gespeichertBis(P, (d) => (d.archiv ?? []).length === 4);
   pruefe('C6 die Gruppe „Älter" lässt sich mit einem Griff archivieren', g.archiv.length === 4 && !g.items.some((it) => it.id === 'd3'), JSON.stringify(g.archiv.map((a) => a.id)));
   pruefe('C7 der Zähler in der Statuszeile steht auf 4', (await P.locator('.kanban-status .k-head-count').textContent()) === '4');
   await P.screenshot({ path: `${SD}/m295-c-gruppen.png` });
@@ -161,7 +166,7 @@ console.log('════ D: Kompakt und Fenster ════');
   await P.waitForTimeout(500);
   pruefe('D1 Kompakt-Modus: die Karte trägt die Klasse', (await P.locator('.kanban-body.k-kompakt').count()) === 1);
   pruefe('D2 … Labels und Chips sind ausgeblendet', (await P.evaluate(() => getComputedStyle(document.querySelector('.kanban-item[data-kid="t1"] .k-labels')).display)) === 'none');
-  pruefe('D3 … und der Zustand ist gespeichert', (await gespeichert(P)).kompakt === true);
+  pruefe('D3 … und der Zustand ist gespeichert', (await gespeichertBis(P, (d) => d.kompakt === true)).kompakt === true);
   await P.locator('.k-mehr').click({ force: true });
   await P.locator('.k-menu-archiv').click();
   await P.waitForTimeout(400);
