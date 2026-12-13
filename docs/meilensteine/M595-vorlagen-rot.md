@@ -1,5 +1,5 @@
 # M595 — Board aus Vorlage liegt wieder ganz im Bild
-PR: #… · Prüfreihe: `pruefungen/m379-vorlagen.mjs` (unverändert) · Datum: 2026-12-13
+PR: #299 · Prüfreihe: `pruefungen/m379-vorlagen.mjs` (unverändert) · Datum: 2026-12-13
 
 ## Warum
 m379 war auf dem Hauptzweig rot (B1–B9, D0), auch im Nachtlauf und schon vor M585: Ab der zweiten Vorlage in einer
