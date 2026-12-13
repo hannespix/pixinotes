@@ -53,7 +53,9 @@ async function teamDienst(ctx, appUrl, teilnehmer) {
 
 export const taste = (P, name) => P.locator(`[data-taste="${name}"]`);
 
-export async function mitTimerTeam(port, pruefen) {
+export async function mitTimerTeam(basisPort, pruefen) {
+  // M585: eigener Port-Bereich je Worktree (werkzeug/alle-pruefungen.mjs setzt PN_PORT_VERSATZ)
+  const port = basisPort + Number(process.env.PN_PORT_VERSATZ || 0);
   const HOST = '127.0.0.1';
   const appUrl = new URL(process.env.PN_URL ?? `http://${HOST}:${port}/`);
   const DIST = path.resolve(process.env.PN_DIST ?? fileURLToPath(new URL('../dist', import.meta.url)));

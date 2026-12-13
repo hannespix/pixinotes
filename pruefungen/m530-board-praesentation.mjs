@@ -29,7 +29,7 @@ import { chromium } from 'playwright-core';
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
-const PORT = 5530;
+const PORT = 5530 + Number(process.env.PN_PORT_VERSATZ || 0);
 const NUR = process.argv.slice(2).filter((a) => !a.startsWith('--')).map((a) => a.toUpperCase());
 const will = (x) => NUR.length === 0 || NUR.includes(x);
 let ok = 0; let bad = 0;

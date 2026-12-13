@@ -27,7 +27,7 @@ const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
 const SRC = process.env.M528_SRC ?? path.join(__repo, 'src');
 const BILDER = process.env.PN_BILDER ?? path.join(__repo, 'pruefungen', 'ablage', 'm528');
 mkdirSync(BILDER, { recursive: true });
-const PORT = 5528;
+const PORT = 5528 + Number(process.env.PN_PORT_VERSATZ || 0);
 let ok = 0; let bad = 0;
 const pruefe = (n, gut, info = '') => {
   if (gut) { ok += 1; console.log(`  ✓ ${n}`); } else { bad += 1; console.log(`  ✗ ${n} ${typeof info === 'string' ? info : JSON.stringify(info)}`); }

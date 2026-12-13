@@ -70,12 +70,16 @@ anfassen für einen neuen öffentlichen Namen), `src/styles/`, `Board.tsx`,
 ## 4. Befehle
 ```bash
 npm ci                                   # ~10 s
-npm run check                            # nur Typprüfung (tsc), ~15 s
-npm run build                            # tsc + Web-Build nach dist/, ~30 s
+npm run check                            # nur Typprüfung (tsc, inkrementell), 4–30 s
+npm run build                            # Typprüfung + Web-Build GLEICHZEITIG nach dist/, ~20–35 s (M585)
+npm run build:dist                       # nur Web-Build nach dist/ – schnelle Prüfrunden, ~20 s
 npm run build:single                     # portable release/pixinotes.html
 node pruefungen/m441-fokus-wischen.mjs   # eine Prüfreihe (braucht dist/)
-node werkzeug/alle-pruefungen.mjs m43 m44 --bahnen 4   # mehrere parallel
+node werkzeug/alle-pruefungen.mjs m43 m44 --bahnen 3   # mehrere parallel (eigene Ports je Worktree)
 ```
+Prüfreihen nur über `werkzeug/alle-pruefungen.mjs` starten: es gibt jedem Worktree einen eigenen
+Port-Bereich (`PN_PORT_VERSATZ`, M585). Neue Reihen: Port `5000 + N + Number(process.env.PN_PORT_VERSATZ || 0)`
+und auf Bedingungen warten statt fester Pausen (`docs/AGENTEN.md`).
 Chromium: `/opt/pw-browsers/chromium` (sonst `PW_CHROMIUM=…`).
 
 ## 5. Arbeitsweise (vollautomatisch)

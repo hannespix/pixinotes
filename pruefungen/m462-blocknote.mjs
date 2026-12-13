@@ -34,7 +34,7 @@ const SD = path.join(__repo, 'pruefungen', 'ablage');
 mkdirSync(SD, { recursive: true });
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = path.join(__repo, 'dist');
-const PORT = 5462;
+const PORT = 5462 + Number(process.env.PN_PORT_VERSATZ || 0);
 const ALT = JSON.parse(readFileSync(path.join(__repo, 'pruefungen', 'daten', 'm462-notizen-blocknote031.json'), 'utf8'));
 const [ALT_A, ALT_B] = ALT.notizen.map((n) => n.blocks);
 /** Einfache Notiz (nur Überschrift, Absatz, Haken) – sie ruht ohne Editor (M338) */

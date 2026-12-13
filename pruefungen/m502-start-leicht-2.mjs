@@ -22,7 +22,7 @@ import { extname, join } from 'node:path';
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = path.join(__repo, 'dist');
-const PORT = 5502;
+const PORT = 5502 + Number(process.env.PN_PORT_VERSATZ || 0);
 /** M502: gemessen 2 044 571 B mit M501 (vorher 2 112 358 B) — Grenze mit gut 20 KB Polster (siehe M502-start-leicht-2.md) */
 const START_JS_GRENZE = 2_065_000;
 /** Was M502 aus dem Start nimmt (Dateinamen der Nachlade-Teile; Groß/klein zählt: Mauszeiger ≠ mauszeiger) */

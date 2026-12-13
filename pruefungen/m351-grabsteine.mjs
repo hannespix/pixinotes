@@ -84,7 +84,7 @@ console.log('\n════ F: Boards ════');
 console.log('\n════ G: im Browser ════');
 {
   const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
-  const PORT = 4569;
+  const PORT = 4569 + Number(process.env.PN_PORT_VERSATZ || 0);
   const app = http.createServer((q, r) => {
     let f = join(DIST, q.url.split('?')[0] === '/' ? 'index.html' : q.url.split('?')[0].slice(1));
     if (!existsSync(f)) f = join(DIST, 'index.html');

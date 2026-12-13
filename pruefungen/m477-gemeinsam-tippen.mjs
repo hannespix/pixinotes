@@ -26,7 +26,7 @@ import http from 'node:http';
 import { extname, join } from 'node:path';
 
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
-const PORT = 5477;
+const PORT = 5477 + Number(process.env.PN_PORT_VERSATZ || 0);
 const app = http.createServer((q, r) => {
   let f = join(DIST, q.url.split('?')[0] === '/' ? 'index.html' : q.url.split('?')[0].slice(1));
   if (!existsSync(f)) f = join(DIST, 'index.html');
@@ -669,7 +669,7 @@ pruefe('F4 das Editor-Paket im Start bleibt ohne Yjs (eigenes Nachlade-Paket „
 
 // ══ G ═══════════════════════════════════════════════════════════════
 console.log('\n════ G: Ohne Live-Verbindung wie bisher ════');
-const ALLEIN = 6477;
+const ALLEIN = 6477 + Number(process.env.PN_PORT_VERSATZ || 0);
 const app2 = http.createServer((q, r) => {
   let f = join(DIST, q.url.split('?')[0] === '/' ? 'index.html' : q.url.split('?')[0].slice(1));
   if (!existsSync(f)) f = join(DIST, 'index.html');

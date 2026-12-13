@@ -24,7 +24,7 @@ const SD = path.join(__repo, 'pruefungen', 'ablage');
 mkdirSync(SD, { recursive: true });
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = path.join(__repo, 'dist');
-const PORT = 5459;
+const PORT = 5459 + Number(process.env.PN_PORT_VERSATZ || 0);
 /** Grenze knapp über dem gemessenen Stand (M467: 2 168 523 B = 2,07 MiB; M459: 2 192 986 B; M446: 2 441 218 B) */
 // M462: BlockNote 0.57 (Tiptap 3, Mantine 8) — Start 2 220 718 B (+50 KB, Emoji-Auswahl schon nachgeladen; siehe docs/meilensteine/M462-blocknote.md)
 // M483: Start 2 097 102 B (vorher 2 238 181 B) — Grenze GESENKT auf neuer Stand + gut 20 KB, damit das Polster nicht gleich wieder verbraucht ist (docs/meilensteine/M483-start-leicht.md)

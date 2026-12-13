@@ -41,7 +41,7 @@ const SD = path.join(__repo, 'pruefungen', 'ablage');
 mkdirSync(SD, { recursive: true });
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
-const PORT = 5532;
+const PORT = 5532 + Number(process.env.PN_PORT_VERSATZ || 0);
 const NUR = process.argv.slice(2).filter((a) => !a.startsWith('--')).map((a) => a.toUpperCase());
 const will = (x) => NUR.length === 0 || NUR.includes(x);
 const LAUT = process.argv.includes('--laut');

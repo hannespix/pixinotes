@@ -21,7 +21,7 @@ import { chromium } from 'playwright-core';
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
-const PORT = Number(process.env.M538_PORT ?? 5538);
+const PORT = Number(process.env.M538_PORT ?? (5538 + Number(process.env.PN_PORT_VERSATZ || 0)));
 const NUR = process.argv.slice(2).filter((a) => !a.startsWith('--')).map((a) => a.toUpperCase());
 const will = (x) => NUR.length === 0 || NUR.includes(x);
 let ok = 0; let bad = 0;
@@ -268,7 +268,7 @@ if (will('F')) {
 /* ═══════════════════════ R: Verweise von außen (ältere App-Fassung) werden repariert ═══════════════════════ */
 if (will('R')) {
   console.log('\n════ R: Stand von außen mit Verweisen statt Bildern (WebDAV) ════');
-  const DAV = Number(process.env.M538_DAV ?? 7538);
+  const DAV = Number(process.env.M538_DAV ?? (7538 + Number(process.env.PN_PORT_VERSATZ || 0)));
   const dav = { body: null, n: 0, etag: null };
   const srv = http.createServer((q, r) => {
     const cors = { 'Access-Control-Allow-Origin': q.headers.origin ?? '*', 'Access-Control-Allow-Methods': 'GET, PUT, OPTIONS', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, If-Match', 'Access-Control-Expose-Headers': 'ETag' };
