@@ -4270,4 +4270,7 @@
 "Wähle ein Ticket: {0} Minuten Arbeit, gebucht als Abschnitt mit dem Ticket als Bemerkung und Rückverweis.":"Choose a ticket: {0} minutes of work, booked as an entry with the ticket as note and a link back.",
 "erste Zeile (Kopf)":"first row (header)",
 "im Diagramm":"in the diagram",
-"ohne Person":"no person"}
+"ohne Person":"no person",
+"das Kanban{0}":"the Kanban{0}",
+"Kanban{0}":"Kanban{0}",
+"Protokoll{0}":"Minutes{0}"}
