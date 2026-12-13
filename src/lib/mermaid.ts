@@ -20,6 +20,7 @@
 // In der Ein-Datei-Fassung ist der Import eingebettet, nichts wird nachgeladen.
 import kalamWoff2 from '../assets/kalam-latin.woff2?inline';
 import { askAi } from './ai';
+import { farbeZuRgb, kontrast, leuchtdichte, mischen, rgbZuHex, tokenFarbe, type Rgb } from './lesbareSchrift';
 
 type MermaidApi = typeof import('mermaid').default;
 
@@ -266,11 +267,96 @@ function mixHex(a: string, b: string, t: number): string {
   return `#${c(ar, br)}${c(ag, bg)}${c(ab, bb)}`;
 }
 
+// ---------------------------------------------------------------------------
+// M582: Reihenfarben, die man sieht. Mermaid malt Balken, Linien und Tortenstücke im neutralen Thema fast weiß
+// (Balken #eee auf Weiß 1,2:1, Linie #6bb8e4 2,2:1, Tortenstücke #f4f4f4 mit 70 % Deckkraft), im dunklen Thema die
+// Tortenstücke fast schwarz auf dem dunklen Grund; die Farbschemata (M91) gaben Kreis und xychart Pastelltöne, das
+// xychart im Dunkeln sogar eine helle Fläche mit heller Schrift. Jetzt gilt für jede Reihe: ≥ 3:1 gegen jeden Grund,
+// auf dem die Karte stehen kann (Board, Karte, Folie), und die Prozentzahl darauf ≥ 4,5:1.
+
+/** Schrift auf einem Tortenstück: Weiß im Hellen, die dunkle Kartenschrift im Dunkeln */
+const AUF_REIHE_HELL: Rgb = [255, 255, 255];
+const AUF_REIHE_DUNKEL: Rgb = [22, 25, 30];
+
+type Reihenrahmen = { dunkel: boolean; gruende: Rgb[]; schrift: Rgb; ink: string; leise: string };
+function reihenrahmen(dunkel: boolean): Reihenrahmen {
+  const gruende = ['--bg', '--surface-card', '--surface'].map((t) => farbeZuRgb(tokenFarbe(t, dunkel ? '#141618' : '#ffffff'))!);
+  return {
+    dunkel, gruende, schrift: dunkel ? AUF_REIHE_DUNKEL : AUF_REIHE_HELL,
+    ink: tokenFarbe('--ink', dunkel ? '#e9ebee' : '#16191e'), leise: tokenFarbe('--muted', dunkel ? '#a3aab5' : '#5a616d'),
+  };
+}
+const reichtReihe = (c: Rgb, r: Reihenrahmen) => r.gruende.every((g) => kontrast(c, g) >= 3) && kontrast(c, r.schrift) >= 4.5;
+/** Farbton behalten, nur so weit abdunkeln (hell) bzw. aufhellen (dunkel), bis die Reihe die Grenzen hält */
+function reiheHaelt(c: Rgb, r: Reihenrahmen): Rgb {
+  if (reichtReihe(c, r)) return c;
+  const ziel: Rgb = r.dunkel ? [255, 255, 255] : [0, 0, 0];
+  for (let t = 0.05; t <= 1.0001; t += 0.05) { const m = mischen(ziel, c, t); if (reichtReihe(m, r)) return m; }
+  return ziel;
+}
+/** Farbe mit Farbton `c` auf die Leuchtdichte `ziel` bringen (zu Schwarz bzw. Weiß gemischt) */
+function aufLeuchte(c: Rgb, ziel: number): Rgb {
+  const zuWeiss = leuchtdichte(c) < ziel;
+  let lo = 0; let hi = 1;
+  for (let i = 0; i < 18; i += 1) {
+    const t = (lo + hi) / 2; const l = leuchtdichte(mischen(zuWeiss ? [255, 255, 255] : [0, 0, 0], c, t));
+    if (zuWeiss ? l < ziel : l > ziel) lo = t; else hi = t;
+  }
+  return mischen(zuWeiss ? [255, 255, 255] : [0, 0, 0], c, hi);
+}
+/** Ohne Farbschema: die sechs Reihen-Tokens (--diagramm-1…6), nachgeprüft */
+function standardReihen(r: Reihenrahmen): string[] {
+  const ersatz = r.dunkel ? ['#8eabff', '#f0a35e', '#4cc38a', '#b48cf2', '#f07fa0', '#a3aab5'] : ['#456de0', '#b0531a', '#23794d', '#7a4cc2', '#bb3a62', '#5f6672'];
+  return ersatz.map((e, i) => rgbZuHex(reiheHaelt(farbeZuRgb(tokenFarbe(`--diagramm-${i + 1}`, e))!, r)));
+}
+/** Mit Farbschema: eine Helligkeitsleiter im Farbton des Schemas — sechs Stufen innerhalb der erlaubten Spanne */
+function leiterReihen(akzent: string, r: Reihenrahmen): string[] {
+  const c = farbeZuRgb(akzent) ?? [79, 124, 255];
+  // Spanne der Leuchtdichte, in der eine Reihe beide Grenzen hält (an Grau gemessen; danach jede Stufe nachgeprüft)
+  const ok: number[] = [];
+  for (let l = 0.01; l <= 0.95; l += 0.01) if (reichtReihe(aufLeuchte(c, l), r)) ok.push(l);
+  if (!ok.length) return standardReihen(r);
+  // Nicht bis Schwarz (hell) bzw. Weiß (dunkel): dort verliert die Stufe ihren Farbton
+  const lo = r.dunkel ? ok[0] : Math.max(ok[0], 0.03); const hi = r.dunkel ? Math.min(ok[ok.length - 1], 0.7) : ok[ok.length - 1];
+  // Erste Stufe = der kräftigste Ton an der Grenze zum Grund (hell: die hellste erlaubte, dunkel: die dunkelste
+  // erlaubte), danach weit auseinander: die ersten drei (Balken und zwei Linien im xychart) über die ganze Spanne,
+  // Nachbarstücke im Kreis mindestens 0,4 der Spanne
+  const stufen = [0, 0.55, 1, 0.25, 0.8, 0.4];
+  return stufen.map((s) => rgbZuHex(reiheHaelt(aufLeuchte(c, r.dunkel ? lo + (hi - lo) * s : hi - (hi - lo) * s), r)));
+}
+/** Variablen für Kreis und xychart aus den Reihenfarben */
+function reihenVars(reihen: string[], r: Reihenrahmen, ink = r.ink, linie = r.leise): Record<string, unknown> {
+  const auf = rgbZuHex(r.schrift);
+  const grund = rgbZuHex(r.gruende[0]);
+  const v: Record<string, unknown> = {};
+  for (let i = 0; i < 12; i += 1) v[`pie${i + 1}`] = reihen[i % reihen.length];
+  // volle Deckkraft (vorher 0,7: die Fläche mischte sich mit dem Grund), Trennlinie in der Farbe des Grunds
+  v.pieOpacity = '1';
+  v.pieStrokeColor = grund; v.pieStrokeWidth = '2px';
+  v.pieOuterStrokeColor = grund; v.pieOuterStrokeWidth = '1px';
+  v.pieSectionTextColor = auf; v.pieTitleTextColor = ink; v.pieLegendTextColor = ink;
+  v.xyChart = {
+    backgroundColor: 'transparent', titleColor: ink, dataLabelColor: ink, legendTextColor: ink,
+    xAxisTitleColor: ink, xAxisLabelColor: ink, xAxisTickColor: linie, xAxisLineColor: linie,
+    yAxisTitleColor: ink, yAxisLabelColor: ink, yAxisTickColor: linie, yAxisLineColor: linie,
+    plotColorPalette: reihen.join(','),
+  };
+  return v;
+}
+/** Diagrammart aus der ersten Zeile mit Inhalt (Kommentare übersprungen) */
+function diagrammArt(code: string): string {
+  for (const z of code.split('\n')) { const t = z.trim(); if (t && !t.startsWith('%%')) return t.split(/\s+/)[0].toLowerCase(); }
+  return '';
+}
+// Zeitstrahl und Mindmap bleiben: ihre Kästen tragen Schrift (lesbar), und mermaid zeichnet mit denselben Variablen
+// (cScale…/cScaleLabel…) auch die Linien — die verschwanden im Versuch auf dem Grund.
+const MIT_REIHEN = new Set(['pie', 'xychart-beta', 'xychart']);
+
 /** Vollständiger Variablen-Satz eines Farbschemas für ALLE Diagrammtypen:
  *  flowchart/state/sequence (primary…), Kreis (pie1…), Zeitstrahl/Journey
  *  (cScale…), Quadrant und Gantt. Vorher deckten die Schemata nur die
  *  primary-Variablen ab — Kreis & Co. blieben in Standardfarben (Audit M98). */
-function fullVars(base: Record<string, string>, accent: string, dark: boolean): Record<string, string> {
+function fullVars(base: Record<string, string>, accent: string, dark: boolean): Record<string, unknown> {
   const bg = dark ? '#16150f' : '#ffffff';
   const ink = base.primaryTextColor;
   // 8 abgeleitete Reihenfarben rund um den Akzent — hell/dunkel gestaffelt
@@ -284,17 +370,15 @@ function fullVars(base: Record<string, string>, accent: string, dark: boolean): 
     mixHex(accent, bg, 0.72),
     mixHex(accent, ink, 0.5),
   ];
-  const v: Record<string, string> = { ...base };
+  const v: Record<string, unknown> = { ...base };
   series.forEach((c, i) => {
     v[`pie${i + 1}`] = c;
     v[`cScale${i}`] = c;
     v[`cScaleLabel${i}`] = ink;
   });
-  v.pieTitleTextColor = ink;
-  v.pieSectionTextColor = ink;
-  v.pieLegendTextColor = ink;
-  v.pieStrokeColor = base.primaryBorderColor;
-  v.pieOuterStrokeColor = base.primaryBorderColor;
+  // M582: Kreis und xychart bekommen kräftige Stufen im Farbton des Schemas statt der Pastelltöne
+  const rr = reihenrahmen(dark);
+  Object.assign(v, reihenVars(leiterReihen(accent, rr), rr, ink, base.primaryBorderColor));
   // Quadrant
   v.quadrant1Fill = series[1];
   v.quadrant2Fill = base.tertiaryColor;
@@ -338,11 +422,15 @@ export function buildMermaidSource(code: string, style?: string, look?: string):
     cfg.theme = 'base';
     const base = dark ? s.dark : s.light;
     cfg.themeVariables = fullVars(base, dark ? base.primaryBorderColor : s.dot, dark);
+  } else if (MIT_REIHEN.has(diagrammArt(code))) {
+    // M582: ohne Schema nur die Reihenfarben setzen (Thema bleibt neutral bzw. dunkel); andere Arten unverändert
+    const r = reihenrahmen(dark);
+    cfg.themeVariables = reihenVars(standardReihen(r), r);
   }
   if (look === 'hand') {
     cfg.look = 'handDrawn';
     cfg.fontFamily = HAND_FONT;
-    if (cfg.themeVariables) (cfg.themeVariables as Record<string, string>).fontFamily = HAND_FONT;
+    if (cfg.themeVariables) (cfg.themeVariables as Record<string, unknown>).fontFamily = HAND_FONT;
   }
   if (Object.keys(cfg).length === 0) return code;
   // Bringt der Code schon eigene Frontmatter mit, nichts voranstellen

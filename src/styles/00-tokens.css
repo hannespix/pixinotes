@@ -34,6 +34,14 @@
   --prio-hoch: #bf3a2c;
   --prio-mittel: #9a5800;
   --prio-niedrig: #3557c9;
+  /* M582: Reihenfarben der Diagramme (Balken, Linien, Tortenstücke, Zeitstrahl) — ≥ 4,2:1 auf --bg und ≥ 4,6:1 auf
+     Weiß, Weiß darauf ≥ 4,6:1. Unterschieden über den Farbton; lib/mermaid.ts prüft die Grenzen beim Zeichnen nach. */
+  --diagramm-1: var(--accent-fill);
+  --diagramm-2: #b0531a;
+  --diagramm-3: #23794d;
+  --diagramm-4: #7a4cc2;
+  --diagramm-5: #bb3a62;
+  --diagramm-6: #5f6672;
   /* M489: Schrift auf „Papier", das NICHT dem Theme folgt: Farbtöne bleiben im Dunkeln helles Papier (M338),
      eine dunkle eigene Kartenfarbe bleibt auch im Hellen dunkel. Feste Werte, in beiden Themes gleich —
      muted hält ≥ 4,8:1 auf allen vier Pastelltönen, auch in ihrer gedämpften Dunkel-Fassung. */
@@ -212,6 +220,13 @@
   --prio-hoch: #ff8a7d;             /* M515: ≥ 5:1 auf Karte, Fläche und --surface-2 */
   --prio-mittel: #f0b45a;
   --prio-niedrig: #8eabff;
+  /* M582: Diagramm-Reihen hell auf dem dunklen Grund — ≥ 5,8:1 auf Grund und Karte, dunkle Schrift darauf ≥ 6,6:1 */
+  --diagramm-1: var(--accent-strong);
+  --diagramm-2: #f0a35e;
+  --diagramm-3: #4cc38a;
+  --diagramm-4: #b48cf2;
+  --diagramm-5: #f07fa0;
+  --diagramm-6: #a3aab5;
   --tel-gruen: #5fcf93;              /* M519: 8,6:1 auf der Karte */
   --feld-rand: #737983;              /* M494: ≥ 3:1 auf --bg, --surface, --surface-card und --surface-2 */
   --glass: var(--surface);
