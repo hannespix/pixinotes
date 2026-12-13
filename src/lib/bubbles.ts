@@ -206,6 +206,9 @@ export function meinePunkte(d0: Partial<BubblesData> | undefined, ich: string): 
 }
 
 /** Radius einer Blase: wächst mit der Textlänge (ein wenig), mit Nennungen und mit Punkten; bei vielen Blasen kleiner */
+/** M591: so viel größer machen Stimmen eine Blase höchstens (Anteil des Grundradius) */
+export const STIMMEN_WACHSEN_MAX = 0.66;
+
 export function blasenRadius(b: Pick<Blase, 'text' | 'mal' | 'punkte'>, anzahl: number, masstab = 1): number {
   const l = b.text.length;
   let basis: number;
@@ -214,7 +217,9 @@ export function blasenRadius(b: Pick<Blase, 'text' | 'mal' | 'punkte'>, anzahl: 
   else if (anzahl <= 25) basis = 34 + Math.min(l * 0.4, 10);
   else if (anzahl <= 50) basis = 27 + Math.min(l * 0.35, 8);
   else basis = 22 + Math.min(l * 0.3, 6);
-  const gewicht = 1 + Math.log2(Math.max(1, b.mal)) * 0.35 + Math.log2(1 + Math.max(0, b.punkte)) * 0.22;
+  // M591: Punkte lassen die Blase wachsen, aber nicht ohne Ende (ab etwa sieben Punkten nicht mehr) — eine Blase mit
+  // vielen Stimmen soll herausstechen, nicht die Bühne füllen
+  const gewicht = 1 + Math.log2(Math.max(1, b.mal)) * 0.35 + Math.min(STIMMEN_WACHSEN_MAX, Math.log2(1 + Math.max(0, b.punkte)) * 0.22);
   return basis * gewicht * masstab;
 }
 

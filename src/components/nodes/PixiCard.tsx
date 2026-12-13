@@ -9,6 +9,7 @@ import {
 import { zeigerAbonnieren } from '../../lib/pixiZeiger';
 import { istHell } from '../../lib/lesbareSchrift';
 import { ARBEIT_EREIGNIS, type ArbeitDetail } from '../../lib/arbeitsEreignis';
+import { t } from '../../lib/sprache';
 import { blaseEinpasser } from '../../lib/blaseLage';
 import { blaseDauer, maskottchenAnmelden, planen as kommentarPlanen, type Geste, type Kommentar } from '../../lib/maskottchenNachbarn';
 import { KommentarSchalter } from './KommentarSchalter';
@@ -174,6 +175,18 @@ function beleben(wurzel: HTMLElement, svg: SVGSVGElement, blickG: SVGGElement, b
   // Pixi, nur solange er auf dem Board steht; schläft er oder gilt „Bewegung reduzieren", bleibt er ruhig.
   const arbeit = (e: Event) => {
     const d = (e as CustomEvent<ArbeitDetail>).detail;
+    // M591: Eine Ideen-Runde ist ausgewertet — Pixi schaut zur Siegerblase und freut sich (wie über ein erledigtes Ticket)
+    if (d?.anlass === 'gewonnen' && aktiv() && d.x != null && d.y != null) {
+      const r = svg.getBoundingClientRect();
+      if (r.width) {
+        const s = r.width / ANSICHT.w;
+        ziel = blickZu(d.x - (r.left + (AUGEN_MITTE.x - ANSICHT.x) * s), d.y - (r.top + (AUGEN_MITTE.y - ANSICHT.y) * s), 32 * s);
+        letzterZeiger = performance.now(); ruhePlanen();
+      }
+      sagen(t('Gewonnen!'), 2400);
+      if (hirn.jubeln()) { gestenAb = performance.now() + (hirn.def?.dauer ?? 0); plane(); } else blickSetzen();
+      return;
+    }
     if (d?.anlass !== 'erledigt' || d.klein || !aktiv()) return;
     if (hirn.jubeln()) { gestenAb = performance.now() + (hirn.def?.dauer ?? 0); plane(); }
   };
