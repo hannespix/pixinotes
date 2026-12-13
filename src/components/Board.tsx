@@ -259,6 +259,8 @@ const AuswahlLeiste = memo(function AuswahlLeiste() {
  */
 const gemerkteAnsicht = new Map<string, { x: number; y: number; zoom: number }>();
 /** M530: Die Rahmen-Reise endet, während das Board nicht zu sehen ist — beim Wiederkommen gilt die Ansicht von vor ihr */
+/** M595: Eine Vorlage will eingepasst werden – überlebt den Neuaufbau der Leinwand */
+let einpassenWunsch: { boardId: string; seit: number } | null = null;
 export const ansichtVormerken = (boardId: string, v: { x: number; y: number; zoom: number }): void => { gemerkteAnsicht.set(boardId, v); };
 
 export function Board() {
@@ -333,16 +335,40 @@ export function Board() {
   // M379: Eine Vorlage hat das Board gefüllt → alles ins Bild holen. Der gemerkte Ausschnitt gilt nicht mehr
   // (er stammt vom leeren Board oder von einer zurückgenommenen Vorlage); mehrfach, weil Notizen ihre Höhe erst
   // nach dem Messen kennen.
+  // M595: Die Vorlage baut die Leinwand neu auf (`importEpoch` → neuer ReactFlowProvider, neues Board). Das Signal
+  // kam noch beim alten Board an, dessen Wecker beim Aushängen verfielen – eingepasst hatte nur noch React Flow beim
+  // Aufbauen, oft bevor alle Karten gemessen waren (ab der zweiten Vorlage lag das Board in voller Größe da,
+  // rechts und unten abgeschnitten). Der Wunsch steht deshalb außerhalb der Komponente und gilt auch fürs neue Board.
+  const einpassenTimer = useRef<number[]>([]);
+  const einpassenPlanen = useCallback(() => {
+    const w = einpassenWunsch;
+    if (!w || w.boardId !== useBoard.getState().activeId || Date.now() - w.seit > 4000) return;
+    einpassenTimer.current.forEach((t) => window.clearTimeout(t));
+    let gesetzt: { x: number; y: number; zoom: number } | null = null;
+    const ticks = [60, 260, 520, 1000, 1600, 2400];
+    einpassenTimer.current = ticks.map((ms, i) => window.setTimeout(() => {
+      if (einpassenWunsch !== w) return;
+      const v = getViewport();
+      // Hat inzwischen jemand geschwenkt oder gezoomt (oder ein anderes Board aufgeschlagen), bleibt seine Ansicht
+      if ((gesetzt && (Math.abs(v.x - gesetzt.x) > 0.5 || Math.abs(v.y - gesetzt.y) > 0.5 || Math.abs(v.zoom - gesetzt.zoom) > 0.001))
+        || useBoard.getState().activeId !== w.boardId) { einpassenWunsch = null; return; }
+      if (i === ticks.length - 1) einpassenWunsch = null;
+      void fitView({ padding: 0.12, maxZoom: anzRef.current, duration: 0 }).then(() => { gesetzt = getViewport(); });
+    }, ms));
+  }, [fitView, getViewport]);
   useEffect(() => {
-    let timer: number[] = [];
     const auf = () => {
-      gemerkteAnsicht.delete(useBoard.getState().activeId);
-      timer.forEach((t) => window.clearTimeout(t));
-      timer = [60, 260, 520].map((ms) => window.setTimeout(() => { void fitView({ padding: 0.12, maxZoom: 1, duration: 0 }); }, ms));
+      const boardId = useBoard.getState().activeId;
+      gemerkteAnsicht.delete(boardId);
+      einpassenWunsch = { boardId, seit: Date.now() };
+      einpassenPlanen();
     };
     window.addEventListener('pixinotes:einpassen', auf);
-    return () => { window.removeEventListener('pixinotes:einpassen', auf); timer.forEach((t) => window.clearTimeout(t)); };
-  }, [fitView]);
+    return () => window.removeEventListener('pixinotes:einpassen', auf);
+  }, [einpassenPlanen]);
+  // Neu aufgebaut (eigene Leinwand je Board und Stand): einen offenen Wunsch übernehmen
+  useEffect(() => { einpassenPlanen(); }, [activeId, importEpoch, einpassenPlanen]);
+  useEffect(() => () => einpassenTimer.current.forEach((t) => window.clearTimeout(t)), []);
 
   const letztesBoard = useRef(activeId);
   const wunschAnsicht = useRef(gemerkteAnsicht.get(activeId) ?? null);
