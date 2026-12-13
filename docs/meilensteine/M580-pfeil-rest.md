@@ -1,5 +1,5 @@
 # M580 — Pfeile: die übrigen Paare und „Neues in der Quelle"
-PR: (siehe Commit) · Prüfreihe: `pruefungen/m580-pfeil-rest.mjs` (Port 5580) · Datum: 2026-12-13
+PR: #285 · Prüfreihe: `pruefungen/m580-pfeil-rest.mjs` (Port 5580) · Datum: 2026-12-13
 
 ## Warum
 M577–M579 haben Pfeile zwischen Modulen Daten tragen lassen (Notiz → Kontakt, Aufgaben, Termine, mit KI genauer).
@@ -66,6 +66,7 @@ Neue Leser und Ziele in **`lib/pfeilWeitere.ts`** (nachgeladen, nie im Start-Pak
 - Ziehen eines Kanbans: keine andere Karte zeichnet neu; ~60 Renders je Mausbewegung ohne, ~47 mit wartender Prüfung;
   die Prüfung läuft erst nach dem Ablegen.
 - Erste Prüfung 130–260 ms (inkl. Nachladen der Leser), jede weitere 2–5 ms.
+- Start-JS (m502): 2 061 855 B (Grenze 2 065 000 B).
 
 ## Offen
 - **Notiz → Diagramm** (nummerierte Schritte → Flussdiagramm) nicht gebaut: Die bestehende Verbindung Notiz → Mermaid

@@ -223,6 +223,7 @@ if (will('A')) {
     pruefe('A3c das Datum des Berichts wird keine Frist (kein Chip an der Notiz)', frist === 0, frist);
     await bild(P, 'm580-statusbericht.png');
     await taste(P, 'Control+z');
+    await warteBis(async () => texte((await k(P, 'n1')).blocks).join('').trim() === '', 6000);
     const nach = await k(P, 'n1');
     pruefe('A6 ein Strg+Z: Bericht und Beschriftung weg, Pfeil bleibt', texte(nach.blocks).join('').trim() === '' && (await kanten(P)).length === 1 && !(await kanten(P))[0].data.label, texte(nach.blocks));
     await taste(P, 'Control+Shift+z');
@@ -320,6 +321,7 @@ if (will('C')) {
     await warteToast(P, /Nichts Neues/);
     pruefe('C6 noch einmal: „Nichts Neues aus der Tabelle"', (await toasts(P)).slice(n0).some((x) => /Nichts Neues aus der Tabelle/.test(x)), await toasts(P));
     await taste(P, 'Control+z');
+    await warteBis(async () => ((await k(P, 'd1')).code ?? '') === '', 6000);
     pruefe('C7 ein Strg+Z: Diagramm wieder leer, Pfeil bleibt', ((await k(P, 'd1')).code ?? '') === '' && (await kanten(P)).length === 1);
     await ctx.close();
   }
@@ -333,6 +335,7 @@ if (will('C')) {
     await annehmen(P);
     await warteBis(async () => /xychart/.test((await k(P, 'd1'))?.code ?? ''));
     await taste(P, 'Control+z');
+    await warteBis(async () => (await k(P, 'd1')).code === eigen, 6000);
     pruefe('C9 Strg+Z holt das eigene Diagramm zurück', (await k(P, 'd1')).code === eigen, (await k(P, 'd1')).code);
     await ctx.close();
   }
@@ -374,6 +377,7 @@ if (will('D')) {
     await warteToast(P, /Nichts Neues/);
     pruefe('D4 noch einmal: nichts Neues, keine Doppel', (await toasts(P)).slice(n0).some((x) => /Nichts Neues aus der Datei: 4 Zeilen schon in der Tabelle/.test(x)) && Object.keys((await k(P, 't1')).cells).length === Object.keys(c).length, await toasts(P));
     await taste(P, 'Control+z');
+    await warteBis(async () => Object.keys((await k(P, 't1')).cells ?? {}).length === 0, 6000);
     pruefe('D5 ein Strg+Z: Tabelle wieder leer', Object.keys((await k(P, 't1')).cells ?? {}).length === 0);
     await ctx.close();
   }
@@ -423,6 +427,7 @@ if (will('E')) {
     await warteToast(P, /Nichts Neues/);
     pruefe('E4 noch einmal: nichts Neues, keine zweite Sitzung', (await toasts(P)).slice(n0).some((x) => /Nichts Neues aus der Notiz/.test(x)) && (await k(P, 'p1')).entries.length === 1, await toasts(P));
     await taste(P, 'Control+z');
+    await warteBis(async () => ((await k(P, 'p1')).entries ?? []).length === 0, 6000);
     pruefe('E5 ein Strg+Z: Sitzung weg', ((await k(P, 'p1')).entries ?? []).length === 0);
     await ctx.close();
   }
@@ -495,6 +500,7 @@ if (will('F')) {
   const verweis = P.locator('.react-flow__node[data-id="z1"] [data-taste="zeit-ticket"]');
   pruefe('F7 in der Zeiterfassung ein Knopf zum Ticket', (await verweis.count()) >= 1, await verweis.count());
   await taste(P, 'Control+z');
+  await warteBis(async () => { const d = await k(P, 'z1'); return !d.fokus && (d.segs ?? []).length === 0; }, 6000);   // unter Last schreibt der Speicher später
   const nach = await k(P, 'z1');
   pruefe('F8 ein Strg+Z: keine Runde, kein Abschnitt', !nach.fokus && (nach.segs ?? []).length === 0, nach);
   await ctx.close();
