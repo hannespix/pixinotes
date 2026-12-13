@@ -152,6 +152,10 @@ export default defineConfig(({ mode }) => ({
                 // Weiterleitung ins Start-Paket und zieht damit das ganze Paket wieder in den Start
                 if (/src\/lib\/rufnummerKern\.ts$/.test(id)) return 'rufnummer';
                 if (/src\/lib\/chronoKern\.ts$/.test(id)) return 'fristen';
+                // M590: Der gemeinsame Zeiger von Pixi und Hunden (samt Gesten) bleibt ein eigenes kleines Paket — sonst legte
+                // Rollup ihn mit dem Kommentar-Takt zusammen, der ebenfalls von beiden Karten kommt. Beide Dateien haben keine
+                // Abhängigkeiten zur Laufzeit, die Regel zieht also nichts aus dem Start mit.
+                if (/src\/lib\/(pixiZeiger|kreisGeste)\.ts$/.test(id)) return 'pixiZeiger';
                 if (!id.includes('node_modules/')) return undefined;
                 if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react';
                 // M477: Gemeinsam tippen (Yjs, y-protocols, y-prosemirror samt ihrem lib0 und BlockNotes Yjs-Teil) lädt

@@ -26,6 +26,7 @@ import path from 'node:path';
 import { readFileSync, existsSync } from 'node:fs';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
+import * as W from './warten.mjs';   // M585: auf Zustände warten
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
@@ -75,7 +76,7 @@ async function seite(st, { navLinks = false } = {}) {
   });
   await P.goto(`http://localhost:${PORT}/`, { waitUntil: 'networkidle' });
   await P.waitForSelector('.react-flow__node', { timeout: 30000 });
-  await P.waitForTimeout(1200);
+  await W.bild(P, 3); await W.ansichtRuhig(P);   // M585: statt 1,2 s fest
   return { ctx, P, dialoge };
 }
 const alleBoards = (P) => P.evaluate(() => JSON.parse(localStorage.getItem('pixinotes-board')).state.boards);
@@ -122,9 +123,9 @@ const einfuegen = (P, text, bild = false) => P.evaluate(([text, bild]) => {
 }, [text, bild]);
 const fokusAuf = async (P, id) => {
   const r = await karte(P, id); await P.mouse.dblclick(r.cx, r.cy);
-  await P.waitForSelector('.focus-head'); await P.waitForTimeout(900);
+  await P.waitForSelector('.focus-head'); await W.bild(P, 3); await W.ansichtRuhig(P, { ruhe: 250 });   // M585: bis der Fokus steht
 };
-const reiseGelandet = async (P) => { await warteBis(P, () => !!document.querySelector('.rahmen-reise-leiste') && !document.querySelector('[data-reise-flug]'), null, 12000); await P.waitForTimeout(500); };
+const reiseGelandet = async (P) => { await warteBis(P, () => !!document.querySelector('.rahmen-reise-leiste') && !document.querySelector('[data-reise-flug]'), null, 12000); await W.ansichtRuhig(P, { ruhe: 250 }); };   // M585
 const reiseZahl = (P) => P.evaluate(() => document.querySelector('[data-taste="reise-zahl"]')?.textContent?.trim() ?? '');
 const reiseTitel = (P) => P.evaluate(() => document.querySelector('.rr-titel')?.textContent?.trim() ?? '');
 const rahmenMenue = async (P, id) => {
@@ -158,7 +159,7 @@ if (will('A')) {
   // Esc: Bild-Leiste, Text, Fokus — der Reihe nach
   for (let i = 0; i < 4 && await P.evaluate(() => !!document.querySelector('.focus-head')); i += 1) { await P.keyboard.press('Escape'); await P.waitForTimeout(400); }
   await warteBis(P, () => !document.querySelector('.focus-head'));
-  await P.waitForTimeout(700);
+  await W.ansichtRuhig(P, { ruhe: 250 });   // M585
   // Eine Karte, die nichts annimmt
   await fokusAuf(P, 'img');
   await P.evaluate(() => (document.activeElement)?.blur?.());
@@ -171,7 +172,7 @@ if (will('A')) {
   pruefe('A7 … und es entsteht keine Notiz hinter der offenen Karte', b.nodes.length === 3, b.nodes.map((n) => n.id));
   await P.keyboard.press('Escape');
   await warteBis(P, () => !document.querySelector('.focus-head'));
-  await P.waitForTimeout(700); await leer(P);
+  await W.ansichtRuhig(P, { ruhe: 250 }); await leer(P);   // M585
   await einfuegen(P, 'Auf der Flaeche');
   b = await standBis(P, (b) => b.nodes.length === 4);
   pruefe('A8 ohne Fokus wird eingefügter Text wie bisher zur Notiz auf dem Board', b.nodes.length === 4, b.nodes.length);
@@ -256,7 +257,7 @@ if (will('C')) {
   pruefe('C4 … und die Reise läuft weiter', (await reiseZahl(P)) === '1 / 2', await reiseZahl(P));
   await P.keyboard.press('Escape');
   await warteBis(P, () => !document.querySelector('.rahmen-reise-leiste'));
-  await P.waitForTimeout(800);
+  await W.ansichtRuhig(P, { ruhe: 250 });   // M585
   // 0 im Karten-Fokus
   await fokusAuf(P, 'c');
   await P.evaluate(() => (document.activeElement)?.blur?.());
@@ -270,9 +271,9 @@ if (will('C')) {
   pruefe('C6 … der Fokus bleibt offen', await P.evaluate(() => !!document.querySelector('.focus-head')));
   await P.keyboard.press('Escape');
   await warteBis(P, () => !document.querySelector('.focus-head'));
-  await P.waitForTimeout(700);
-  await P.keyboard.press('+'); await P.waitForTimeout(400);
-  await P.keyboard.press('0'); await P.waitForTimeout(600);
+  await W.ansichtRuhig(P, { ruhe: 250 });   // M585
+  await P.keyboard.press('+'); await W.ansichtRuhig(P, { ruhe: 250 });
+  await P.keyboard.press('0'); await W.ansichtRuhig(P, { ruhe: 250 });
   pruefe('C7 ohne Fokus stellt 0 weiter 100 % ein', nah((await ansicht(P)).zoom, 1, 0.02), await ansicht(P));
   await ctx.close();
 }
@@ -287,7 +288,7 @@ if (will('D')) {
     await P.keyboard.press('Alt+Shift+P'); await reiseGelandet(P);
     await P.keyboard.press('ArrowRight'); await reiseGelandet(P);
     const t = await reiseTitel(P);
-    await P.keyboard.press('Escape'); await warteBis(P, () => !document.querySelector('.rahmen-reise-leiste')); await P.waitForTimeout(700);
+    await P.keyboard.press('Escape'); await warteBis(P, () => !document.querySelector('.rahmen-reise-leiste')); await W.ansichtRuhig(P, { ruhe: 250 });   // M585
     return t;
   };
   await waehle(P, 'A');
@@ -324,9 +325,9 @@ if (will('E')) {
   pruefe('E1 P nimmt den Stift', await stiftAn());
   await P.keyboard.press('Alt+h');
   await P.waitForSelector('.help-modal');
-  await P.waitForTimeout(400);
+  await W.bild(P, 3);   // M585: die Hilfe hört auf Tasten, sobald sie gezeichnet ist
   await P.keyboard.press('Escape');
-  await P.waitForTimeout(600);
+  await warteBis(P, () => !document.querySelector('.help-modal')); await W.bild(P, 3);   // M585: bis zu, dann prüfen, was offen bleibt
   pruefe('E2 erstes Esc schließt die Hilfe', await P.evaluate(() => !document.querySelector('.help-modal')));
   pruefe('E3 … der Stift bleibt in der Hand', await stiftAn());
   await P.keyboard.press('Escape');
@@ -341,11 +342,11 @@ if (will('F')) {
   const { ctx, P } = await seite(stand([nz('a', 0, 0), nz('b', 400, 0, 'sky')]));
   await leer(P);
   await P.keyboard.press('Alt+p');
-  await P.waitForSelector('.presenter'); await P.waitForTimeout(600);
+  await P.waitForSelector('.presenter'); await W.bild(P, 3);
   await P.keyboard.press('Control+k');
-  await P.waitForSelector('.search-backdrop'); await P.waitForTimeout(400);
+  await P.waitForSelector('.search-backdrop'); await W.bild(P, 3);
   await P.keyboard.press('Escape');
-  await P.waitForTimeout(700);
+  await warteBis(P, () => !document.querySelector('.search-backdrop')); await W.bild(P, 3);   // M585: bis zu, dann prüfen, was offen bleibt
   pruefe('F1 Esc schließt die Suche', await P.evaluate(() => !document.querySelector('.search-backdrop')));
   pruefe('F2 … die Präsentation bleibt offen', await P.evaluate(() => !!document.querySelector('.presenter')));
   await P.keyboard.press('Escape');
@@ -354,12 +355,12 @@ if (will('F')) {
   // Der Fokus steht nicht im Suchfeld (Klick in die Trefferliste, Tab weiter): Esc ging bisher an beide
   await leer(P);
   await P.keyboard.press('Alt+p');
-  await P.waitForSelector('.presenter'); await P.waitForTimeout(600);
+  await P.waitForSelector('.presenter'); await W.bild(P, 3);
   await P.keyboard.press('Control+k');
-  await P.waitForSelector('.search-backdrop'); await P.waitForTimeout(400);
+  await P.waitForSelector('.search-backdrop'); await W.bild(P, 3);
   await P.evaluate(() => (document.activeElement)?.blur?.());
   await P.keyboard.press('Escape');
-  await P.waitForTimeout(700);
+  await warteBis(P, () => !document.querySelector('.search-backdrop')); await W.bild(P, 3);   // M585
   pruefe('F4 Fokus außerhalb des Suchfelds: Esc schließt nur die Suche, die Präsentation bleibt',
     await P.evaluate(() => !document.querySelector('.search-backdrop') && !!document.querySelector('.presenter')));
   await P.keyboard.press('Escape');
@@ -380,10 +381,10 @@ if (will('G')) {
   await P.waitForSelector('.modal-backdrop');
   await P.keyboard.press('Alt+h');
   await warteBis(P, () => !!document.querySelector('.help-modal'));
-  await P.waitForTimeout(400);
-  await P.keyboard.press('Escape'); await P.waitForTimeout(600);
+  await W.bild(P, 3);
+  await P.keyboard.press('Escape'); await warteBis(P, () => !document.querySelector('.help-modal')); await W.bild(P, 3);   // M585
   pruefe('G1 Bild-Export unter der Hilfe: Esc schließt nur die Hilfe', !(await helpOffen()) && await P.evaluate(() => [...document.querySelectorAll('.modal-backdrop')].some((m) => /Bild/.test(m.textContent))));
-  await P.keyboard.press('Escape'); await P.waitForTimeout(500);
+  await P.keyboard.press('Escape'); await warteBis(P, () => !document.querySelector('.modal-backdrop'), null, 3000);   // M585
   pruefe('G2 … das zweite Esc den Bild-Export', await P.evaluate(() => !document.querySelector('.modal-backdrop')));
   // Per Link teilen, darüber die Hilfe
   await P.evaluate(() => document.querySelector('.side-board.active .ebenen-menu-knopf')?.click());
@@ -393,10 +394,10 @@ if (will('G')) {
     await P.waitForSelector('.modal-backdrop');
     await P.keyboard.press('Alt+h');
     await warteBis(P, () => !!document.querySelector('.help-modal'));
-    await P.waitForTimeout(400);
-    await P.keyboard.press('Escape'); await P.waitForTimeout(600);
+    await W.bild(P, 3);
+    await P.keyboard.press('Escape'); await warteBis(P, () => !document.querySelector('.help-modal')); await W.bild(P, 3);   // M585
     pruefe('G3 „Per Link teilen" unter der Hilfe: Esc schließt nur die Hilfe', !(await helpOffen()) && await P.evaluate(() => !!document.querySelector('.modal-backdrop')));
-    await P.keyboard.press('Escape'); await P.waitForTimeout(500);
+    await P.keyboard.press('Escape'); await warteBis(P, () => !document.querySelector('.modal-backdrop'), null, 3000);   // M585
     pruefe('G4 … das zweite Esc den Link-Dialog', await P.evaluate(() => !document.querySelector('.modal-backdrop')));
   } else pruefe('G3 Board-Menü mit „Per Link teilen" erreichbar', false);
   await ctx.close();
@@ -554,13 +555,13 @@ if (will('K')) {
     P.on('pageerror', (e) => fehler.push(e.message));
     P.on('dialog', (d) => d.accept());
     await P.goto(`http://localhost:${PORT}/`, { waitUntil: 'networkidle' });
-    await P.waitForTimeout(1200);
+    await W.geladen(P);   // M585
     return { ctx, P };
   };
   const anmelden = async (P, neu) => {
     await P.locator('[data-taste="einstellungen"]').click();
-    await P.waitForSelector('.einst'); await P.waitForTimeout(300);
-    await einstBereich(P, 'Daten'); await P.waitForTimeout(300);
+    await P.waitForSelector('.einst');
+    await einstBereich(P, 'Daten');   // M585: wartet selbst
     await syncWeg(P, 'Konto'); await P.waitForTimeout(300);
     await P.locator('[data-taste="konto-email"]').fill('anna@example.de');
     if ((await P.locator('[data-taste="konto-mail"] details[open]').count()) === 0) { await P.locator('[data-taste="konto-mail"] details summary').click(); await P.waitForTimeout(150); }
@@ -568,7 +569,7 @@ if (will('K')) {
     await P.locator(`[data-taste="${neu ? 'konto-neu' : 'konto-passwort'}"]`).click();
     await warteBis(P, () => !!document.querySelector('[data-taste="konto-stand"]'), null, 10000);
     await P.waitForTimeout(400);
-    await P.keyboard.press('Escape'); await P.waitForTimeout(500);
+    await W.escapeZu(P);   // M585
   };
   const zustand = (P) => P.evaluate(() => JSON.parse(localStorage.getItem('pixinotes-board')).state);
   const bis = async (fn, ms = 25000) => { const ende = Date.now() + ms; while (Date.now() < ende) { if (await fn()) return true; await new Promise((r) => setTimeout(r, 200)); } return !!(await fn()); };
@@ -596,7 +597,7 @@ if (will('K')) {
   pruefe('K4 … im Konto wieder da', await bis(() => !!zeile(uid, 'board-by.json')));
   pruefe('K5 … und auf dem zweiten Gerät wieder da (nicht gelöscht geblieben)', await bis(() => hatIdeen(B.P)));
   // Ein paar Abgleich-Runden später: niemand löscht es erneut (Grabsteine reisen nur, solange es fehlt)
-  await B.P.keyboard.press('n'); await A.P.waitForTimeout(12000);
+  await B.P.keyboard.press('n'); await A.P.waitForTimeout(12000);   // M585 bewusst fest: ein paar Abgleich-Runden, in denen NICHTS gelöscht werden darf
   const zA = await zustand(A.P); const zB = await zustand(B.P);
   pruefe('K6 nach weiteren Abgleichen bleibt es auf beiden Geräten und im Konto', zA.boards.some((b) => b.id === 'by') && zB.boards.some((b) => b.id === 'by') && !!zeile(uid, 'board-by.json')
     && zB.spaces.some((sp) => sp.projects.some((p) => p.boardIds.includes('by'))), { a: zA.boards.map((b) => b.id), b: zB.boards.map((b) => b.id) });

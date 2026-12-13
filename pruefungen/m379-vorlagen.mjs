@@ -22,6 +22,7 @@ const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 import { chromium, devices } from 'playwright-core';
 import http from 'node:http';
 import { extname, join } from 'node:path';
+import { bild, stabil, escapeZu, geladen, ansichtRuhig } from './warten.mjs';   // M585: auf Zustände warten statt fester Pausen
 
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
 const PORT = 4688 + Number(process.env.PN_PORT_VERSATZ || 0);
@@ -389,7 +390,7 @@ async function geraet(name, stand, anker = '') {
   P.on('pageerror', (e) => console.log(`    PAGEERROR[${name}]:`, e.message));
   P.on('dialog', (d) => d.accept());
   await P.goto(`http://localhost:${PORT}/${anker}`, { waitUntil: 'networkidle' });
-  await P.waitForTimeout(1500);
+  await geladen(P);   // M585: statt 1,5 s fest – die folgenden Schritte warten selbst auf Konto, Board und Kanal
   return { ctx, P, name };
 }
 const zustand = (P) => P.evaluate(() => JSON.parse(localStorage.getItem('pixinotes-board')).state);
@@ -399,16 +400,16 @@ const toast = (P) => P.evaluate(() => document.querySelector('.toast')?.textCont
 const knoten = (P) => P.locator('.react-flow__node').count();
 async function warteBis(P, fn, ms = 16000) {
   const ende = Date.now() + ms;
-  while (Date.now() < ende) { if (await fn()) return true; await P.waitForTimeout(200); }
+  while (Date.now() < ende) { if (await Promise.resolve().then(fn).catch(() => false)) return true; await P.waitForTimeout(50); }   // M585: kurzer Takt – ein Fehler mitten im Umbau zählt als „noch nicht" (50 statt 200 ms)
   return fn();
 }
 async function kontoPanel(P) {
   await P.locator('[data-taste="einstellungen"]').click();
-  await P.waitForSelector('.einst'); await P.waitForTimeout(300);
-  await einstBereich(P, 'Daten'); await P.waitForTimeout(300);
+  await P.waitForSelector('.einst');
+  await einstBereich(P, 'Daten');   // M585: wartet selbst, bis die Bereiche offen sind
   await syncWeg(P, 'Konto'); await P.waitForTimeout(300);
 }
-async function schliessen(P) { await P.keyboard.press('Escape'); await P.waitForTimeout(500); }
+async function schliessen(P) { await escapeZu(P); }   // M585
 async function anmelden(P, email, pass, neu) {
   await kontoPanel(P);
   await P.locator('[data-taste="konto-email"]').fill(email);
@@ -481,7 +482,7 @@ const inKarte = async (P, text) => {
   if ((await ed.count()) && !(await P.evaluate(() => !!document.activeElement?.isContentEditable))) { await ed.click({ position: { x: 24, y: 12 } }).catch(() => {}); await P.waitForTimeout(350); }
   return P.evaluate(() => !!document.activeElement?.isContentEditable && !!document.activeElement.closest('.react-flow__node'));
 };
-const heraus = async (P) => { await P.keyboard.press('Escape'); await P.waitForTimeout(150); await P.evaluate(() => document.activeElement?.blur?.()); await P.waitForTimeout(350); };
+const heraus = async (P) => { await P.keyboard.press('Escape'); await bild(P); await P.evaluate(() => document.activeElement?.blur?.()); await bild(P); };   // M585
 /** Eine Stelle suchen, an der eine ganze neue Karte Platz hat (auch neben Karten, die erst vom anderen Gerät kamen) */
 async function notizPlatz(P, text) {
   const [x, y] = await P.evaluate(() => {
@@ -623,7 +624,7 @@ async function geraet2(name, stand, anker = '') {
   P.on("pageerror", (e) => { P.fehler.push(e.message); console.log(`    PAGEERROR[${name}]:`, e.message, String(e.stack).split("\n").slice(0, 4).join(" | ")); });
   P.on('dialog', (d) => d.accept());
   await P.goto(`http://localhost:${PORT}/${anker}`, { waitUntil: 'networkidle' });
-  await P.waitForTimeout(1500);
+  await geladen(P);   // M585: statt 1,5 s fest – die folgenden Schritte warten selbst auf Konto, Board und Kanal
   return { ctx, P, name };
 }
 /** Der Rahmen (iframe) mit dieser Klasse, in dem das Element #id steht — oder null */
@@ -641,7 +642,7 @@ async function rahmen(P, klasse, id) {
 const anteil = (f, sel = null) => f.evaluate((s) => { const e = s ? document.querySelector(s) : document.scrollingElement; return e.scrollTop / Math.max(1, e.scrollHeight - e.clientHeight); }, sel);
 const folie = (P) => P.locator('.presenter .presenter-count').textContent().catch(() => '');
 const imVortrag = (P) => P.locator('.presenter').count();
-const vortragStart = async (P) => { await P.locator('.dock button[aria-label="Mehr"]').click(); await P.waitForTimeout(250); await P.locator('.dock-menu button', { hasText: 'Präsentieren' }).first().click(); await P.waitForTimeout(700); };
+const vortragStart = async (P) => { await P.locator('.dock button[aria-label="Mehr"]').click(); await P.locator('.dock-menu button', { hasText: 'Präsentieren' }).first().click(); await P.waitForSelector('.presenter .presenter-count'); };   // M585
 
 
 const standEins = {
@@ -720,7 +721,7 @@ pruefe('A9 „Besprechung" legt ein neues Board an und öffnet es', st.boards.le
 pruefe('A10 das Board liegt im aktuellen Projekt', st.spaces[0].projects[0].boardIds.includes(neu.id), JSON.stringify(st.spaces[0].projects.map((p) => p.boardIds)));
 pruefe('A11 es trägt Notizen, Protokoll und Kanban', ['note', 'minutes', 'kanban'].every((t) => neu.nodes.some((n) => n.type === t)) && neu.nodes.length === 4, neu.nodes.map((n) => n.type).join(','));
 pruefe('A12 das alte Board ist unberührt', st.boards.find((b) => b.id === 'b1').nodes.length === 1);
-await S1.P.waitForTimeout(600);
+await warteBis(S1.P, async () => imBild(await vKarten(S1.P)), 4000); await ansichtRuhig(S1.P);   // M585: statt 600 ms fest
 let ks = await vKarten(S1.P);
 pruefe('A13 alle Karten sind zu sehen – das Board ist eingepasst', ks.length === 4 && imBild(ks), JSON.stringify(ks.map((k) => [k.art, Math.round(k.l), Math.round(k.t), Math.round(k.r), Math.round(k.b)])));
 pruefe('A14 eine Meldung sagt, was geschah', /Besprechung/.test(await toast(S1.P)) && /Vorlage/.test(await toast(S1.P)), await toast(S1.P));
@@ -763,7 +764,9 @@ for (const [id, e] of Object.entries(erwartet)) {
   const vorher = (await stand379(S1.P)).boards.length;
   await dialogAuf(S1.P); await vWaehlen(S1.P, id);
   await warteBis(S1.P, async () => (await stand379(S1.P)).boards.length === vorher + 1, 4000);
-  await S1.P.waitForTimeout(900);
+  // M585: statt 900 ms fest – unter Last war das Einpassen danach noch nicht fertig (B1–B9 rot). Gewartet wird auf
+  // das, was geprüft wird (alle Karten im Bild), dann auf eine ruhige Ansicht; bleibt es falsch, meldet B den Inhalt.
+  await warteBis(S1.P, async () => imBild(await vKarten(S1.P)), 4000); await ansichtRuhig(S1.P);
   const b = await aktiv(S1.P);
   const ks2 = await vKarten(S1.P);
   const ueber = ueberlappung(ks2), raus = ausRahmen(ks2);
@@ -829,7 +832,7 @@ await S2.P.waitForTimeout(400);
 await S2.P.locator('[data-taste="leer-vorlage"]').click();
 await S2.P.locator(DLG).waitFor({ timeout: 6000 }); await vWaehlen(S2.P, 'brainstorming');
 await warteBis(S2.P, async () => (await boardVon(S2.P, 'b1')).nodes.length === 3, 4000);
-await S2.P.waitForTimeout(700);
+await warteBis(S2.P, async () => imBild(await vKarten(S2.P)), 4000); await ansichtRuhig(S2.P);   // M585: statt 700 ms fest
 const BW = '.react-flow__node-bubbles';
 ks = await vKarten(S2.P);
 pruefe('D0 nach dem Zurücknehmen eine andere Vorlage: wieder alles im Bild', ks.length === 3 && imBild(ks), JSON.stringify(ks.map((k) => [k.art, Math.round(k.l), Math.round(k.t), Math.round(k.r), Math.round(k.b)])));
@@ -862,7 +865,7 @@ await schliessen(A.P);
 const G = await geraet2('G', standB, `#e=${token}`);
 await warteBis(G.P, async () => !!(await boardVon(G.P, 'bx')), 12000);
 await G.P.locator('[data-taste="gast-name"]').fill('Gerd');
-await G.P.locator('[data-taste="gast-name-ok"]').click(); await G.P.waitForTimeout(500);
+await G.P.locator('[data-taste="gast-name-ok"]').click();
 await warteBis(G.P, async () => /2 dabei/.test(await zahl(G.P)), 8000);
 await A.P.locator('[data-taste="leer-vorlage"]').click();
 await A.P.locator(DLG).waitFor({ timeout: 6000 }); await vWaehlen(A.P, 'entscheidung');

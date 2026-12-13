@@ -86,11 +86,13 @@ console.log('\n════ A: Tokens und Flächen ════');
   const blur = await P.evaluate(() => {
     let n = 0; const seen = [];
     for (const sh of document.styleSheets) { let rules; try { rules = sh.cssRules; } catch { continue; }
-      const geh = (rs) => { for (const r of rs) { if (r.cssRules) geh(r.cssRules); if (r.style && !/^(|unset|none|initial|revert)$/.test(r.style.backdropFilter || r.style.webkitBackdropFilter || '') && !/^\.m_/.test(r.selectorText || '')) { n += 1; if (seen.length < 5) seen.push(r.selectorText); } } };
+      const geh = (rs) => { for (const r of rs) { if (r.cssRules) geh(r.cssRules); if (r.style && !/^(|unset|none|initial|revert)$/.test(r.style.backdropFilter || r.style.webkitBackdropFilter || '') && !/^\.m_/.test(r.selectorText || '') && !/^html\[data-design=/.test(r.selectorText || '')) { n += 1; if (seen.length < 5) seen.push(r.selectorText); } } };
       geh(rules); }
     return { n, seen };
   });
-  pruefe('A4 kein backdrop-filter in der eigenen Stilvorlage (Mantine-Klassen .m_* ausgenommen)', blur.n === 0, JSON.stringify(blur.seen));
+  // M593: Regeln, die nur in einem gewählten Design gelten (html[data-design=…]), zählen nicht – „Agency" (M547) weicht
+  // den Hintergrund hinter Dialogen bewusst wie vave.log; M315 gilt für den Standard-Look.
+  pruefe('A4 kein backdrop-filter in der eigenen Stilvorlage (Mantine-Klassen .m_* und gewählte Designs ausgenommen)', blur.n === 0, JSON.stringify(blur.seen));
   const r = { dock: await radius(P, '.dock'), dockKnopf: await radius(P, '.dock button'), logo: await radius(P, '.logo'), tabs: await radius(P, '.tabs'), karte: await radius(P, '.react-flow__node'), zahl: await radius(P, '.side-board-count'), kopf: await radius(P, '.top-actions') };
   pruefe('A5 Radien dezent: Leisten ≤ 6, Knöpfe/Karten ≤ 4, Zahl-Chip ≤ 3', r.dock <= 6 && r.logo <= 6 && r.tabs <= 6 && r.kopf <= 6 && r.dockKnopf <= 4 && r.karte <= 4 && r.zahl <= 3, JSON.stringify(r));
   const ueberall = await P.evaluate(() => {

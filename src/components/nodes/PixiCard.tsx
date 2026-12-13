@@ -9,9 +9,18 @@ import {
 import { zeigerAbonnieren } from '../../lib/pixiZeiger';
 import { istHell } from '../../lib/lesbareSchrift';
 import { ARBEIT_EREIGNIS, type ArbeitDetail } from '../../lib/arbeitsEreignis';
+import { blaseDauer, maskottchenAnmelden, planen as kommentarPlanen, type Geste, type Kommentar } from '../../lib/maskottchenNachbarn';
+import { KommentarSchalter } from './KommentarSchalter';
 import { CardShell } from './CardShell';
 import { DragTitle } from './DragTitle';
 import { IMond } from '../Icons';
+import { PIXI_ANIMATIONEN, type PixiAnim } from '../../lib/pixiVerhalten';
+
+/** M590: Wie Pixi einen Kommentar zu einer Karte daneben spielt */
+const PIXI_GESTE: Record<Geste, PixiAnim> = {
+  lesen: 'lesen', wundern: 'kopfschief', kratzen: 'kratzen', nicken: 'huepfen', staunen: 'staunen', freuen: 'freudensprung',
+  nervoes: 'erschrecken', schwitzen: 'nervoes', begruessen: 'winken', hunger: 'kopfschief',
+};
 
 /**
  * M501: Pixi, das Maskottchen, als Karte.
@@ -36,7 +45,7 @@ interface Beleber {
   weg: () => void;
 }
 
-function beleben(wurzel: HTMLElement, svg: SVGSVGElement, blickG: SVGGElement, schlafen: boolean): Beleber {
+function beleben(wurzel: HTMLElement, svg: SVGSVGElement, blickG: SVGGElement, blase: HTMLSpanElement, schlafen: boolean, id?: string): Beleber {
   const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   let sichtbar = true;
   let timer = 0;
@@ -45,12 +54,29 @@ function beleben(wurzel: HTMLElement, svg: SVGSVGElement, blickG: SVGGElement, s
   let gesetzt = '';
   let gestenAb = 0;
   let ruheTimer = 0;
+  /** M590: Blick zur kommentierten Karte — bis dahin (ms) */
+  let kommentarBlick: Blick = { dx: 0, dy: 0 };
+  let kommentarBis = -Infinity;
+  /** M590: Zuletzt hat jemand mit Pixi gespielt (Zeiger über ihm) — dann kommentiert er nichts */
+  let gespieltBis = -Infinity;
+  let blaseTimer = 0;
   const aktiv = () => sichtbar && !document.hidden;
+  // M590: Sprechblase wie bei den Hunden — EIN Textknoten, nur sein Inhalt und die Sichtbarkeit wechseln (M491)
+  const blaseText = document.createTextNode('');
+  blase.replaceChildren(blaseText);
+  const sagen = (text: string, ms: number) => {
+    if (blaseText.data !== text) blaseText.data = text;
+    if (text.length > 16) blase.dataset.lang = ''; else delete blase.dataset.lang;
+    blase.dataset.an = '';
+    window.clearTimeout(blaseTimer);
+    blaseTimer = window.setTimeout(() => { delete blase.dataset.an; }, ms);
+  };
 
   const blickSetzen = () => {
     const d = hirn.def;
     const eigen = d?.eigenerBlick;
     const b: Blick = hirn.schlaeft ? { dx: 0, dy: 0 }
+      : d && performance.now() < kommentarBis ? kommentarBlick
       : eigen ? (eigen === true ? { dx: 0, dy: 0 } : eigen)
         : performance.now() - letzterZeiger > BLICK_RUHE_NACH ? hirn.ruheBlick : ziel;
     const s = `translate(${b.dx} ${b.dy})`;
@@ -99,6 +125,7 @@ function beleben(wurzel: HTMLElement, svg: SVGSVGElement, blickG: SVGGElement, s
     letzterZeiger = jetzt;
     ruhePlanen();
     ziel = blickZu(p.x - mitte.x, p.y - mitte.y, groesse);
+    if (p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom) gespieltBis = jetzt + 4000;
     let neu = false;
     if (Math.hypot(p.x - mitte.x, p.y - mitte.y) < groesse * 2.5) neu = hirn.nah();
     if (!neu && jetzt >= gestenAb) {
@@ -126,6 +153,7 @@ function beleben(wurzel: HTMLElement, svg: SVGSVGElement, blickG: SVGGElement, s
       hirn.aktivitaet();   // wer zurückkommt, findet keinen gähnenden Pixi vor, nur weil er weg war
       plane();
     }
+    kommentarPlanen();   // M590: außerhalb des Bildes steht kein Kommentar-Zeitgeber
   };
   const io = typeof IntersectionObserver === 'function'
     ? new IntersectionObserver((e) => { sichtbar = e.some((x) => x.isIntersecting); sichtWechsel(); })
@@ -144,6 +172,26 @@ function beleben(wurzel: HTMLElement, svg: SVGSVGElement, blickG: SVGGElement, s
   };
   window.addEventListener(ARBEIT_EREIGNIS, arbeit);
 
+  // M590: Ab und zu schaut Pixi zu einer Karte daneben und kommentiert sie (nur auf dem Board, nicht auf einer Folie)
+  const abmeldenKommentar = id ? maskottchenAnmelden({
+    id, art: 'pixi', wurzel,
+    sichtbar: () => aktiv(),
+    frei: () => hirn.frei && performance.now() >= gespieltBis && performance.now() >= gestenAb,
+    reagieren: (k: Kommentar) => {
+      const ms = blaseDauer(k.text);
+      sagen(k.text, ms);
+      wurzel.dataset.schautZu = k.karte;
+      window.setTimeout(() => { if (wurzel.dataset.schautZu === k.karte) delete wurzel.dataset.schautZu; }, ms);
+      const r = svg.getBoundingClientRect();
+      kommentarBlick = blickZu(k.dx, k.dy, Math.max(8, r.width * 32 / ANSICHT.w));
+      const anim = PIXI_GESTE[k.geste];
+      const bisher = kommentarBis;
+      kommentarBis = performance.now() + PIXI_ANIMATIONEN[anim].dauer;   // vor dem Start: zeigen() setzt den Blick schon
+      if (hirn.kommentar(anim)) plane();
+      else kommentarBis = bisher;
+    },
+  }) : null;
+
   zeigen();
   plane();
 
@@ -157,6 +205,8 @@ function beleben(wurzel: HTMLElement, svg: SVGSVGElement, blickG: SVGGElement, s
     optionen: (schlafenNeu) => { hirn.optionen({ ...hirn.opt, schlafen: schlafenNeu }); plane(); },
     weg: () => {
       abmelden();
+      abmeldenKommentar?.();
+      window.clearTimeout(blaseTimer);
       window.removeEventListener(ARBEIT_EREIGNIS, arbeit);
       io?.disconnect();
       document.removeEventListener('visibilitychange', sichtWechsel);
@@ -168,17 +218,18 @@ function beleben(wurzel: HTMLElement, svg: SVGSVGElement, blickG: SVGGElement, s
 }
 
 /** Die lebende Figur — auf dem Board und auf der Folie */
-export function PixiFigur({ farbe, schlafen = true, name }: { farbe?: string; schlafen?: boolean; name?: string }) {
+export function PixiFigur({ farbe, schlafen = true, name, id }: { farbe?: string; schlafen?: boolean; name?: string; id?: string }) {
   const wurzel = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const blick = useRef<SVGGElement>(null);
+  const blase = useRef<HTMLSpanElement>(null);
   const beleber = useRef<Beleber | null>(null);
   const druck = useRef<{ x: number; y: number } | null>(null);
   const [px, setPx] = useState(0);
 
   useEffect(() => {
-    if (!wurzel.current || !svg.current || !blick.current) return;
-    const b = beleben(wurzel.current, svg.current, blick.current, schlafen);
+    if (!wurzel.current || !svg.current || !blick.current || !blase.current) return;
+    const b = beleben(wurzel.current, svg.current, blick.current, blase.current, schlafen, id);
     beleber.current = b;
     return () => { b.weg(); beleber.current = null; };
   }, []);
@@ -200,7 +251,11 @@ export function PixiFigur({ farbe, schlafen = true, name }: { farbe?: string; sc
   }, []);
 
   const f = pixiFarbe(farbe);
-  const stil = (f ? { '--pixi-koerper': f, '--pixi-tinte': istHell(f) ? 'var(--pixi-tinte-auf-hell)' : 'var(--pixi-tinte-auf-dunkel)' } : undefined) as CSSProperties | undefined;
+  const stil = {
+    ...(f ? { '--pixi-koerper': f, '--pixi-tinte': istHell(f) ? 'var(--pixi-tinte-auf-hell)' : 'var(--pixi-tinte-auf-dunkel)' } : {}),
+    // M590: Maßstab der Figur (Rasterpunkte je 48er-Fläche) — die Sprechblase wächst mit
+    '--pixi-k': px ? px / ANSICHT.w : 1,
+  } as CSSProperties;
   const titel = name?.trim();
 
   return (
@@ -257,6 +312,7 @@ export function PixiFigur({ farbe, schlafen = true, name }: { farbe?: string; sc
           {Object.entries(TEILE.effekte).map(([k, d]) => <path key={k} className={`pixi-e pixi-e-${k}`} d={d} />)}
         </g>
       </svg>
+      <span ref={blase} className="pixi-blase" aria-hidden="true" />
     </div>
   );
 }
@@ -301,13 +357,14 @@ export function PixiCard({ id, data, selected }: NodeProps<PixiNode>) {
             title={schlafen ? 'Schläft nach langer Ruhe ein – klicken: bleibt immer wach' : 'Bleibt immer wach – klicken: darf nach langer Ruhe einschlafen'}
             onClick={(e) => { e.stopPropagation(); setzen({ schlafen: schlafen ? false : undefined }); }}
           ><IMond size={14} /></button>
+          <KommentarSchalter klasse="pixi-kommentar" />
         </div>
       )}
     </div>
   );
   return (
     <CardShell id={id} selected={selected} minWidth={48} minHeight={48} seitenverhaeltnis ruhig className="pixi-karte" aussen={unten}>
-      <PixiFigur farbe={farbe} schlafen={schlafen} name={name} />
+      <PixiFigur id={id} farbe={farbe} schlafen={schlafen} name={name} />
     </CardShell>
   );
 }

@@ -45,6 +45,10 @@ Jeder Arbeits-Agent liefert selbstständig bis zum Merge.
 8. **Vor jedem PR** `node werkzeug/alle-pruefungen.mjs --geaendert` laufen lassen – das
    nimmt die betroffenen Reihen und immer die Wächter-Reihen (Kacheln, Tooltips,
    Hilfe, „Was ist neu", Englisch, ohne Emoji) mit, die neue Meilensteine sonst brechen.
+   **Standard: `--geaendert --bahnen 3`** (M585). Gemessen an 20 Reihen (inkl. m295, m315, m519), daneben arbeiteten
+   andere Agenten: 2 Bahnen 10,3 min, 3 Bahnen 7,0 min, 4 Bahnen 5,7 min; mehr Bahnen machten keine Reihe zusätzlich
+   rot, ab 4 Bahnen wird aber jede einzelne Reihe ~10 % langsamer. 4 Bahnen nur, wenn kein anderer Agent prüft
+   (`uptime`: Last unter der Kernzahl). Eine einzeln rote Reihe allein nachlaufen lassen, bevor man sie repariert.
 9. **Farben und Dunkelmodus:** Wer Farben, Flächen oder Menüs anfasst, misst mit
    `werkzeug/kontrast-pruefen.mjs` (M492) — von Hand `node werkzeug/kontrast-pruefen.mjs dist --dunkel`
    oder in einer Reihe `kontrastScan(page, sel)`: meldet jede sichtbare Schrift unter 4,5:1 zu ihrem
@@ -52,6 +56,23 @@ Jeder Arbeits-Agent liefert selbstständig bis zum Merge.
    Bedienelemente (M494): `randScan(page, sel)` misst Ränder von Feldern und Kästchen, `fokusScan(page, sel)`
    die Fokusringe (je ≥ 3:1, WCAG 1.4.11; von Hand `--rand` / `--fokus`). Feldränder nehmen `--feld-rand`,
    Schrift auf einer frei gewählten Farbe kommt aus `lib/lesbareSchrift.ts` (nie fest Weiß).
+
+## Warten auf Bedingungen statt auf die Uhr (M585)
+Die 298 Reihen standen zusammen rund **57 Minuten** in festen Pausen (`waitForTimeout(n)`, 4 953 Stellen). Eine feste
+Pause ist auf ruhiger Maschine zu lang und unter Last zu kurz. Regel für neue und geänderte Reihen:
+- **Auf den Zustand warten**, den der nächste Schritt braucht: `pruefungen/warten.mjs` – `warteBis(fn)` (Bedingung,
+  Node-seitig), `bild(P)` (zwei gezeichnete Bilder nach einem Klick), `stabil(fn, { ruhe })` (Wert ändert sich nicht
+  mehr), `ansichtRuhig(P)` (Einpassen/Schwenken fertig), `escapeZu(P)` (Escape, bis der modale Dialog zu ist),
+  `geladen(P)` (nach `goto`), `gespeichert(P, bedingung)` (Stand im localStorage). Dazu Playwright selbst:
+  `locator.waitFor()`, `waitForSelector`, `waitForFunction`; Locator-Aktionen (`click`, `fill`) warten ohnehin.
+- **Eine feste Pause nur mit Kommentar, warum**: Nachweis, dass etwas NICHT passiert (immer erst nach dem positiven
+  Zustand), Entprellen/„nach 1,5 s Ruhe" der App, Zeit- und Ratenmessung. Muster: `// M585 bewusst fest: …`.
+- Eigene `warteBis`-Schleifen fragen alle **50 ms** nach (nicht 200–500 ms).
+- `node werkzeug/wartezeiten.mjs` listet die festen Pausen je Reihe; `node werkzeug/alle-pruefungen.mjs m371
+  --wartezeiten` misst, wie lange eine Reihe beim Lauf wirklich in festen Pausen steht (je Zeile, mit Schleifen).
+  Reihen ab M588 haben höchstens 8 s feste Pausen ohne Kommentar auf derselben Zeile (Prüfreihe m585, C1).
+- Wer eine Reihe umstellt, lässt sie **dreimal hintereinander** grün laufen
+  (`node werkzeug/alle-pruefungen.mjs m371 --wiederhole 3`).
 
 ## Prüfreihen, die unter Last nicht flattern (M484)
 Mehrere Agenten lassen Reihen gleichzeitig laufen; dann bekommt jeder Browser nur einen Bruchteil der CPU. Was
@@ -105,8 +126,10 @@ Aus dem Gesamtlauf M518 (Last 10–25 auf vier Kernen, `docs/meilensteine/M518-a
 Repo /home/user/pixinotes (Worktree). Lies CLAUDE.md und docs/AGENTEN.md.
 Meilenstein: M<N> — <Thema>. Branch: claude/m<N>-<kurz>.
 Ziel: <was der Nutzer merkt>. Bereits ausgeschlossen: <…>.
-Fertig heißt: Build grün, Prüfreihe pruefungen/m<N>-<kurz>.mjs (Port 5<N>)
-grün, betroffene alte Reihen grün, docs/meilensteine/M<N>-<kurz>.md,
+Fertig heißt: Build grün, Prüfreihe pruefungen/m<N>-<kurz>.mjs grün (Port 5<N>
++ PN_PORT_VERSATZ, auf Zustände warten statt fester Pausen),
+betroffene alte Reihen grün (`npm run build`, dann
+`node werkzeug/alle-pruefungen.mjs m<N> --geaendert --bahnen 3`), docs/meilensteine/M<N>-<kurz>.md,
 PR auf claude/notes-whiteboard-design-bnwvxj, selbst gemergt (squash).
 Rückmeldung: 5 Zeilen — PR-Link, was geändert, was offen.
 ```

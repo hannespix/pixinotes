@@ -67,3 +67,27 @@ export async function gespeichert(P, bedingung, { ruhe = 400, ms = 15000 } = {})
   const t = await stabil(lesen, { ruhe, ms });
   return t ? JSON.parse(t).state : null;
 }
+
+/** Die Ansicht der Fläche steht still (Einpassen/Schwenken mit Animation ist fertig): Transform `ruhe` ms gleich */
+export function ansichtRuhig(P, { ruhe = 200, ms = 8000 } = {}) {
+  return stabil(() => P.evaluate(() => document.querySelector('.react-flow__viewport')?.style.transform ?? '').catch(() => ''), { ruhe, ms });
+}
+
+const OFFEN = '[role="dialog"][aria-modal="true"], [role="menu"]';
+/**
+ * Escape drücken und warten, bis ein offener (modaler) Dialog bzw. ein offenes Menü weniger da ist (statt einer festen
+ * Pause). Nur modale Dialoge zählen: Leisten wie „Aufgaben" sind auch role="dialog", schließen aber nicht mit Escape.
+ * War nichts offen (Escape beendet nur das Bearbeiten), genügen zwei Bilder.
+ */
+export async function escapeZu(P, { ms = 5000 } = {}) {
+  const vorher = await P.locator(OFFEN).count().catch(() => 0);
+  await P.keyboard.press('Escape');
+  if (vorher) await warteBis(async () => (await P.locator(OFFEN).count().catch(() => 0)) < vorher, { ms });
+  await bild(P);
+}
+
+/** Nach `goto`: die App steht (Fläche oder ein Dialog davor) und hat zwei Bilder gezeichnet */
+export async function geladen(P, { ms = 20000 } = {}) {
+  await P.waitForSelector('.react-flow__pane, [role="dialog"]', { timeout: ms }).catch(() => {});
+  await bild(P, 3);
+}

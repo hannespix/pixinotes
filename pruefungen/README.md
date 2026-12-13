@@ -12,13 +12,14 @@ npm run build                      # Typen + Web-Build gleichzeitig; die Reihen 
 npm run build:dist                 # nur der Web-Build (schnelle Prüfrunde, M585)
 node werkzeug/alle-pruefungen.mjs m266          # eine Reihe (eigener Port-Bereich je Worktree)
 node werkzeug/alle-pruefungen.mjs --bahnen 3   # alle, drei parallel (M448, M585)
-node werkzeug/alle-pruefungen.mjs --geaendert   # nur Reihen zu den geänderten Dateien
+node werkzeug/alle-pruefungen.mjs --geaendert --bahnen 3   # nur Reihen zu den geänderten Dateien (Standard vor jedem PR)
 ```
 
 `--geaendert` wählt die Reihen, die zu den seit dem Hauptzweig geänderten
 Dateien passen: die Reihe selbst, die Reihe derselben Meilenstein-Nummer, Reihen,
 deren Quelltext den geänderten Dateinamen nennt, und Reihen, deren Name ein Wort
-des Dateinamens trägt (`GanttCard.tsx` → `m271-gantt`). `--nur-zeigen` listet die
+des Dateinamens trägt (`GanttCard.tsx` → `m271-gantt`; ein Wort der Reihe, das nur der
+Anfang eines längeren Datei-Worts ist, zählt erst ab drei Vierteln seiner Länge, M585). `--nur-zeigen` listet die
 Auswahl samt Grund, ohne etwas zu starten. Für Änderungen an `store.ts`,
 `src/styles/` oder `App.tsx` bleibt die volle Reihe der sichere Weg.
 
@@ -27,6 +28,12 @@ Die Reihen `m383b`, `m388b`, `m391b` brauchen ein lokales Postgres
 „ÜBERSPRUNGEN" und gelten als bestanden.
 `--ohne-datenbank` lässt sie ganz aus (und nennt sie), `--json datei` schreibt
 das Ergebnis je Reihe maschinenlesbar, `--nur-zeigen` ist der Trockenlauf.
+
+**Warten (M585):** Neue Reihen warten auf Bedingungen statt auf die Uhr – Helfer in
+`pruefungen/warten.mjs` (`warteBis`, `bild`, `stabil`, `ansichtRuhig`, `escapeZu`, `geladen`, `gespeichert`).
+Eine feste Pause nur mit Kommentar, warum (Nachweis, dass etwas *nicht* passiert; Zeitmessung; Entprellen der App).
+`node werkzeug/wartezeiten.mjs` listet die festen Pausen je Reihe, `alle-pruefungen.mjs … --wartezeiten` misst sie
+beim Lauf. Siehe `docs/AGENTEN.md`, „Warten auf Bedingungen statt auf die Uhr".
 
 **Zeit-Messungen (M518):** Reihen, die Bildzeit oder Bilder je Sekunde messen
 (`m485`, `m491`, `m500`), binden `werkzeug/maschinen-last.mjs` ein. Der Läufer
