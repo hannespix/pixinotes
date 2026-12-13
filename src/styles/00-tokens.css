@@ -94,6 +94,13 @@
   --auf-farbe-schwarz: #000000;
   /* M519: Rufnummer als Link im Fließtext (Mail-Karte) — 5,3:1 auf Weiß; im Dunkeln die helle Stufe */
   --tel-gruen: #0a7d40;
+  /* M591: Ideen-Blasen — sanfte Eigenfarben freier Ideen (je Idee aus ihrer Kennung, lib: freiFarbe), dazu Glanzkante
+     und Tiefe des flüssigen Tropfens. Schrift darauf wählt lib/lesbareSchrift.ts (hier dunkle Tinte, ≥ 12:1). */
+  --bub-frei-1: #ffd9c4; --bub-frei-2: #c8ecd5; --bub-frei-3: #cde0ff; --bub-frei-4: #e0d4ff;
+  --bub-frei-5: #ffd1e1; --bub-frei-6: #f5e4b0; --bub-frei-7: #c3ecef; --bub-frei-8: #dcefb8;
+  --bub-glanz: rgba(255, 255, 255, 0.9);
+  --bub-tiefe: rgba(22, 25, 30, 0.1);
+  --bub-reflex: rgba(255, 255, 255, 0.75);
   /* M494: Rand eines Eingabefelds (Nicht-Text-Kontrast, WCAG 1.4.11) — ≥ 3:1 auf Weiß, --bg, --surface-3 und
      --surface-2. --border-soft (1,4:1) bleibt für Trennlinien und Karten, wo der Rand nichts bedienbar macht. */
   --feld-rand: #80868f;
@@ -263,6 +270,12 @@
   --hund-blase-grund: #f4efe4;
   --hund-blase-schrift: #26233a;
   --hund-blase-rand: #a29eb4;   /* Pixelrand der Blase: ≥ 3:1 zum dunklen Grund, die Spitze bleibt sichtbar */
+  /* M591: freie Ideen im Dunkeln — tiefe, gedämpfte Töne derselben Farbfamilien, helle Schrift (≥ 9:1) */
+  --bub-frei-1: #5b3a2a; --bub-frei-2: #24513a; --bub-frei-3: #26436b; --bub-frei-4: #44376e;
+  --bub-frei-5: #5e2f45; --bub-frei-6: #574a22; --bub-frei-7: #1f5257; --bub-frei-8: #3e5222;
+  --bub-glanz: rgba(255, 255, 255, 0.3);
+  --bub-tiefe: rgba(0, 0, 0, 0.32);
+  --bub-reflex: rgba(255, 255, 255, 0.22);
 }
 [data-theme='dark'][data-accent='gruen'] { --accent-strong: #5fcf93; }
 [data-theme='dark'][data-accent='violett'] { --accent-strong: #ab98ff; }
