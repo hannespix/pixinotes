@@ -3,10 +3,11 @@ import type { NodeProps } from '@xyflow/react';
 import { useBoard, useKarteFest } from '../../store';
 import type { HundNode } from '../../types';
 import {
-  FARBE_EFFEKT, FARBE_HERZ, FARBE_SABBER, FARBE_SCHATTEN, angeklickt, duett, einnicken, flaeche, frei, getroffen, grundPalette, machen,
+  FARBE_EFFEKT, FARBE_HERZ, FARBE_SABBER, FARBE_SCHATTEN, angeklickt, duett, einnicken, flaeche, frei, gekreist, getroffen, grundPalette, machen,
   rgbaAlsWert, schritt, starten, wecken, type Hund, type Rasse,
 } from '../../lib/hundeMotor';
-import { hundAnmelden, planen, schlafNachMs, seitAktivitaet } from '../../lib/hundeTakt';
+import { hundAnmelden, nachbarnReagieren, planen, schlafNachMs, seitAktivitaet, type HundAbo } from '../../lib/hundeTakt';
+import { istKreisen } from '../../lib/kreisGeste';
 import { zeigerAbonnieren } from '../../lib/pixiZeiger';
 import { zugLaeuft } from '../../lib/zugAnzeige';
 import { CardShell } from './CardShell';
@@ -30,6 +31,10 @@ import { IMond } from '../Icons';
  */
 
 const BLICK_MS = 3000;   // so lange folgen die Augen dem Zeiger nach seiner letzten Bewegung (Original: 3 s)
+
+/** M587: Zähler für die Prüfreihe — wie oft wurde einem Hund schwindelig, wie oft hat er gekotzt */
+const schwindelZaehler = { schwindelig: 0, kotzen: 0, zuschauer: 0 };
+(globalThis as { __pnHundSchwindel?: typeof schwindelZaehler }).__pnHundSchwindel = schwindelZaehler;
 
 /** CSS-Farbe → Wert für Uint32 über ImageData (über ein 1×1-Canvas: versteht jede Schreibweise, auch rgba) */
 let wandler: CanvasRenderingContext2D | null = null;
@@ -126,18 +131,28 @@ function beleben(id: string | undefined, rasse: Rasse, wurzel: HTMLDivElement, c
     zeigen();
   };
 
-  const abmelden = hundAnmelden({
+  const abo: HundAbo = {
     id, rasse,
     sichtbar: () => sichtbar,
     schritt: einSchritt,
     // M574: Bei „Bewegung reduzieren" bleibt von einer Reaktion mit eigenem Wort nur die Sprechblase („Pause?")
     reaktion: (name, opt) => { if (!hund.ruhig) { starten(hund, name, opt); zeigen(); } else if (opt?.wort) sagen(opt.wort); },
     frei: () => frei(hund),
+    kannZusehen: () => !hund.ruhig && !hund.asleep && !hund.idleNap && hund.actName !== 'kotzen' && hund.actName !== 'schwindelig',
     duett: (schritte, blickX, vorlauf) => { duett(hund, schritte, blickX, vorlauf); zeigen(); },
     wecken: () => { if (hund.idleNap) { wecken(hund); zeigen(); } },
     farben,
     rechteck: () => canvas.getBoundingClientRect(),
-  });
+  };
+  const abmelden = hundAnmelden(abo);
+  // M587: Kotzt er, sieht der Partner daneben zu (glotzt, horcht auf oder ekelt sich) — wie in der Eskalations-Edition
+  hund.melden = () => {
+    schwindelZaehler.zuschauer += nachbarnReagieren(abo, (a) => [a.rasse === 'mops'
+      ? (Math.random() < .5 ? 'glotzen' : 'ekeln')
+      : (Math.random() < .5 ? 'achtung' : 'ekeln')]);
+  };
+  /** M587: Gesten erst ab hier auswerten — nach einer Reaktion zählen nur neue Runden */
+  let gestenAb = 0;
 
   // Augen folgen dem Zeiger über das ganze Board (wie im Original: drei Lagen je Achse, Totzone um den Kopf)
   const abmeldenZeiger = zeigerAbonnieren({
@@ -147,10 +162,26 @@ function beleben(id: string | undefined, rasse: Rasse, wurzel: HTMLDivElement, c
       if (!p) return;
       const r = canvas.getBoundingClientRect();
       if (!r.width) return;
-      const dx = p.x - (r.left + r.width / 2), dy = p.y - (r.top + r.height * .45);
+      const mitte = { x: r.left + r.width / 2, y: r.top + r.height * .45 };
+      const dx = p.x - mitte.x, dy = p.y - mitte.y;
       const tot = Math.max(12, r.width * .35);
       blick = { x: Math.abs(dx) < tot ? 0 : Math.sign(dx), y: Math.abs(dy) < tot ? 0 : Math.sign(dy) };
-      blickBis = performance.now() + BLICK_MS;
+      const jetzt = performance.now();
+      blickBis = jetzt + BLICK_MS;
+      // M587: Kreist der Zeiger um den Hund (Erkennung von Pixi, lib/kreisGeste.ts), wird ihm schwindelig — kreist er
+      // weiter, kotzt er einen Regenbogen. Gerechnet wird nur hier, im Rahmen nach einer Zeigerbewegung (kein Takt).
+      if (jetzt >= gestenAb && !hund.asleep) {
+        const frisch = punkte.filter((q) => q.t >= gestenAb);
+        if (istKreisen(frisch, mitte, r.width * .5, jetzt)) {
+          const was = gekreist(hund, jetzt);
+          if (was) {
+            schwindelZaehler[was] += 1;
+            gestenAb = jetzt + 600;
+            zeigen();
+            planen();
+          }
+        }
+      }
     },
   });
 
@@ -163,7 +194,7 @@ function beleben(id: string | undefined, rasse: Rasse, wurzel: HTMLDivElement, c
     : null;
   io?.observe(wurzel);
   document.addEventListener('visibilitychange', sichtWechsel);
-  const bewegungWechsel = () => { hund.ruhig = !!mq?.matches; if (hund.ruhig) { hund.act = null; hund.actName = null; hund.idleNap = false; hund.asleep = false; } };
+  const bewegungWechsel = () => { hund.ruhig = !!mq?.matches; if (hund.ruhig) { hund.act = null; hund.actName = null; hund.idleNap = false; hund.asleep = false; hund.regenPfuetze = null; hund.eyeMode = null; } };
   mq?.addEventListener?.('change', bewegungWechsel);
 
   farben();

@@ -241,19 +241,8 @@ export function istKitzeln(punkte: ZeigerPunkt[], drin: (p: ZeigerPunkt) => bool
   return wechsel >= 4 && weg >= 120;
 }
 
-/** Schwindelig: der Zeiger kreist schnell um Pixi — fast zwei volle Runden binnen zweieinhalb Sekunden */
-export function istKreisen(punkte: ZeigerPunkt[], mitte: { x: number; y: number }, groesse: number, jetzt: number): boolean {
-  const p = punkte.filter((q) => jetzt - q.t <= 2500 && Math.hypot(q.x - mitte.x, q.y - mitte.y) < groesse * 4 && Math.hypot(q.x - mitte.x, q.y - mitte.y) > groesse * 0.2);
-  if (p.length < 12) return false;
-  let summe = 0;
-  for (let i = 1; i < p.length; i++) {
-    let d = Math.atan2(p[i].y - mitte.y, p[i].x - mitte.x) - Math.atan2(p[i - 1].y - mitte.y, p[i - 1].x - mitte.x);
-    while (d > Math.PI) d -= 2 * Math.PI;
-    while (d < -Math.PI) d += 2 * Math.PI;
-    summe += d;
-  }
-  return Math.abs(summe) >= Math.PI * 3.5;
-}
+// M587: istKreisen liegt in lib/kreisGeste.ts — die Hunde nutzen sie auch, ohne Pixis Hirn mitzuladen
+export { istKreisen } from './kreisGeste';
 
 /** Erschrecken: der Zeiger war eben (binnen einer Viertelsekunde) noch weit weg und ist plötzlich ganz nah */
 export function istPloetzlichNah(punkte: ZeigerPunkt[], mitte: { x: number; y: number }, groesse: number): boolean {
