@@ -8,6 +8,8 @@ import { chromium } from 'playwright-core'; import fs from 'node:fs'; import pat
 export const BLAU = '#4f7cff';
 export const VIOLETT = '#7c5cff';
 export const ZETTEL = '#ffd56b';
+/** Das P (Strichmitte). M598: auch die Kopfleiste zeichnet es (src/components/AppZeichen.tsx), Prüfreihe m598 vergleicht. */
+export const P_PFAD = 'M33 77V25h19a16.5 16.5 0 0 1 0 33H33';
 
 /**
  * Das Zeichen als SVG (viewBox 0 0 100 100).
@@ -21,7 +23,7 @@ export const zeichen = ({ rund = 22, rand = 0, id = 'pnz', klein = false } = {})
   const zettel = klein
     ? `<rect x="59" y="59" width="31" height="31" rx="5" fill="${ZETTEL}"/>`
     : `<rect x="60" y="59" width="29" height="29" rx="5" fill="${ZETTEL}" transform="rotate(-8 74.5 73.5)"/>`;
-  const inhalt = `<path d="M33 77V25h19a16.5 16.5 0 0 1 0 33H33" fill="none" stroke="#fff" stroke-width="${strich}" stroke-linejoin="round" stroke-linecap="round"/>${zettel}`;
+  const inhalt = `<path d="${P_PFAD}" fill="none" stroke="#fff" stroke-width="${strich}" stroke-linejoin="round" stroke-linecap="round"/>${zettel}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">`
     + `<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${BLAU}"/><stop offset="1" stop-color="${VIOLETT}"/></linearGradient></defs>`
     + `<rect width="100" height="100" rx="${rund}" fill="url(#${id})"/>`
