@@ -98,7 +98,8 @@ try {
   const dunkel = await oeffnen({ theme: 'dark', touch: true });
   const mobil = await erscheinung(dunkel.logo);
   pruefe('Auf Touch in Dunkel bleibt die vollständige Wortmarke sichtbar', mobil.sichtbar && mobil.ruhe
-    && mobil.punkt === 'rgb(154, 107, 255)' && (await dunkel.logo.boundingBox()).width < 135);
+    // M598: links davor steht jetzt das App-Zeichen (24 px + 8 px Luft) – die Wortmarke selbst ist so breit wie bisher
+    && mobil.punkt === 'rgb(154, 107, 255)' && (await dunkel.logo.boundingBox()).width < 135 + 32);
   pruefe('In Agency Dunkel steht die hellere Wortmarkenfläche auf Anthrazit', await dunkel.logo.evaluate((e) =>
     getComputedStyle(e).backgroundColor === 'rgb(48, 51, 44)'
     && getComputedStyle(document.querySelector('.react-flow')).backgroundColor === 'rgb(40, 43, 37)'));
@@ -114,7 +115,9 @@ try {
   await lesbar.seite.close();
 
   const pixel = await oeffnen({ design: 'pixel' });
-  pruefe('pix·el zeigt seinen eigenen Schriftzug', await pixel.logo.innerHTML() === 'Pixi<span>Notes</span>');
+  // M598: vor dem Namen steht das App-Zeichen; der Name ist ein Wort („PixiNotes") statt Pixi<span>Notes</span>
+  pruefe('pix·el zeigt seinen eigenen Schriftzug', await pixel.logo.locator('.logo-name').textContent() === 'PixiNotes'
+    && await pixel.logo.locator('.agency-wortmarke').count() === 0);
   await pixel.seite.close();
 } finally {
   await browser.close();

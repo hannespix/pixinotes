@@ -119,6 +119,13 @@
   --r: 4px;
   --r-lg: 6px;
   --r-pill: 3px;
+  /* M598: App-Zeichen in der Kopfleiste – Kantenlänge, Rundung (derselbe Anteil wie am PWA-Symbol, rx 22 von 100) und
+     Luft zum Namen. Die Looks überschreiben nur diese Werte; das Motiv bleibt überall gleich. */
+  --logo-zeichen: 24px;
+  --logo-zeichen-rund: calc(var(--logo-zeichen) * 0.22);
+  --logo-luft: 8px;
+  /* feiner Ring um das Zeichen, nur wo der Verlauf auf der Fläche des Looks unter 3:1 fällt (Agency dunkel) */
+  --logo-zeichen-ring: transparent;
   --card-shadow: 0 0 0 1px rgba(22, 25, 30, 0.09), 0 1px 2px rgba(22, 25, 30, 0.08);
   --card-shadow-lift: 0 0 0 1px rgba(22, 25, 30, 0.13), 0 6px 16px rgba(22, 25, 30, 0.14);
   /* M481: Ziehen mit Gefühl — EINE Bewegungssprache für Übersicht (M440) und Board (lib/ziehGefuehl.ts).
@@ -327,6 +334,7 @@
   --edge: rgba(15, 56, 15, 0.6);
   --edge-head: #6f8a6a;
   --r-xs: 0px; --r-sm: 0px; --r: 0px; --r-lg: 0px; --r-pill: 0px;
+  --logo-zeichen-rund: 0px;    /* M598: harte Kante, die Ecken stuft .logo-zeichen wie die Rahmen ab */
   /* Rahmen aus vier harten Schatten — die Ecken bleiben frei, das ergibt die gestufte Pixel-Ecke —
      plus ein harter Versatz-Schatten. Nur box-shadow ohne Unschärfe: kein Filter, nichts Teures beim Ziehen. */
   --pix-rahmen-schatten: 0 calc(-1 * var(--pix-px)) 0 0 var(--pix-rahmen), 0 var(--pix-px) 0 0 var(--pix-rahmen),
@@ -407,6 +415,7 @@
   --edge: #8c9085;             /* vave.log zeichnet Kanten in #b9bcb1 (1,9:1) — hier ≥ 3:1 zur Fläche */
   --edge-head: #8c9085;
   --r-xs: 5px; --r-sm: 8px; --r: 10px; --r-lg: 16px; --r-pill: 99px;
+  --logo-zeichen-rund: var(--r-sm);   /* M598: so rund wie die Knöpfe des Looks */
   --card-shadow: 0 0 0 1px #e7e8e3;
   --card-shadow-lift: 0 0 0 1px var(--agency-rand-hover), 0 5px 14px rgba(34, 38, 25, 0.07);
   --zieh-schatten: 0 0 0 1px var(--agency-rand-hover), 0 22px 60px rgba(34, 38, 25, 0.15), 0 5px 14px rgba(34, 38, 25, 0.11);
@@ -437,6 +446,7 @@
   --surface-card: #33362f;
   --surface-dim: rgba(236, 237, 232, 0.07);
   --feld-rand: #909486;        /* ≥ 3:1 auf Grund, Karte und --surface-2 */
+  --logo-zeichen-ring: var(--feld-rand);   /* M598: Blau auf #30332c hat nur 2,95:1 – der Ring hebt das Zeichen ab */
   --edge: #909486;
   --edge-head: #909486;
   --card-shadow: 0 0 0 1px var(--border-soft);

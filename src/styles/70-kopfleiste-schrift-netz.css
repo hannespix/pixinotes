@@ -20,6 +20,19 @@
 }
 .logo-wrap { display: flex; }
 .logo { position: relative; }
+/* M598: das App-Zeichen links vom Namen – wie Android die App zeigt. Größe, Rundung und Luft aus Tokens (00-tokens.css),
+   die Looks setzen nur diese. Der Rahmen schneidet das Motiv zu, damit Kontur und Rundung zusammen gehen. */
+.logo--zeichen { gap: var(--logo-luft); }
+.logo-zeichen {
+  display: block; flex: none; width: var(--logo-zeichen); height: var(--logo-zeichen);
+  border-radius: var(--logo-zeichen-rund); overflow: hidden; box-shadow: 0 0 0 1px var(--logo-zeichen-ring);
+  /* das Zeichen trägt seine eigenen Farben – auch in erzwungenen Farben (Windows-Kontrast) */
+  forced-color-adjust: none;
+}
+.logo-zeichen svg { display: block; width: 100%; height: 100%; }
+.logo-name { white-space: nowrap; }
+/* der Strich der Übersicht steht unter dem Namen, nicht unter dem Zeichen */
+.logo--zeichen.active::before { left: calc(14px + var(--logo-zeichen) + var(--logo-luft)); }
 
 .top-actions { padding: 0 3px; gap: 1px; }
 .top-actions button, .tab-add, .tab-home, .tab-spalte-zu, .tab-hilfe {
@@ -36,6 +49,7 @@
 @media (max-width: 640px) {
   .logo { font-size: 15px; padding: 0 11px; }
   .logo.active::before { left: 11px; right: 11px; }
+  .logo--zeichen.active::before { left: calc(11px + var(--logo-zeichen) + var(--logo-luft)); }
   .top-actions { padding: 0 2px; gap: 0; }
   /* am Telefon schmaler, in der Höhe unverändert – sechs Knöpfe müssen neben das Logo passen */
   .top-actions button { width: 36px; }
@@ -43,6 +57,9 @@
 }
 @media (max-width: 359px) {
   .logo { padding: 0 8px; }
+  /* M598: ganz schmal nur das Zeichen – der Name steht im aria-label; so passen die Aktionen in jedem Look daneben */
+  .logo--zeichen .logo-name, .logo.logo--zeichen .agency-wortmarke { display: none; }
+  .logo--zeichen.active::before { left: 8px; }
   .top-actions button { width: 31px; }
 }
 
@@ -166,9 +183,10 @@ body { font-family: var(--font-ui); }
 .bn-container.bn-container { --bn-font-family: var(--font-ui); }
 /* … und setzt am Editor selbst „Inter" fest (nicht über die Variable) */
 .bn-container .bn-editor.bn-default-styles { font-family: var(--bn-font-family); }
-/* die Wortmarke */
-.logo { font-family: var(--font-display); font-weight: 600; font-size: 21px; letter-spacing: -0.012em; font-optical-sizing: auto; }
-.logo span { font-weight: 400; }
+/* die Wortmarke – M598: neben dem App-Zeichen in der serifenlosen UI-Schrift, mittelstark, mit einer Spur Laufweite
+   (vorher Newsreader 21 px, zweiteilig gewichtet). pix·el setzt die Pixelschrift, Agency seine eigene Wortmarke. */
+.logo { font-family: var(--font-ui); font-weight: 600; font-size: 16px; letter-spacing: 0.01em; }
+@media (max-width: 640px) { .logo { font-size: 15px; } }
 /* Titel und Überschriften */
 /* M420: Kartentitel (.drag-title) stehen wieder in der Sans — viele kleine Serifentitel machten das Board unruhig */
 .modal-head h2, .help-body h3, .ovc-space-name, .focus-title b, .bub-leer b,

@@ -68,7 +68,8 @@ const a = await P.evaluate(async () => {
 pruefe('A1 Geist und Newsreader sind geladen – Manrope und Playfair Display nicht mehr', a.geladen.includes('PN Geist') && a.geladen.includes('Newsreader Variable') && a.check && !a.geladen.some((f) => /Manrope|Playfair/.test(f)), a);
 pruefe('A2 die Oberfläche setzt Geist', /^"?PN Geist/.test(await familie(P, 'body')) && /Geist/.test(await familie(P, '.dock button')), await familie(P, 'body'));
 pruefe('A3 auch der Text in Notizen', /Geist/.test(await familie(P, ".react-flow__node-note .bn-block-content[data-content-type='paragraph'] .bn-inline-content")), await familie(P, ".react-flow__node-note .bn-block-content[data-content-type='paragraph'] .bn-inline-content"));
-pruefe('A4 die Wortmarke in der Serife', /^"?Newsreader Variable/.test(await familie(P, '.logo')), await familie(P, '.logo'));
+// M598: neben dem App-Zeichen steht der Name in der UI-Schrift (wie Android die App zeigt), nicht mehr in der Serife
+pruefe('A4 die Wortmarke neben dem App-Zeichen in der Sans', /^"?PN Geist/.test(await familie(P, '.logo .logo-name')), await familie(P, '.logo .logo-name'));
 pruefe('A5 (M420) Kartentitel in der Sans – viele kleine Serifentitel machten das Board unruhig', /^"?PN Geist/.test(await familie(P, '.react-flow__node-kanban .drag-title')), await familie(P, '.react-flow__node-kanban .drag-title'));
 // M462: BlockNote 0.57 schreibt data-level bei Stufe 1 nicht mehr
 pruefe('A6 die große Überschrift einer Notiz in der Serife, der Fließtext nicht', /Newsreader/.test(await familie(P, ".bn-block-content[data-content-type='heading']:is([data-level='1'], :not([data-level]))")) && !/Newsreader/.test(await familie(P, ".bn-block-content[data-content-type='paragraph']")));

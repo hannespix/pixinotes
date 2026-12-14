@@ -280,9 +280,10 @@ console.log('════ F: Klassisch unverändert ════');
 {
   const anfragen = [];
   const { ctx, P } = await seite(ALLE(), { design: 'klassisch', anfragen });
-  const r = await P.evaluate(() => ({ html: document.querySelector('.logo').innerHTML, schrift: getComputedStyle(document.querySelector('.logo')).fontFamily, body: getComputedStyle(document.body).fontFamily, radius: getComputedStyle(document.querySelector('.react-flow__node')).borderRadius }));
-  pruefe('F Klassisch: Wortmarke „Pixi<span>Notes</span>" in Newsreader, Text in Geist, Karten 4 px, kein data-design',
-    r.html === 'Pixi<span>Notes</span>' && /Newsreader/.test(r.schrift) && /Geist/.test(r.body) && r.radius === '4px' && (await attr(P)) === null, r);
+  // M598: Klassisch zeigt App-Zeichen + „PixiNotes" in der UI-Schrift (vorher Pixi<span>Notes</span> in Newsreader)
+  const r = await P.evaluate(() => ({ html: document.querySelector('.logo .logo-name')?.outerHTML, zeichen: !!document.querySelector('.logo .logo-zeichen svg'), schrift: getComputedStyle(document.querySelector('.logo')).fontFamily, body: getComputedStyle(document.body).fontFamily, radius: getComputedStyle(document.querySelector('.react-flow__node')).borderRadius }));
+  pruefe('F Klassisch: App-Zeichen und „PixiNotes" in Geist, Text in Geist, Karten 4 px, kein data-design',
+    r.html === '<span class="logo-name" translate="no">PixiNotes</span>' && r.zeichen && /Geist/.test(r.schrift) && /Geist/.test(r.body) && r.radius === '4px' && (await attr(P)) === null, r);
   pruefe('F Klassisch: kein Readex, kein Agency-Zeichen', !anfragen.some(readex) && (await P.locator('.agency-wortmarke').count()) === 0);
   await ctx.close();
 }
