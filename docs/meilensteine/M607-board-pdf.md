@@ -1,5 +1,5 @@
 # M607 — Board als PDF: ein Dokument, je Rahmen oder je Karte
-PR: #… · Prüfreihe: `pruefungen/m607-board-pdf.mjs` (Port 5607) · Datum: 2026-12-14
+PR: #310 · Prüfreihe: `pruefungen/m607-board-pdf.mjs` (Port 5607) · Datum: 2026-12-14
 
 ## Warum
 Wunsch des Besitzers: „PDF-Export eines ganzen Boards anbieten. Entweder jedes Modul/Card als extra Datei (in ZIP) oder
@@ -58,10 +58,10 @@ Tabellen und PDF-Anhänge fehlen.
   CSS in `styles/32-dialoge-pdf.css` (`.board-pdf*`), Texte in `sprache/en.json`.
 
 ## Prüfreihe
-`pruefungen/m607-board-pdf.mjs` (56 Punkte): Dialog per Tastatur, Ein Dokument (Lesezeichen-Reihenfolge, Umlaute/€ als
+`pruefungen/m607-board-pdf.mjs` (58 Punkte): Dialog per Tastatur, Ein Dokument (Lesezeichen-Reihenfolge, Umlaute/€ als
 Text, Links, eingebettete PDF-Seiten, Metadaten, Sprache, keine Anfrage nach außen), ZIP je Rahmen und je Karte
 (Originale, CSV, keine doppelten Endungen), Auswahl, großes Board (12 Rahmen × 8 Notizen) mit Abbruch, Englisch,
-Querformat. Liest die Downloads mit pdf.js und pdf-lib; legt `pruefungen/ablage/m607-beispiel.pdf` ab.
+Querformat, leeres Board. Liest die Downloads mit pdf.js und pdf-lib; legt `pruefungen/ablage/m607-beispiel.pdf` ab.
 
 ## Grenzen / offen
 - **Kein getaggtes PDF** (Struktur für Screenreader): pdf-lib kann keine Tag-Struktur schreiben. Titel, Sprache,
