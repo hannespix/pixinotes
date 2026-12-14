@@ -37,7 +37,10 @@ ohne Bedienleisten. Und mitten im Vortrag kurz etwas ändern, ohne die Stelle zu
 - **Aufbau-Modus, Feinschliff der Nummern:** Nummern an Teilen stehen links vor dem Teil (Absätze, Tickets, Zeilen)
   bzw. außen an der oberen linken Ecke (Diagramm-Formen), nicht mehr über dem Text. Pfeile tragen kleine Ringe auf der
   Linie, dort wo keine Beschriftung steht (im weiten Zoom außen an der Beschriftung). Ein Schritt „mit/nach vorigem"
-  zeigt keine zweite Nummer mehr, sondern einen Ring; der Zeiger auf einer Marke hebt die ganze Gruppe hervor.
+  zeigt keine zweite Nummer mehr, sondern einen Ring; der Zeiger auf einer Marke hebt die ganze Gruppe hervor. Liegen
+  kurze Zeilen im weiten Zoom so dicht, dass sich zwei Marken berühren würden, rückt die spätere eine Markenbreite nach
+  links (Nachtrag, PR #NACHTRAG). Diagramme heißen im Schema und in „Als Nächstes" nach ihrer ersten Form, nicht
+  „flowchart LR".
 - **Wochenplan-Termine als Teile** (Vorschlag aus M605): `data-teil` an jedem Termin, Reihenfolge Tag, Beginn;
   „Woche · Termin Begrüßung".
 - **PDF (M607):** „Sprechernotizen mitnehmen" im Dialog „Board als PDF" (nur wenn es Notizen gibt, Standard aus) setzt

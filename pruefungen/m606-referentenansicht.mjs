@@ -680,7 +680,11 @@ console.log('\n════ M: Nummern im Aufbau-Modus überdecken nichts ══
     const decken = [];
     for (const m of marken) for (const t of texte) { const f = schnitt(m.r, t.r); if (f > 4) decken.push(`${m.z}↔${t.t}:${Math.round(f)}`); }
     const nummern = marken.filter((m) => m.text).map((m) => m.text);
-    return { decken, doppelt: nummern.filter((n, i) => nummern.indexOf(n) !== i), texte: texte.length, marken: marken.map((m) => `${m.z}:${m.text || (m.ring ? '○' : '')}:${m.g}`) };
+    // Marken an Teilen untereinander (Absätze im weiten Zoom liegen dicht)
+    const teil = [...document.querySelectorAll('[data-taste="aufbau-teil-marke"]')].map((m) => ({ z: m.dataset.ziel, r: rect(m) }));
+    const stapel = [];
+    teil.forEach((a, i) => teil.slice(i + 1).forEach((b) => { const f = schnitt(a.r, b.r); if (f > 4) stapel.push(`${a.z}↔${b.z}:${Math.round(f)}`); }));
+    return { decken, stapel, doppelt: nummern.filter((n, i) => nummern.indexOf(n) !== i), texte: texte.length, marken: marken.map((m) => `${m.z}:${m.text || (m.ring ? '○' : '')}:${m.g}`) };
   });
   const ergebnisse = [];
   const z0 = await zoomVon(A.P);
@@ -696,6 +700,8 @@ console.log('\n════ M: Nummern im Aufbau-Modus überdecken nichts ══
   const r0 = ergebnisse[0];
   pruefe('M1 die Nummern an den Teilen überdecken keinen Text der Karten (Notiz-Absätze, Diagramm-Beschriftungen) – in drei Zoomstufen',
     r0.texte >= 4 && ergebnisse.every((e) => e.decken.length === 0), JSON.stringify(ergebnisse.map((e) => ({ z: e.zoom, d: e.decken }))));
+  pruefe('M1b die Marken an Teilen liegen nicht übereinander (kurze Absätze im weiten Zoom: die spätere rückt nach links)',
+    ergebnisse.every((e) => e.stapel.length === 0), JSON.stringify(ergebnisse.map((e) => ({ z: e.zoom, s: e.stapel }))));
   pruefe('M2 keine Nummer doppelt: der Pfeil A→B (nach vorigem) trägt einen Ring statt der Nummer seiner Form', r0.doppelt.length === 0 && r0.marken.some((m) => /^k:m1#A->B:○:2$/.test(m)), JSON.stringify(r0.marken));
   const zeigt = await A.P.locator('[data-taste="aufbau-teil-marke"][data-ziel="k:m1#B"]').boundingBox();
   if (zeigt) await A.P.mouse.move(zeigt.x + zeigt.width / 2, zeigt.y + zeigt.height / 2);
