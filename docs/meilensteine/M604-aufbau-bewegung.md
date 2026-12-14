@@ -82,7 +82,7 @@ Rahmen konnte gar nicht Schritt für Schritt präsentiert werden.
   - Nachgeladen wird beim Zeigen auf ⋯ bzw. bei Fokus, sonst im Leerlauf (`App.tsx`). Ein ResizeObserver holt das
     Menü nach dem Nachladen noch einmal ins Bild.
   - `reiseStart` lädt mit dem Kürzel nach.
-  - Ergebnis: 2 056 129 B (A1 grün).
+  - Ergebnis: 2 057 005 B (A1 grün, gemessen nach dem Einmischen von M607).
 
 ## Prüfung
 `pruefungen/m604-aufbau-bewegung.mjs`:
