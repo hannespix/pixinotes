@@ -67,7 +67,10 @@ const KARTEN = [
 ];
 const brett = (nodes) => ({ boards: [{ id: 'b0', name: 'Büro', edges: [], drawings: [], comments: [], nodes }],
   spaces: [{ id: 's1', name: 'Arbeit', projects: [{ id: 'p1', name: 'Einstieg', boardIds: ['b0'] }] }], activeId: 'b0', view: 'board', cardFocus: false, navLinks: false, clickZoom: false });
-const ALLE = () => KARTEN.map((k, i) => ({ ...k, position: { x: 40 + (i % 3) * 500, y: 40 + Math.floor(i / 3) * 480 } }));
+// M600: Pixis Sprechblase steht seit M590 in jedem Design in der Pixelschrift; ihr (leerer) Knoten lädt die Schrift
+// schon beim Zeichnen der Karte. Ob „Klassisch“ die Schrift für Titel lädt, prüfen wir deshalb auf einem Board ohne Pixi.
+const ALLE = ({ ohnePixi = false } = {}) => KARTEN.filter((k) => !ohnePixi || k.type !== 'pixi')
+  .map((k, i) => ({ ...k, position: { x: 40 + (i % 3) * 500, y: 40 + Math.floor(i / 3) * 480 } }));
 
 /** Neue Seite; `design` = 'pixel' | 'klassisch' | 'ohne' (gespeicherte Vorlieben ohne Design), `lesbar` = „Besser lesbar" */
 async function seite(nodes, { dunkel = false, design = 'pixel', lesbar = false, anfragen = null } = {}) {
@@ -99,7 +102,7 @@ const schrift = (P, sel) => P.evaluate((sel) => { const e = document.querySelect
 console.log('════ A: Umschalten in den Einstellungen ════');
 {
   const anfragen = [];
-  const { ctx, P } = await seite(ALLE(), { design: 'ohne', anfragen });
+  const { ctx, P } = await seite(ALLE({ ohnePixi: true }), { design: 'ohne', anfragen });
   pruefe('A Vorlieben ohne Design (von vor M507) = Klassisch (kein Attribut, kühler Grund)', (await attr(P)) === null && (await grund(P)) === 'rgb(243, 244, 246)', `${await attr(P)} ${await grund(P)}`);
   pruefe('B Klassisch lädt die Pixelschrift nicht', !anfragen.some((u) => /jersey/i.test(u)), anfragen.filter((u) => /woff/.test(u)).join(' '));
   await P.locator('[data-taste="einstellungen"]').first().click();
@@ -127,7 +130,7 @@ console.log('════ A: Umschalten in den Einstellungen ════');
 
 console.log('════ B/C: Schrift und Kanten ════');
 for (const design of ['pixel', 'klassisch']) {
-  const { ctx, P } = await seite(ALLE(), { design });
+  const { ctx, P } = await seite(ALLE({ ohnePixi: design === 'klassisch' }), { design });
   const r = await P.evaluate(() => {
     const st = (sel) => { const e = document.querySelector(sel); return e ? getComputedStyle(e) : null; };
     const unscharf = (s) => (s && s !== 'none' ? s.split(/,(?![^(]*\))/).some((t) => { const z = t.replace(/rgba?\([^)]*\)|#[0-9a-f]+/gi, '').trim().split(/\s+/).filter((x) => /px$/.test(x)); return z.length >= 3 && parseFloat(z[2]) > 0; }) : false);
