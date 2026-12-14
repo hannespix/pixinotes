@@ -1,5 +1,5 @@
 # M603 — Aufbau-Schritte: Rahmen bauen sich in der Rahmen-Reise Schritt für Schritt auf
-PR: #… · Prüfreihe: `pruefungen/m603-aufbau-schritte.mjs` (Port 5603) · Datum: 2026-12-14
+PR: #309 · Prüfreihe: `pruefungen/m603-aufbau-schritte.mjs` (Port 5603) · Datum: 2026-12-14
 
 Stufe 1 des „Seminar-Modus". Darauf bauen auf: M604 (Bewegen, Hervorheben, Kamera-Schritte), M605 (Schritte in Karten)
 und M606 (Referentenansicht und Publikum).
