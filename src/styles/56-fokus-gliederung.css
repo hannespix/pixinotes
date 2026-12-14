@@ -371,6 +371,8 @@ html[data-kontrast='hoch'] .react-flow__pane::after { display: none !important; 
 /* Zweitschrift und Platzhalter dürfen nicht mehr verblassen */
 html[data-kontrast='hoch'] ::placeholder { color: var(--muted); opacity: 1; }
 html[data-kontrast='hoch'] .card-body { border: 1.5px solid var(--border); }
+/* M598: das App-Zeichen bekommt eine Kontur in Textfarbe – so hebt es sich auf jeder Fläche klar ab */
+html[data-kontrast='hoch'] .logo-zeichen { outline: 1px solid currentColor; outline-offset: 0; }
 /* Fokusring kräftiger — Tastaturbedienung soll man SEHEN */
 html[data-kontrast='hoch'] :focus-visible { outline: 3px solid var(--accent-strong); outline-offset: 2px; }
 

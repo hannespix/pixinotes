@@ -53,8 +53,7 @@
 }
 .logo:hover { background: var(--surface-2); }
 .logo.active { box-shadow: 0 0 0 2px var(--accent) inset, var(--chrome-shadow); }
-/* M397: Wortmarke in einer Farbe – der zweite Teil ist nur leichter gesetzt */
-.logo span { font-weight: 500; }
+/* M397: Wortmarke in einer Farbe. M598: der Name ist ein Wort in einem Gewicht (70-kopfleiste-schrift-netz.css) */
 .hint {
   font-size: 12px; color: var(--muted);
   background: var(--surface-glass); padding: 5px 11px; border-radius: var(--r-pill);

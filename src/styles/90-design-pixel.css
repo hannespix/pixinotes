@@ -34,6 +34,18 @@ html[data-design='pixel']:not([data-lesbar='an']) :is(.bn-container, .notiz-ruhe
 }
 /* Die Wortmarke wie auf pix-el: etwas größer, der Punkt in der Mitte in Display-Grün */
 html[data-design='pixel']:not([data-lesbar='an']) .logo { font-size: 24px; letter-spacing: 0.03em; }
+/* M598: am Telefon passt das Zeichen nur mit etwas kleinerer Pixelschrift neben die Aktionen (360 Punkte) */
+@media (max-width: 640px) { html[data-design='pixel']:not([data-lesbar='an']) .logo { font-size: 20px; } }
+/* M598: das App-Zeichen in pix·el-Form – harte Kanten (Token --logo-zeichen-rund: 0), die Ecken um ein Rahmen-Pixel
+   gestuft wie die Rahmen, kein Glätten an den Kanten. Motiv und Farben bleiben (AppZeichen eckig). */
+html[data-design='pixel'] .logo-zeichen svg {
+  shape-rendering: crispEdges;
+  clip-path: polygon(
+    var(--pix-px) 0, calc(100% - var(--pix-px)) 0, calc(100% - var(--pix-px)) var(--pix-px), 100% var(--pix-px),
+    100% calc(100% - var(--pix-px)), calc(100% - var(--pix-px)) calc(100% - var(--pix-px)), calc(100% - var(--pix-px)) 100%,
+    var(--pix-px) 100%, var(--pix-px) calc(100% - var(--pix-px)), 0 calc(100% - var(--pix-px)),
+    0 var(--pix-px), var(--pix-px) var(--pix-px));
+}
 /* Flüssige Schrift (M500): die Flüssigkeit formt die Pixelschrift — wie der Schriftzug auf pix-el */
 html[data-design='pixel']:not([data-lesbar='an']) .fluessig-card canvas { font-family: var(--font-pixel); }
 
