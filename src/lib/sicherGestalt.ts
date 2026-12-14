@@ -40,6 +40,22 @@ const nurText: Richten = (x) => (textFeld(x) ? x : undefined);
 /** M528: ein Schritt im Umbau-Protokoll der Rechen-Tabelle (lib/tabellenUmbau.ts) */
 const umbauSchritt: Richten = (x) => (istSatz(x) && textFeld(x.id) && (x.a === 'z' || x.a === 's')
   && Number.isInteger(x.bei) && (x.bei as number) >= 0 && Number.isInteger(x.n) && x.n !== 0 ? x : undefined);
+/**
+ * M603: Ein Aufbau-Schritt eines Rahmens (types.ts `AufbauSchritt`). Ziel mit Art und Kennung als Text, Auslösung eine der
+ * drei bekannten (sonst Klick), Effekt Text (unbekannte Effekte späterer Fassungen bleiben stehen und wirken nicht),
+ * Dauer eine Zahl von 0 bis 20 s (sonst weg). Ein Eintrag ohne Ziel fällt weg.
+ */
+const aufbauSchritt: Richten = (x, i) => {
+  if (!istSatz(x) || !istSatz(x.ziel) || !textFeld(x.ziel.id) || !x.ziel.id || !textFeld(x.ziel.art)) return undefined;
+  const heil = textFeld(x.id) && textFeld(x.effekt) && (x.start === 'klick' || x.start === 'mit' || x.start === 'nach')
+    && (x.dauer === undefined || (endlich(x.dauer) && x.dauer >= 0 && x.dauer <= 20000)) && (x.ziel.teil === undefined || textFeld(x.ziel.teil));
+  if (heil) return x;
+  const aus: Satz = { ...x, id: textFeld(x.id) ? x.id : `a${i}`, effekt: textFeld(x.effekt) ? x.effekt : 'einblenden',
+    start: x.start === 'mit' || x.start === 'nach' ? x.start : 'klick' };
+  if (aus.dauer !== undefined && !(endlich(aus.dauer) && (aus.dauer as number) >= 0 && (aus.dauer as number) <= 20000)) delete aus.dauer;
+  if (x.ziel.teil !== undefined && !textFeld(x.ziel.teil)) { const { teil: _t, ...ziel } = x.ziel; aus.ziel = ziel; }
+  return aus;
+};
 /** Eine Liste richten; dieselbe Liste, wenn nichts zu tun war */
 function listeRichten(v: unknown[], richten: Richten | undefined): unknown[] {
   if (!richten) return v;
@@ -105,7 +121,7 @@ const GESTALT: Record<string, { felder: Record<string, FeldArt>; eintraege?: Rec
   mermaid: { felder: { code: 'text' } },
   gantt: { felder: { title: 'text', rows: 'liste' }, eintraege: { rows: satzMit(['id', 'name', 'start', 'end']) }, bereich: { dayWidth: [0.01, 1000] } },
   calendar: { felder: { month: 'textOpt' } },
-  frame: { felder: { name: 'text', color: 'textOpt' } },
+  frame: { felder: { name: 'text', color: 'textOpt', aufbau: 'listeOpt' }, eintraege: { aufbau: aufbauSchritt } },   // M603: Aufbau-Schritte
   week: { felder: { title: 'text', entries: 'liste', cols: 'listeOpt', slots: 'listeOpt' }, eintraege: { entries: satzMit(['id', 'text'], ['day', 'start', 'dur']), cols: nurText, slots: nurText }, bereich: { from: [0, 1440], to: [0, 2880] } },
   sheet: { felder: { title: 'textOpt', cells: 'texteOpt', colW: 'objektOpt', links: 'texteOpt', stile: 'objektOpt', filter: 'objektOpt', stilListe: 'listeOpt', verbunden: 'listeOpt', umbau: 'listeOpt' }, eintraege: { verbunden: nurText, umbau: umbauSchritt }, bereich: { cols: [1, 702], rows: [1, 1048576], kopf: [0, 1048576], bis: [0, 1048576] } },   // Zeilen: so viele fasst Excel
   minutes: {

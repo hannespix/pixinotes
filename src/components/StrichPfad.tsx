@@ -60,6 +60,7 @@ export const StrichPfad = memo(function StrichPfad({ s, dx = 0, dy = 0, dim = fa
       <path
         d={linienPfad(s)}
         data-anker={s.anchor}
+        data-strich={s.id}
         transform={transform}
         fill="none"
         stroke={s.color}
@@ -78,6 +79,7 @@ export const StrichPfad = memo(function StrichPfad({ s, dx = 0, dy = 0, dim = fa
     <path
       className="strich"
       data-anker={s.anchor}
+      data-strich={s.id}
       d={laufend ? strichKontur(s, true) : konturFuer(s)}
       transform={transform}
       fill={s.color}

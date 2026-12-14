@@ -11,6 +11,7 @@ import { frisch } from '../lib/kartenZeit';
 import type { Holen, AufsOffene } from './typen';
 import { selectActiveBoard } from './selektoren';
 import { anhaengeMitnehmen } from './karten';
+import { aufbauIdsNeu } from '../lib/aufbauIds';
 
 export function dupliziere(get: Holen, patchActive: AufsOffene, ids: string[]): number {
   // M390: EIN Schritt für alle gewählten Karten (vorher je Karte einer — Strg+Z ließ Kopien zurück), die
@@ -48,11 +49,15 @@ export function dupliziere(get: Holen, patchActive: AufsOffene, ids: string[]): 
     data: JSON.parse(JSON.stringify(n.data)),
   }) as AppNode);
   // M530: Rahmenpfeile (Rahmen → Rahmen) nicht: Die Kopie legte sonst eine zweite Rahmen-Reise neben die erste
-  const kanten = b.edges.filter((e) => karte.has(e.source) && karte.has(e.target) && !(istRahmen.has(e.source) && istRahmen.has(e.target)))
-    .map((e) => ({ ...e, id: uid(), source: karte.get(e.source) as string, target: karte.get(e.target) as string, selected: false }));
+  const kantenAlt = b.edges.filter((e) => karte.has(e.source) && karte.has(e.target) && !(istRahmen.has(e.source) && istRahmen.has(e.target)));
+  const kanteNeu = new Map(kantenAlt.map((e) => [e.id, uid()]));
+  const kanten = kantenAlt.map((e) => ({ ...e, id: kanteNeu.get(e.id) as string, source: karte.get(e.source) as string, target: karte.get(e.target) as string, selected: false }));
+  // M603: Der Aufbau einer Rahmen-Kopie zeigt auf die Kopien — sonst versteckte die Kopie in der Reise die Karten des
+  // Originals. Striche kommen beim Duplizieren nicht mit, ihre Schritte fallen weg.
+  const neuMitAufbau = aufbauIdsNeu(neu, karte, kanteNeu);
   get().pushHistory();
   patchActive((bb) => ({
-    nodes: [...bb.nodes.map((n) => (n.selected ? ({ ...n, selected: false } as AppNode) : n)), ...neu],
+    nodes: [...bb.nodes.map((n) => (n.selected ? ({ ...n, selected: false } as AppNode) : n)), ...neuMitAufbau],
     edges: [...bb.edges, ...kanten],
   }));
   anhaengeMitnehmen(wahl, karte);

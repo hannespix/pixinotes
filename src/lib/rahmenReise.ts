@@ -105,6 +105,8 @@ export interface ReiseStand {
   rahmen: string;
   /** Ich folge einem Vorführenden (Live): seine Reise, nicht meine */
   gefolgt: boolean;
+  /** M603: Aufbau-Stufe im aktuellen Rahmen (0 = beim Betreten, n = alle Schritte gezeigt; lib/aufbau.ts) */
+  schritt: number;
 }
 let stand: ReiseStand | null = null;
 const hoerer = new Set<() => void>();
@@ -112,16 +114,26 @@ export const reiseStand = (): ReiseStand | null => stand;
 export function reiseAbo(cb: () => void): () => void { hoerer.add(cb); return () => { hoerer.delete(cb); }; }
 const melden = () => hoerer.forEach((h) => h());
 
-/** Die Reise beginnt (oder springt) bei diesem Rahmen */
-export function rahmenReiseStarten(boardId: string, rahmen: string, gefolgt = false): void {
-  if (stand && stand.boardId === boardId && stand.rahmen === rahmen && stand.gefolgt === gefolgt) return;
-  stand = { boardId, rahmen, gefolgt };
+/** Die Reise beginnt (oder springt) bei diesem Rahmen — M603: auf dieser Aufbau-Stufe (Live: die des Vorführenden) */
+export function rahmenReiseStarten(boardId: string, rahmen: string, gefolgt = false, schritt = 0): void {
+  if (stand && stand.boardId === boardId && stand.rahmen === rahmen && stand.gefolgt === gefolgt && stand.schritt === schritt) return;
+  stand = { boardId, rahmen, gefolgt, schritt };
+  aufbau = null;
   melden();
 }
-/** Die Reise steht jetzt bei diesem Rahmen (RahmenReise.tsx beim Blättern) */
-export function reiseRahmenSetzen(rahmen: string): void {
-  if (!stand || stand.rahmen === rahmen) return;
-  stand = { ...stand, rahmen };
+/** Die Reise steht jetzt bei diesem Rahmen und dieser Aufbau-Stufe (RahmenReise.tsx beim Blättern) */
+export function reiseRahmenSetzen(rahmen: string, schritt = 0): void {
+  if (!stand || (stand.rahmen === rahmen && stand.schritt === schritt)) return;
+  stand = { ...stand, rahmen, schritt };
+  melden();
+}
+
+/* ---------- M603: Aufbau festlegen (components/AufbauModus.tsx, nachgeladen) ---------- */
+let aufbau: { boardId: string; rahmen: string } | null = null;
+export const aufbauModusStand = (): { boardId: string; rahmen: string } | null => aufbau;
+export function aufbauModusSetzen(boardId: string | null, rahmen?: string): void {
+  aufbau = boardId && rahmen ? { boardId, rahmen } : null;
+  if (aufbau) stand = null;      // festlegen und vorführen schließen sich aus
   melden();
 }
 /** Wer folgt und selbst blättert, reist ab hier allein weiter */
