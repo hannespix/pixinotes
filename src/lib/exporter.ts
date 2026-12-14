@@ -64,16 +64,7 @@ export async function exportBoard(o: BoardExportOptions): Promise<void> {
     : (flaeche && flaeche !== 'rgba(0, 0, 0, 0)' && flaeche !== 'transparent' ? flaeche : '#f3f4f6');
   // Auswahl-Export: nur die gewählten Karten und die Linien zwischen ihnen
   const ids = new Set(o.nodes.map((n) => n.id));
-  const linien = new Set((o.edges ?? []).filter((e) => ids.has(e.source) && ids.has(e.target)).map((e) => e.id));
-  const filter = (n: HTMLElement): boolean => {
-    if (!o.nurDiese || !n.classList) return true;
-    if (n.classList.contains('react-flow__node')) return ids.has(n.dataset?.id ?? n.getAttribute('data-id') ?? '');
-    // Linien: Die Bildbibliothek übernimmt ein <svg> samt Inhalt am Stück (der Filter sieht dessen Kinder nie) —
-    // entschieden wird deshalb am <svg>, das die Linie umschließt.
-    const kanten = n.tagName?.toLowerCase() === 'svg' && typeof n.querySelectorAll === 'function' ? Array.from(n.querySelectorAll('.react-flow__edge')) : [];
-    if (kanten.length) return kanten.some((k) => linien.has(k.getAttribute('data-id') ?? (k.getAttribute('data-testid') ?? '').replace('rf__edge-', '')));
-    return true;
-  };
+  const filter = kartenFilter(ids, o.edges, !!o.nurDiese);
   const scale = Math.min(3, Math.max(1, o.scale ?? 2));
   const opts = {
     width: w,
@@ -119,6 +110,72 @@ export async function exportBoard(o: BoardExportOptions): Promise<void> {
     return;
   }
   triggerDownload(png, `${sanitize(o.name)}.png`);
+}
+
+export interface BereichBild { url: string; w: number; h: number }
+
+/**
+ * M607: Einen Ausschnitt der Fläche als Bild — für das Board-PDF (Deckblatt, Rahmen, einzelne Karten). Wie
+ * exportBoard (gleicher Zuschnitt, gleicher Filter „nur diese Karten", Striche mit), nur ohne Download: Das Bild
+ * kommt als data:-Adresse zurück. `wach`: Der Aufrufer hat die fern ruhenden Karten schon geweckt (lib/fernRuhe) —
+ * bei vielen Aufnahmen hintereinander geschieht das einmal statt je Bild. `fontEmbedCSS`: die eingebetteten
+ * Schriften einmal gerechnet (html-to-image holt sie sonst für jedes Bild neu).
+ */
+export async function bereichAlsBild(o: {
+  nodes: AppNode[]; edges?: Array<{ id: string; source: string; target: string }>; nurDiese?: boolean;
+  scale?: number; rand?: number; format?: 'png' | 'jpeg'; maxPx?: number; wach?: boolean; fontEmbedCSS?: string;
+}): Promise<BereichBild> {
+  const el = document.querySelector('.react-flow__viewport') as HTMLElement | null;
+  if (!el) throw new Error('Kein Board sichtbar');
+  if (o.nodes.length === 0) throw new Error('Keine Karten zum Exportieren (Auswahl leer?)');
+  const rand = o.rand ?? PAD;
+  const b = getNodesBounds(o.nodes as unknown as Parameters<typeof getNodesBounds>[0]);
+  const bx = b.x - rand; const by = b.y - rand;
+  const bw = b.width + rand * 2; const bh = b.height + rand * 2;
+  const scale = Math.min(3, Math.max(1, o.scale ?? 2));
+  // Deckel: die längere Seite des fertigen Bildes höchstens maxPx Pixel (Speicher, Größe der PDF)
+  const zoom = Math.min(1, MAX_DIM / Math.max(bw, bh), (o.maxPx ?? MAX_DIM * scale) / (Math.max(bw, bh) * scale));
+  const w = Math.max(1, Math.round(bw * zoom));
+  const h = Math.max(1, Math.round(bh * zoom));
+  const flaeche = getComputedStyle(document.querySelector('.react-flow') ?? document.body).backgroundColor;
+  const bg = flaeche && flaeche !== 'rgba(0, 0, 0, 0)' && flaeche !== 'transparent' ? flaeche : '#f3f4f6';
+  const ids = new Set(o.nodes.map((n) => n.id));
+  const opts = {
+    width: w, height: h, backgroundColor: bg, pixelRatio: scale, cacheBust: true,
+    filter: kartenFilter(ids, o.edges, !!o.nurDiese),
+    ...(o.fontEmbedCSS !== undefined ? { fontEmbedCSS: o.fontEmbedCSS } : {}),
+    style: { width: `${w}px`, height: `${h}px`, transform: `translate(${-bx * zoom}px, ${-by * zoom}px) scale(${zoom})` },
+    ...(o.format === 'jpeg' ? { quality: 0.86 } : {}),
+  };
+  const ruheWieder = o.wach ? null : await allesZeigen();
+  const strichKopie = stricheInDieFlaeche(el, o.nurDiese ? ids : null);
+  try {
+    const hti = await import('html-to-image');
+    const url = o.format === 'jpeg' ? await hti.toJpeg(el, opts) : await hti.toPng(el, opts);
+    return { url, w: Math.round(w * scale), h: Math.round(h * scale) };
+  } finally {
+    strichKopie?.remove();
+    ruheWieder?.();
+  }
+}
+
+/** M607: die eingebetteten Schriften der Fläche einmal ausrechnen (für viele Aufnahmen hintereinander) */
+export async function flaechenSchriften(): Promise<string | undefined> {
+  const el = document.querySelector('.react-flow__viewport') as HTMLElement | null;
+  if (!el) return undefined;
+  try { return await (await import('html-to-image')).getFontEmbedCSS(el); } catch { return undefined; }
+}
+
+/** Filter der Bildbibliothek: bei „nur diese" nur die Karten `ids` und die Linien zwischen ihnen */
+function kartenFilter(ids: Set<string>, edges: BoardExportOptions['edges'], nurDiese: boolean): (n: HTMLElement) => boolean {
+  const linien = new Set((edges ?? []).filter((e) => ids.has(e.source) && ids.has(e.target)).map((e) => e.id));
+  return (n: HTMLElement): boolean => {
+    if (!nurDiese || !n.classList) return true;
+    if (n.classList.contains('react-flow__node')) return ids.has(n.dataset?.id ?? n.getAttribute('data-id') ?? '');
+    const kanten = n.tagName?.toLowerCase() === 'svg' && typeof n.querySelectorAll === 'function' ? Array.from(n.querySelectorAll('.react-flow__edge')) : [];
+    if (kanten.length) return kanten.some((k) => linien.has(k.getAttribute('data-id') ?? (k.getAttribute('data-testid') ?? '').replace('rf__edge-', '')));
+    return true;
+  };
 }
 
 /** Kopfzeile (Board-Name + Datum) oben links ins fertige PNG zeichnen */

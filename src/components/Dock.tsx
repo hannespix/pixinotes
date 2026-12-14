@@ -21,11 +21,12 @@ import { selectActiveBoard } from '../store';
 import { uid, type AppNode, type ShapeKind } from '../types';
 import { arrangeQuadrantFull, computeArrangement, findFreeSpot, type ArrangeMode } from '../lib/arrange';
 import {
-  IAppWindow, IArrange, IInstallieren, IBookmark, ICalendar, ICircles, ICompact, IDiagram, IDiamond, IDownload, IEraser, IFlowH, IFlowV,
+  IAppWindow, IArrange, IInstallieren, IBookmark, ICalendar, ICircles, ICompact, IDiagram, IDiamond, IDownload, IFileText, IEraser, IFlowH, IFlowV,
   IFolder, IFrame, IGantt, IGridLayout, IGridSnap, IHighlighter, IKanban, ILanes, IMinutes, IMore, IMousePointer, INote,
   ICopy, IImage, IMail, IPaperclip, IPen, IPill, IPlay, IPlus, IQuadrant, ISearch, ISigma, ISquare, IStack, ITimelineIcon, ITimer, IWand, IWeek, IX,
  IBubbles , IUsers, IArchive, IFolien, IUhr, IPerson, IFluessig, IPixi, IHund
 } from './Icons';
+import { boardPdfOeffnen } from '../lib/boardPdfOffen';
 import { ablageNehmen, ablageVerwerfen } from '../lib/kontextmenue';
 import { t, zahlWort } from '../lib/sprache';
 import { taste } from '../lib/tasten';
@@ -629,6 +630,15 @@ export function Dock() {
               aria-label="Als Bild exportieren"
             >
               <IDownload size={16} /> Als Bild exportieren …
+            </button>
+            {/* M607: das ganze Board als PDF – ein Dokument mit Inhaltsverzeichnis, je Rahmen oder je Karte */}
+            <button
+              onClick={() => { setMoreMenu(false); boardPdfOeffnen(); }}
+              data-taste="dock-board-pdf"
+              title="Board als PDF – mit Inhaltsverzeichnis und allen Inhalten"
+              aria-label="Board als PDF"
+            >
+              <IFileText size={16} /> Board als PDF …
             </button>
             <button
               onClick={() => { setMoreMenu(false); void fitView({ padding: 0.2, duration: 350 }); }}
