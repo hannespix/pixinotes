@@ -509,6 +509,8 @@ export interface FrameData {
   color?: string;
   /** M603: Aufbau-Schritte für die Rahmen-Reise (lib/aufbau.ts) — fehlt oder leer ⇒ alles ist sofort zu sehen */
   aufbau?: AufbauSchritt[];
+  /** M606: Sprechernotizen für die Referentenansicht (nur für den Vortragenden, nie auf der Fläche) */
+  notizen?: string;
   [key: string]: unknown;
 }
 

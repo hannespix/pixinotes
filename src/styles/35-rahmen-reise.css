@@ -52,6 +52,113 @@ html[data-rahmen-reise] .nur-board-ecke { display: none !important; }
   padding: 3px 8px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--ink);
 }
 
+/* M606: Wer zuschaut (Folgende; das Hauptfenster, solange ein Referentenfenster steuert), sieht die Leiste nicht — der
+   Zeiger darauf, ein Tipp, Tab oder Esc holt sie (RahmenReise.tsx). Sie bleibt eingehängt (kein Umbau im DOM). */
+.rahmen-reise-leiste[data-publikum]:not(:hover):not(:focus-within) { opacity: 0; }
+/* Bearbeiten: die Oberfläche ist da — die Leiste rückt über das Dock und trägt nur „Weiter präsentieren" und ✕ */
+html[data-reise-bearbeiten] .rahmen-reise-leiste { bottom: calc(84px + var(--safe-bottom, 0px)); opacity: 1; }
+.rahmen-reise-leiste .rr-praesentieren {
+  width: auto; padding: 0 16px 0 12px; gap: 6px; display: inline-flex; align-items: center;
+  background: var(--ink); color: var(--surface); font: 700 14px/1 var(--font-ui);
+}
+.rahmen-reise-leiste .rr-praesentieren:hover { background: var(--accent-strong); color: var(--surface); }
+.rahmen-reise-leiste button[aria-pressed="true"] { background: var(--surface-2); }
+.rahmen-reise-leiste button:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+
+/* ================= M606: Referentenansicht (ReferentAnsicht.tsx) =================
+   Eigenes Fenster (`html[data-referent]`, ReferentFenster.tsx) oder — ohne zweites Fenster — Leiste rechts im
+   Hauptfenster. Ruhig und flach: Stand, nächster Schritt in Worten, Schema jetzt/danach, Notizen, Uhr, Steuerung. */
+html[data-referent], html[data-referent] body { background: var(--bg); }
+.referent {
+  box-sizing: border-box; min-height: 100vh; height: 100vh; padding: 14px 18px calc(12px + var(--safe-bottom, 0px));
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 12px; color: var(--ink); font-family: var(--font-ui);
+}
+.ref-kopf { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.ref-wo { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+.ref-stelle { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ref-titel { color: var(--muted); font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ref-uhr { display: flex; align-items: center; gap: 8px; }
+.ref-zeit { font-size: 15px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ref-stopp { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; min-width: 4ch; text-align: right; }
+.ref-stopp.pause { color: var(--muted); }
+.ref-inhalt { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); grid-template-rows: minmax(0, 1fr) auto; gap: 12px; min-height: 0; }
+.ref-teil { margin: 0; min-width: 0; min-height: 0; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); padding: 10px 12px; }
+.ref-jetzt, .ref-danach { display: flex; flex-direction: column; gap: 6px; }
+.ref-rechts { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.ref-danach { flex: 1; }
+.ref-notizen { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; }
+.ref-ueber { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.ref-naechster h2 { margin: 0 0 6px; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.ref-naechster ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.ref-naechster li { font-size: 18px; line-height: 1.35; }
+.ref-naechster .ref-art { font-weight: 700; }
+.ref-naechster .ref-text { font-weight: 700; color: var(--accent-strong); }
+.ref-naechster .ref-wie { display: inline-block; font-size: 12px; font-weight: 700; color: var(--muted); padding: 1px 7px; border: 1px solid var(--border); border-radius: var(--r-pill); }
+.ref-hinweis { margin: 4px 0 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.ref-notizen textarea {
+  box-sizing: border-box; width: 100%; min-height: 110px; height: 18vh; resize: vertical; padding: 10px 12px;
+  border: 1px solid var(--feld-rand); border-radius: var(--r); background: var(--surface); color: var(--ink);
+  font: 17px/1.5 var(--font-ui);
+}
+.ref-notizen textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.ref-schema { display: block; width: 100%; flex: 1; min-height: 120px; }
+.ref-schema.leer { display: grid; place-items: center; color: var(--muted); }
+.ref-schema .ref-flaeche { fill: var(--surface-2); stroke: var(--border); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.ref-schema .ref-linie { stroke: var(--muted); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.ref-schema .ref-kasten rect { fill: var(--surface); stroke: var(--ink); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.ref-schema .ref-kasten text { fill: var(--ink); font-family: var(--font-ui); }
+.ref-schema .ref-kasten.neu rect { fill: var(--accent-soft); stroke: var(--accent-strong); stroke-width: 3; }
+.ref-schema .ref-kasten.hell rect { stroke: var(--accent-strong); stroke-width: 3; }
+.ref-schema .ref-kasten.weg { opacity: .4; }
+.ref-schema .ref-kasten.weg rect { stroke-dasharray: 6 5; }
+.ref-schema .ref-kasten.klickbar { cursor: pointer; }
+.ref-schema .ref-kasten.klickbar:hover rect { stroke: var(--accent-strong); stroke-width: 3; }
+.ref-schema .ref-kamera { fill: none; stroke: var(--accent-strong); stroke-width: 2; stroke-dasharray: 8 6; vector-effect: non-scaling-stroke; }
+.ref-fuss { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ref-steuer { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ref-knopf {
+  min-height: 44px; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 1px solid var(--border); border-radius: var(--r-pill); background: var(--surface); color: var(--ink);
+  font: 600 15px/1 var(--font-ui); cursor: pointer;
+}
+.ref-knopf:hover:not(:disabled) { background: var(--surface-2); }
+.ref-knopf:disabled { opacity: .45; cursor: default; }
+.ref-knopf:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.ref-knopf.haupt { background: var(--ink); color: var(--surface); border-color: var(--ink); min-width: 140px; font-weight: 800; }
+.ref-knopf.haupt:hover:not(:disabled) { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--surface); }
+.ref-knopf.leise { color: var(--muted); }
+.ref-knopf[aria-pressed="true"] { background: var(--surface-2); border-color: var(--ink); }
+.ref-knopf.klein { min-height: 36px; min-width: 36px; padding: 0 8px; }
+.ref-leer { align-self: center; justify-self: center; max-width: 520px; text-align: center; color: var(--muted); font-size: 17px; line-height: 1.5; }
+.ref-warte { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); margin: 0; padding: 6px 12px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--ink); font: 600 13px/1.2 var(--font-ui); }
+@media (max-width: 800px) {
+  .referent { height: auto; }
+  .ref-inhalt { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
+  .ref-schema { min-height: 160px; }
+}
+/* Ohne zweites Fenster: als Leiste rechts im Hauptfenster (am Telefon unten), ausklappbar */
+.referent-leiste {
+  position: fixed; z-index: 72; right: 12px; top: 12px; width: 340px; max-height: calc(100vh - 100px); overflow: auto;
+  display: flex; flex-direction: column; gap: 8px; padding: 10px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: var(--r);
+  font-family: var(--font-ui);
+}
+.referent-leiste.zu { width: auto; max-width: 340px; }
+.referent-leiste .ref-leisten-kopf { display: flex; align-items: center; gap: 6px; }
+.referent-leiste .ref-auf { flex: 1; min-width: 0; min-height: 44px; border: none; background: none; color: var(--ink); text-align: left; cursor: pointer; padding: 0 4px; border-radius: var(--r); }
+.referent-leiste .ref-auf:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.referent-leiste .ref-stelle { font-size: 15px; }
+.referent-leiste .ref-titel { font-size: 13px; }
+.referent-leiste .ref-inhalt.klein { display: flex; flex-direction: column; gap: 8px; }
+.referent-leiste .ref-naechster li { font-size: 15px; }
+.referent-leiste .ref-notizen textarea { height: 110px; font-size: 15px; }
+.referent-leiste .ref-stopp { font-size: 20px; }
+.referent-leiste .ref-knopf { padding: 0 12px; font-size: 14px; }
+.referent-leiste .ref-knopf.haupt { min-width: 0; }
+@media (max-width: 640px) {
+  .referent-leiste { left: 8px; right: 8px; top: auto; bottom: calc(72px + var(--safe-bottom, 0px)); width: auto; max-height: 50vh; }
+}
+
 /* ================= M603: Aufbau-Schritte — festlegen (AufbauModus.tsx) ================= */
 /* Im Rahmen-Menü: wie viele Schritte der Rahmen schon hat */
 .aufbau-zahl {
@@ -85,8 +192,19 @@ html[data-aufbau-vorschau] :is(.aufbau-marke, .aufbau-geist, .aufbau-kamera, .au
 .aufbau-marke.gewaehlt { box-shadow: 0 0 0 3px var(--accent); }
 /* M605: Marken an Teilen einer Karte (Knoten, Absätze, Tickets, Zeilen, Ideen) — kleiner, auf der oberen linken Ecke
    des Teils; an einer Kante im Diagramm mittig auf der Linie */
-.aufbau-marke.an-teil { min-width: 22px; height: 22px; padding: 0 5px; font-size: 12px; transform: translate(-45%, -45%); }
+/* M606: … und nie über dem Inhalt: Absätze, Zeilen, Tickets, Ideen tragen sie links VOR dem Teil (auf Höhe der ersten
+   Zeile), Formen außen vor ihrer oberen linken Ecke, Pfeile auf der Linie (vor der Beschriftung in der Mitte) */
+.aufbau-marke.an-teil { min-width: 22px; height: 22px; padding: 0 5px; font-size: 12px; transform: translate(calc(-100% - 4px), -50%); }
+.aufbau-marke.an-teil.an-form { transform: translate(calc(-100% + 3px), calc(-100% + 3px)); }
 .aufbau-marke.an-teil.an-kante { transform: translate(-50%, -50%); }
+/* Pfeile: ein Ring statt eines Kastens — klein und abgesetzt, damit er nicht wie eine zweite Form wirkt */
+.aufbau-marke.an-kante, .aufbau-marke.an-linie { min-width: 20px; height: 20px; padding: 0 4px; font-size: 11px; background: var(--surface); color: var(--ink); border: 2px solid var(--ink); }
+/* M606: „mit/nach vorigem" — keine zweite Nummer, sondern ein Ring: gehört zur Gruppe davor */
+.aufbau-marke.ring { min-width: 0; width: 16px; height: 16px; padding: 0; background: var(--surface); border: 3px solid var(--ink); }
+.aufbau-marke.ring::after { content: ''; width: 4px; height: 4px; border-radius: 50%; background: var(--ink); }
+.aufbau-marke.an-karte.ring { transform: translate(calc(-100% + 2px), calc(-100% + 2px)); }
+/* Zeiger auf einer Marke: die ganze Gruppe tritt hervor */
+.aufbau-marke.gruppe-an { box-shadow: 0 0 0 3px var(--accent); }
 
 /* M604: Bewegen — Geisterkarte am Ziel (gestrichelt, ziehbar) und gestrichelter Weg vom Start dorthin. Linien in
    Bildschirm-Stärke (non-scaling), Rahmen über --pn-inv (M527) */
@@ -210,6 +328,14 @@ html[data-aufbau-vorschau] :is(.aufbau-marke, .aufbau-geist, .aufbau-kamera, .au
 .aufbau-liste .alt-art { flex: none; font-weight: 700; font-size: 12px; }
 .aufbau-liste .alt-teil .al-text { min-width: 0; }
 .aufbau-liste .al-knopf.klein { min-height: 28px; padding: 0 8px; font-size: 12px; }
+/* M606: Sprechernotizen des Rahmens (zugeklappt, solange leer) */
+.aufbau-liste .al-notizen summary { cursor: pointer; font-size: 13px; font-weight: 700; padding: 4px 2px; min-height: 28px; display: flex; align-items: center; }
+.aufbau-liste .al-notizen summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; border-radius: 6px; }
+.aufbau-liste .al-notizen textarea {
+  box-sizing: border-box; width: 100%; min-height: 70px; height: 90px; resize: vertical; padding: 6px 8px; margin-top: 4px;
+  border: 1px solid var(--feld-rand); border-radius: 8px; background: var(--surface); color: var(--ink); font: 13px/1.45 var(--font-ui);
+}
+.aufbau-liste .al-notizen textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 .aufbau-liste .al-fuss { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; border-top: 1px solid var(--border-soft); }
 .aufbau-liste .al-knopf {
   display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: var(--r-pill);

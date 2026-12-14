@@ -569,10 +569,11 @@ console.log('\n════ A: Aufbau-Modus – Teile wählen ════');
     const z = m.dataset.ziel.split('#')[1]; const b = m.getBoundingClientRect();
     const t = document.querySelector(`.react-flow__node[data-id="m1"] [data-teil="${CSS.escape(z)}"]`)?.getBoundingClientRect();
     const naehe = t ? Math.max(0, t.left - (b.left + b.width / 2), (b.left + b.width / 2) - t.right, t.top - (b.top + b.height / 2), (b.top + b.height / 2) - t.bottom) : 999;
-    return { z, w: Math.round(b.width), naehe: Math.round(naehe), text: m.textContent.trim() };
+    return { z, w: Math.round(b.width), naehe: Math.round(naehe), text: m.textContent.trim(), ring: m.classList.contains('ring'), g: m.dataset.gruppe };
   }));
-  pruefe('A2 an jedem Teil eine Nummer (Form 1/2/3, Pfeil mit der Nummer seiner Form)', marken.length === 5 && marken.every((m) => m.naehe <= 24)
-    && marken.find((m) => m.z === 'A->B')?.text === marken.find((m) => m.z === 'B')?.text, JSON.stringify(marken));
+  // M606: der Pfeil „nach vorigem" trägt einen Ring in der Gruppe seiner Form statt derselben Nummer daneben
+  pruefe('A2 an jedem Teil eine Marke (Form 1/2/3, Pfeil als Ring in der Gruppe seiner Form)', marken.length === 5 && marken.every((m) => m.naehe <= 24)
+    && marken.find((m) => m.z === 'A->B')?.ring === true && marken.find((m) => m.z === 'A->B')?.text === '' && marken.find((m) => m.z === 'A->B')?.g === marken.find((m) => m.z === 'B')?.text, JSON.stringify(marken));
   await bild(A.P, 'a1-teile.png');
   const z0 = await zoom(A.P); const w0 = marken[0].w;
   await A.P.mouse.move(700, 520); await A.P.keyboard.down('Control'); await A.P.mouse.wheel(0, -500); await zweiBilder(A.P); await A.P.mouse.wheel(0, -500); await A.P.keyboard.up('Control');
