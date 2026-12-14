@@ -1,5 +1,5 @@
 # M601 — Agency zeigt das Logo von Klassisch, ohne Unterstrich
-PR: #??? · Prüfreihe: `pruefungen/m601-agency-logo.mjs` · Datum: 2026-12-14
+PR: #307 · Prüfreihe: `pruefungen/m601-agency-logo.mjs` · Datum: 2026-12-14
 
 ## Warum
 Wunsch des Besitzers, wörtlich: „Das Agency Logo bitte ändern: es soll so aussehen wie bei Classic. Classic ohne
