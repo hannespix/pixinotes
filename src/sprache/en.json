@@ -4511,4 +4511,6 @@
 "Verlauf und Aufgaben":"Notes and tasks",
 "läuft nur live auf dem Board.":"only runs live on the board.",
 "Das Bild liegt nicht auf diesem Gerät.":"The image is not stored on this device.",
-"Unbekannt":"Unknown"}
+"Unbekannt":"Unknown",
+"Auf diesem Board liegen noch keine Karten.":"There are no cards on this board yet."
+}

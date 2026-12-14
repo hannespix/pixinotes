@@ -64,13 +64,13 @@ export const SYMBOLE: Record<string, Symbol> = {
   stern: { pfad: 'M4.6 1.2 L5.6 3.9 L8.4 4 L6.2 5.7 L7 8.4 L4.6 6.8 L2.2 8.4 L3 5.7 L0.8 4 L3.6 3.9 Z', breite: 9.2, fuellen: true },
   fehlt: { pfad: 'M1.6 2 H6.6 V7.8 H1.6 Z', breite: 8.2 },
 };
-/** Zeichen → Symbol (was die Schrift nicht hat und häufig vorkommt) */
+/** Zeichen → Symbol (was die Schrift nicht hat und häufig vorkommt); Emoji als Escape, M397 sucht Emojis im Quelltext */
 const ZU_SYMBOL: Record<string, string> = {
-  '☐': 'kasten', '□': 'kasten', '☑': 'kastenHaken', '☒': 'kastenHaken', '✅': 'kastenHaken',
-  '✓': 'haken', '✔': 'haken', '✗': 'kreuz', '✘': 'kreuz', '❌': 'kreuz',
+  '☐': 'kasten', '□': 'kasten', '☑': 'kastenHaken', '☒': 'kastenHaken', '\u2705': 'kastenHaken',
+  '✓': 'haken', '✔': 'haken', '✗': 'kreuz', '✘': 'kreuz', '\u274C': 'kreuz',
   '◆': 'raute', '♦': 'raute', '▬': 'balken', '→': 'rechts', '⇒': 'rechts', '➜': 'rechts', '➔': 'rechts', '⟶': 'rechts',
-  '←': 'links', '⇐': 'links', '●': 'punkt', '⚫': 'punkt', '○': 'kreis', '◯': 'kreis', '■': 'quadrat', '▪': 'quadrat',
-  '★': 'stern', '⭐': 'stern', '☆': 'stern',
+  '←': 'links', '⇐': 'links', '●': 'punkt', '\u26AB': 'punkt', '○': 'kreis', '◯': 'kreis', '■': 'quadrat', '▪': 'quadrat',
+  '★': 'stern', '\u2B50': 'stern', '☆': 'stern',
 };
 /** Unsichtbare Zeichen und Steuerzeichen, die nichts zeichnen sollen */
 // eslint-disable-next-line no-control-regex

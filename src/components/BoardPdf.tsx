@@ -30,6 +30,8 @@ export function BoardPdf() {
   const ausgewaehlt = board.nodes.filter((n) => n.selected && (archiv || !n.archived)).length;
   const auswahlAn = nurAuswahl && ausgewaehlt > 0;
   const kommentarZahl = (board.comments ?? []).length;
+  // M607: leeres Board – gleich im Dialog sagen statt erst nach dem Klick
+  const leer = !board.nodes.some((n) => archiv || !n.archived);
 
   const schliessen = () => { if (laeuft) abbruch.current = true; else boardPdfSchliessen(); };
 
@@ -88,6 +90,7 @@ export function BoardPdf() {
         <div className="modal-body">
           <section className="modal-section">
             <p className="modal-hint">Das Board „<span translate="no">{board.name}</span>" mit allen Inhalten – Text bleibt Text, Links bleiben Links.</p>
+            {leer && <p className="modal-hint" role="status">Auf diesem Board liegen noch keine Karten.</p>}
             <fieldset className="board-pdf-wahlen" disabled={!!laeuft}>
               <legend>Aufteilung</legend>
               {wahl('eins', 'Ein Dokument (empfohlen)', 'Deckblatt, Inhaltsverzeichnis, je Rahmen ein Kapitel mit Bild und allen Karten', erstes)}
@@ -137,7 +140,7 @@ export function BoardPdf() {
             <div className="modal-buttons">
               {laeuft
                 ? <button onClick={() => { abbruch.current = true; }} data-taste="board-pdf-abbrechen">Abbrechen</button>
-                : <button className="primaer" onClick={() => void los()} data-taste="board-pdf-los">{aufteilung === 'eins' ? 'PDF erstellen' : 'ZIP erstellen'}</button>}
+                : <button className="primaer" onClick={() => void los()} disabled={leer} data-taste="board-pdf-los">{aufteilung === 'eins' ? 'PDF erstellen' : 'ZIP erstellen'}</button>}
             </div>
           </section>
         </div>

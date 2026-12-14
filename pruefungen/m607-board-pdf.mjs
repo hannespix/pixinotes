@@ -17,6 +17,7 @@
  *   F  Großes Board: Fortschritt im Dialog, „Abbrechen" bricht ab (kein Download), die Seite bleibt bedienbar.
  *   G  Englisch: Kapitel- und Verzeichnistexte folgen der Sprache der Oberfläche.
  *   H  Querformat: Seiten sind breiter als hoch.
+ *   I  Leeres Board: Dialog sagt es gleich, der Knopf ist aus.
  */
 // Läuft über `node werkzeug/alle-pruefungen.mjs m607` (Voraussetzung: `npm run build`, Chromium)
 import { fileURLToPath } from 'node:url';
@@ -126,7 +127,7 @@ async function seite(st, opt = {}) {
   const fehler = [];
   P.on('pageerror', (e) => { fehler.push(e.message); console.log('    PAGEERROR:', e.message); });
   await P.goto(`http://localhost:${PORT}/`);
-  await P.waitForSelector('.react-flow__node', { state: 'visible' });
+  await P.waitForSelector(opt.leer ? '.dock' : '.react-flow__node', { state: 'visible' });
   return { ctx, P, fehler };
 }
 async function dialogOeffnen(P) {
@@ -410,6 +411,17 @@ console.log('\n════ H: Querformat ════');
     const r = await pdfLesen(dl.bytes);
     pruefe('H1 A4 quer: eigene Seiten breiter als hoch', r.seiten[0].w > r.seiten[0].h && Math.round(r.seiten[0].w) === 842);
   } else pruefe('H1 Download', false);
+  await ctx.close();
+}
+
+// ══ I: Leeres Board ══
+console.log('\n════ I: Leeres Board ════');
+{
+  const { P, ctx } = await seite(stand([], 'Leer', [], []), { leer: true });
+  await dialogOeffnen(P);
+  const knopf = P.locator('[data-taste="board-pdf-los"]');
+  pruefe('I1 leeres Board: Hinweis im Dialog', (await P.locator('.board-pdf').innerText()).includes('noch keine Karten'));
+  pruefe('I2 leeres Board: Erstellen-Knopf ist aus', await knopf.isDisabled());
   await ctx.close();
 }
 
