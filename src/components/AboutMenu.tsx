@@ -10,11 +10,15 @@ import { AppZeichen } from './AppZeichen';
  * jetzt ihren eigenen Knopf (das Fragezeichen in der Aktionsleiste bzw. am Fuß der Spalte), und das Haus-Symbol in
  * der Reiter-Leiste entfällt: zwei Wege zum selben Ziel nebeneinander waren einer zu viel.
  *
- * M561: Agency zeigt „pixi · notes“ als ruhenden Schriftzug mit violettem Trennpunkt.
+ * M561: Agency zeigte „pixi · notes“ als ruhenden Schriftzug mit violettem Trennpunkt (bis M601).
  *
- * M598: Links steht das App-Zeichen (wie Android die App zeigt), daneben der Name in der Schrift des Looks – in
- * Klassisch die serifenlose UI-Schrift, in pix·el die Pixelschrift, in Agency die eigene Wortmarke. Das Zeichen ist
- * in allen Looks dasselbe Motiv (daran erkennt man die App); pix·el bekommt nur harte Kanten.
+ * M598: Links steht das App-Zeichen (wie Android die App zeigt), daneben der Name – in Klassisch in der serifenlosen
+ * Schrift (Geist), in pix·el in der Pixelschrift. Das Zeichen ist in allen Looks dasselbe Motiv (daran erkennt man die
+ * App); pix·el bekommt nur harte Kanten.
+ *
+ * M601: Agency zeigt genau das Logo von Klassisch – Zeichen mit derselben Rundung und „PixiNotes“ in Geist (Token
+ * `--font-marke`, unabhängig von der Readex-Schrift des Looks), ohne Strich darunter. Die eigene Wortmarke
+ * „pixi·notes“ (M561) ist entfallen; Fläche und Hover-Farbe des Knopfs bleiben Agency.
  */
 export function AboutMenu() {
   const view = useBoard((s) => s.view);
@@ -22,7 +26,6 @@ export function AboutMenu() {
   const setOverviewMode = useBoard((s) => s.setOverviewMode);
   const setTasksOpen = useBoard((s) => s.setTasksOpen);
   const design = useDesign();
-  const agency = design === 'agency';
   const aktiv = view === 'overview';
   return (
     <div className="logo-wrap">
@@ -35,18 +38,8 @@ export function AboutMenu() {
         aria-current={aktiv ? 'page' : undefined}
       >
         <AppZeichen eckig={design === 'pixel'} />
-        {agency ? <AgencyMarke /> : <span className="logo-name" translate="no">PixiNotes</span>}
+        <span className="logo-name" translate="no">PixiNotes</span>
       </button>
     </div>
-  );
-}
-
-function AgencyMarke() {
-  return (
-    <span className="agency-wortmarke" aria-hidden="true" data-sprache="aus" translate="no">
-      <span className="agency-pixi">pixi</span>
-      <span className="agency-trennpunkt" />
-      <span className="agency-notes">notes</span>
-    </span>
   );
 }

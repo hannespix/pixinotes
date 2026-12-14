@@ -1,4 +1,5 @@
 // M561: Ruhende Agency-Wortmarke, Systemzeiger und Zugang zur Übersicht.
+// M601: Die Wortmarke „pixi · notes“ ist entfallen – Agency zeigt das Logo von Klassisch (Zeichen + „PixiNotes“ in Geist).
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import http from 'node:http';
@@ -54,25 +55,25 @@ async function oeffnen({ theme = 'light', touch = false, design = 'agency', lesb
   return { seite, logo, anfragen };
 }
 
+// M601: Name wie in Klassisch (.logo-name), keine Agency-Wortmarke mehr
 function erscheinung(logo) {
   return logo.evaluate((knopf) => {
-    const marke = knopf.querySelector('.agency-wortmarke');
-    const pixi = marke.querySelector('.agency-pixi');
-    const notes = marke.querySelector('.agency-notes');
-    return { pixi: pixi.textContent, notes: notes.textContent, schrift: getComputedStyle(pixi).fontFamily,
-      sichtbar: [pixi, notes].every((e) => getComputedStyle(e).visibility === 'visible' && e.getClientRects().length > 0),
-      punkt: getComputedStyle(marke.querySelector('.agency-trennpunkt')).backgroundColor,
-      ruhe: !marke.querySelector('svg, [data-agency-frame]') && marke.getAnimations({ subtree: true }).length === 0 };
+    const name = knopf.querySelector('.logo-name');
+    return { name: name?.textContent, schrift: name ? getComputedStyle(name).fontFamily : '',
+      sichtbar: !!name && getComputedStyle(name).visibility === 'visible' && name.getClientRects().length > 0,
+      wortmarke: knopf.querySelectorAll('.agency-wortmarke, .agency-pixi, .agency-trennpunkt').length,
+      // Zeichen und Name bewegen sich nicht (der Übergang der Knopf-Fläche beim Zeigen zählt nicht – er war auch vorher da)
+      ruhe: !knopf.querySelector('[data-agency-frame]') && [...knopf.children].every((e) => e.getAnimations({ subtree: true }).length === 0) };
   });
 }
 
 try {
   const { seite, logo, anfragen } = await oeffnen();
   const hell = await erscheinung(logo);
-  pruefe('Agency zeigt pixi · notes in Readex Pro mit violettem Punkt',
-    hell.pixi === 'pixi' && hell.notes === 'notes' && hell.sichtbar && /Readex/.test(hell.schrift) && hell.punkt === 'rgb(100, 29, 255)');
+  pruefe('Agency zeigt „PixiNotes“ in Geist wie Klassisch, ohne Wortmarke pixi · notes (M601)',
+    hell.name === 'PixiNotes' && hell.sichtbar && /^"?PN Geist/.test(hell.schrift) && hell.wortmarke === 0);
   await logo.hover();
-  pruefe('Wortmarke steht im Leerlauf und beim Zeigen still', hell.ruhe && (await erscheinung(logo)).ruhe);
+  pruefe('Logo steht im Leerlauf und beim Zeigen still', hell.ruhe && (await erscheinung(logo)).ruhe);
   const hilfe = seite.locator('.topbar [data-taste="hilfe"]');
   await hilfe.hover();
   pruefe('Die Leiste zeigt den nativen Handzeiger', await hilfe.evaluate((e) => getComputedStyle(e).cursor === 'pointer')
@@ -86,21 +87,24 @@ try {
   await seite.keyboard.press('Escape');
   await seite.keyboard.press('Tab');
   await logo.focus();
-  pruefe('Die Wortmarke hat sichtbaren Tastaturfokus', await logo.evaluate((e) => e.matches(':focus-visible')
+  pruefe('Das Logo hat sichtbaren Tastaturfokus', await logo.evaluate((e) => e.matches(':focus-visible')
     && getComputedStyle(e).outlineStyle === 'solid'));
   await seite.keyboard.press('Enter');
   await seite.waitForFunction(() => document.querySelector('.logo')?.getAttribute('aria-current') === 'page');
-  pruefe('Enter öffnet die Übersicht mit der Wortmarke als aktueller Seite', await logo.getAttribute('aria-current') === 'page');
-  pruefe('Die aktive Übersicht zeigt die ruhige Wortmarke ohne Unterstrich',
+  pruefe('Enter öffnet die Übersicht mit dem Logo als aktueller Seite', await logo.getAttribute('aria-current') === 'page');
+  pruefe('Die aktive Übersicht zeigt das Logo ohne Unterstrich (M601)',
     await logo.evaluate((e) => getComputedStyle(e, '::before').content === 'none'));
   await seite.close();
 
   const dunkel = await oeffnen({ theme: 'dark', touch: true });
   const mobil = await erscheinung(dunkel.logo);
-  pruefe('Auf Touch in Dunkel bleibt die vollständige Wortmarke sichtbar', mobil.sichtbar && mobil.ruhe
-    // M598: links davor steht jetzt das App-Zeichen (24 px + 8 px Luft) – die Wortmarke selbst ist so breit wie bisher
-    && mobil.punkt === 'rgb(154, 107, 255)' && (await dunkel.logo.boundingBox()).width < 135 + 32);
-  pruefe('In Agency Dunkel steht die hellere Wortmarkenfläche auf Anthrazit', await dunkel.logo.evaluate((e) =>
+  // M601: am Telefon so breit wie das Logo in Klassisch (Zeichen + „PixiNotes“ 15 px)
+  const klassischMobil = await oeffnen({ design: 'klassisch', theme: 'dark', touch: true });
+  const breiteKlassisch = (await klassischMobil.logo.boundingBox()).width;
+  await klassischMobil.seite.close();
+  pruefe('Auf Touch in Dunkel bleibt das vollständige Logo sichtbar, so breit wie in Klassisch', mobil.sichtbar && mobil.ruhe
+    && mobil.name === 'PixiNotes' && Math.abs((await dunkel.logo.boundingBox()).width - breiteKlassisch) <= 2);
+  pruefe('In Agency Dunkel steht die hellere Logofläche auf Anthrazit', await dunkel.logo.evaluate((e) =>
     getComputedStyle(e).backgroundColor === 'rgb(48, 51, 44)'
     && getComputedStyle(document.querySelector('.react-flow')).backgroundColor === 'rgb(40, 43, 37)'));
   await dunkel.logo.tap();

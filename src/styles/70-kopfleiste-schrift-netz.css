@@ -58,7 +58,7 @@
 @media (max-width: 359px) {
   .logo { padding: 0 8px; }
   /* M598: ganz schmal nur das Zeichen – der Name steht im aria-label; so passen die Aktionen in jedem Look daneben */
-  .logo--zeichen .logo-name, .logo.logo--zeichen .agency-wortmarke { display: none; }
+  .logo--zeichen .logo-name { display: none; }
   .logo--zeichen.active::before { left: 8px; }
   .top-actions button { width: 31px; }
 }
@@ -173,7 +173,10 @@ html[data-kopf-eng='an'] .tabs { top: calc(14px + var(--kopf-h) + var(--kopf-luf
   ascent-override: 92%; descent-override: 25%; line-gap-override: 0%;
 }
 :root {
-  --font-ui: 'PN Geist', 'Geist Variable', 'Geist', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-geist: 'PN Geist', 'Geist Variable', 'Geist', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-ui: var(--font-geist);
+  /* M601: die Schrift des Namens im Logo – in Klassisch und Agency Geist, auch wenn Agency --font-ui auf Readex setzt */
+  --font-marke: var(--font-geist);
   --font-display: 'Newsreader Variable', 'Newsreader', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
 }
 body { font-family: var(--font-ui); }
@@ -184,8 +187,9 @@ body { font-family: var(--font-ui); }
 /* … und setzt am Editor selbst „Inter" fest (nicht über die Variable) */
 .bn-container .bn-editor.bn-default-styles { font-family: var(--bn-font-family); }
 /* die Wortmarke – M598: neben dem App-Zeichen in der serifenlosen UI-Schrift, mittelstark, mit einer Spur Laufweite
-   (vorher Newsreader 21 px, zweiteilig gewichtet). pix·el setzt die Pixelschrift, Agency seine eigene Wortmarke. */
-.logo { font-family: var(--font-ui); font-weight: 600; font-size: 16px; letter-spacing: 0.01em; }
+   (vorher Newsreader 21 px, zweiteilig gewichtet). pix·el setzt die Pixelschrift. M601: Agency nimmt dieselbe Marke
+   wie Klassisch – darum --font-marke statt --font-ui (das Agency auf Readex setzt). */
+.logo { font-family: var(--font-marke); font-weight: 600; font-size: 16px; letter-spacing: 0.01em; }
 @media (max-width: 640px) { .logo { font-size: 15px; } }
 /* Titel und Überschriften */
 /* M420: Kartentitel (.drag-title) stehen wieder in der Sans — viele kleine Serifentitel machten das Board unruhig */
