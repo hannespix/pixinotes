@@ -79,7 +79,46 @@ html[data-aufbau-modus] .react-flow__node .card-body { cursor: pointer; }
    Pfeile und Striche tragen sie mittig auf der Linie. */
 .aufbau-marke.an-karte { transform: translate(calc(-100% + 6px), calc(-100% + 6px)); }
 .aufbau-marke:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-html[data-aufbau-vorschau] .aufbau-marke { display: none; }
+html[data-aufbau-vorschau] :is(.aufbau-marke, .aufbau-geist, .aufbau-kamera, .aufbau-wege) { display: none; }
+/* M604: weitere Marken an derselben Karte (Hervorheben) stehen nebeneinander; der gewählte Eintrag trägt einen Ring */
+.aufbau-marke.zusatz { gap: 2px; grid-auto-flow: column; transform: translate(calc(-100% + 6px + var(--k, 1) * 34px), calc(-100% + 6px)); }
+.aufbau-marke.gewaehlt { box-shadow: 0 0 0 3px var(--accent); }
+
+/* M604: Bewegen — Geisterkarte am Ziel (gestrichelt, ziehbar) und gestrichelter Weg vom Start dorthin. Linien in
+   Bildschirm-Stärke (non-scaling), Rahmen über --pn-inv (M527) */
+.aufbau-wege { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+.aufbau-wege line { stroke: var(--accent-strong); stroke-width: 2; stroke-dasharray: 7 6; vector-effect: non-scaling-stroke; opacity: .75; }
+.aufbau-wege line.gewaehlt { opacity: 1; stroke-width: 3; }
+.aufbau-wege marker path { fill: var(--accent-strong); }
+.aufbau-geist {
+  position: absolute; box-sizing: border-box; pointer-events: auto; cursor: grab; touch-action: none;
+  border: calc(2px * var(--pn-inv, 1)) dashed var(--accent-strong); border-radius: var(--r);
+  background: var(--accent-soft); color: var(--ink);
+}
+.aufbau-geist.zieht { cursor: grabbing; }
+.aufbau-geist.gewaehlt { border-style: solid; }
+.aufbau-geist:focus-visible { outline: calc(3px * var(--pn-inv, 1)) solid var(--accent); outline-offset: calc(2px * var(--pn-inv, 1)); }
+.aufbau-geist .ag-marke, .aufbau-kamera .ak-marke {
+  position: absolute; left: 0; top: 0; transform-origin: 0 0; scale: var(--pn-inv, 1); transform: translate(-6px, calc(-100% - 4px));
+  display: inline-flex; align-items: center; gap: 3px; height: 24px; padding: 0 8px; border-radius: var(--r-pill);
+  background: var(--accent-strong); color: var(--surface); font-weight: 800; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.aufbau-geist .ag-text {
+  position: absolute; left: 0; top: 0; transform-origin: 0 0; scale: var(--pn-inv, 1); padding: 8px 10px; max-width: 220px;
+  font-size: 13px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* M604: Kamera-Ausschnitt — gestrichelter Kasten mit Marke; ein Klick wählt den Eintrag */
+.aufbau-kamera {
+  position: absolute; box-sizing: border-box; padding: 0; pointer-events: auto; cursor: pointer; background: transparent; font: inherit;
+  border: calc(2px * var(--pn-inv, 1)) dashed var(--ink); border-radius: var(--r-sm);
+}
+.aufbau-kamera.gewaehlt { border-color: var(--accent-strong); border-style: solid; background: var(--accent-soft); }
+.aufbau-kamera:focus-visible { outline: calc(3px * var(--pn-inv, 1)) solid var(--accent); }
+.aufbau-kamera .ak-marke { background: var(--ink); }
+.aufbau-kamera.gewaehlt .ak-marke { background: var(--accent-strong); }
+/* M604: Ausschnitt aufziehen — eine Fläche über dem Board (die Liste bleibt bedienbar) */
+.aufbau-rechteck-flaeche { position: fixed; inset: 0; z-index: 65; cursor: crosshair; touch-action: none; }
+.aufbau-rechteck { position: absolute; border: 2px dashed var(--accent-strong); background: var(--accent-soft); border-radius: 4px; pointer-events: none; }
 
 /* Die Liste rechts (am Telefon unten) — schlank, ruhig, nur solange der Modus offen ist */
 .aufbau-liste {
@@ -113,7 +152,12 @@ html[data-aufbau-vorschau] .aufbau-marke { display: none; }
   background: var(--ink); color: var(--surface); font-weight: 800; font-size: 12px; font-variant-numeric: tabular-nums;
 }
 .aufbau-liste .al-schritt.mit .al-nr { background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
-.aufbau-liste .al-name { grid-column: 3 / 5; grid-row: 1; min-width: 0; display: flex; gap: 6px; align-items: baseline; overflow: hidden; }
+.aufbau-liste .al-name {
+  grid-column: 3 / 5; grid-row: 1; min-width: 0; display: flex; gap: 6px; align-items: baseline; overflow: hidden;
+  border: none; background: none; padding: 2px 4px; margin: -2px -4px; border-radius: var(--r-sm); font: inherit; color: inherit; text-align: left; cursor: pointer;
+}
+.aufbau-liste .al-name:hover { background: var(--surface-3); }
+.aufbau-liste .al-schritt.gewaehlt { box-shadow: inset 0 0 0 2px var(--accent); }
 .aufbau-liste .al-art { font-weight: 700; white-space: nowrap; }
 .aufbau-liste .al-text { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .aufbau-liste .al-weg { grid-row: 1; grid-column: 5; width: 28px; height: 28px; display: grid; place-items: center; border: none; background: none; color: var(--muted); border-radius: var(--r-pill); cursor: pointer; }
@@ -124,6 +168,23 @@ html[data-aufbau-vorschau] .aufbau-marke { display: none; }
 }
 .aufbau-liste .al-effekt { grid-column: 2 / 4; }
 .aufbau-liste .al-start { grid-column: 4 / 6; }   /* bis unter das Entfernen-Kreuz: „Nach vorigem" passt ganz hinein */
+/* M604: Weitere Schritte (Bewegen, Hervorheben, Kamera) und die Einstellungen des gewählten Eintrags */
+.aufbau-liste .al-werkzeuge { display: flex; flex-wrap: wrap; gap: 6px; }
+.aufbau-liste .al-werkzeuge .al-knopf { min-height: 32px; padding: 0 10px; font-size: 12px; }
+.aufbau-liste .al-mehr { grid-column: 1 / -1; grid-row: 3; display: flex; flex-direction: column; gap: 6px; padding: 6px 2px 2px 30px; }
+.aufbau-liste .al-feld { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 12px; }
+/* Beschriftung über der Zeile: Auswahl und Zahl bekommen die ganze Breite (sonst blieb von „Langsam" nur „La") */
+.aufbau-liste .al-feld > span:first-child { flex-basis: 100%; color: var(--muted); }
+.aufbau-liste .al-feld select { flex: 1 1 0; min-width: 0; }
+.aufbau-liste .al-ms {
+  width: 64px; height: 28px; font: inherit; font-size: 12px; color: var(--ink); font-variant-numeric: tabular-nums;
+  background: var(--surface); border: 1px solid var(--feld-rand); border-radius: var(--r-sm); padding: 0 6px;
+}
+.aufbau-liste .al-einheit { color: var(--muted); }
+.aufbau-liste .al-haken { display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; }
+.aufbau-liste .al-tipp { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.35; }
+.aufbau-liste .al-reihe { display: flex; flex-wrap: wrap; gap: 4px; }
+.aufbau-liste .al-knopf.klein { min-height: 28px; padding: 0 8px; font-size: 12px; }
 .aufbau-liste .al-fuss { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; border-top: 1px solid var(--border-soft); }
 .aufbau-liste .al-knopf {
   display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: var(--r-pill);
@@ -133,4 +194,4 @@ html[data-aufbau-vorschau] .aufbau-marke { display: none; }
 .aufbau-liste .al-knopf:disabled { color: var(--muted); cursor: default; }
 .aufbau-liste .al-knopf.leise { border-color: transparent; color: var(--muted); }
 .aufbau-liste .al-knopf.haupt { margin-left: auto; background: var(--ink); color: var(--surface); border-color: var(--ink); }
-.aufbau-liste :is(button, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.aufbau-liste :is(button, select, input):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

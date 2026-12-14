@@ -32,6 +32,7 @@ import { isFirstRun } from './lib/firstRun';
 import { Backlinks, backlinksLaden } from './components/Backlinks';
 import { kontextmenueLaden } from './components/Kontextmenue';
 import { navKartenLaden } from './components/Navigation';
+import { ebenenMenuLaden } from './components/EbenenMenu';
 import { GeteiltHost } from './components/GeteiltHost';
 import { TooltipLayer } from './components/TooltipLayer';
 import { Tastatur } from './components/Tastatur';
@@ -299,6 +300,8 @@ function imLeerlaufVorladen() {
     // das erste Aufklappen nicht warten und alles offline da ist
     void kontextmenueLaden().catch(() => null);
     void navKartenLaden().catch(() => null);
+    void ebenenMenuLaden().catch(() => null);   // M604: Inhalt der ⋯-Menüs an Board, Projekt und Bereich
+    void import('./lib/aufbau').catch(() => null);   // M604: Beginn der Reise per Kürzel (Tastatur.tsx)
     void backlinksLaden().catch(() => null);   // M538: verwaiste Bilder der Geräte-Ablage (eine Minute später, im Leerlauf)
     // M523: Einstellungen, Hilfe und die Dialoge der Leisten fehlten hier — ohne Netz ließ sich nach dem Start keines
     // davon öffnen, und der gescheiterte Nachlade-Versuch riss die ganze Darstellung mit („lässt sich nicht anzeigen")

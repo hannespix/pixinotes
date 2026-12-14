@@ -7,7 +7,7 @@ import { boardVonAussen, gestaltLaden, kartenVonAussen } from './sicher';
 import type { BoardDoc } from '../store';
 import { uid, type AppNode, type KanbanData } from '../types';
 import { anhangKarte, uebernimmDateien, type SyncDatei } from './syncFolder';
-import { aufbauIdsNeu } from './aufbauIds';
+import { aufbauIdsNeu, boardAufbauNeu } from './aufbauIds';
 
 interface SharePayload {
   app: 'pixinotes-board';
@@ -145,6 +145,7 @@ export function cloneSharedBoard(board0: BoardDoc, idMap: Map<string, string> = 
     id: uid(),
     name: `${board.name ?? 'Board'} (geteilt)`,
     nodes: aufbauIdsNeu(nodes, idMap, kanteMap, strichMap),   // M603
+    ...boardAufbauNeu(board.aufbau, idMap, kanteMap, strichMap),   // M604
     edges,
     drawings,
     ...(comments.length ? { comments } : {}),

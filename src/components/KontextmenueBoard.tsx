@@ -9,7 +9,8 @@ import { makeNote } from '../lib/nodes';
 import { ablageSetzen, kontextAbo, kontextSetzen, kontextZiel } from '../lib/kontextmenue';
 import { insBild } from './EbenenMenu';
 import { taste } from '../lib/tasten';
-import { IFit, IGridLayout, IPen, IPlus, ITag, ITrash, INote, IStopSq } from './Icons';
+import { IFit, IGridLayout, IPen, IPlus, ITag, ITrash, INote, IStopSq, IReihenfolge, IPlay } from './Icons';
+import { aufbauModusSetzen, BOARD_RAHMEN, rahmenReiseStarten } from '../lib/rahmenReise';
 import { alleToolsAnhalten, laufendeTools } from '../lib/toolsLaufen';
 
 /** Das Menü für Fläche und Verbindung — lebt im Board, weil es dessen Kamera braucht */
@@ -63,6 +64,15 @@ export function BoardKontextmenueInhalt() {
         >
           <IGridLayout size={14} /><span>Alles auswählen</span>{tk('alleWaehlen')}
         </button>
+        {/* M604: Aufbau für das ganze Board („Rahmen 0" der Reise, auch ohne Rahmen) */}
+        <button role="menuitem" data-taste="board-aufbau-festlegen" onClick={tun(() => aufbauModusSetzen(st.activeId, BOARD_RAHMEN))}>
+          <IReihenfolge size={14} /><span>Aufbau des Boards festlegen …</span>{selectActiveBoard(st).aufbau?.length ? <span className="aufbau-zahl">{selectActiveBoard(st).aufbau!.length}</span> : null}
+        </button>
+        {!!selectActiveBoard(st).aufbau?.length && (
+          <button role="menuitem" data-taste="board-aufbau-praesentieren" onClick={tun(() => rahmenReiseStarten(st.activeId, BOARD_RAHMEN))}>
+            <IPlay size={14} /><span>Schritt für Schritt präsentieren</span>{tk('rahmenReise')}
+          </button>
+        )}
         <div className="ebenen-menu-titel">Werkzeuge</div>
         <button role="menuitem" onClick={tun(() => st.setTool('pen'))}>
           <IPen size={14} /><span>Zeichnen</span>{tk('zeichnen')}

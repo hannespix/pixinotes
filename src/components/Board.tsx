@@ -2,7 +2,7 @@ import { nachLazy } from '../lib/nachLazy';
 import { gemerkteAnsicht } from '../lib/boardAnsicht';
 import { fokusAnsicht, fokusAnsichtMarkieren, fokusStufeLoesen, fokusZoomFuer, FOKUS_ANSICHT_EREIGNIS, FOKUS_ZOOM_EREIGNIS } from '../lib/fokusAnsicht';
 import { overlayOffen } from '../lib/overlay';
-import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   Background,
   BackgroundVariant,
@@ -80,6 +80,7 @@ import { DrawingLayer } from './DrawingLayer';
 import { FingerGesten } from './FingerGesten';
 import { BoardKontextmenue } from './Kontextmenue';
 import { RahmenReiseHost } from './RahmenReiseHost';
+import { lageAbo, lageStand } from '../lib/aufbauLage';
 import { REISE_RUHT, reiseFliegt } from '../lib/rahmenReise';
 import { fristenLaden } from '../lib/dates';
 import { rufnummernLaden } from '../lib/rufnummer';
@@ -887,7 +888,10 @@ export function Board() {
   // M486: Gleiche Karte → dasselbe Objekt. Sonst hielte React Flow jede Karte mit Klasse (Schrift, Größe, Archiv)
   // bei jedem Zug-Ereignis für geändert und zeichnete sie samt ihrer Verbindungen neu.
   const rfCache = useRef(new WeakMap<AppNode, AppNode>());
-  const rfNodes = useMemo(
+  // M604: Aufbau-Schritt „bewegen" — Anzeige-Lage während der Rahmen-Reise (lib/aufbauLage.ts); nur hier, nie im Store
+  const lage = useSyncExternalStore(lageAbo, lageStand);
+  const lageCache = useRef(new WeakMap<AppNode, AppNode>());
+  const rfNodesRoh = useMemo(
     () => nodes.map((n) => {
       // M200: Schrift/Größe pro Karte als Klassen am Node-Wrapper — das CSS
       // erledigt den Rest, kein Durchreichen in jede Karten-Komponente nötig
@@ -906,6 +910,19 @@ export function Board() {
     }),
     [nodes, showArchived, focusCard],
   );
+  const rfNodes = useMemo(() => {
+    if (!lage) return rfNodesRoh;
+    return rfNodesRoh.map((n) => {
+      const v = lage.get(n.id);
+      if (!v || v.von.x !== n.position.x || v.von.y !== n.position.y) return n;
+      const x = n.position.x + v.dx; const y = n.position.y + v.dy;
+      const alt = lageCache.current.get(n);
+      if (alt && alt.position.x === x && alt.position.y === y) return alt;
+      const neu = { ...n, position: { x, y } };
+      lageCache.current.set(n, neu);
+      return neu;
+    });
+  }, [rfNodesRoh, lage]);
   // M486: hängt nur an der Menge archivierter Karten, nicht an jeder Lage — sonst neue Kanten-Objekte je Zug-Ereignis
   const archivKey = useMemo(() => nodes.filter((n) => n.archived).map((n) => n.id).join('\n'), [nodes]);
   const rfEdges = useMemo(() => {

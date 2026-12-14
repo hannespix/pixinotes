@@ -85,6 +85,9 @@ export function rahmenPfeilNr(nodes: AppNode[], edges: Edge[], edgeId: string): 
   return nrStand.nr.get(edgeId) ?? 0;
 }
 
+/** M604: Kennung von „Rahmen 0" — dem Aufbau des ganzen Boards (`board.aufbau`), in der Reise vor allen Rahmen */
+export const BOARD_RAHMEN = '#board';
+
 /* ---------- Fliegt die Kamera gerade? ---------- */
 // Während des Flugs rechnet das Board seine Bedien-Größe (`--pn-ui`, Board.tsx uiMelden) nicht nach: Jede Stufe davon
 // ist eine Stilrechnung über das ganze Board (bei 200 Karten 5 000 Elemente, gemessen um 180 ms) — im Flug zoomt die
@@ -148,25 +151,4 @@ export function rahmenReiseBeenden(): void {
   melden();
 }
 
-/**
- * Wo beginnt eine Reise, die nicht am Titel eines Rahmens gestartet wird (Kürzel, Menü)? Beim gewählten Rahmen, sonst
- * beim Rahmen, in dem die gewählte Karte liegt, sonst beim ersten der Reise. `null`: Das Board hat keinen Rahmen.
- */
-export function reiseStart(nodes: AppNode[], edges: Edge[]): string | null {
-  const reise = rahmenReise(nodes, edges);
-  if (!reise.length) return null;
-  const gewaehlt = nodes.filter((n) => n.selected && !n.archived);
-  const rahmen = gewaehlt.find((n) => n.type === 'frame');
-  if (rahmen) return rahmen.id;
-  const karte = gewaehlt[0];
-  if (karte) {
-    const w = karte.measured?.width ?? karte.width ?? 260; const h = karte.measured?.height ?? karte.height ?? 120;
-    const mx = karte.position.x + w / 2; const my = karte.position.y + h / 2;
-    const drin = reise.filter((f) => {
-      const fw = f.measured?.width ?? f.width ?? 0; const fh = f.measured?.height ?? f.height ?? 0;
-      return mx >= f.position.x && mx <= f.position.x + fw && my >= f.position.y && my <= f.position.y + fh;
-    }).sort((a, b) => ((a.width ?? 0) * (a.height ?? 0)) - ((b.width ?? 0) * (b.height ?? 0)))[0];
-    if (drin) return drin.id;
-  }
-  return reise[0].id;
-}
+// M604: `reiseStart` (wo eine Reise per Kürzel beginnt) steht jetzt in aufbau.ts — nachgeladen, nicht im Start-Paket.

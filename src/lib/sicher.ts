@@ -177,6 +177,8 @@ export const gestalt = {
   karte: <T extends AppNode>(n: T): T => n,
   strich: <T,>(s: T): T => s,
   gespraech: <T,>(c: T): T => c,
+  /** M604: Aufbau-Schritte des ganzen Boards (dieselbe Prüfung wie die eines Rahmens) */
+  aufbau: (l: unknown[]): unknown[] => l,
 };
 /** M522: die Gestalt-Prüfung laden (einmal) — vor jedem Weg, der Fremdes im Start-Paket annimmt */
 export const gestaltLaden = () => import('./sicherGestalt');
@@ -270,6 +272,8 @@ export function boardVonAussen(roh: unknown, id: string): BoardDoc | null {
     // M522: Punkte eines Strichs sind Zahlenpaare, Beiträge eines Gesprächs Text — sonst fiel die Zeichen- bzw. Kommentar-Ebene aus
     ...(b.drawings !== undefined ? { drawings: liste<NonNullable<BoardDoc['drawings']>[number]>(b.drawings, (s) => Array.isArray(s.points)).map(gestalt.strich) } : {}),
     ...(b.comments !== undefined ? { comments: liste<NonNullable<BoardDoc['comments']>[number]>(b.comments, (c) => Array.isArray(c.msgs) && text(c.nodeId)).map(gestalt.gespraech) } : {}),
+    // M604: Aufbau des Boards — keine Liste fällt weg, Einträge richtet die Gestalt-Prüfung
+    aufbau: Array.isArray(b.aufbau) ? gestalt.aufbau(b.aufbau) as BoardDoc['aufbau'] : undefined,
   };
 }
 
