@@ -536,7 +536,8 @@ const kantenPunkt = (P, id, anteil = 0.33) => P.evaluate(([id, a]) => {
   const q = p.getPointAtLength(p.getTotalLength() * a); const m = p.getScreenCTM();
   return [m.a * q.x + m.c * q.y + m.e, m.b * q.x + m.d * q.y + m.f];
 }, [id, anteil]);
-const marken = (P) => P.evaluate(() => [...document.querySelectorAll('.aufbau-marke')].map((b) => ({ ziel: b.dataset.ziel, nr: b.textContent.trim(), mit: b.classList.contains('mit') })));
+// M606: „mit/nach vorigem" trägt keine eigene Nummer mehr, sondern einen Ring; die Gruppe steht in data-gruppe
+const marken = (P) => P.evaluate(() => [...document.querySelectorAll('.aufbau-marke')].map((b) => ({ ziel: b.dataset.ziel, nr: b.textContent.trim() || (b.classList.contains('ring') ? b.dataset.gruppe : ''), mit: b.classList.contains('mit'), ring: b.classList.contains('ring') })));
 const zielSchl = (s) => `${s.ziel.art === 'kante' ? 'e' : s.ziel.art === 'strich' ? 's' : 'k'}:${s.ziel.id}`;
 const reihe = async (P) => (await aufbauVon(P)).map((s) => `${zielSchl(s)}${s.start === 'klick' ? '' : `(${s.start})`}`).join(' ');
 
@@ -557,8 +558,9 @@ console.log('\n════ A: Aufbau festlegen ════');
   pruefe('A3 Klicks setzen Nummernmarken in Klick-Reihenfolge (t1 = 1, k1 = 2)', await bis(async () => (await reihe(B.P)) === 'k:t1 k:k1'
     && JSON.stringify((await marken(B.P)).map((m) => m.nr)) === '["1","2"]'), `${await reihe(B.P)} ${JSON.stringify(await marken(B.P))}`);
   await klickKarte('k1');
-  pruefe('A4 ein zweiter Klick auf das zuletzt gesetzte macht es „mit vorigem" (gleiche Nummer, andere Marke)',
-    await bis(async () => (await reihe(B.P)) === 'k:t1 k:k1(mit)' && (await marken(B.P)).find((m) => m.ziel === 'k:k1')?.mit === true && (await marken(B.P)).find((m) => m.ziel === 'k:k1')?.nr === '1'),
+  pruefe('A4 ein zweiter Klick auf das zuletzt gesetzte macht es „mit vorigem" (gleiche Gruppe, Ring statt zweiter Nummer – M606)',
+    await bis(async () => (await reihe(B.P)) === 'k:t1 k:k1(mit)' && (await marken(B.P)).find((m) => m.ziel === 'k:k1')?.mit === true && (await marken(B.P)).find((m) => m.ziel === 'k:k1')?.nr === '1'
+      && (await marken(B.P)).find((m) => m.ziel === 'k:k1')?.ring === true),
     `${await reihe(B.P)} ${JSON.stringify(await marken(B.P))}`);
   await klickKarte('k2');
   const [ex, ey] = await kantenPunkt(B.P, 'e1'); await B.P.mouse.click(ex, ey); await zweiBilder(B.P);

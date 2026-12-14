@@ -21,12 +21,15 @@ export function BoardPdf() {
   const [archiv, setArchiv] = useState(false);
   const [original, setOriginal] = useState(true);
   const [word, setWord] = useState(false);
+  const [sprechernotizen, setSprechernotizen] = useState(false);
   const [nurAuswahl, setNurAuswahl] = useState(true);
   const [laeuft, setLaeuft] = useState<Fortschritt | null>(null);
   const abbruch = useRef(false);
   const huelle = useRef<HTMLDivElement>(null);
   const erstes = useRef<HTMLInputElement>(null);
 
+  // M606: Rahmen mit Sprechernotizen — nur dann steht die Wahl im Dialog
+  const notizZahl = board.nodes.filter((n) => n.type === 'frame' && String((n.data as { notizen?: unknown }).notizen ?? '').trim()).length;
   const ausgewaehlt = board.nodes.filter((n) => n.selected && (archiv || !n.archived)).length;
   const auswahlAn = nurAuswahl && ausgewaehlt > 0;
   const kommentarZahl = (board.comments ?? []).length;
@@ -55,7 +58,7 @@ export function BoardPdf() {
       const aktuell = selectActiveBoard(useBoard.getState());
       const auswahl = auswahlAn ? new Set(aktuell.nodes.filter((n) => n.selected).map((n) => n.id)) : null;
       try {
-        const e = await boardPdfErstellen(aktuell, { aufteilung, quer, kommentare, archiv, auswahl, original, word }, setLaeuft, () => abbruch.current);
+        const e = await boardPdfErstellen(aktuell, { aufteilung, quer, kommentare, archiv, auswahl, original, word, sprechernotizen }, setLaeuft, () => abbruch.current);
         showToast(aufteilung === 'eins' ? `PDF erstellt: ${e.datei}` : `ZIP erstellt: ${e.datei}`);
         boardPdfSchliessen();
       } catch (err) {
@@ -122,6 +125,12 @@ export function BoardPdf() {
               <span>Kommentare mitnehmen{kommentarZahl > 0 ? ` (${kommentarZahl})` : ''}</span>
               <input type="checkbox" checked={kommentare} disabled={!!laeuft} onChange={(e) => setKommentare(e.target.checked)} />
             </label>
+            {notizZahl > 0 && aufteilung !== 'karten' && (
+              <label className="modal-row modal-row-check">
+                <span>Sprechernotizen mitnehmen{` (${notizZahl})`}</span>
+                <input type="checkbox" checked={sprechernotizen} disabled={!!laeuft} onChange={(e) => setSprechernotizen(e.target.checked)} data-taste="board-pdf-sprechernotizen" />
+              </label>
+            )}
             <label className="modal-row modal-row-check">
               <span>Archivierte Karten mitnehmen</span>
               <input type="checkbox" checked={archiv} disabled={!!laeuft} onChange={(e) => setArchiv(e.target.checked)} />

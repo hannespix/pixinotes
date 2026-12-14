@@ -8,14 +8,15 @@
 //   Kanban                Ticket-ID, Spalte `spalte:<Nummer ab 0>`
 //   Tabelle               Zeile `z<Nummer ab 1>` (die Zeile der Daten — Sortieren und Filtern ändern sie nicht)
 //   Ideen-Bubbles         Kennung der Blase (älteste Idee mit diesem Text), Gruppe `gruppe:<Kennung>`
+//   Wochenplan            Kennung des Termins (M606), in der Reihenfolge Tag, Beginn
 // Im DOM tragen die Teile `data-teil` (Notizen: BlockNotes eigenes `data-id` am Block der obersten Ebene), Ideen in
 // einer Gruppe zusätzlich `data-teil-gruppe` — so versteckt eine Gruppe auch ihre Ideen (lib/aufbauAnzeige.ts).
-import type { AppNode, AufbauEffekt, AufbauStart, KanbanData, SheetData } from '../types';
+import type { AppNode, AufbauEffekt, AufbauStart, KanbanData, SheetData, WeekData } from '../types';
 import { kanbanCols } from '../types';
 import { blasenVon, bubblesDaten } from './bubbles';
 import { flowTeile } from './mermaidTeile';
 
-export type TeilArt = 'knoten' | 'kante' | 'block' | 'ticket' | 'spalte' | 'zeile' | 'idee' | 'gruppe';
+export type TeilArt = 'knoten' | 'kante' | 'block' | 'ticket' | 'spalte' | 'zeile' | 'idee' | 'gruppe' | 'termin';
 export interface Teil {
   id: string;
   art: TeilArt;
@@ -30,9 +31,9 @@ export interface Teil {
 export type TeilWeise = 'einzeln' | 'gruppe';
 
 /** Kartenarten mit Teilen */
-export const TEIL_ARTEN: readonly string[] = ['mermaid', 'note', 'kanban', 'sheet', 'bubbles'];
+export const TEIL_ARTEN: readonly string[] = ['mermaid', 'note', 'kanban', 'sheet', 'bubbles', 'week'];
 export const TEIL_ART_NAME: Record<TeilArt, string> = {
-  knoten: 'Form', kante: 'Pfeil', block: 'Absatz', ticket: 'Ticket', spalte: 'Spalte', zeile: 'Zeile', idee: 'Idee', gruppe: 'Gruppe',
+  knoten: 'Form', kante: 'Pfeil', block: 'Absatz', ticket: 'Ticket', spalte: 'Spalte', zeile: 'Zeile', idee: 'Idee', gruppe: 'Gruppe', termin: 'Termin',
 };
 
 const textAus = (c: unknown): string => (typeof c === 'string' ? c
@@ -88,6 +89,11 @@ function rechnen(n: AppNode): Teil[] | null {
       const l = je.get(z); if (l) l.push(roh.trim()); else je.set(z, [roh.trim()]);
     }
     return [...je.keys()].sort((a, b) => a - b).map((z) => ({ id: `z${z}`, art: 'zeile', text: kurz(je.get(z)!.join(' · ')) }));
+  }
+  if (n.type === 'week') {     // M606: Termine eines Wochenplans, Tag für Tag
+    const e = Array.isArray((d as WeekData).entries) ? (d as WeekData).entries : [];
+    return e.filter((x) => x && typeof x.id === 'string').slice().sort((a, b) => (a.day - b.day) || (a.start - b.start))
+      .map((x) => ({ id: x.id, art: 'termin', text: kurz(String(x.text ?? '')) || '…' }));
   }
   if (n.type === 'bubbles') {
     const b = bubblesDaten(d);

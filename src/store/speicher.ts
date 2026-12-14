@@ -398,7 +398,9 @@ function initSingleWriter(): void {
       if (writerRole === 'writer') demoted(); // Lock gestohlen („Hier weiterarbeiten" woanders)
     });
 }
-if (typeof window !== 'undefined') initSingleWriter();
+// M606: Das Referentenfenster (`?referent=…`, components/ReferentFenster.tsx) zeigt nur, was das Hauptfenster schickt —
+// es liest den Stand nie mit und schreibt ihn nie; es nimmt auch nicht die Schreibrechte, wenn das Hauptfenster schließt
+if (typeof window !== 'undefined') { if (/[?&]referent=/.test(location.search)) writerRole = 'follower'; else initSingleWriter(); }
 
 // Sync-Audit M81: Nach einem Import (Sync-Ordner/WebDAV/Datei/anderes Fenster)
 // darf der Auto-Sync denselben Stand nicht gleich wieder MIT NEUEM Zeitstempel

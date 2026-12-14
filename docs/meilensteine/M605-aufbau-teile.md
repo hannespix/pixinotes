@@ -66,6 +66,6 @@ die Anzeige in der Reise und die Bedienung im Aufbau-Modus.
 - Diagramme: nur Flussdiagramme (`flowchart`/`graph`); Sequenz-, Gantt- und andere Mermaid-Arten bleiben ganze Karten.
   Untergraphen (`subgraph`) sind keine eigenen Teile, ihre Formen schon.
 - Notiz: nur die oberste Ebene; eingerückte Punkte gehen mit ihrem Elternpunkt.
-- Protokoll-TOPs und Wochenplan: noch keine Teile (Vorschlag: TOP-Kennung bzw. Tag als `teil`, gleicher Weg).
+- Protokoll-TOPs: noch keine Teile. Wochenplan-Termine sind seit [M606](M606-referentenansicht.md) Teile.
 - Die Präsentation (Presenter, Folien) kennt die Schritte weiterhin nicht, auch keine Teil-Schritte.
 - Bewegen und Hervorheben gelten für ganze Karten, nicht für Teile.

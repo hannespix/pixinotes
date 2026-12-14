@@ -2,7 +2,7 @@
 PR: #309 · Prüfreihe: `pruefungen/m603-aufbau-schritte.mjs` (Port 5603) · Datum: 2026-12-14
 
 Stufe 1 des „Seminar-Modus". Darauf bauen auf: [M604](M604-aufbau-bewegung.md) (Bewegen, Hervorheben, Kamera-Schritte,
-Dauer und Pause, Aufbau des ganzen Boards), [M605](M605-aufbau-teile.md) (Schritte in Karten) und M606 (Referentenansicht und Publikum).
+Dauer und Pause, Aufbau des ganzen Boards), [M605](M605-aufbau-teile.md) (Schritte in Karten) und [M606](M606-referentenansicht.md) (Referentenansicht und Publikum).
 
 ## Warum
 Wunsch des Besitzers: „Für eine Präsentationssituation soll es möglich sein, Flowcharts, Cards, Module etc. in einer Art

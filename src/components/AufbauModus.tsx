@@ -28,6 +28,7 @@ import {
   reiseVersteckt, schrittNeu, strichMitte, ursprung, verschieben, vorhandenAus, zielDa, zielSchluessel,
 } from '../lib/aufbau';
 import { anhalten, aufbauAnzeigeEnde, bewegungRuhig, dauerVon, dunkelSetzen, flaechenZoom, gruppeAbspielen, lageWechseln, teilElemente, versteckenSetzen, type Gleiten } from '../lib/aufbauAnzeige';
+import { ARTEN, kartenText, kuerzen, zielName as zielNameVon } from '../lib/aufbauNamen';
 import { TEIL_ART_NAME, teilDa, teilEffekt, teileAutomatisch, teileVon, teilWeisen, type Teil, type TeilWeise } from '../lib/aufbauTeile';
 import { lageSetzen } from '../lib/aufbauLage';
 import { frameMembers } from '../lib/arrange';
@@ -51,33 +52,10 @@ const ms = (v: string): number | undefined => { const n = Math.round(Number(v));
 const STARTS: Array<{ wert: AufbauStart; label: string }> = [
   { wert: 'klick', label: 'Bei Klick' }, { wert: 'mit', label: 'Mit vorigem' }, { wert: 'nach', label: 'Nach vorigem' },
 ];
-const ARTEN: Record<string, string> = {
-  note: 'Notiz', image: 'Bild', file: 'Datei', kanban: 'Kanban', mermaid: 'Diagramm', shape: 'Form', gantt: 'Zeitplan',
-  calendar: 'Kalender', frame: 'Rahmen', week: 'Woche', time: 'Zeiterfassung', htmlapp: 'HTML-App', minutes: 'Protokoll',
-  sheet: 'Tabelle', bubbles: 'Ideen', kontakt: 'Kontakt', email: 'E-Mail', portal: 'Portal', fluessig: 'Flüssige Schrift',
-  pixi: 'Pixi', hund: 'Hund',
-};
 /** Breite der Liste rechts (bzw. Höhe unten am Telefon) — die Kamera lässt ihr Platz */
 const LISTE_BREIT = 320;
 const schmal = () => window.innerWidth < 640;
 
-/** Kurzer Text einer Karte für die Liste (Inhalt des Nutzers — nicht übersetzen) */
-function kartenText(n: AppNode): string {
-  const d = n.data as Record<string, unknown>;
-  for (const k of ['title', 'titel', 'name', 'subject', 'text', 'frage']) {
-    const v = d[k];
-    if (typeof v === 'string' && v.trim()) return v.trim();
-  }
-  const bloecke = Array.isArray(d.blocks) ? d.blocks as Array<{ content?: unknown }> : [];
-  for (const b of bloecke) {
-    const c = b?.content;
-    const t = typeof c === 'string' ? c : Array.isArray(c) ? c.map((x) => (typeof (x as { text?: unknown }).text === 'string' ? (x as { text: string }).text : '')).join('') : '';
-    if (t.trim()) return t.trim();
-  }
-  if (typeof d.code === 'string') return d.code.split('\n').find((z) => z.trim())?.trim() ?? '';
-  return '';
-}
-const kuerzen = (t: string, max = 34) => (t.length > max ? `${t.slice(0, max - 1)}…` : t);
 
 /** Einen Eintrag herausnehmen. Rückt dadurch ein „mit/nach vorigem" an den Anfang, wird er ein eigener Schritt — sonst
  *  liefe er unbemerkt von selbst beim Betreten des Rahmens (automatische Gruppe) */
@@ -398,6 +376,8 @@ export default function AufbauModus() {
     const taste = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       e.preventDefault(); e.stopImmediatePropagation();
+      // M606: aus den Sprechernotizen erst nur heraus
+      if ((e.target as HTMLElement | null)?.closest?.('.al-notizen textarea')) { (e.target as HTMLElement).blur(); return; }
       if (rechteckModus) { setRechteckModus(false); setRechteck(null); } else if (vorschauStopp.current) vorschauStopp.current();
       else if (teilKarteRef.current) setTeilKarte(null);    // M605: erst die aufgeklappten Teile
       else schliessen();
@@ -577,25 +557,20 @@ export default function AufbauModus() {
     aendern(s.id, { nach: { x: Math.round(s.nach.x + g.dx), y: Math.round(s.nach.y + g.dy) } });
   };
 
-  const zielName = (s: AufbauSchritt): { art: string; text: string } => {
-    const z = s.ziel;
-    if (s.effekt === KAMERA) return { art: 'Kamera', text: s.ansicht ? `${Math.round(s.ansicht.w)} × ${Math.round(s.ansicht.h)}` : 'ganzer Rahmen' };
-    if (z.art === 'karte' && z.teil) {     // M605: „Diagramm · Knoten  Start"
-      const n = nodeMap.get(z.id); const t = teileVon(n)?.find((x) => x.id === z.teil);
-      const zeile = /^z(\d+)$/.exec(z.teil);
-      return { art: `${ARTEN[n?.type ?? ''] ?? 'Karte'} · ${t ? TEIL_ART_NAME[t.art] : zeile ? TEIL_ART_NAME.zeile : 'Teil'}`, text: t?.text ?? (zeile ? `${zeile[1]} (leer)` : '') };
-    }
-    if (z.art === 'karte') { const n = nodeMap.get(z.id); return { art: ARTEN[n?.type ?? ''] ?? 'Karte', text: n ? kuerzen(kartenText(n)) : '' }; }
-    if (z.art === 'kante') {
-      const e = edges.find((x) => x.id === z.id);
-      const a = e ? kuerzen(kartenText(nodeMap.get(e.source) ?? ({ data: {} } as AppNode)), 14) : '';
-      const b = e ? kuerzen(kartenText(nodeMap.get(e.target) ?? ({ data: {} } as AppNode)), 14) : '';
-      return { art: 'Pfeil', text: a || b ? `${a} → ${b}` : '' };
-    }
-    return { art: 'Zeichnung', text: '' };
-  };
+  const zielName = (s: AufbauSchritt): { art: string; text: string } => zielNameVon(s, nodeMap, edges);
 
-  /* ---------- Marken: an der Karte oben links, in der Mitte des Pfeils, am Anfang des Strichs ---------- */
+  /* ---------- Marken: an der Karte oben links, in der Mitte des Pfeils, am Anfang des Strichs ----------
+     M606: Ein Eintrag „mit/nach vorigem" trägt keine eigene Nummer mehr, sondern einen Ring — er gehört zur Gruppe der
+     Nummer davor (vorher stand dieselbe Nummer zweimal nebeneinander, z. B. an Pfeil und Form). Zeigt der Zeiger auf
+     eine Marke, heben sich alle Marken ihrer Gruppe hervor. */
+  const [gruppeZeigt, setGruppeZeigt] = useState<number | null>(null);
+  const folger = (s: AufbauSchritt, i: number) => s.start !== 'klick' && (nummern[i] ?? 0) > 0;
+  const gruppeProps = (i: number) => ({
+    'data-gruppe': nummern[i] || 0,
+    onPointerEnter: () => setGruppeZeigt(nummern[i] || 0), onPointerLeave: () => setGruppeZeigt(null),
+    onFocus: () => setGruppeZeigt(nummern[i] || 0), onBlur: () => setGruppeZeigt(null),
+  });
+  const gruppeKlasse = (i: number) => (gruppeZeigt !== null && (nummern[i] || 0) === gruppeZeigt ? ' gruppe-an' : '');
   const zusatzJe = new Map<string, number>();
   const marken = liste.map((s, i) => {
     if (s.effekt === KAMERA || s.effekt === BEWEGEN || s.ziel.teil || !zielDa(s.ziel, vorhanden)) return null;     // M604: an Ausschnitt bzw. Geisterkarte; M605: Teile unten
@@ -618,32 +593,64 @@ export default function AufbauModus() {
     const k = zielSchluessel(s.ziel);
     const nr = s.effekt === HERVORHEBEN ? (zusatzJe.get(k) ?? 0) + 1 : 0;
     if (nr) zusatzJe.set(k, nr);
+    const ring = !nr && folger(s, i);
     return (
-      <button key={s.id} type="button" className={`aufbau-marke nodrag nopan${s.ziel.art === 'karte' ? ' an-karte' : ''}${s.start !== 'klick' ? ' mit' : ''}${nr ? ' zusatz' : ''}${gewaehlt === s.id ? ' gewaehlt' : ''}`} data-taste="aufbau-marke" data-ziel={k} data-effekt={s.effekt}
-        style={{ left: x, top: y, ...(nr ? { ['--k' as string]: nr } : {}) }} onClick={() => (nr ? setGewaehlt(s.id) : klick(s.ziel))}
-        aria-label={nr ? `Schritt ${nummern[i]}: Hervorheben – wählen` : `Schritt ${nummern[i]}: ${name.art} – herausnehmen`} title={nr ? 'Hervorheben' : s.start === 'mit' ? 'Mit vorigem' : s.start === 'nach' ? 'Nach vorigem' : undefined}>
-        {nr ? <ITarget size={12} /> : null}{nummern[i] || 'A'}
+      <button key={s.id} type="button" className={`aufbau-marke nodrag nopan${s.ziel.art === 'karte' ? ' an-karte' : ' an-linie'}${s.start !== 'klick' ? ' mit' : ''}${ring ? ' ring' : ''}${nr ? ' zusatz' : ''}${gewaehlt === s.id ? ' gewaehlt' : ''}${gruppeKlasse(i)}`} data-taste="aufbau-marke" data-ziel={k} data-effekt={s.effekt}
+        style={{ left: x, top: y, ...(nr ? { ['--k' as string]: nr } : {}) }} onClick={() => (nr ? setGewaehlt(s.id) : klick(s.ziel))} {...gruppeProps(i)}
+        aria-label={nr ? `Schritt ${nummern[i]}: Hervorheben – wählen` : ring ? `Schritt ${nummern[i]} (${s.start === 'mit' ? 'mit vorigem' : 'nach vorigem'}): ${name.art} – herausnehmen` : `Schritt ${nummern[i]}: ${name.art} – herausnehmen`}
+        title={nr ? 'Hervorheben' : s.start === 'mit' ? `Mit vorigem (Schritt ${nummern[i]})` : s.start === 'nach' ? `Nach vorigem (Schritt ${nummern[i]})` : undefined}>
+        {nr ? <><ITarget size={12} />{nummern[i] || 'A'}</> : ring ? null : nummern[i] || 'A'}
       </button>
     );
   });
   /* M605: Marken an den Teilen — gemessen im gezeichneten Bild der Karte (Lage auf der Fläche), neu, sobald sich die
      Karte ändert (ein Diagramm zeichnet sich nachgeladen, ein Ticket kommt dazu). Oben links am Teil, an einer Kante mittig. */
   const teilSchluessel = liste.filter((s) => s.ziel.teil && istAuftritt(s)).map((s) => `${s.id}|${s.ziel.id}|${s.ziel.teil}`).join(',');
-  const [teilLagen, setTeilLagen] = useState<Record<string, { x: number; y: number; kante: boolean }>>({});
+  const [teilLagen, setTeilLagen] = useState<Record<string, { x: number; y: number; kante: boolean; form: boolean }>>({});
   const listeJetzt = useRef(liste); listeJetzt.current = liste;
+  // M606: Die Marke hat feste Bildschirm-Größe, die Beschriftung zoomt mit — ob die Marke auf der Linie Platz hat, hängt
+  // am Zoom. Neu messen in groben Stufen (≈ 9 %), nicht bei jedem Bild der Zoom-Geste.
+  const zoomStufe = useRfStore((st) => Math.round(Math.log2(st.transform[2] || 1) * 8));
   useEffect(() => {
     if (!teilSchluessel) { setTeilLagen((a) => (Object.keys(a).length ? {} : a)); return; }
     let bild = 0;
     const messen = () => {
       bild = 0;
-      const aus: Record<string, { x: number; y: number; kante: boolean }> = {};
+      const aus: Record<string, { x: number; y: number; kante: boolean; form: boolean }> = {};
       for (const s of listeJetzt.current) {
         if (!s.ziel.teil || !istAuftritt(s)) continue;
-        const el = teilElemente(s.ziel.id, s.ziel.teil).find((e) => e.getClientRects().length > 0);
+        const els = teilElemente(s.ziel.id, s.ziel.teil).filter((e) => e.getClientRects().length > 0);
+        const kante = s.ziel.teil.includes('->');
+        // M606: Marken liegen neben dem Inhalt, nie darüber — am Pfeil auf der Linie, aber vor der Beschriftung (die
+        // sitzt in der Mitte), an einer Form außen vor ihrer oberen linken Ecke, sonst links vor dem Teil
+        const pfad = kante ? els.find((e) => typeof (e as unknown as SVGGeometryElement).getTotalLength === 'function') as unknown as SVGGeometryElement | undefined : undefined;
+        const el = els[0];
         if (!el) continue;
-        const r = el.getBoundingClientRect(); const kante = s.ziel.teil.includes('->');
-        const p = screenToFlowPosition(kante ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: r.left, y: r.top });
-        aus[s.id] = { x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, kante };
+        const r = el.getBoundingClientRect();
+        const form = !kante && el instanceof SVGElement;
+        let pt = { x: r.left, y: r.top + Math.min(r.height / 2, 13) };
+        if (pfad) {
+          // Auf der Linie, wo keine Beschriftung steht (die Marke hat feste Bildschirm-Größe, M527: im weiten Zoom ist
+          // der Pfeil kürzer als Beschriftung plus Marke) — sonst außen vor die obere linke Ecke der Beschriftung
+          const l = pfad.getTotalLength(); const m = pfad.getScreenCTM();
+          const schilder = [...(el.closest('.react-flow__node')?.querySelectorAll('.edgeLabel, .nodeLabel') ?? [])]
+            .map((x) => x.getBoundingClientRect()).filter((b) => b.width > 0 && b.height > 0);
+          const frei = (p: { x: number; y: number }) => !schilder.some((b) => p.x > b.left - 12 && p.x < b.right + 12 && p.y > b.top - 12 && p.y < b.bottom + 12);
+          let gefunden = false;
+          if (m) for (const f of [0.3, 0.22, 0.15, 0.4, 0.7, 0.8, 0.1]) {
+            const q = pfad.getPointAtLength(l * f);
+            pt = { x: m.a * q.x + m.c * q.y + m.e, y: m.b * q.x + m.d * q.y + m.f };
+            if (frei(pt)) { gefunden = true; break; }
+          }
+          if (!gefunden && m) {
+            const q = pfad.getPointAtLength(l * 0.5); const mitte = { x: m.a * q.x + m.c * q.y + m.e, y: m.b * q.x + m.d * q.y + m.f };
+            const b = schilder.sort((a, c) => Math.hypot(a.left + a.width / 2 - mitte.x, a.top + a.height / 2 - mitte.y) - Math.hypot(c.left + c.width / 2 - mitte.x, c.top + c.height / 2 - mitte.y))[0];
+            if (b) pt = { x: b.left - 12, y: b.top - 12 };
+          }
+        } else if (kante) pt = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        else if (form) pt = { x: r.left, y: r.top };
+        const p = screenToFlowPosition(pt);
+        aus[s.id] = { x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, kante, form };
       }
       setTeilLagen((a) => (JSON.stringify(a) === JSON.stringify(aus) ? a : aus));
     };
@@ -658,16 +665,18 @@ export default function AufbauModus() {
     }
     window.addEventListener('resize', bald);
     return () => { cancelAnimationFrame(bild); mo.disconnect(); ro.disconnect(); window.removeEventListener('resize', bald); };
-  }, [teilSchluessel, nodes, screenToFlowPosition]);
+  }, [teilSchluessel, nodes, screenToFlowPosition, zoomStufe]);
   const teilMarken = liste.map((s, i) => {
     const l = s.ziel.teil && istAuftritt(s) ? teilLagen[s.id] : undefined;
     if (!l) return null;
     const name = zielName(s);
+    const ring = folger(s, i);
     return (
-      <button key={s.id} type="button" className={`aufbau-marke an-teil nodrag nopan${l.kante ? ' an-kante' : ''}${s.start !== 'klick' ? ' mit' : ''}${gewaehlt === s.id ? ' gewaehlt' : ''}`}
-        data-taste="aufbau-teil-marke" data-ziel={zielSchluessel(s.ziel)} style={{ left: l.x, top: l.y }} onClick={() => klick(s.ziel)}
-        aria-label={`Schritt ${nummern[i]}: ${name.art} ${name.text} – herausnehmen`} title={s.start === 'mit' ? 'Mit vorigem' : s.start === 'nach' ? 'Nach vorigem' : undefined}>
-        {nummern[i] || 'A'}
+      <button key={s.id} type="button" className={`aufbau-marke an-teil nodrag nopan${l.kante ? ' an-kante' : l.form ? ' an-form' : ''}${s.start !== 'klick' ? ' mit' : ''}${ring ? ' ring' : ''}${gewaehlt === s.id ? ' gewaehlt' : ''}${gruppeKlasse(i)}`}
+        data-taste="aufbau-teil-marke" data-ziel={zielSchluessel(s.ziel)} style={{ left: l.x, top: l.y }} onClick={() => klick(s.ziel)} {...gruppeProps(i)}
+        aria-label={ring ? `Schritt ${nummern[i]} (${s.start === 'mit' ? 'mit vorigem' : 'nach vorigem'}): ${name.art} ${name.text} – herausnehmen` : `Schritt ${nummern[i]}: ${name.art} ${name.text} – herausnehmen`}
+        title={s.start === 'mit' ? `Mit vorigem (Schritt ${nummern[i]})` : s.start === 'nach' ? `Nach vorigem (Schritt ${nummern[i]})` : undefined}>
+        {ring ? null : nummern[i] || 'A'}
       </button>
     );
   });
@@ -883,6 +892,15 @@ export default function AufbauModus() {
         )}
         {!leer && kameraBei(aufbauWirksam(liste, vorhanden), aufbauGruppen(liste).klicks.length) && (
           <p className="al-tipp" data-taste="aufbau-kamera-ende">Am Ende fährt die Kamera mit einem Schritt mehr zurück auf den ganzen Rahmen.</p>
+        )}
+        {/* M606: Sprechernotizen — nur in der Referentenansicht zu sehen, nie auf der Fläche (je Rahmen; das Board hat keine) */}
+        {!istBoard && rahmen && (
+          <details className="al-notizen" data-taste="aufbau-notizen-auf" open={!!(rahmen.data as { notizen?: string }).notizen || undefined}>
+            <summary>Sprechernotizen</summary>
+            <textarea data-taste="aufbau-notizen" aria-label="Sprechernotizen zu diesem Rahmen" translate="no" placeholder="Nur in der Referentenansicht zu sehen"
+              value={String((rahmen.data as { notizen?: string }).notizen ?? '')}
+              onChange={(e) => modus && useBoard.getState().updateNodeDataOnBoard(modus.boardId, rahmen.id, { notizen: e.target.value.slice(0, 20000) || undefined })} />
+          </details>
         )}
         <footer className="al-fuss">
           <button type="button" className="al-knopf" data-taste="aufbau-automatisch" title="Reihenfolge vorschlagen: Lesefolge, Pfeile nach ihren Karten, Zeichnungen nach Lage"
