@@ -12,13 +12,43 @@
 // Stufe eines Rahmens: −1 = noch nichts (Rahmen liegt in der Reise vorn), 0 = die automatische Gruppe ist gelaufen
 // (Einträge vor dem ersten `klick`), k = k Klick-Gruppen sind gezeigt, n = alles (Rahmen liegt hinter uns).
 import type { Edge } from '@xyflow/react';
-import type { AppNode, AufbauEffekt, AufbauSchritt, AufbauStart, AufbauZiel } from '../types';
+import type { AppNode, AufbauAusschnitt, AufbauEffekt, AufbauPunkt, AufbauSchritt, AufbauStart, AufbauZiel } from '../types';
 import type { Stroke } from '../store/typen';
 
 /** Effekte, mit denen ein Ziel erscheint — vorher ist es versteckt */
 export const EINTRITT: readonly string[] = ['einblenden', 'wachsen', 'von-links', 'von-rechts', 'von-oben', 'von-unten', 'zeichnen'];
 export const AUSTRITT = 'ausblenden';
 export const START: readonly AufbauStart[] = ['klick', 'mit', 'nach'];
+/** M604: Effekte, die nichts erscheinen oder verschwinden lassen, sondern zusätzlich wirken (ältere Fassungen: neutral) */
+export const BEWEGEN = 'bewegen';
+export const HERVORHEBEN = 'hervorheben';
+export const KAMERA = 'kamera';
+/** Ein Eintrag, der Sichtbarkeit setzt (Auftritt oder Abgang) — nur er zählt beim Anklicken im Aufbau-Modus */
+export const istAuftritt = (s: AufbauSchritt): boolean => EINTRITT.includes(s.effekt) || s.effekt === AUSTRITT;
+/**
+ * M604: „Rahmen 0" — der Aufbau des ganzen Boards (`board.aufbau`). In der Reise steht er vor allen Rahmen; seine
+ * Punkte (`nach`, `ansicht`) sind Board-Punkte (der Ursprung ist 0/0 statt der Ecke eines Rahmens). Ein Kamera-Schritt
+ * des Boards zeigt auf diese Kennung.
+ */
+export { BOARD_RAHMEN } from './rahmenReise';
+import { BOARD_RAHMEN, rahmenReise } from './rahmenReise';
+/** Der „Rahmen" des Board-Aufbaus für die Reise: kein Knoten im Board, nur Name und Liste (seine Fläche: boardUmriss) */
+export function boardRahmen(name: string, aufbau: AufbauSchritt[]): AppNode {
+  return { id: BOARD_RAHMEN, type: 'frame', position: { x: 0, y: 0 }, data: { name: name || 'Board', aufbau } } as unknown as AppNode;
+}
+/** Umriss aller Karten des Boards (für die Kamera beim Board-Aufbau) — null, wenn keine da ist */
+export function boardUmriss(nodes: AppNode[]): AufbauAusschnitt | null {
+  let x0 = Infinity; let y0 = Infinity; let x1 = -Infinity; let y1 = -Infinity;
+  const m = new Map(nodes.map((n) => [n.id, n]));
+  for (const n of nodes) {
+    if (n.archived || n.hidden) continue;
+    const p = lageAufFlaeche(n, m); const g = mass(n);
+    x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + g.w); y1 = Math.max(y1, p.y + g.h);
+  }
+  return x1 > x0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
+}
+/** Ursprung der Punkte eines Aufbaus: die linke obere Ecke des Rahmens, beim Board 0/0 */
+export const ursprung = (f: AppNode): AufbauPunkt => (f.id === BOARD_RAHMEN ? { x: 0, y: 0 } : { x: f.position.x, y: f.position.y });
 
 /** Schlüssel eines Ziels über alle Arten: k:Karte, e:Verbindung, s:Strich (Teile ab M605: k:Karte#Teil) */
 export const zielSchluessel = (z: AufbauZiel): string => `${z.art === 'kante' ? 'e' : z.art === 'strich' ? 's' : 'k'}:${z.id}${z.teil ? `#${z.teil}` : ''}`;
@@ -28,7 +58,7 @@ export const effektVorgabe = (art: AufbauZiel['art']): AufbauEffekt => (art === 
 
 /** Welche Effekte für eine Art angeboten werden (die Seitenliste) */
 export function effekteFuer(art: AufbauZiel['art']): AufbauEffekt[] {
-  if (art === 'karte') return ['einblenden', 'wachsen', 'von-links', 'von-rechts', 'von-oben', 'von-unten', 'ausblenden'];
+  if (art === 'karte') return ['einblenden', 'wachsen', 'von-links', 'von-rechts', 'von-oben', 'von-unten', 'ausblenden', 'bewegen', 'hervorheben'];
   return ['zeichnen', 'einblenden', 'ausblenden'];
 }
 
@@ -51,7 +81,7 @@ export function zielDa(z: AufbauZiel, v: Vorhanden): boolean {
   return z.art === 'kante' ? v.kanten.has(z.id) : z.art === 'strich' ? v.striche.has(z.id) : z.art === 'karte' ? v.karten.has(z.id) : false;
 }
 /** Die wirksame Liste: nur Einträge, deren Ziel es gibt; der erste wirksame Eintrag ist nie „mit/nach" einem fehlenden */
-export const aufbauWirksam = (liste: AufbauSchritt[], v: Vorhanden): AufbauSchritt[] => liste.filter((s) => zielDa(s.ziel, v));
+export const aufbauWirksam = (liste: AufbauSchritt[], v: Vorhanden): AufbauSchritt[] => liste.filter((s) => s.effekt === KAMERA || zielDa(s.ziel, v));
 
 /**
  * Gruppen: `auto` = Einträge vor dem ersten `klick` (laufen beim Betreten des Rahmens von selbst), `klicks[i]` = was
@@ -79,12 +109,17 @@ export function aufbauNummern(liste: AufbauSchritt[]): number[] {
  * versteckt, wenn dieser es erscheinen lässt, und zu sehen, wenn er es ausblendet; jeder gelaufene Eintrag setzt den
  * Stand. Effekte, die diese Fassung nicht kennt, ändern nichts.
  */
-export function aufbauVersteckt(liste: AufbauSchritt[], stufe: number, aus = new Set<string>()): Set<string> {
-  if (!liste.length) return aus;
+/** Die Einträge, die bei Stufe `stufe` gelaufen sind (in Listenreihenfolge) */
+export function gelaufenBei(liste: AufbauSchritt[], stufe: number): Set<AufbauSchritt> {
   const { auto, klicks } = aufbauGruppen(liste);
   const gelaufen = new Set<AufbauSchritt>();
   if (stufe >= 0) for (const s of auto) gelaufen.add(s);
   for (let i = 0; i < Math.min(stufe, klicks.length); i += 1) for (const s of klicks[i]) gelaufen.add(s);
+  return gelaufen;
+}
+export function aufbauVersteckt(liste: AufbauSchritt[], stufe: number, aus = new Set<string>()): Set<string> {
+  if (!liste.length) return aus;
+  const gelaufen = gelaufenBei(liste, stufe);
   const sichtbar = new Map<string, boolean>();
   for (const s of liste) {
     const k = zielSchluessel(s.ziel);
@@ -126,22 +161,113 @@ export function reiseVersteckt(
   return aus;
 }
 
-/** Ablauf einer Gruppe: Beginn und Ende je Eintrag in ms (mit = zusammen mit dem vorigen, nach = nach dem vorigen) */
+/** M604: Pause vor einem Eintrag (ms, 0–20 000) */
+export const pauseVon = (s: AufbauSchritt): number => (typeof s.verzoegerung === 'number' && s.verzoegerung > 0 ? Math.min(20000, s.verzoegerung) : 0);
+/** Ablauf einer Gruppe: Beginn und Ende je Eintrag in ms (mit = zusammen mit dem vorigen, nach = nach dem vorigen; M604:
+ *  plus die eigene Pause) */
 export function aufbauZeitplan(gruppe: AufbauSchritt[], dauerVon: (s: AufbauSchritt) => number): Array<{ s: AufbauSchritt; ab: number; bis: number }> {
   const plan: Array<{ s: AufbauSchritt; ab: number; bis: number }> = [];
   for (const s of gruppe) {
     const vor = plan[plan.length - 1];
-    const ab = !vor ? 0 : s.start === 'mit' ? vor.ab : s.start === 'nach' ? vor.bis : vor.bis;
+    const ab = (!vor ? 0 : s.start === 'mit' ? vor.ab : vor.bis) + pauseVon(s);
     plan.push({ s, ab, bis: ab + dauerVon(s) });
   }
   return plan;
 }
 
+/* ---------- M604: Bewegen, Hervorheben, Kamera — je Stufe aus der Liste gerechnet (gleich auf jedem Gerät) ---------- */
+const punktOk = (p: unknown): p is AufbauPunkt => !!p && typeof p === 'object' && Number.isFinite((p as AufbauPunkt).x) && Number.isFinite((p as AufbauPunkt).y);
+const ausschnittOk = (a: unknown): a is AufbauAusschnitt => punktOk(a) && (a as AufbauAusschnitt).w > 0 && (a as AufbauAusschnitt).h > 0
+  && Number.isFinite((a as AufbauAusschnitt).w) && Number.isFinite((a as AufbauAusschnitt).h);
+/** Wo die Karten bei Stufe `stufe` stehen (Karte → Ziel-Lage bezogen auf den Rahmen): der letzte gelaufene Bewegen-Schritt */
+export function aufbauLage(liste: AufbauSchritt[], stufe: number): Map<string, AufbauPunkt> {
+  const aus = new Map<string, AufbauPunkt>();
+  if (!liste.some((s) => s.effekt === BEWEGEN)) return aus;
+  const gelaufen = gelaufenBei(liste, stufe);
+  for (const s of liste) if (s.effekt === BEWEGEN && s.ziel.art === 'karte' && !s.ziel.teil && punktOk(s.nach) && gelaufen.has(s)) aus.set(s.ziel.id, s.nach);
+  return aus;
+}
+/** Wohin die Kamera bei Stufe `stufe` schaut: Ausschnitt des letzten gelaufenen Kamera-Schritts (null = ganzer Rahmen) */
+export function kameraBei(liste: AufbauSchritt[], stufe: number): AufbauAusschnitt | null {
+  let a: AufbauAusschnitt | null = null;
+  // Über die letzte Klick-Gruppe hinaus (die Stufe, die stufenZahl dazugibt) steht wieder der ganze Rahmen da
+  if (!liste.some((s) => s.effekt === KAMERA) || stufe > klickZahl(liste)) return a;
+  const gelaufen = gelaufenBei(liste, stufe);
+  for (const s of liste) if (s.effekt === KAMERA && gelaufen.has(s)) a = ausschnittOk(s.ansicht) ? s.ansicht : null;
+  return a;
+}
+/**
+ * Stufen eines Rahmens in der Reise: je Klick-Gruppe eine — und, wenn die Kamera am Ende noch auf einem Ausschnitt
+ * steht, eine mehr: das Ende des Rahmens fährt zurück auf den ganzen Rahmen, bevor es weitergeht (wer rückwärts kommt,
+ * sieht den Rahmen ganz).
+ */
+export function stufenZahl(liste: AufbauSchritt[]): number {
+  const n = klickZahl(liste);
+  return n + (kameraBei(liste, n) ? 1 : 0);
+}
+/** Was bei Stufe `stufe` hervorgehoben ist, während der Rest abgedunkelt wird: die Ziele der zuletzt gezeigten Gruppe */
+export function aufbauDunkel(liste: AufbauSchritt[], stufe: number): Set<string> | null {
+  if (stufe < 0 || !liste.some((s) => s.effekt === HERVORHEBEN && s.abdunkeln)) return null;
+  const { auto, klicks } = aufbauGruppen(liste);
+  const gruppe = stufe === 0 ? auto : klicks[stufe - 1] ?? [];
+  const hell = new Set(gruppe.filter((s) => s.effekt === HERVORHEBEN && s.abdunkeln).map((s) => zielSchluessel(s.ziel)));
+  return hell.size ? hell : null;
+}
+/** Lage einer Karte auf der Fläche (Kinder liegen relativ zu ihrem Elternknoten) */
+export function lageAufFlaeche(n: AppNode, nodes: Map<string, AppNode>): AufbauPunkt {
+  let x = n.position.x; let y = n.position.y; let p = n.parentId ? nodes.get(n.parentId) : undefined;
+  for (let i = 0; p && i < 20; i += 1) { x += p.position.x; y += p.position.y; p = p.parentId ? nodes.get(p.parentId) : undefined; }
+  return { x, y };
+}
+/** Versatz einer Karte gegenüber ihrer gespeicherten Lage — `von` ist diese Lage (zieht jemand die Karte, gilt sie nicht mehr) */
+export interface Versatz { dx: number; dy: number; von: AufbauPunkt }
+/** Anzeige-Lage in der ganzen Reise: Rahmen hinter uns fertig bewegt, Rahmen vor uns an ihrem Platz, der aktuelle auf seiner Stufe */
+export function reiseLage(reise: AppNode[], aktuell: number, stufe: number, nodes: Map<string, AppNode>, v: Vorhanden): Map<string, Versatz> {
+  const aus = new Map<string, Versatz>();
+  reise.forEach((f, i) => {
+    if (i > aktuell) return;
+    const liste = aufbauWirksam(aufbauVon(f), v);
+    if (!liste.length) return;
+    const o = ursprung(f);
+    for (const [id, p] of aufbauLage(liste, i < aktuell ? klickZahl(liste) : stufe)) {
+      const n = nodes.get(id);
+      if (!n) continue;
+      const da = lageAufFlaeche(n, nodes);
+      const dx = o.x + p.x - da.x; const dy = o.y + p.y - da.y;
+      if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) aus.set(id, { dx, dy, von: { x: n.position.x, y: n.position.y } });
+    }
+  });
+  return aus;
+}
+/**
+ * Abgedunkelt bei Stufe `stufe`: alles, was zum Rahmen gehört (Karten, ihre Verbindungen, Striche darin), außer dem
+ * Hervorgehobenen und dem, was ohnehin versteckt ist. `mitglieder` = Karten des Rahmens (beim Board: alle).
+ */
+export function reiseDunkel(
+  f: AppNode, liste: AufbauSchritt[], stufe: number, mitglieder: AppNode[], edges: Edge[], drawings: Stroke[] | undefined,
+  nodes: Map<string, AppNode>, versteckt: ReadonlySet<string>,
+): Set<string> {
+  const aus = new Set<string>();
+  const hell = aufbauDunkel(liste, stufe);
+  if (!hell) return aus;
+  const ids = new Set(mitglieder.filter((n) => n.id !== f.id).map((n) => n.id));
+  const rein = (k: string) => { if (!hell.has(k) && !versteckt.has(k)) aus.add(k); };
+  for (const id of ids) rein(`k:${id}`);
+  for (const e of edges) if ((ids.has(e.source) || ids.has(e.target)) && !(hell.has(`k:${e.source}`) && hell.has(`k:${e.target}`))) rein(`e:${e.id}`);
+  for (const s of drawings ?? []) {
+    if (s.seite != null) continue;
+    if (s.anchor) { if (ids.has(s.anchor) && !hell.has(`k:${s.anchor}`)) rein(`s:${s.id}`); continue; }
+    const m = strichMitte(s, nodes);
+    if (m && (f.id === BOARD_RAHMEN || imRahmen(f, m.x, m.y))) rein(`s:${s.id}`);
+  }
+  return aus;
+}
+
 /* ---------- Bearbeiten der Liste (Aufbau-Modus) — immer eine neue Liste, die alte bleibt unberührt ---------- */
 let zaehler = 0;
 export const schrittId = (): string => `a${Date.now().toString(36)}${(zaehler++).toString(36)}`;
-export function schrittNeu(ziel: AufbauZiel, start: AufbauStart = 'klick'): AufbauSchritt {
-  return { id: schrittId(), ziel, effekt: effektVorgabe(ziel.art), start };
+export function schrittNeu(ziel: AufbauZiel, start: AufbauStart = 'klick', effekt?: AufbauEffekt): AufbauSchritt {
+  return { id: schrittId(), ziel, effekt: effekt ?? effektVorgabe(ziel.art), start };
 }
 export function verschieben<T>(liste: T[], von: number, nach: number): T[] {
   if (von === nach || von < 0 || von >= liste.length) return liste;
@@ -224,4 +350,29 @@ export function aufbauAutomatisch(
     for (const g of zeichnungNach.get(n.id) ?? []) zeichnung(g);
   }
   return aus;
+}
+
+/**
+ * Wo beginnt eine Reise, die nicht am Titel eines Rahmens gestartet wird (Kürzel, Menü)? Beim gewählten Rahmen, sonst
+ * beim Rahmen, in dem die gewählte Karte liegt, sonst beim ersten der Reise. `null`: Das Board hat keinen Rahmen
+ * (und keinen Board-Aufbau). M604: aus rahmenReise.ts hierher, damit es nicht im Start-Paket steht.
+ */
+export function reiseStart(nodes: AppNode[], edges: Edge[], mitBoard = false): string | null {
+  const reise = rahmenReise(nodes, edges);
+  // M604: Mit einem Aufbau des ganzen Boards beginnt die Reise dort — auch auf einem Board ohne Rahmen
+  if (!reise.length) return mitBoard ? BOARD_RAHMEN : null;
+  const gewaehlt = nodes.filter((n) => n.selected && !n.archived);
+  const rahmen = gewaehlt.find((n) => n.type === 'frame');
+  if (rahmen) return rahmen.id;
+  const karte = gewaehlt[0];
+  if (karte) {
+    const w = karte.measured?.width ?? karte.width ?? 260; const h = karte.measured?.height ?? karte.height ?? 120;
+    const mx = karte.position.x + w / 2; const my = karte.position.y + h / 2;
+    const drin = reise.filter((f) => {
+      const fw = f.measured?.width ?? f.width ?? 0; const fh = f.measured?.height ?? f.height ?? 0;
+      return mx >= f.position.x && mx <= f.position.x + fw && my >= f.position.y && my <= f.position.y + fh;
+    }).sort((a, b) => ((a.width ?? 0) * (a.height ?? 0)) - ((b.width ?? 0) * (b.height ?? 0)))[0];
+    if (drin) return drin.id;
+  }
+  return mitBoard ? BOARD_RAHMEN : reise[0].id;
 }

@@ -31,8 +31,12 @@ import { istNurBoard, nurBoardSetzen } from '../lib/nurBoard';
 import type { AppNode } from '../types';
 import { IChevronL, IChevronR, IX } from './Icons';
 import { ansichtVormerken } from './Board';
-import { aufbauGruppen, aufbauVon, aufbauWirksam, klickZahl, reiseVersteckt, vorhandenAus, zielSchluessel } from '../lib/aufbau';
-import { anhalten, aufbauAnzeigeEnde, flaechenZoom, gruppeAbspielen, versteckenSetzen } from '../lib/aufbauAnzeige';
+import {
+  BEWEGEN, BOARD_RAHMEN, KAMERA, aufbauDunkel, boardRahmen, boardUmriss, aufbauGruppen, aufbauVon, aufbauWirksam, aufbauZeitplan, kameraBei, reiseDunkel,
+  reiseLage, reiseVersteckt, stufenZahl, ursprung, vorhandenAus, zielSchluessel,
+} from '../lib/aufbau';
+import { anhalten, aufbauAnzeigeEnde, dauerVon, dunkelSetzen, flaechenZoom, gruppeAbspielen, lageWechseln, versteckenSetzen, type Gleiten } from '../lib/aufbauAnzeige';
+import { frameMembers } from '../lib/arrange';
 import type { Stroke } from '../store';
 
 /** Platz über dem Rahmen für seinen Titel (die Titel-Leiste sitzt 30 Punkte über der Fläche, 30-zeichnen…css) */
@@ -69,8 +73,14 @@ export default function RahmenReise() {
   const rahmenSchluessel = useMemo(() => nodes.filter((n) => n.type === 'frame' && !n.archived)
     .map((n) => `${n.id}:${Math.round(n.position.x)},${Math.round(n.position.y)},${n.width ?? n.measured?.width},${n.height ?? n.measured?.height}`).join('|'), [nodes]);
   const nodesRef = useRef(nodes); nodesRef.current = nodes;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const reise = useMemo(() => rahmenReise(nodesRef.current, edges), [rahmenSchluessel, edges]);
+  // M604: Aufbau des ganzen Boards — „Rahmen 0" vor allen Rahmen
+  const boardAufbau = useBoard((s) => selectActiveBoard(s).aufbau);
+  const boardName = useBoard((s) => selectActiveBoard(s).name);
+  const reise = useMemo(() => {
+    const r = rahmenReise(nodesRef.current, edges);
+    return boardAufbau?.length ? [boardRahmen(boardName, boardAufbau), ...r] : r;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rahmenSchluessel, edges, boardAufbau, boardName]);
   const rahmenId = stand?.rahmen ?? '';
   const idx = reise.findIndex((f) => f.id === rahmenId);
   const aktuell: AppNode | undefined = reise[idx];
@@ -80,7 +90,8 @@ export default function RahmenReise() {
   const vorhanden = useMemo(() => vorhandenAus(nodes, edges, drawings), [nodes, edges, drawings]);
   const liste = useMemo(() => aufbauWirksam(aufbauVon(aktuell), vorhanden), [aktuell, vorhanden]);
   const gruppen = useMemo(() => aufbauGruppen(liste), [liste]);
-  const n = gruppen.klicks.length;
+  // M604: eine Stufe mehr, wenn die Kamera am Ende noch auf einem Ausschnitt steht (das Ende fährt zurück auf den Rahmen)
+  const n = useMemo(() => stufenZahl(liste), [liste]);
   const stufe = Math.max(0, Math.min(n, stand?.schritt ?? 0));
   // Die automatische Gruppe (Einträge vor dem ersten Klick) läuft, wenn die Kamera beim Rahmen angekommen ist
   const autoGelaufen = useRef<string | null>(null);
@@ -107,26 +118,66 @@ export default function RahmenReise() {
     if (an.length) setFreigelegt((f) => new Set([...f, ...an]));
   }, [nodes, edges, fokusKarte, roh, freigelegt]);
   const verstecktSchluessel = [...roh].filter((k) => !freigelegt.has(k)).sort().join('|');
-  const vorher = useRef<{ rahmen: string; eff: number; versteckt: Set<string> }>({ rahmen: '', eff: -2, versteckt: new Set() });
+  /* ---------- M604: Bewegen (Anzeige-Lage), Abdunkeln, Kamera — je Stufe gerechnet, gleich auf jedem Gerät ---------- */
+  const eff = autoWartet ? -1 : stufe;
+  const nodeMap = useMemo(() => new Map(nodes.map((x) => [x.id, x])), [nodes]);
+  const lage = useMemo(() => (stand && idx >= 0 ? reiseLage(reise, idx, eff, nodeMap, vorhanden) : new Map()), [stand, idx, reise, eff, nodeMap, vorhanden]);
+  const lageSchluessel = [...lage].map(([k, v]) => `${k}:${Math.round(v.dx)},${Math.round(v.dy)}`).sort().join('|');
+  const lageRef = useRef(lage); lageRef.current = lage;
+  const dunkel = useMemo(() => {
+    if (!aktuell || !aufbauDunkel(liste, eff)) return new Set<string>();
+    const mitglieder = aktuell.id === BOARD_RAHMEN ? nodes.filter((x) => !x.archived) : frameMembers(aktuell, nodes, true);
+    return reiseDunkel(aktuell, liste, eff, mitglieder, edges, drawings, nodeMap, roh);
+  }, [aktuell, liste, eff, nodes, edges, drawings, nodeMap, roh]);
+  const dunkelSchluessel = [...dunkel].sort().join('|');
+  const kamera = useMemo(() => {
+    const a = aktuell ? kameraBei(liste, eff) : null;
+    if (!a || !aktuell) return null;
+    const o = ursprung(aktuell);
+    return { x: o.x + a.x, y: o.y + a.y, w: a.w, h: a.h };
+  }, [aktuell, liste, eff]);
+  const kameraRef = useRef(kamera); kameraRef.current = kamera;
+  const kameraSchluessel = kamera ? `${Math.round(kamera.x)},${Math.round(kamera.y)},${Math.round(kamera.w)},${Math.round(kamera.h)}` : '';
+  const kameraUhr = useRef(0);
+  const vorher = useRef<{ rahmen: string; eff: number; versteckt: Set<string>; kamera: string }>({ rahmen: '', eff: -2, versteckt: new Set(), kamera: '' });
   useLayoutEffect(() => {
     const jetzt = new Set(verstecktSchluessel ? verstecktSchluessel.split('|') : []);
-    const eff = autoWartet ? -1 : stufe;
     const v = vorher.current;
-    vorher.current = { rahmen: rahmenId, eff, versteckt: jetzt };
-    const weiter = v.rahmen === rahmenId && eff === v.eff + 1;
-    if (!weiter && (v.rahmen !== rahmenId || eff < v.eff)) anhalten();
+    vorher.current = { rahmen: rahmenId, eff, versteckt: jetzt, kamera: kameraSchluessel };
+    const hier = v.rahmen === rahmenId;
+    const weiter = hier && eff === v.eff + 1;
+    const zurueck1 = hier && eff === v.eff - 1;
+    if (!weiter && (!hier || eff < v.eff)) { anhalten(); clearTimeout(kameraUhr.current); }
     versteckenSetzen(jetzt);
+    const striche = new Map((drawings ?? []).map((st: Stroke) => [st.id, st]));
+    // Die Gruppe, die gerade läuft (weiter) bzw. zurückgenommen wird (ein Schritt zurück) — mit ihrem Zeitplan
+    const gruppeVon = (e: number) => (e === 0 ? gruppen.auto : gruppen.klicks[e - 1] ?? []);
+    const plan = weiter ? aufbauZeitplan(gruppeVon(eff), (s) => dauerVon(s, striche)) : zurueck1 ? aufbauZeitplan(gruppeVon(v.eff), (s) => dauerVon(s, striche)).map((p) => ({ ...p, ab: 0, bis: p.bis - p.ab })) : [];
+    // Bewegen: gleiten nur bei einem Schritt vor oder zurück, sonst springen
+    const gleiten = new Map<string, Gleiten>();
+    for (const p of plan) if (p.s.effekt === BEWEGEN && p.s.ziel.art === 'karte') gleiten.set(p.s.ziel.id, { ab: p.ab, ms: p.bis - p.ab });
+    const kanten = new Map<string, string[]>();
+    if (gleiten.size) for (const e of edges) for (const id of [e.source, e.target]) if (gleiten.has(id)) { const l = kanten.get(id); if (l) l.push(e.id); else kanten.set(id, [e.id]); }
+    lageWechseln(lageRef.current, gleiten, kanten);
+    dunkelSetzen(new Set(dunkelSchluessel ? dunkelSchluessel.split('|') : []), weiter || zurueck1);
+    // Kamera: ein Schritt vor fährt mit dem Kamera-Schritt der Gruppe (zu seiner Zeit), zurück sofort; ein neuer Rahmen
+    // fliegt ohnehin an (Effekt unten)
+    if (hier && kameraSchluessel !== v.kamera) {
+      const k = weiter ? plan.find((p) => p.s.effekt === KAMERA) : undefined;
+      clearTimeout(kameraUhr.current);
+      if (k && k.ab > 0) kameraUhr.current = window.setTimeout(() => fliegenRef.current(k.bis - k.ab), k.ab);
+      else fliegenRef.current(k ? k.bis - k.ab : undefined);
+    }
     if (!weiter) return;
     // Ein Schritt weiter: dieselbe Stilrechnung, im selben Bild beginnt die Bewegung
-    const gruppe = eff === 0 ? gruppen.auto : gruppen.klicks[eff - 1] ?? [];
+    const gruppe = gruppeVon(eff);
     const eigene = new Set(gruppe.map((s) => zielSchluessel(s.ziel)));
     const folgen = [...v.versteckt].filter((k) => !jetzt.has(k) && !eigene.has(k));
-    const striche = new Map((drawings ?? []).map((st: Stroke) => [st.id, st]));
     gruppeAbspielen(gruppe, { striche, zoom: flaechenZoom(), folgen, ohne: freigelegt });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [verstecktSchluessel, rahmenId, stufe, autoWartet]);
-  useEffect(() => () => aufbauAnzeigeEnde(), []);
-  const { setViewport, getViewport, getInternalNode } = useReactFlow();
+  }, [verstecktSchluessel, rahmenId, stufe, autoWartet, lageSchluessel, dunkelSchluessel, kameraSchluessel]);
+  useEffect(() => () => { clearTimeout(kameraUhr.current); aufbauAnzeigeEnde(); }, []);
+  const { setViewport, getViewport, getInternalNode, getNodes } = useReactFlow();
   const breite = useRfStore((s) => s.width);
   const hoehe = useRfStore((s) => s.height);
   const minZoom = useRfStore((s) => s.minZoom);
@@ -183,16 +234,24 @@ export default function RahmenReise() {
   const flugBis = useRef(0);
   const fliegen = useCallback((dauer?: number) => {
     const id = reiseStand()?.rahmen;
-    const f = id ? getInternalNode(id) : undefined;
-    if (!f || !(breite > 0) || !(hoehe > 0)) return;
-    const w = f.measured?.width ?? f.width ?? 0; const h = f.measured?.height ?? f.height ?? 0;
+    // M604: Ziel ist der Ausschnitt des Kamera-Schritts (ohne Titel-Platz), sonst der Rahmen bzw. beim Board alles
+    const k = kameraRef.current;
+    let box: { x: number; y: number; w: number; h: number; kopf: number } | null = k ? { ...k, kopf: 0 } : null;
+    if (!box && id === BOARD_RAHMEN) { const u = boardUmriss(getNodes() as AppNode[]); box = u ? { ...u, kopf: 0 } : null; }
+    if (!box) {
+      const f = id ? getInternalNode(id) : undefined;
+      const fw = f?.measured?.width ?? f?.width ?? 0; const fh = f?.measured?.height ?? f?.height ?? 0;
+      if (f) box = { x: f.internals.positionAbsolute.x, y: f.internals.positionAbsolute.y, w: fw, h: fh, kopf: KOPF };
+    }
+    if (!box || !(breite > 0) || !(hoehe > 0)) return;
+    const { w, h, kopf } = box;
     if (!(w > 0) || !(h > 0)) return;
-    const pos = f.internals.positionAbsolute;
+    const pos = { x: box.x, y: box.y };
     const rand = Math.round(Math.max(12, Math.min(40, Math.min(breite, hoehe) * 0.03)));
-    let zoom = Math.min((breite - 2 * rand) / w, (hoehe - 2 * rand) / (h + KOPF));
+    let zoom = Math.min((breite - 2 * rand) / w, (hoehe - 2 * rand) / (h + kopf));
     zoom = Math.max(minZoom, Math.min(maxZoom, zoom));
     const x = (breite - w * zoom) / 2 - pos.x * zoom;
-    const y = (hoehe - (h + KOPF) * zoom) / 2 - (pos.y - KOPF) * zoom;
+    const y = (hoehe - (h + kopf) * zoom) / 2 - (pos.y - kopf) * zoom;
     const v = getViewport();
     const ms = ruhig() ? 0 : dauer ?? Math.round(Math.min(900, 420 + 90 * Math.log2(1 + Math.hypot(x - v.x, y - v.y) / Math.max(breite, hoehe)) + 120 * Math.abs(Math.log2(zoom / v.zoom))));
     const nr = ++flug.current;
@@ -211,7 +270,8 @@ export default function RahmenReise() {
     // Bricht etwas anderes die Fahrt ab (Mausrad, eine fremde Kamerafahrt), meldet React Flow nie ihr Ende — dann gilt
     // sie kurz nach der geplanten Landung als vorbei
     if (ms > 0) window.setTimeout(gelandet, ms + 400);
-  }, [getInternalNode, getViewport, setViewport, breite, hoehe, minZoom, maxZoom]);
+  }, [getInternalNode, getNodes, getViewport, setViewport, breite, hoehe, minZoom, maxZoom]);
+  const fliegenRef = useRef(fliegen); fliegenRef.current = fliegen;
   // Zum Rahmen fliegen, sobald er wechselt (der erste Flug wartet, bis die Oberfläche weg ist und die Fläche steht)
   const erster = useRef(true);
   useEffect(() => {
@@ -241,7 +301,7 @@ export default function RahmenReise() {
   }, [breite, hoehe, massRahmen, aktuell?.id]);
 
   /* ---------- Blättern ---------- */
-  const klicksVon = useCallback((f: AppNode) => klickZahl(aufbauWirksam(aufbauVon(f), vorhanden)), [vorhanden]);
+  const klicksVon = useCallback((f: AppNode) => stufenZahl(aufbauWirksam(aufbauVon(f), vorhanden)), [vorhanden]);
   const schritt = useCallback((ziel: number | 'erster' | 'letzter') => {
     const r = reiseStand();
     if (!r || !reise.length) return;

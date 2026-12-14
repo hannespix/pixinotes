@@ -45,14 +45,26 @@ const umbauSchritt: Richten = (x) => (istSatz(x) && textFeld(x.id) && (x.a === '
  * drei bekannten (sonst Klick), Effekt Text (unbekannte Effekte späterer Fassungen bleiben stehen und wirken nicht),
  * Dauer eine Zahl von 0 bis 20 s (sonst weg). Ein Eintrag ohne Ziel fällt weg.
  */
+const msOk = (v: unknown): boolean => v === undefined || (endlich(v) && v >= 0 && v <= 20000);
+/** M604: Punkt (`nach`) bzw. Ausschnitt (`ansicht`) — endliche Zahlen in vernünftiger Größe, ein Ausschnitt nicht leer */
+const GRENZE = 1e7;
+const punktOk = (v: unknown): boolean => istSatz(v) && endlich(v.x) && endlich(v.y) && Math.abs(v.x) <= GRENZE && Math.abs(v.y) <= GRENZE;
+const ausschnittOk = (v: unknown): boolean => punktOk(v) && endlich((v as Satz).w) && endlich((v as Satz).h)
+  && ((v as Satz).w as number) > 0 && ((v as Satz).h as number) > 0 && ((v as Satz).w as number) <= GRENZE && ((v as Satz).h as number) <= GRENZE;
 const aufbauSchritt: Richten = (x, i) => {
   if (!istSatz(x) || !istSatz(x.ziel) || !textFeld(x.ziel.id) || !x.ziel.id || !textFeld(x.ziel.art)) return undefined;
   const heil = textFeld(x.id) && textFeld(x.effekt) && (x.start === 'klick' || x.start === 'mit' || x.start === 'nach')
-    && (x.dauer === undefined || (endlich(x.dauer) && x.dauer >= 0 && x.dauer <= 20000)) && (x.ziel.teil === undefined || textFeld(x.ziel.teil));
+    && msOk(x.dauer) && msOk(x.verzoegerung) && (x.ziel.teil === undefined || textFeld(x.ziel.teil))
+    && (x.nach === undefined || punktOk(x.nach)) && (x.ansicht === undefined || ausschnittOk(x.ansicht))
+    && (x.abdunkeln === undefined || typeof x.abdunkeln === 'boolean');
   if (heil) return x;
   const aus: Satz = { ...x, id: textFeld(x.id) ? x.id : `a${i}`, effekt: textFeld(x.effekt) ? x.effekt : 'einblenden',
     start: x.start === 'mit' || x.start === 'nach' ? x.start : 'klick' };
-  if (aus.dauer !== undefined && !(endlich(aus.dauer) && (aus.dauer as number) >= 0 && (aus.dauer as number) <= 20000)) delete aus.dauer;
+  if (!msOk(aus.dauer)) delete aus.dauer;
+  if (!msOk(aus.verzoegerung)) delete aus.verzoegerung;       // M604: Pause vor dem Eintrag
+  if (aus.nach !== undefined && !punktOk(aus.nach)) delete aus.nach;                 // M604: Ziel-Lage (Bewegen)
+  if (aus.ansicht !== undefined && !ausschnittOk(aus.ansicht)) delete aus.ansicht;   // M604: Ausschnitt (Kamera)
+  if (aus.abdunkeln !== undefined && typeof aus.abdunkeln !== 'boolean') delete aus.abdunkeln;
   if (x.ziel.teil !== undefined && !textFeld(x.ziel.teil)) { const { teil: _t, ...ziel } = x.ziel; aus.ziel = ziel; }
   return aus;
 };
@@ -216,7 +228,7 @@ export function boardGeprueft(roh: unknown): BoardDoc | null {
   if (!neu) return null;
   const gleich = <T,>(x: T[] | undefined, y: T[] | undefined): boolean => x === y || (!!x && !!y && x.length === y.length && x.every((e, i) => e === y[i]));
   const heil = neu.name === b.name && gleich(neu.nodes, b.nodes) && gleich(neu.edges, b.edges) && gleich(neu.drawings, b.drawings)
-    && gleich(neu.comments, b.comments) && JSON.stringify(neu.look) === JSON.stringify(b.look);
+    && gleich(neu.comments, b.comments) && JSON.stringify(neu.look) === JSON.stringify(b.look) && neu.aufbau === b.aufbau;
   return heil ? b : neu;
 }
 
@@ -294,6 +306,7 @@ export function paketVonAussen<T extends { savedAt: string; project: { id: strin
 gestalt.karte = karteGestalt;
 gestalt.strich = strichVonAussen as typeof gestalt.strich;
 gestalt.gespraech = gespraechVonAussen as typeof gestalt.gespraech;
+gestalt.aufbau = (l) => listeRichten(l, aufbauSchritt);   // M604: Aufbau des ganzen Boards
 
 /**
  * M522: Den Stand im Speicher richten — der Ausweg, wenn die App an ihrem eigenen gespeicherten Stand scheitert

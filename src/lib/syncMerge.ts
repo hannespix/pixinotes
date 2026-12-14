@@ -449,6 +449,9 @@ function mergeBoard(basis: BoardDoc | undefined, lokal: BoardDoc, fremd: BoardDo
   // M509: Look des Boards (beim Teilen mitgegeben) — dreiwegig wie der Hintergrund
   const look = feld('look');
   if (look === undefined) delete out.look; else out.look = look;
+  // M604: Aufbau des ganzen Boards — dreiwegig als Ganzes (wie im Rahmen, wo die Liste in den Daten der Karte liegt)
+  const aufbau = feld('aufbau');
+  if (aufbau === undefined) delete out.aufbau; else out.aufbau = aufbau;
   const archived = feld('archived');
   if (archived === undefined) delete out.archived; else out.archived = archived;
   if (lokal.drawings || fremd.drawings) out.drawings = drawings;

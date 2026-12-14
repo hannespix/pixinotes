@@ -9,6 +9,13 @@
 //
 // Leitbild „Weniger ist mehr": Der Modus erscheint nur auf Wunsch, er legt keine Dauer-Knöpfe aufs Board. Die Marken
 // haben in jeder Zoomstufe dieselbe Bildschirmgröße (M527, `--pn-inv`). Nachgeladen über RahmenReiseHost.
+//
+// M604: Bewegen, Hervorheben, Kamera. Ein Eintrag der Liste ist „gewählt" (Klick auf die Zeile; ein neuer Eintrag ist es
+// von selbst) — darunter stehen Dauer, Pause und was sein Effekt braucht. „Bewegen" legt für die Karte des gewählten
+// Eintrags einen Schritt an: Eine gestrichelte Geisterkarte zeigt das Ziel, ein gestrichelter Pfad verbindet Start und
+// Ziel; man zieht die Geisterkarte an die Stelle. „Hervorheben" lässt sie pulsieren (wahlweise „Rest abdunkeln").
+// „Kamera hier" nimmt den sichtbaren Ausschnitt; „Rechteck" zieht einen auf. Der Modus gilt auch für das ganze Board
+// (`#board`, Rechtsklick auf die Fläche → „Aufbau des Boards festlegen …").
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import type { Edge } from '@xyflow/react';
 import { useReactFlow, useStore as useRfStore } from '@xyflow/react';
@@ -16,22 +23,30 @@ import { mutedHistory, selectActiveBoard, useBoard, type Stroke } from '../store
 import { tippBuendelEnde } from '../store/verlauf';
 import { aufbauModusSetzen, aufbauModusStand, reiseAbo } from '../lib/rahmenReise';
 import {
-  aufbauAutomatisch, aufbauGruppen, aufbauNummern, aufbauVon, aufbauWirksam, effekteFuer, imRahmen, reiseVersteckt,
-  schrittNeu, strichMitte, verschieben, vorhandenAus, zielDa, zielSchluessel,
+  BEWEGEN, BOARD_RAHMEN, HERVORHEBEN, KAMERA, aufbauAutomatisch, aufbauGruppen, aufbauLage, aufbauNummern, aufbauVon, aufbauWirksam,
+  aufbauZeitplan, boardRahmen, boardUmriss, effekteFuer, imRahmen, istAuftritt, kameraBei, lageAufFlaeche, reiseDunkel, reiseLage,
+  reiseVersteckt, schrittNeu, strichMitte, ursprung, verschieben, vorhandenAus, zielDa, zielSchluessel,
 } from '../lib/aufbau';
-import { anhalten, aufbauAnzeigeEnde, bewegungRuhig, dauerVon, flaechenZoom, gruppeAbspielen, versteckenSetzen } from '../lib/aufbauAnzeige';
+import { anhalten, aufbauAnzeigeEnde, bewegungRuhig, dauerVon, dunkelSetzen, flaechenZoom, gruppeAbspielen, lageWechseln, versteckenSetzen, type Gleiten } from '../lib/aufbauAnzeige';
+import { lageSetzen } from '../lib/aufbauLage';
 import { frameMembers } from '../lib/arrange';
 import { kartenFolge, leseFolge } from '../lib/kartenFolge';
 import { AnsichtPortal } from './AnsichtPortal';
-import { IGriff, IPlay, IWand, IX } from './Icons';
-import type { AppNode, AufbauSchritt, AufbauStart, AufbauZiel } from '../types';
+import { ICrop, IGriff, IMoveTo, IPlay, ITarget, IWand, IX, IZoomIn } from './Icons';
+import type { AppNode, AufbauAusschnitt, AufbauPunkt, AufbauSchritt, AufbauStart, AufbauZiel } from '../types';
 
 const EFFEKTE = [
   { wert: 'einblenden', label: 'Einblenden' }, { wert: 'wachsen', label: 'Wachsen' },
   { wert: 'von-links', label: 'Von links' }, { wert: 'von-rechts', label: 'Von rechts' },
   { wert: 'von-oben', label: 'Von oben' }, { wert: 'von-unten', label: 'Von unten' },
   { wert: 'zeichnen', label: 'Zeichnen' }, { wert: 'ausblenden', label: 'Ausblenden' },
+  { wert: 'bewegen', label: 'Bewegen' }, { wert: 'hervorheben', label: 'Hervorheben' }, { wert: 'kamera', label: 'Kamera' },
 ];
+/** M604: Dauer-Vorgaben (ms) — „Normal" = die Vorgabe des Effekts */
+const DAUERN = [{ wert: 300, label: 'Schnell' }, { wert: 1500, label: 'Langsam' }, { wert: 3000, label: 'Sehr langsam' }];
+/** M604: Wie weit eine neue Bewegung die Karte zunächst trägt (Board-Punkte) — dann zieht man das Ziel zurecht */
+const BEWEGEN_WEG = 180;
+const ms = (v: string): number | undefined => { const n = Math.round(Number(v)); return v.trim() !== '' && Number.isFinite(n) ? Math.max(0, Math.min(20000, n)) : undefined; };
 const STARTS: Array<{ wert: AufbauStart; label: string }> = [
   { wert: 'klick', label: 'Bei Klick' }, { wert: 'mit', label: 'Mit vorigem' }, { wert: 'nach', label: 'Nach vorigem' },
 ];
@@ -84,13 +99,21 @@ function abstand(px: number, py: number, pts: [number, number][], dx: number, dy
   return best;
 }
 
+const masse = (n: AppNode) => ({ w: n.measured?.width ?? n.width ?? 260, h: n.measured?.height ?? n.height ?? 120 });
+type Kasten = { x: number; y: number; w: number; h: number };
+
 export default function AufbauModus() {
   const modus = useSyncExternalStore(reiseAbo, aufbauModusStand);
   const boardId = useBoard((s) => s.activeId);
   const nodes = useBoard((s) => selectActiveBoard(s).nodes);
   const edges = useBoard((s) => selectActiveBoard(s).edges);
   const drawings = useBoard((s) => selectActiveBoard(s).drawings);
-  const rahmen = nodes.find((n) => n.id === modus?.rahmen && n.type === 'frame' && !n.archived);
+  // M604: Aufbau des ganzen Boards („Rahmen 0", lib/aufbau.ts BOARD_RAHMEN)
+  const boardAufbau = useBoard((s) => selectActiveBoard(s).aufbau);
+  const boardName = useBoard((s) => selectActiveBoard(s).name);
+  const istBoard = modus?.rahmen === BOARD_RAHMEN;
+  const rahmen = useMemo(() => (istBoard ? boardRahmen(boardName, boardAufbau ?? [])
+    : nodes.find((n) => n.id === modus?.rahmen && n.type === 'frame' && !n.archived)), [istBoard, boardName, boardAufbau, nodes, modus?.rahmen]);
   const { setViewport, getInternalNode, screenToFlowPosition } = useReactFlow();
   const breite = useRfStore((s) => s.width);
   const hoehe = useRfStore((s) => s.height);
@@ -101,6 +124,15 @@ export default function AufbauModus() {
   const vorhanden = useMemo(() => vorhandenAus(nodes, edges, drawings), [nodes, edges, drawings]);
   const nummern = useMemo(() => aufbauNummern(liste), [liste]);
   const nodeMap = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
+  /** M604: Ursprung der Punkte (Rahmen-Ecke, beim Board 0/0) und die Fläche, die eingepasst wird */
+  const o: AufbauPunkt = rahmen ? ursprung(rahmen) : { x: 0, y: 0 };
+  const flaeche = useCallback((): (Kasten & { kopf: number }) | null => {
+    if (!rahmen) return null;
+    if (rahmen.id === BOARD_RAHMEN) { const u = boardUmriss(selectActiveBoard(useBoard.getState()).nodes); return u ? { ...u, kopf: 0 } : null; }
+    const f = getInternalNode(rahmen.id);
+    const w = f?.measured?.width ?? f?.width ?? 0; const h = f?.measured?.height ?? f?.height ?? 0;
+    return f && w > 0 && h > 0 ? { x: f.internals.positionAbsolute.x, y: f.internals.positionAbsolute.y, w, h, kopf: 34 } : null;
+  }, [rahmen, getInternalNode]);
 
   /* ---------- Schließen: anderes Board, Rahmen weg ---------- */
   const schliessen = useCallback(() => aufbauModusSetzen(null), []);
@@ -115,44 +147,57 @@ export default function AufbauModus() {
     document.documentElement.setAttribute('data-aufbau-modus', '');
     return () => { document.documentElement.removeAttribute('data-aufbau-modus'); document.documentElement.removeAttribute('data-aufbau-vorschau'); aufbauAnzeigeEnde(); };
   }, []);
-  // Der eigene Rahmen ist im Modus Hintergrund: Ein Klick auf seine Fläche schwenkt, statt ihn zu wählen oder zu ziehen
+  // Der eigene Rahmen ist im Modus Hintergrund: Ein Klick auf seine Fläche schwenkt, statt ihn zu wählen oder zu ziehen.
+  // M604: Beim Aufbau des Boards gilt das für alle Rahmen (sie haben ihren eigenen Aufbau).
   useEffect(() => {
     if (!modus) return;
     const el = document.createElement('style');
     const id = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(modus.rahmen) : modus.rahmen;
-    el.textContent = `.react-flow__node[data-id="${id}"], .react-flow__node[data-id="${id}"] * { pointer-events: none !important; }`;
+    const sel = modus.rahmen === BOARD_RAHMEN ? '.react-flow__node-frame' : `.react-flow__node[data-id="${id}"]`;
+    el.textContent = `${sel}, ${sel} * { pointer-events: none !important; }`;
     document.head.appendChild(el);
     return () => el.remove();
   }, [modus]);
+  /** Einen Kasten (Board-Punkte) so einpassen, dass rechts (am Telefon unten) die Liste Platz hat */
+  const einpassen = useCallback((k: Kasten, kopf = 0, dauer?: number) => {
+    if (!(breite > 0) || !(k.w > 0) || !(k.h > 0)) return;
+    const unten = schmal() ? Math.round(hoehe * 0.42) : 0; const rechts = schmal() ? 0 : LISTE_BREIT;
+    const bw = breite - rechts; const bh = hoehe - unten; const rand = 40;
+    const z = Math.max(minZoom, Math.min(maxZoom, Math.min((bw - 2 * rand) / k.w, (bh - 2 * rand) / (k.h + kopf))));
+    void setViewport({ x: (bw - k.w * z) / 2 - k.x * z, y: (bh - (k.h + kopf) * z) / 2 - (k.y - kopf) * z, zoom: z }, { duration: bewegungRuhig() ? 0 : dauer ?? 420 });
+  }, [breite, hoehe, minZoom, maxZoom, setViewport]);
   const eingepasst = useRef('');
   useEffect(() => {
     if (!modus || !(breite > 0) || eingepasst.current === modus.rahmen) return;
-    const f = getInternalNode(modus.rahmen);
-    const w = f?.measured?.width ?? f?.width ?? 0; const h = f?.measured?.height ?? f?.height ?? 0;
-    if (!f || !(w > 0) || !(h > 0)) return;
+    const f = flaeche();
+    if (!f) return;
     eingepasst.current = modus.rahmen;
-    const unten = schmal() ? Math.round(hoehe * 0.42) : 0; const rechts = schmal() ? 0 : LISTE_BREIT;
-    const bw = breite - rechts; const bh = hoehe - unten; const rand = 40;
-    const z = Math.max(minZoom, Math.min(maxZoom, Math.min((bw - 2 * rand) / w, (bh - 2 * rand) / (h + 34))));
-    const pos = f.internals.positionAbsolute;
-    void setViewport({ x: (bw - w * z) / 2 - pos.x * z, y: (bh - (h + 34) * z) / 2 - (pos.y - 34) * z, zoom: z }, { duration: bewegungRuhig() ? 0 : 420 });
-  }, [modus, breite, hoehe, minZoom, maxZoom, getInternalNode, setViewport]);
+    einpassen(f, f.kopf);
+  }, [modus, breite, flaeche, einpassen]);
+  /** M604: Kamera auf einen Ausschnitt (bezogen auf den Rahmen) bzw. zurück auf den ganzen Rahmen */
+  const kameraZu = useCallback((a: AufbauAusschnitt | null, dauer?: number) => {
+    if (a) { einpassen({ x: o.x + a.x, y: o.y + a.y, w: a.w, h: a.h }, 0, dauer); return; }
+    const f = flaeche();
+    if (f) einpassen(f, f.kopf, dauer);
+  }, [einpassen, flaeche, o.x, o.y]);
 
   /* ---------- Schreiben: ein Rückgängig-Schritt je Änderung ---------- */
   const schreiben = useCallback((neu: AufbauSchritt[], auchAndere?: Map<string, AufbauSchritt[]>) => {
     if (!modus) return;
     const st = useBoard.getState();
+    // M604: „Rahmen 0" liegt am Board, jeder andere Aufbau in den Daten seines Rahmens
+    const setzen = (id: string, l: AufbauSchritt[]) => (id === BOARD_RAHMEN ? st.setBoardAufbau(modus.boardId, l) : st.updateNodeData(id, { aufbau: l.length ? l : undefined }));
     st.pushHistory();
     tippBuendelEnde();
     mutedHistory(() => {
-      st.updateNodeData(modus.rahmen, { aufbau: neu.length ? neu : undefined });
-      for (const [id, l] of auchAndere ?? []) st.updateNodeData(id, { aufbau: l.length ? l : undefined });
+      setzen(modus.rahmen, neu);
+      for (const [id, l] of auchAndere ?? []) setzen(id, l);
     });
     tippBuendelEnde();
   }, [modus]);
 
   /* ---------- Was gehört zum Rahmen? ---------- */
-  const mitglieder = useMemo(() => (rahmen ? frameMembers(rahmen, nodes, true) : []), [rahmen, nodes]);
+  const mitglieder = useMemo(() => (!rahmen ? [] : rahmen.id === BOARD_RAHMEN ? nodes.filter((n) => !n.archived && n.type !== 'frame') : frameMembers(rahmen, nodes, true)), [rahmen, nodes]);
   const imRahmenIds = useMemo(() => new Set(mitglieder.map((n) => n.id)), [mitglieder]);
   const zielGehoert = useCallback((z: AufbauZiel): boolean => {
     if (!rahmen) return false;
@@ -163,10 +208,28 @@ export default function AufbauModus() {
     }
     const s = (drawings ?? []).find((x) => x.id === z.id);
     if (!s) return false;
+    if (rahmen.id === BOARD_RAHMEN) return s.seite == null;
     if (s.anchor && imRahmenIds.has(s.anchor)) return true;
     const m = strichMitte(s, nodeMap);
     return !!m && imRahmen(rahmen, m.x, m.y);
   }, [rahmen, imRahmenIds, edges, drawings, nodeMap]);
+  /** Andere Aufbauten (Rahmen und Board) — ein Ziel gehört genau einem; ihre Auftritte dieses Ziels fallen dort weg */
+  const andereOhne = useCallback((keys: Set<string>): Map<string, AufbauSchritt[]> => {
+    const aus = new Map<string, AufbauSchritt[]>();
+    if (!rahmen) return aus;
+    const quellen: Array<[string, AufbauSchritt[]]> = nodes.filter((f) => f.type === 'frame' && f.id !== rahmen.id).map((f) => [f.id, aufbauVon(f)]);
+    if (rahmen.id !== BOARD_RAHMEN) quellen.push([BOARD_RAHMEN, boardAufbau ?? []]);
+    for (const [id, l] of quellen) {
+      const trifft = (s: AufbauSchritt) => istAuftritt(s) && keys.has(zielSchluessel(s.ziel));
+      if (l.some(trifft)) aus.set(id, l.filter((s) => !trifft(s)));
+    }
+    return aus;
+  }, [rahmen, nodes, boardAufbau]);
+
+  /* ---------- Gewählter Eintrag (M604): darunter seine Einstellungen; Bewegen/Hervorheben gelten seiner Karte ---------- */
+  const [gewaehlt, setGewaehlt] = useState<string | null>(null);
+  const gewaehltSchritt = liste.find((s) => s.id === gewaehlt);
+  const karteGewaehlt = gewaehltSchritt && gewaehltSchritt.ziel.art === 'karte' && gewaehltSchritt.effekt !== KAMERA && nodeMap.has(gewaehltSchritt.ziel.id) ? gewaehltSchritt.ziel.id : null;
 
   /* ---------- Klick auf ein Element ---------- */
   const zuletzt = useRef<string | null>(null);
@@ -174,36 +237,36 @@ export default function AufbauModus() {
   const vorschauStopp = useRef<(() => void) | null>(null);
   const klick = useCallback((z: AufbauZiel) => {
     if (!rahmen) return;
-    if (!zielGehoert(z)) { useBoard.getState().showToast('Das liegt nicht in diesem Rahmen – nur Elemente im Rahmen bauen ihn auf.'); return; }
+    if (!zielGehoert(z)) {
+      useBoard.getState().showToast(rahmen.id === BOARD_RAHMEN ? 'Das lässt sich hier nicht aufbauen – Rahmen haben ihren eigenen Aufbau.' : 'Das liegt nicht in diesem Rahmen – nur Elemente im Rahmen bauen ihn auf.');
+      return;
+    }
     const k = zielSchluessel(z);
-    const i = liste.findIndex((s) => zielSchluessel(s.ziel) === k);
+    // Nur Auftritte zählen: Bewegen und Hervorheben derselben Karte sind eigene Einträge (M604)
+    const i = liste.findIndex((s) => istAuftritt(s) && zielSchluessel(s.ziel) === k);
     if (i >= 0) {
       const s = liste[i];
       // Zweiter Klick auf das zuletzt gesetzte: „mit vorigem"; sonst (und beim dritten Klick) heraus
       if (zuletzt.current === s.id && s.start === 'klick' && i > 0) { schreiben(liste.map((x, j) => (j === i ? { ...x, start: 'mit' } : x))); return; }
       if (zuletzt.current === s.id) zuletzt.current = null;
+      if (gewaehlt === s.id) setGewaehlt(null);
       schreiben(ohne(liste, i));
       return;
     }
     // Stand es im Aufbau eines anderen Rahmens, wandert es hierher (ein Ziel gehört genau einem Aufbau)
-    const andere = new Map<string, AufbauSchritt[]>();
-    for (const f of nodes) {
-      if (f.type !== 'frame' || f.id === rahmen.id) continue;
-      const l = aufbauVon(f);
-      if (l.some((s) => zielSchluessel(s.ziel) === k)) andere.set(f.id, l.filter((s) => zielSchluessel(s.ziel) !== k));
-    }
     const neu = schrittNeu(z);
     zuletzt.current = neu.id;
-    schreiben([...liste, neu], andere);
-  }, [rahmen, liste, nodes, schreiben, zielGehoert]);
+    setGewaehlt(neu.id);
+    schreiben([...liste, neu], andereOhne(new Set([k])));
+  }, [rahmen, liste, schreiben, zielGehoert, andereOhne, gewaehlt]);
 
   // Klicks im Modus gehören dem Aufbau: Karten, Pfeile und Striche wählen statt bearbeiten. Die Fläche selbst
-  // (schwenken, zoomen), die Liste und die Marken bleiben, was sie sind.
+  // (schwenken, zoomen), die Liste, die Marken, Geisterkarten und Kamera-Ausschnitte bleiben, was sie sind.
   const klickRef = useRef(klick); klickRef.current = klick;
   useEffect(() => {
     const treffer = (e: PointerEvent | MouseEvent): AufbauZiel | null | 'durch' => {
       const t = e.target as HTMLElement | null;
-      if (!t?.closest?.('.react-flow') || t.closest('.aufbau-marke, .aufbau-liste')) return 'durch';
+      if (!t?.closest?.('.react-flow') || t.closest('.aufbau-marke, .aufbau-liste, .aufbau-geist, .aufbau-kamera')) return 'durch';
       const st = useBoard.getState();
       const b = selectActiveBoard(st);
       const p = screenToFlowPosition({ x: e.clientX, y: e.clientY });
@@ -222,7 +285,8 @@ export default function AufbauModus() {
       const kanteEl = t.closest<HTMLElement>('.react-flow__edge[data-id], .edge-label[data-edge-id]');
       if (kanteEl) return { art: 'kante', id: kanteEl.dataset.id ?? kanteEl.dataset.edgeId ?? '' };
       const karte = t.closest<HTMLElement>('.react-flow__node[data-id]');
-      if (karte && karte.dataset.id && karte.dataset.id !== aufbauModusStand()?.rahmen) return { art: 'karte', id: karte.dataset.id };
+      const m = aufbauModusStand();
+      if (karte && karte.dataset.id && karte.dataset.id !== m?.rahmen && !(m?.rahmen === BOARD_RAHMEN && karte.classList.contains('react-flow__node-frame'))) return { art: 'karte', id: karte.dataset.id };
       return null;
     };
     const runter = (e: PointerEvent) => {
@@ -248,18 +312,22 @@ export default function AufbauModus() {
     };
   }, [screenToFlowPosition]);
 
-  // Esc: erst die Vorschau, dann der Modus
+  /* ---------- M604: Kamera-Ausschnitt aufziehen ---------- */
+  const [rechteckModus, setRechteckModus] = useState(false);
+  const [rechteck, setRechteck] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
+
+  // Esc: erst Rechteck bzw. Vorschau, dann der Modus
   useEffect(() => {
     const taste = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       e.preventDefault(); e.stopImmediatePropagation();
-      if (vorschauStopp.current) vorschauStopp.current(); else schliessen();
+      if (rechteckModus) { setRechteckModus(false); setRechteck(null); } else if (vorschauStopp.current) vorschauStopp.current(); else schliessen();
     };
     window.addEventListener('keydown', taste, true);
     return () => window.removeEventListener('keydown', taste, true);
-  }, [schliessen]);
+  }, [schliessen, rechteckModus]);
 
-  /* ---------- Vorschau: den Aufbau einmal abspielen ---------- */
+  /* ---------- Vorschau: den Aufbau einmal abspielen (M604: mit Bewegen, Abdunkeln und Kamera) ---------- */
   const vorschauStarten = useCallback(() => {
     if (!rahmen || vorschauStopp.current) return;
     const b = selectActiveBoard(useBoard.getState());
@@ -268,10 +336,16 @@ export default function AufbauModus() {
     if (!l.length) return;
     const { auto, klicks } = aufbauGruppen(l);
     const striche = new Map((b.drawings ?? []).map((s: Stroke) => [s.id, s]));
+    const karten = new Map(b.nodes.map((n) => [n.id, n]));
+    const mit = rahmen.id === BOARD_RAHMEN ? b.nodes.filter((n) => !n.archived) : frameMembers(rahmen, b.nodes, true);
+    const kantenVon = new Map<string, string[]>();
+    for (const e of b.edges) for (const id of [e.source, e.target]) { const x = kantenVon.get(id); if (x) x.push(e.id); else kantenVon.set(id, [e.id]); }
     const timer: number[] = [];
+    let kameraBewegt = false;
     const ende = () => {
       timer.forEach((t) => clearTimeout(t));
-      anhalten(); versteckenSetzen(new Set());
+      anhalten(); versteckenSetzen(new Set()); dunkelSetzen(new Set(), false); lageSetzen(null);
+      if (kameraBewegt) kameraZu(null);
       vorschauStopp.current = null; setVorschau(false);
       document.documentElement.removeAttribute('data-aufbau-vorschau');
     };
@@ -284,19 +358,28 @@ export default function AufbauModus() {
     let ab = 250;
     gruppen.forEach((g, i) => {
       const stufe = auto.length ? i : i + 1;
-      const plan = g.reduce((m, s) => m + dauerVon(s, striche), 0);
+      const plan = aufbauZeitplan(g, (s) => dauerVon(s, striche));
+      const lang = plan.reduce((m, p) => Math.max(m, p.bis), 0);
       timer.push(window.setTimeout(() => {
         const jetzt = reiseVersteckt([rahmen], 0, stufe, b.edges, b.drawings, v);
         const eigene = new Set(g.map((s) => zielSchluessel(s.ziel)));
         const folgen = [...vor].filter((k) => !jetzt.has(k) && !eigene.has(k));
         vor = jetzt;
         versteckenSetzen(jetzt);
+        const gleiten = new Map<string, Gleiten>();
+        for (const p of plan) if (p.s.effekt === BEWEGEN && p.s.ziel.art === 'karte') gleiten.set(p.s.ziel.id, { ab: p.ab, ms: p.bis - p.ab });
+        lageWechseln(reiseLage([rahmen], 0, stufe, karten, v), gleiten, kantenVon);
+        dunkelSetzen(reiseDunkel(rahmen, l, stufe, mit, b.edges, b.drawings, karten, jetzt), true);
+        const k = plan.find((p) => p.s.effekt === KAMERA);
+        if (k) { kameraBewegt = true; const a = kameraBei(l, stufe); timer.push(window.setTimeout(() => kameraZu(a, bewegungRuhig() ? 0 : k.bis - k.ab), k.ab)); }
         gruppeAbspielen(g, { striche, zoom: flaechenZoom(), folgen });
       }, ab));
-      ab += plan + (bewegungRuhig() ? 350 : 650);
+      ab += lang + (bewegungRuhig() ? 350 : 650);
     });
+    // Steht die Kamera am Ende noch auf einem Ausschnitt, fährt das Ende des Rahmens zurück (wie in der Reise)
+    if (kameraBei(l, klicks.length)) { timer.push(window.setTimeout(() => { kameraZu(null); kameraBewegt = false; }, ab)); ab += 900; }
     timer.push(window.setTimeout(ende, ab + 600));
-  }, [rahmen]);
+  }, [rahmen, kameraZu]);
   useEffect(() => () => vorschauStopp.current?.(), []);
 
   /* ---------- Liste: umsortieren, Effekt, Auslösung ---------- */
@@ -335,8 +418,89 @@ export default function AufbauModus() {
     if (nach !== z.nach) setZug({ ...z, nach });
   };
   const griffHoch = () => { const z = zugRef.current; setZug(null); if (z && z.nach !== z.von) umsortieren(z.von, z.nach); };
+  /** Einen Eintrag ändern (ein Rückgängig-Schritt) */
+  const aendern = (id: string, teil: Partial<AufbauSchritt>, ohneFeld?: Array<keyof AufbauSchritt>) => schreiben(liste.map((x) => {
+    if (x.id !== id) return x;
+    const neu = { ...x, ...teil } as AufbauSchritt;
+    for (const f of ohneFeld ?? []) delete neu[f];
+    return neu;
+  }));
 
-  const zielName = (z: AufbauZiel): { art: string; text: string } => {
+  /* ---------- M604: Lage einer Karte am Ende der Liste (Start einer neuen Bewegung) und Wege der Bewegungen ---------- */
+  const lageAmEnde = (id: string, bis = liste.length): AufbauPunkt | null => {
+    const n = nodeMap.get(id);
+    if (!n) return null;
+    const l = aufbauLage(liste.slice(0, bis), Number.MAX_SAFE_INTEGER);
+    const p = l.get(id);
+    if (p) return p;
+    const a = lageAufFlaeche(n, nodeMap);
+    return { x: a.x - o.x, y: a.y - o.y };
+  };
+  const neuBewegen = (id: string) => {
+    const da = lageAmEnde(id);
+    if (!da) return;
+    const s = { ...schrittNeu({ art: 'karte', id }, 'klick', 'bewegen'), nach: { x: Math.round(da.x + BEWEGEN_WEG), y: Math.round(da.y) } };
+    setGewaehlt(s.id); zuletzt.current = null;
+    schreiben([...liste, s]);
+  };
+  const neuHervorheben = (id: string) => {
+    const s = { ...schrittNeu({ art: 'karte', id }, 'klick', 'hervorheben'), abdunkeln: true };
+    setGewaehlt(s.id); zuletzt.current = null;
+    schreiben([...liste, s]);
+  };
+  /** Der sichtbare Teil der Fläche (ohne die Liste), in Punkten bezogen auf den Rahmen */
+  const sichtbar = (): AufbauAusschnitt | null => {
+    const r = document.querySelector('.react-flow')?.getBoundingClientRect();
+    if (!r) return null;
+    const re = schmal() ? r.right : r.right - LISTE_BREIT;
+    const un = schmal() ? r.bottom - Math.round(r.height * 0.42) : r.bottom;
+    const a = screenToFlowPosition({ x: r.left, y: r.top }); const b = screenToFlowPosition({ x: re, y: un });
+    return { x: Math.round(a.x - o.x), y: Math.round(a.y - o.y), w: Math.max(1, Math.round(b.x - a.x)), h: Math.max(1, Math.round(b.y - a.y)) };
+  };
+  const kameraSetzen = (a: AufbauAusschnitt) => {
+    if (gewaehltSchritt?.effekt === KAMERA) { aendern(gewaehltSchritt.id, { ansicht: a }); return; }
+    const s = { ...schrittNeu({ art: 'karte', id: rahmen?.id ?? BOARD_RAHMEN }, 'klick', 'kamera'), ansicht: a };
+    setGewaehlt(s.id); zuletzt.current = null;
+    schreiben([...liste, s]);
+  };
+  const rechteckRunter = (e: ReactPointerEvent) => {
+    e.preventDefault(); e.stopPropagation();
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    setRechteck({ x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY });
+  };
+  const rechteckZiehen = (e: ReactPointerEvent) => { if (rechteck) setRechteck({ ...rechteck, x1: e.clientX, y1: e.clientY }); };
+  const rechteckHoch = () => {
+    const r = rechteck; setRechteck(null); setRechteckModus(false);
+    if (!r || Math.abs(r.x1 - r.x0) < 12 || Math.abs(r.y1 - r.y0) < 12) return;
+    const a = screenToFlowPosition({ x: Math.min(r.x0, r.x1), y: Math.min(r.y0, r.y1) });
+    const b = screenToFlowPosition({ x: Math.max(r.x0, r.x1), y: Math.max(r.y0, r.y1) });
+    kameraSetzen({ x: Math.round(a.x - o.x), y: Math.round(a.y - o.y), w: Math.round(b.x - a.x), h: Math.round(b.y - a.y) });
+  };
+
+  /* ---------- M604: Geisterkarte ziehen (Ziel einer Bewegung) ---------- */
+  const [geistZug, setGeistZug] = useState<{ id: string; dx: number; dy: number; sx: number; sy: number } | null>(null);
+  const geistRunter = (e: ReactPointerEvent, id: string) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    e.preventDefault(); e.stopPropagation();
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    setGewaehlt(id);
+    setGeistZug({ id, dx: 0, dy: 0, sx: e.clientX, sy: e.clientY });
+  };
+  const geistZiehen = (e: ReactPointerEvent) => {
+    if (!geistZug) return;
+    const z = flaechenZoom();
+    setGeistZug({ ...geistZug, dx: (e.clientX - geistZug.sx) / z, dy: (e.clientY - geistZug.sy) / z });
+  };
+  const geistHoch = () => {
+    const g = geistZug; setGeistZug(null);
+    const s = g && liste.find((x) => x.id === g.id);
+    if (!g || !s?.nach || (Math.abs(g.dx) < 1 && Math.abs(g.dy) < 1)) return;
+    aendern(s.id, { nach: { x: Math.round(s.nach.x + g.dx), y: Math.round(s.nach.y + g.dy) } });
+  };
+
+  const zielName = (s: AufbauSchritt): { art: string; text: string } => {
+    const z = s.ziel;
+    if (s.effekt === KAMERA) return { art: 'Kamera', text: s.ansicht ? `${Math.round(s.ansicht.w)} × ${Math.round(s.ansicht.h)}` : 'ganzer Rahmen' };
     if (z.art === 'karte') { const n = nodeMap.get(z.id); return { art: ARTEN[n?.type ?? ''] ?? 'Karte', text: n ? kuerzen(kartenText(n)) : '' }; }
     if (z.art === 'kante') {
       const e = edges.find((x) => x.id === z.id);
@@ -348,15 +512,16 @@ export default function AufbauModus() {
   };
 
   /* ---------- Marken: an der Karte oben links, in der Mitte des Pfeils, am Anfang des Strichs ---------- */
+  const zusatzJe = new Map<string, number>();
   const marken = liste.map((s, i) => {
-    if (!zielDa(s.ziel, vorhanden)) return null;
+    if (s.effekt === KAMERA || s.effekt === BEWEGEN || !zielDa(s.ziel, vorhanden)) return null;     // M604: an Ausschnitt bzw. Geisterkarte
     let x = 0; let y = 0;
-    if (s.ziel.art === 'karte') { const n = nodeMap.get(s.ziel.id)!; x = n.position.x; y = n.position.y; }
+    if (s.ziel.art === 'karte') { const n = nodeMap.get(s.ziel.id)!; const a = lageAufFlaeche(n, nodeMap); x = a.x; y = a.y; }
     else if (s.ziel.art === 'kante') {
       const e = edges.find((q) => q.id === s.ziel.id) as Edge;
       const a = nodeMap.get(e.source); const b = nodeMap.get(e.target);
       if (!a || !b) return null;
-      const m = (n: AppNode) => ({ x: n.position.x + (n.measured?.width ?? n.width ?? 260) / 2, y: n.position.y + (n.measured?.height ?? n.height ?? 120) / 2 });
+      const m = (n: AppNode) => ({ x: n.position.x + masse(n).w / 2, y: n.position.y + masse(n).h / 2 });
       x = (m(a).x + m(b).x) / 2; y = (m(a).y + m(b).y) / 2;
     } else {
       const st = (drawings ?? []).find((q) => q.id === s.ziel.id);
@@ -364,22 +529,80 @@ export default function AufbauModus() {
       if (!st?.points.length) return null;
       x = st.points[0][0] + (an?.position.x ?? 0); y = st.points[0][1] + (an?.position.y ?? 0);
     }
-    const name = zielName(s.ziel);
+    const name = zielName(s);
+    // Mehrere Marken an derselben Karte (Hervorheben): nebeneinander
+    const k = zielSchluessel(s.ziel);
+    const nr = s.effekt === HERVORHEBEN ? (zusatzJe.get(k) ?? 0) + 1 : 0;
+    if (nr) zusatzJe.set(k, nr);
     return (
-      <button key={s.id} type="button" className={`aufbau-marke nodrag nopan${s.ziel.art === 'karte' ? ' an-karte' : ''}${s.start !== 'klick' ? ' mit' : ''}`} data-taste="aufbau-marke" data-ziel={zielSchluessel(s.ziel)}
-        style={{ left: x, top: y }} onClick={() => klick(s.ziel)}
-        aria-label={`Schritt ${nummern[i]}: ${name.art} – herausnehmen`} title={s.start === 'mit' ? 'Mit vorigem' : s.start === 'nach' ? 'Nach vorigem' : undefined}>
-        {nummern[i] || 'A'}
+      <button key={s.id} type="button" className={`aufbau-marke nodrag nopan${s.ziel.art === 'karte' ? ' an-karte' : ''}${s.start !== 'klick' ? ' mit' : ''}${nr ? ' zusatz' : ''}${gewaehlt === s.id ? ' gewaehlt' : ''}`} data-taste="aufbau-marke" data-ziel={k} data-effekt={s.effekt}
+        style={{ left: x, top: y, ...(nr ? { ['--k' as string]: nr } : {}) }} onClick={() => (nr ? setGewaehlt(s.id) : klick(s.ziel))}
+        aria-label={nr ? `Schritt ${nummern[i]}: Hervorheben – wählen` : `Schritt ${nummern[i]}: ${name.art} – herausnehmen`} title={nr ? 'Hervorheben' : s.start === 'mit' ? 'Mit vorigem' : s.start === 'nach' ? 'Nach vorigem' : undefined}>
+        {nr ? <ITarget size={12} /> : null}{nummern[i] || 'A'}
+      </button>
+    );
+  });
+  /* M604: Geisterkarten (Ziel jeder Bewegung) samt gestricheltem Weg, und die Kamera-Ausschnitte */
+  const wege: Array<{ id: string; x0: number; y0: number; x1: number; y1: number }> = [];
+  const geister = liste.map((s, i) => {
+    if (s.effekt !== BEWEGEN || s.ziel.art !== 'karte' || !s.nach) return null;
+    const n = nodeMap.get(s.ziel.id);
+    const von = lageAmEnde(s.ziel.id, i);
+    if (!n || !von) return null;
+    const g = masse(n);
+    const zg = geistZug?.id === s.id ? geistZug : null;
+    const x = o.x + s.nach.x + (zg?.dx ?? 0); const y = o.y + s.nach.y + (zg?.dy ?? 0);
+    wege.push({ id: s.id, x0: o.x + von.x + g.w / 2, y0: o.y + von.y + g.h / 2, x1: x + g.w / 2, y1: y + g.h / 2 });
+    return (
+      <div key={s.id} className={`aufbau-geist nodrag nopan${gewaehlt === s.id ? ' gewaehlt' : ''}${zg ? ' zieht' : ''}`} data-taste="aufbau-geist" data-schritt={s.id}
+        role="button" tabIndex={0} aria-label={`Ziel der Bewegung (Schritt ${nummern[i]}) – ziehen`}
+        style={{ left: x, top: y, width: g.w, height: g.h }}
+        onPointerDown={(e) => geistRunter(e, s.id)} onPointerMove={geistZiehen} onPointerUp={geistHoch} onPointerCancel={() => setGeistZug(null)}
+        onKeyDown={(e) => {
+          const d = ({ ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] } as Record<string, number[]>)[e.key];
+          if (!d || !s.nach) return;
+          e.preventDefault(); e.stopPropagation();
+          const f = e.shiftKey ? 5 : 1;
+          aendern(s.id, { nach: { x: s.nach.x + d[0] * f, y: s.nach.y + d[1] * f } });
+        }}>
+        <span className="ag-marke"><IMoveTo size={12} />{nummern[i] || 'A'}</span>
+        <span className="ag-text" translate="no">{kuerzen(kartenText(n), 24)}</span>
+      </div>
+    );
+  });
+  const kameras = liste.map((s, i) => {
+    if (s.effekt !== KAMERA || !s.ansicht) return null;
+    const a = s.ansicht;
+    return (
+      <button key={s.id} type="button" className={`aufbau-kamera nodrag nopan${gewaehlt === s.id ? ' gewaehlt' : ''}`} data-taste="aufbau-kamera" data-schritt={s.id}
+        style={{ left: o.x + a.x, top: o.y + a.y, width: a.w, height: a.h }} onClick={() => setGewaehlt(s.id)}
+        aria-label={`Kamera-Ausschnitt (Schritt ${nummern[i]}) – wählen`}>
+        <span className="ak-marke"><IZoomIn size={12} />{nummern[i] || 'A'}</span>
       </button>
     );
   });
 
   if (!modus || !rahmen) return null;
-  const titel = (rahmen.data as { name?: string }).name || 'Rahmen';
+  const titel = rahmen.id === BOARD_RAHMEN ? `Ganzes Board: ${(rahmen.data as { name?: string }).name || 'Board'}` : (rahmen.data as { name?: string }).name || 'Rahmen';
   const leer = liste.length === 0;
+  const rq = rechteck ? { left: Math.min(rechteck.x0, rechteck.x1), top: Math.min(rechteck.y0, rechteck.y1), width: Math.abs(rechteck.x1 - rechteck.x0), height: Math.abs(rechteck.y1 - rechteck.y0) } : null;
   return (
     <>
-      <AnsichtPortal><div className="aufbau-marken">{marken}</div></AnsichtPortal>
+      <AnsichtPortal>
+        <div className="aufbau-marken">
+          <svg className="aufbau-wege" aria-hidden="true">
+            <defs><marker id="aufbau-weg-spitze" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" /></marker></defs>
+            {wege.map((w) => <line key={w.id} x1={w.x0} y1={w.y0} x2={w.x1} y2={w.y1} markerEnd="url(#aufbau-weg-spitze)" className={gewaehlt === w.id ? 'gewaehlt' : undefined} data-weg={w.id} />)}
+          </svg>
+          {kameras}{geister}{marken}
+        </div>
+      </AnsichtPortal>
+      {rechteckModus && (
+        <div className="aufbau-rechteck-flaeche" data-taste="aufbau-rechteck-flaeche" onPointerDown={rechteckRunter} onPointerMove={rechteckZiehen} onPointerUp={rechteckHoch}
+          onPointerCancel={() => setRechteck(null)} aria-label="Ausschnitt aufziehen" role="application">
+          {rq && <div className="aufbau-rechteck" style={rq} />}
+        </div>
+      )}
       <aside className="aufbau-liste" role="region" aria-label="Aufbau festlegen" data-taste="aufbau-liste" data-vorschau={vorschau ? '' : undefined}>
         <header className="al-kopf">
           <div>
@@ -388,60 +611,125 @@ export default function AufbauModus() {
           </div>
           <button type="button" className="al-zu" onClick={schliessen} aria-label="Aufbau schließen" title="Fertig (Esc)"><IX size={16} /></button>
         </header>
-        <p className="al-hinweis">{leer
-          ? 'Klicke Karten, Pfeile und Zeichnungen im Rahmen in der Reihenfolge an, in der sie erscheinen sollen – oder lass dir einen Vorschlag machen.'
+        <p className="al-hinweis">{rechteckModus ? 'Ziehe auf der Fläche ein Rechteck auf – dorthin fährt die Kamera. Esc bricht ab.' : leer
+          ? 'Klicke Karten, Pfeile und Zeichnungen in der Reihenfolge an, in der sie erscheinen sollen – oder lass dir einen Vorschlag machen.'
           : 'Klick auf ein weiteres Element: nächster Schritt. Noch einmal aufs zuletzt gesetzte: mit vorigem. Klick auf eine Nummer: herausnehmen.'}</p>
+        {/* M604: Bewegen und Hervorheben für die Karte des gewählten Eintrags, Kamera für den Rahmen */}
+        <div className="al-werkzeuge" role="group" aria-label="Weitere Schritte">
+          <button type="button" className="al-knopf" data-taste="aufbau-bewegen" disabled={!karteGewaehlt} onClick={() => karteGewaehlt && neuBewegen(karteGewaehlt)}
+            title={karteGewaehlt ? 'Die gewählte Karte gleitet an eine andere Stelle' : 'Erst eine Karte in der Liste wählen'}><IMoveTo size={14} /> Bewegen</button>
+          <button type="button" className="al-knopf" data-taste="aufbau-hervorheben" disabled={!karteGewaehlt} onClick={() => karteGewaehlt && neuHervorheben(karteGewaehlt)}
+            title={karteGewaehlt ? 'Die gewählte Karte pulsiert, der Rest tritt zurück' : 'Erst eine Karte in der Liste wählen'}><ITarget size={14} /> Hervorheben</button>
+          <button type="button" className="al-knopf" data-taste="aufbau-kamera-hier" onClick={() => { const a = sichtbar(); if (a) kameraSetzen(a); }}
+            title="Der jetzt sichtbare Ausschnitt wird ein Kamera-Schritt (vorher hinzoomen)"><IZoomIn size={14} /> Kamera hier</button>
+          <button type="button" className="al-knopf" data-taste="aufbau-kamera-rechteck" aria-pressed={rechteckModus} onClick={() => { setRechteckModus(!rechteckModus); setRechteck(null); }}
+            title="Einen Ausschnitt auf der Fläche aufziehen"><ICrop size={14} /> Ausschnitt</button>
+        </div>
         {!leer && (
           <ol className="al-schritte" ref={listeRef} aria-label="Schritte">
             {liste.map((s, i) => {
-              const da = zielDa(s.ziel, vorhanden);
-              const name = zielName(s.ziel);
-              const effekte = effekteFuer(s.ziel.art === 'kante' || s.ziel.art === 'strich' ? s.ziel.art : 'karte');
+              const da = s.effekt === KAMERA || zielDa(s.ziel, vorhanden);
+              const name = zielName(s);
+              const effekte = s.effekt === KAMERA ? [KAMERA] : effekteFuer(s.ziel.art === 'kante' || s.ziel.art === 'strich' ? s.ziel.art : 'karte');
               const wirdZiel = zug && zug.nach === i && zug.von !== i;
+              const offen = gewaehlt === s.id;
+              const vorgabe = dauerVon({ ...s, dauer: undefined });
               return (
-                <li key={s.id} className={`al-schritt${s.start !== 'klick' ? ' mit' : ''}${!da ? ' fehlt' : ''}${zug?.von === i ? ' zieht' : ''}${wirdZiel ? ' ziel' : ''}`} data-ziel={zielSchluessel(s.ziel)} data-taste="aufbau-schritt">
+                <li key={s.id} className={`al-schritt${s.start !== 'klick' ? ' mit' : ''}${!da ? ' fehlt' : ''}${zug?.von === i ? ' zieht' : ''}${wirdZiel ? ' ziel' : ''}${offen ? ' gewaehlt' : ''}`} data-ziel={zielSchluessel(s.ziel)} data-effekt={s.effekt} data-taste="aufbau-schritt">
                   <button type="button" className="al-griff" ref={(el) => { if (el) griffe.current.set(s.id, el); else griffe.current.delete(s.id); }}
                     aria-label={`Schritt ${i + 1} verschieben (Pfeiltasten)`} title="Ziehen oder Pfeiltasten: umsortieren"
                     onKeyDown={(e) => griffTaste(e, i)} onPointerDown={(e) => griffRunter(e, i)} onPointerMove={griffZiehen} onPointerUp={griffHoch} onPointerCancel={() => setZug(null)}>
                     <IGriff size={14} />
                   </button>
                   <span className="al-nr" aria-hidden="true">{nummern[i] || 'A'}</span>
-                  <span className="al-name">
+                  <button type="button" className="al-name" aria-expanded={offen} data-taste="aufbau-wahl" onClick={() => setGewaehlt(offen ? null : s.id)} title={offen ? 'Einstellungen zuklappen' : 'Wählen: Dauer, Pause und mehr'}>
                     <span className="al-art">{name.art}</span>
                     {name.text && <span className="al-text" translate="no">{name.text}</span>}
                     {!da && <span className="al-text">(gelöscht)</span>}
-                  </span>
-                  <select className="al-effekt" value={s.effekt} aria-label={`Effekt für Schritt ${i + 1}`}
-                    onChange={(e) => schreiben(liste.map((x, j) => (j === i ? { ...x, effekt: e.target.value } : x)))}>
+                  </button>
+                  <select className="al-effekt" value={s.effekt} aria-label={`Effekt für Schritt ${i + 1}`} disabled={s.effekt === KAMERA}
+                    onChange={(e) => {
+                      const effekt = e.target.value;
+                      const da2 = effekt === BEWEGEN && !s.nach ? lageAmEnde(s.ziel.id, i) : null;
+                      aendern(s.id, { effekt, ...(da2 ? { nach: { x: Math.round(da2.x + BEWEGEN_WEG), y: Math.round(da2.y) } } : {}) });
+                    }}>
                     {!effekte.includes(s.effekt as never) && <option value={s.effekt}>{s.effekt}</option>}
                     {EFFEKTE.filter((x) => effekte.includes(x.wert as never)).map((x) => <option key={x.wert} value={x.wert}>{x.label}</option>)}
                   </select>
                   <select className="al-start" value={s.start} aria-label={`Auslösung für Schritt ${i + 1}`}
-                    onChange={(e) => schreiben(liste.map((x, j) => (j === i ? { ...x, start: e.target.value as AufbauStart } : x)))}>
+                    onChange={(e) => aendern(s.id, { start: e.target.value as AufbauStart })}>
                     {STARTS.map((x) => <option key={x.wert} value={x.wert}>{x.label}</option>)}
                   </select>
-                  <button type="button" className="al-weg" onClick={() => schreiben(ohne(liste, i))} aria-label={`Schritt ${i + 1} entfernen`} title="Entfernen"><IX size={13} /></button>
+                  <button type="button" className="al-weg" onClick={() => { if (offen) setGewaehlt(null); schreiben(ohne(liste, i)); }} aria-label={`Schritt ${i + 1} entfernen`} title="Entfernen"><IX size={13} /></button>
+                  {offen && (
+                    <div className="al-mehr" data-taste="aufbau-mehr">
+                      <label className="al-feld">
+                        <span>Dauer</span>
+                        <select className="al-dauer" data-taste="aufbau-dauer" value={s.dauer === undefined ? '' : DAUERN.some((d) => d.wert === s.dauer) ? String(s.dauer) : 'eigen'}
+                          onChange={(e) => (e.target.value === '' ? aendern(s.id, {}, ['dauer']) : e.target.value === 'eigen' ? undefined : aendern(s.id, { dauer: Number(e.target.value) }))}>
+                          <option value="">Normal ({(vorgabe / 1000).toLocaleString('de-DE')} s)</option>
+                          {DAUERN.map((d) => <option key={d.wert} value={String(d.wert)}>{d.label} ({(d.wert / 1000).toLocaleString('de-DE')} s)</option>)}
+                          {s.dauer !== undefined && !DAUERN.some((d) => d.wert === s.dauer) && <option value="eigen">Eigene</option>}
+                        </select>
+                        <input className="al-ms" type="number" min={0} max={20000} step={50} inputMode="numeric" data-taste="aufbau-dauer-ms" aria-label={`Dauer in Millisekunden für Schritt ${i + 1}`}
+                          placeholder={String(vorgabe)} defaultValue={s.dauer ?? ''} key={`d${s.dauer ?? ''}`}
+                          onBlur={(e) => { const v = ms(e.target.value); if (v !== s.dauer) { if (v === undefined) aendern(s.id, {}, ['dauer']); else aendern(s.id, { dauer: v }); } }}
+                          onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
+                        <span className="al-einheit">ms</span>
+                      </label>
+                      {s.start !== 'klick' && (
+                        <label className="al-feld">
+                          <span>{s.start === 'nach' ? 'Pause vorher' : 'Verzögert um'}</span>
+                          <input className="al-ms" type="number" min={0} max={20000} step={100} inputMode="numeric" data-taste="aufbau-verzoegerung" aria-label={`Verzögerung in Millisekunden für Schritt ${i + 1}`}
+                            placeholder="0" defaultValue={s.verzoegerung ?? ''} key={`v${s.verzoegerung ?? ''}`}
+                            onBlur={(e) => { const v = ms(e.target.value); if ((v || undefined) !== s.verzoegerung) { if (!v) aendern(s.id, {}, ['verzoegerung']); else aendern(s.id, { verzoegerung: v }); } }}
+                            onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
+                          <span className="al-einheit">ms</span>
+                        </label>
+                      )}
+                      {s.effekt === HERVORHEBEN && (
+                        <label className="al-haken">
+                          <input type="checkbox" checked={!!s.abdunkeln} data-taste="aufbau-abdunkeln" onChange={(e) => (e.target.checked ? aendern(s.id, { abdunkeln: true }) : aendern(s.id, {}, ['abdunkeln']))} />
+                          Rest abdunkeln (bis zum nächsten Schritt)
+                        </label>
+                      )}
+                      {s.effekt === BEWEGEN && (
+                        <p className="al-tipp">Ziehe die gestrichelte Karte auf der Fläche an die Ziel-Stelle (Pfeiltasten: fein).</p>
+                      )}
+                      {s.effekt === KAMERA && (
+                        <div className="al-reihe">
+                          <button type="button" className="al-knopf klein" data-taste="aufbau-kamera-uebernehmen" onClick={() => { const a = sichtbar(); if (a) aendern(s.id, { ansicht: a }); }}>Sichtbaren Ausschnitt nehmen</button>
+                          <button type="button" className="al-knopf klein" onClick={() => kameraZu(s.ansicht ?? null)}>Ansehen</button>
+                          {s.ansicht && <button type="button" className="al-knopf klein leise" data-taste="aufbau-kamera-ganz" onClick={() => aendern(s.id, {}, ['ansicht'])}>Zurück auf den ganzen Rahmen</button>}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </li>
               );
             })}
           </ol>
         )}
+        {!leer && kameraBei(aufbauWirksam(liste, vorhanden), aufbauGruppen(liste).klicks.length) && (
+          <p className="al-tipp" data-taste="aufbau-kamera-ende">Am Ende fährt die Kamera mit einem Schritt mehr zurück auf den ganzen Rahmen.</p>
+        )}
         <footer className="al-fuss">
           <button type="button" className="al-knopf" data-taste="aufbau-automatisch" title="Reihenfolge vorschlagen: Lesefolge, Pfeile nach ihren Karten, Zeichnungen nach Lage"
             onClick={() => {
               const b = selectActiveBoard(useBoard.getState());
-              const vorschlag = aufbauAutomatisch(rahmen, frameMembers(rahmen, b.nodes, true), b.edges, b.drawings, kartenFolge, leseFolge);
-              if (!vorschlag.length) { useBoard.getState().showToast('Im Rahmen liegt noch nichts, was sich aufbauen ließe.'); return; }
-              // Ziele aus anderen Aufbauten wandern hierher
-              const neu = new Set(vorschlag.map((s) => zielSchluessel(s.ziel)));
-              const andere = new Map<string, AufbauSchritt[]>();
-              for (const f of b.nodes) {
-                if (f.type !== 'frame' || f.id === rahmen.id) continue;
-                const l = aufbauVon(f);
-                if (l.some((s) => neu.has(zielSchluessel(s.ziel)))) andere.set(f.id, l.filter((s) => !neu.has(zielSchluessel(s.ziel))));
+              // M604: Beim Board alles, was in keinem Rahmen liegt (Rahmen haben ihren eigenen Aufbau)
+              let f = rahmen; let mit = frameMembers(rahmen, b.nodes, true);
+              if (rahmen.id === BOARD_RAHMEN) {
+                const u = boardUmriss(b.nodes);
+                if (u) f = { ...rahmen, position: { x: u.x, y: u.y }, width: u.w, height: u.h } as AppNode;
+                const rahmenListe = b.nodes.filter((n) => n.type === 'frame' && !n.archived);
+                mit = b.nodes.filter((n) => !n.archived && n.type !== 'frame' && !rahmenListe.some((r) => { const g = masse(n); return imRahmen(r, n.position.x + g.w / 2, n.position.y + g.h / 2); }));
               }
-              zuletzt.current = null;
-              schreiben(vorschlag, andere);
+              const vorschlag = aufbauAutomatisch(f, mit, b.edges, b.drawings, kartenFolge, leseFolge);
+              if (!vorschlag.length) { useBoard.getState().showToast('Hier liegt noch nichts, was sich aufbauen ließe.'); return; }
+              // Ziele aus anderen Aufbauten wandern hierher
+              zuletzt.current = null; setGewaehlt(null);
+              schreiben(vorschlag, andereOhne(new Set(vorschlag.map((s) => zielSchluessel(s.ziel)))));
             }}>
             <IWand size={14} /> Automatisch
           </button>
@@ -449,7 +737,7 @@ export default function AufbauModus() {
             onClick={() => (vorschauStopp.current ? vorschauStopp.current() : vorschauStarten())}>
             <IPlay size={14} /> {vorschau ? 'Vorschau anhalten' : 'Vorschau'}
           </button>
-          {!leer && <button type="button" className="al-knopf leise" data-taste="aufbau-leeren" onClick={() => { zuletzt.current = null; schreiben([]); }}>Alle entfernen</button>}
+          {!leer && <button type="button" className="al-knopf leise" data-taste="aufbau-leeren" onClick={() => { zuletzt.current = null; setGewaehlt(null); schreiben([]); }}>Alle entfernen</button>}
           <button type="button" className="al-knopf haupt" data-taste="aufbau-fertig" onClick={schliessen}>Fertig</button>
         </footer>
       </aside>

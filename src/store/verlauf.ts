@@ -211,6 +211,13 @@ function schrittGezielt(
   else if (r.uebersprungen && !orteGetan) useBoard.getState().showToast('↩ Nichts zurückgenommen – was dieser Schritt betraf, hat inzwischen jemand anderes geändert.', false, 6000);
 }
 
+/** M604: Der Aufbau des ganzen Boards (board.aufbau) geht mit dem Schritt — nur bei Schritten, die ihn gemerkt haben */
+function mitAufbau(b: BoardDoc, e: HistoryEntry): BoardDoc {
+  if (!('aufbau' in e) || e.aufbau === b.aufbau) return b;
+  const { aufbau: _a, ...rest } = b;
+  return e.aufbau?.length ? { ...rest, aufbau: e.aufbau } : rest;
+}
+
 /** Sammel-Aktionen (z. B. KI-Pläne): innere Mutatoren pushen KEINE eigenen
  *  History-Einträge — der Aufrufer sichert vorher genau einen Snapshot.
  *  So macht wirklich EIN Strg+Z den kompletten Plan rückgängig (Audit R6-K1). */
@@ -280,7 +287,7 @@ export function verlaufScheibe(set: Setzen, get: Holen) {
       const b = s.boards.find((x) => x.id === s.activeId);
       if (!b) return;
       set({
-        past: [...s.past.slice(-(HISTORY_LIMIT - 1)), { boardId: b.id, nodes: b.nodes, edges: b.edges, drawings: b.drawings, comments: b.comments }],
+        past: [...s.past.slice(-(HISTORY_LIMIT - 1)), { boardId: b.id, nodes: b.nodes, edges: b.edges, drawings: b.drawings, comments: b.comments, aufbau: b.aufbau }],
         future: [],
       });
     },
@@ -294,7 +301,7 @@ export function verlaufScheibe(set: Setzen, get: Holen) {
       const others = snapBoards(s.boards, [...new Set(boardIds)].filter((id) => id !== b.id));
       set({
         past: [...s.past.slice(-(HISTORY_LIMIT - 1)), {
-          boardId: b.id, nodes: b.nodes, edges: b.edges, drawings: b.drawings, comments: b.comments, others,
+          boardId: b.id, nodes: b.nodes, edges: b.edges, drawings: b.drawings, comments: b.comments, aufbau: b.aufbau, others,
         }],
         future: [],
       });
@@ -323,14 +330,14 @@ export function verlaufScheibe(set: Setzen, get: Holen) {
         lastDeleted: null,
         past: s.past.slice(0, -1),
         future: [...s.future, {
-          boardId: board.id, nodes: board.nodes, edges: board.edges, drawings: board.drawings, comments: board.comments, remount,
+          boardId: board.id, nodes: board.nodes, edges: board.edges, drawings: board.drawings, comments: board.comments, aufbau: board.aufbau, remount,
           others: snapBoards(s.boards, [...restore.keys()]),
           ...(orte.gegen ? { kommentarOrte: orte.gegen } : {}),
         }],
         activeId: entry.boardId,
         view: 'board',
         boards: s.boards.map((b) => {
-          if (b.id === entry.boardId) return { ...b, nodes: entry.nodes, edges: entry.edges, drawings: entry.drawings, comments: orte.comments };
+          if (b.id === entry.boardId) return mitAufbau({ ...b, nodes: entry.nodes, edges: entry.edges, drawings: entry.drawings, comments: orte.comments }, entry);
           const o = restore.get(b.id);
           return o ? { ...b, nodes: o.nodes, edges: o.edges, drawings: o.drawings, comments: kommentareNach(b.comments, o.comments, b.nodes, o.nodes) } : b;
         }),
@@ -353,14 +360,14 @@ export function verlaufScheibe(set: Setzen, get: Holen) {
         lastDeleted: null,
         future: s.future.slice(0, -1),
         past: [...s.past, {
-          boardId: board.id, nodes: board.nodes, edges: board.edges, drawings: board.drawings, comments: board.comments, remount,
+          boardId: board.id, nodes: board.nodes, edges: board.edges, drawings: board.drawings, comments: board.comments, aufbau: board.aufbau, remount,
           others: snapBoards(s.boards, [...restore.keys()]),
           ...(orte.gegen ? { kommentarOrte: orte.gegen } : {}),
         }],
         activeId: entry.boardId,
         view: 'board',
         boards: s.boards.map((b) => {
-          if (b.id === entry.boardId) return { ...b, nodes: entry.nodes, edges: entry.edges, drawings: entry.drawings, comments: orte.comments };
+          if (b.id === entry.boardId) return mitAufbau({ ...b, nodes: entry.nodes, edges: entry.edges, drawings: entry.drawings, comments: orte.comments }, entry);
           const o = restore.get(b.id);
           return o ? { ...b, nodes: o.nodes, edges: o.edges, drawings: o.drawings, comments: kommentareNach(b.comments, o.comments, b.nodes, o.nodes) } : b;
         }),

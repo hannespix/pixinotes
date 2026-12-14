@@ -4,7 +4,7 @@ import { passt } from '../lib/tasten';
 import { usePfeilTasten } from './pfeilTasten';
 import { overlayOffen } from '../lib/overlay';
 import { useKontextSperre } from './Kontextmenue';
-import { rahmenReiseBeenden, rahmenReiseStarten, reiseStand, reiseStart } from '../lib/rahmenReise';
+import { rahmenReiseBeenden, rahmenReiseStarten, reiseStand } from '../lib/rahmenReise';
 import { nurBoardUmschalten } from '../lib/nurBoard';
 
 /**
@@ -88,12 +88,14 @@ export function Tastatur() {
       if (passt(e, 'rahmenReise')) {
         if (reiseStand()) return tun(() => rahmenReiseBeenden());
         if (!amBoard || st.presenting) return;
-        return tun(() => {
-          const b = selectActiveBoard(st);
-          const start = reiseStart(b.nodes, b.edges);
-          if (start) rahmenReiseStarten(st.activeId, start);
-          else st.showToast('Auf diesem Board gibt es noch keinen Rahmen – lege einen an, dann geht es Rahmen für Rahmen.');
-        });
+        // M604: wo die Reise beginnt, steht in aufbau.ts (nachgeladen) — die Taste wartet die paar Millisekunden
+        return tun(() => void import('../lib/aufbau').then(({ reiseStart }) => {
+          const jetzt = useBoard.getState();
+          const b = selectActiveBoard(jetzt);
+          const start = reiseStart(b.nodes, b.edges, !!b.aufbau?.length);
+          if (start) rahmenReiseStarten(jetzt.activeId, start);
+          else jetzt.showToast('Auf diesem Board gibt es noch keinen Rahmen und keinen Aufbau – lege einen Rahmen an oder lege im Rechtsklick-Menü der Fläche einen Aufbau fest.');
+        }));
       }
       // M510: Oberfläche ausblenden — nur am Board; mit offenem Fenster gehört die Taste dem Fenster
       if (passt(e, 'nurBoard')) { if (!amBoard || st.focusCard) return; return tun(() => nurBoardUmschalten()); }

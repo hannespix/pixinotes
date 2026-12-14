@@ -522,7 +522,12 @@ export interface AufbauZiel { art: 'karte' | 'kante' | 'strich'; id: string; tei
  * M603: Wie das Ziel erscheint (Eintritt), verschwindet (`ausblenden`) oder sich zeichnet. Eine spätere Fassung darf
  * weitere Werte setzen (M604: Bewegung, Hervorheben, Kamera) — wer sie nicht kennt, ändert an der Sichtbarkeit nichts.
  */
-export type AufbauEffekt = 'einblenden' | 'wachsen' | 'von-links' | 'von-rechts' | 'von-oben' | 'von-unten' | 'zeichnen' | 'ausblenden';
+export type AufbauEffekt = 'einblenden' | 'wachsen' | 'von-links' | 'von-rechts' | 'von-oben' | 'von-unten' | 'zeichnen' | 'ausblenden'
+  /** M604: gleitet zur Lage `nach` (nur Anzeige), pulsiert (wahlweise mit `abdunkeln`), fährt die Kamera auf `ansicht` */
+  | 'bewegen' | 'hervorheben' | 'kamera';
+/** M604: Punkt bzw. Ausschnitt bezogen auf die linke obere Ecke des Rahmens (beim Aufbau des Boards: Board-Punkte) */
+export interface AufbauPunkt { x: number; y: number }
+export interface AufbauAusschnitt { x: number; y: number; w: number; h: number }
 /** M603: `klick` = eigener Schritt (Weiter), `mit` = zusammen mit dem vorigen Eintrag, `nach` = gleich nach dem vorigen */
 export type AufbauStart = 'klick' | 'mit' | 'nach';
 export interface AufbauSchritt {
@@ -533,6 +538,16 @@ export interface AufbauSchritt {
   start: AufbauStart;
   /** Dauer der Bewegung in ms — fehlt ⇒ Vorgabe je Effekt */
   dauer?: number;
+  /** M604: Pause vor dem Eintrag in ms (0–20 000) — bei „nach vorigem": so lange nach dessen Ende */
+  verzoegerung?: number;
+  /** M604, `bewegen`: Ziel-Lage der Karte (linke obere Ecke), bezogen auf den Rahmen. Nur Anzeige — gespeichert bleibt
+   *  die Lage der Karte; endet die Reise, steht sie wieder an ihrem Platz. */
+  nach?: AufbauPunkt;
+  /** M604, `hervorheben`: alles andere im Rahmen tritt bis zum nächsten Schritt zurück */
+  abdunkeln?: boolean;
+  /** M604, `kamera`: Ausschnitt, auf den die Kamera fährt (bezogen auf den Rahmen); fehlt ⇒ zurück auf den ganzen Rahmen.
+   *  Das Ziel eines Kamera-Schritts ist der Rahmen selbst (beim Board: `#board`). */
+  ansicht?: AufbauAusschnitt;
 }
 export type FrameNode = Node<FrameData, 'frame'>;
 

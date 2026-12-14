@@ -5,7 +5,7 @@
  * M480: aus src/store.ts herausgelöst (reiner Umbau) – src/store.ts bleibt der Einstieg und exportiert alles weiter.
  */
 import type { Connection, Edge, EdgeChange, NodeChange } from '@xyflow/react';
-import type { AppNode, CardFont, CardSize } from '../types';
+import type { AppNode, AufbauSchritt, CardFont, CardSize } from '../types';
 import type { StoreApi } from 'zustand';
 import type { BoardMuster } from '../lib/boardMuster';
 
@@ -95,6 +95,8 @@ export interface BoardDoc {
    * (lib/eingang.ts wacht darüber) — reist aber wie jedes Board mit Abgleich, Sicherung, Versionen und Suche.
    */
   system?: 'eingang';
+  /** M604: Aufbau-Schritte für das ganze Board — in der Rahmen-Reise „Rahmen 0" vor allen Rahmen (lib/aufbau.ts) */
+  aufbau?: AufbauSchritt[];
 }
 
 /** Ein Kommentar-Pin an einer Karte mit seinem Gesprächsverlauf (M148) */
@@ -152,6 +154,8 @@ export interface HistoryEntry extends BoardSnap {
   gemischt?: string[];
   /** M546: Lage von Pins/Blasen vor dem Schritt (Gespräche sind sonst kein Teil des Verlaufs, siehe kommentareNach) */
   kommentarOrte?: Record<string, KommentarLage>;
+  /** M604: Aufbau des ganzen Boards vor dem Schritt (der Schlüssel fehlt bei Schritten, die ihn nicht gemerkt haben) */
+  aufbau?: AufbauSchritt[];
 }
 
 /** Wiederverwendbare Karten-Vorlage */
@@ -414,6 +418,8 @@ export interface BoardState {
   setBoardBg: (id: string, bg: string | undefined) => void;
   /** M509: Look des Boards setzen (undefined = keiner festgelegt) */
   setBoardLook: (id: string, look: BoardLook | undefined) => void;
+  /** M604: Aufbau-Schritte für das ganze Board (leer ⇒ weg) — den Rückgängig-Schritt sichert der Aufrufer */
+  setBoardAufbau: (id: string, aufbau: AufbauSchritt[]) => void;
   /** Karten beim Verschieben am Raster einrasten (persistiert, M88) */
   gridSnap: boolean;
   setGridSnap: (on: boolean) => void;
