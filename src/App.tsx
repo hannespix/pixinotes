@@ -61,6 +61,7 @@ import { EINGANG_OEFFNEN, eingangWaechter } from './lib/eingang';
 import { importLaden } from './lib/importSpaet';
 import { seitenBreitenReparieren } from './lib/seitenBreiten'; // M355: zu dick gespeicherte Seitenstriche (M354-Fehler) einmal richten
 import { wordVon } from './lib/wordBezug';
+import { useBoardPdfOffen } from './lib/boardPdfOffen';   // M607
 
 /**
  * M377: Die Hilfe ist der größte Textblock der App (gut 100 KB) und wird selten geöffnet — sie lädt erst, wenn
@@ -188,6 +189,8 @@ const LADER = {
   // M483: Karten teilen und Bild/PDF-Export — Dialoge, die erst mit dem Aufruf gebraucht werden
   teilen: () => import('./components/ShareCardsModal'),
   bildExport: () => import('./components/BildExport'),
+  // M607: Board als PDF — Dialog; pdf-lib lädt erst mit „Erstellen“
+  boardPdf: () => import('./components/BoardPdf'),
   // M502: Nachschlagen (Wikipedia & Co.) — öffnet erst auf Wunsch
   nachschlagen: () => import('./components/LookupPanel'),
 };
@@ -198,6 +201,7 @@ const SearchOverlayLazy = nachLazy(() => LADER.suche().then((m) => ({ default: m
 const RechercheLazy = nachLazy(() => LADER.recherche().then((m) => ({ default: m.RechercheDialog })));
 const ShareCardsLazy = nachLazy(() => LADER.teilen().then((m) => ({ default: m.ShareCardsModal })));
 const BildExportLazy = nachLazy(() => LADER.bildExport().then((m) => ({ default: m.BildExport })));
+const BoardPdfLazy = nachLazy(() => LADER.boardPdf().then((m) => ({ default: m.BoardPdf })));
 const LookupLazy = nachLazy(() => LADER.nachschlagen().then((m) => ({ default: m.LookupPanel })));
 
 /** M588: Die Begrüßung (M217) gibt es nur beim allerersten Start — nur dann lädt sie nach, sonst nie */
@@ -231,6 +235,10 @@ function KartenTeilen() {
 }
 function BildExportFenster() {
   return <BeiBedarf offen={useBoard((s) => s.bildExportOpen)}><BildExportLazy /></BeiBedarf>;
+}
+/** M607: Board als PDF — eigener Schalter außerhalb des Stores (lib/boardPdfOffen.ts) */
+function BoardPdfFenster() {
+  return <BeiBedarf offen={useBoardPdfOffen()}><BoardPdfLazy /></BeiBedarf>;
 }
 /** M502: Nachschlagen (M168) — der Teil kommt mit dem ersten Aufruf */
 function Nachschlagen() {
@@ -696,6 +704,7 @@ export default function App() {
       <AufRuf e="pixinotes:outlook" T={OutlookLazy} />
       <Eingang />
       <BildExportFenster />
+      <BoardPdfFenster />
       {/* M290: Aus einer anderen App geteilt (Android) — fragt nach dem Ziel */}
       <GeteiltHost />
       <Nachschlagen />
