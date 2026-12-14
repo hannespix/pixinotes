@@ -1,5 +1,5 @@
 # M604 — Aufbau mit Bewegung: Gleiten, Hervorheben, Kamera, Dauer, Pause und der Aufbau des ganzen Boards
-PR: #PR · Prüfreihe: `pruefungen/m604-aufbau-bewegung.mjs` (Port 5604) · Datum: 2026-12-14
+PR: #311 · Prüfreihe: `pruefungen/m604-aufbau-bewegung.mjs` (Port 5604) · Datum: 2026-12-14
 
 Stufe 2 des „Seminar-Modus" nach [M603](M603-aufbau-schritte.md). Danach: M605 (Schritte in Karten hinein) und M606
 (Referentenansicht und Publikum).
