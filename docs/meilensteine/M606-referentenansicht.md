@@ -1,5 +1,5 @@
 # M606 — Referentenansicht und Publikum
-PR: #PRNUMMER · Prüfreihe: `pruefungen/m606-referentenansicht.mjs` (Port 5606) · Datum: 2026-12-14
+PR: #313 · Prüfreihe: `pruefungen/m606-referentenansicht.mjs` (Port 5606) · Datum: 2026-12-14
 
 Letzte Stufe des „Seminar-Modus" nach [M603](M603-aufbau-schritte.md), [M604](M604-aufbau-bewegung.md) und
 [M605](M605-aufbau-teile.md).
