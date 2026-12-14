@@ -110,6 +110,8 @@
 .bubk-sprech-mehr { font-size: 10.5px; color: var(--muted); }
 .bubk-sprech.erledigt { color: var(--muted); }
 .bubk-neu { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; white-space: nowrap; color: var(--muted); }
+/* der Knopf bekommt keinen eigenen Platz — in einer kleinen Bühne rückt er an den Rand der Idee, nie unter die Leiste */
+.bubk.hervor .bubk-neu { top: min(calc(var(--bubk-r, 30px) + 7px), calc(var(--bubk-h, 400px) - var(--bubk-y, 200px) - 32px)); }
 .bubk-neu:hover { color: var(--ink); border-color: var(--accent-strong); }
 /* das Gespräch unter der hervorgehobenen Idee — bleibt in der Bühne (waagerecht geklemmt, nach unten bis zur Leiste) */
 .bubk-faden {

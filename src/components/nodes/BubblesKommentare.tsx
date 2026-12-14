@@ -53,7 +53,7 @@ export function BubKommentarSchalter({ n, an, onUmschalten }: { n: number; an: b
   );
 }
 
-export interface KommentarIdee { id: string; ids: string[]; zu: boolean }
+export interface KommentarIdee { id: string; ids: string[]; zu: boolean; gruppe?: string | null }
 
 const zeit = (iso: string) => {
   const d = new Date(iso);
@@ -78,14 +78,17 @@ export const BubKommentare = memo(function BubKommentare({ nodeId, ideen, hervor
   const hier = jeIdee.find((x) => x.b.id === hervor);
   const [schreibt, setSchreibt] = useState(false);
   useEffect(() => { setSchreibt(false); }, [hervor]);
-  // Platz unter der hervorgehobenen Idee: ein Gespräch (oder das offene Feld) braucht mehr als nur der kleine Knopf
-  const platz = !hier ? 0 : hier.faeden.length || schreibt ? (gross ? 230 : 160) : nurLesen ? 0 : 40;
+  // Platz unter der hervorgehobenen Idee nur für ein Gespräch (oder das offene Feld) — der kleine Knopf „Kommentieren"
+  // passt in den Rand, den M591 ohnehin lässt; so steht eine Idee ohne Kommentar genau wie bisher (m591 K3)
+  const platz = hier && (hier.faeden.length || schreibt) ? (gross ? 230 : 160) : 0;
   useEffect(() => { onPlatz(platz); }, [platz, onPlatz]);
   useEffect(() => () => onPlatz(0), [onPlatz]);
   return (
     <>
+      {/* M605: `data-teil` wie an der Idee – im Aufbau-Modus verschwindet der Kommentar mit seiner Idee */}
       {jeIdee.filter((x) => x.faeden.length || x.b.id === hervor).map(({ b, faeden, n }) => (
-        <div key={b.id} className={`bubk${b.id === hervor ? ' hervor' : ''}`} data-idee={b.id} ref={(el) => anmelden(b.id, el)}>
+        <div key={b.id} className={`bubk${b.id === hervor ? ' hervor' : ''}`} data-idee={b.id}
+          data-teil={b.id} data-teil-gruppe={b.gruppe ?? undefined} ref={(el) => anmelden(b.id, el)}>
           {b.id === hervor ? (
             <IdeeGespraech nodeId={nodeId} idee={b.id} faeden={faeden} nurLesen={nurLesen} schreibt={schreibt} setSchreibt={setSchreibt} />
           ) : einblenden && faeden.length ? (

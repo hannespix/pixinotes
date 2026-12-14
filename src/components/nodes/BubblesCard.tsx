@@ -272,7 +272,7 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
   const ideenGespraeche = useIdeenGespraeche(id);
   const kommZahl = useMemo(() => blasen.reduce((s, b) => s + (zu(b) ? 0 : b.ids.reduce((t, i) => t + (ideenGespraeche.get(i) ?? []).reduce((u, f) => u + (f.resolved ? 0 : f.msgs.length), 0), 0)), 0), [blasen, zu, ideenGespraeche]);
   const [kommEin, setKommEin] = useState(false);
-  const kommIdeen = useMemo(() => blasen.map((b) => ({ id: b.id, ids: b.ids, zu: zu(b) })), [blasen, zu]);
+  const kommIdeen = useMemo(() => blasen.map((b) => ({ id: b.id, ids: b.ids, zu: zu(b), gruppe: b.gruppe })), [blasen, zu]);
   const kommHervor = useCallback((bid: string) => { if (phase === 'offen') setLupe(bid); else { setWahl(bid); setGWahl(null); } }, [phase]);
   useEffect(() => {
     if (!hervor) return;

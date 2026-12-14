@@ -231,6 +231,11 @@ console.log('\n════ B: Ideen-Bubbles auf dem Board ════');
   const B = await geraet('B', stand());
   const { P } = B;
   pruefe('B1 eine Zahl an jeder Idee mit Kommentaren (2 und 1)', await warteBis(async () => JSON.stringify(await P.locator('.bubk-zahl').allTextContents()) === '["2","1"]', { ms: 8000 }), await P.locator('.bubk-zahl').allTextContents());
+  // M605: im Aufbau-Modus versteckt ein Stylesheet die Teile über `data-teil` – der Kommentar muss mit seiner Idee gehen
+  pruefe('B1b der Kommentar trägt den Teil seiner Idee (Aufbau-Modus versteckt beide)', await P.evaluate(() => {
+    const z = document.querySelector('.bubk-zahl')?.closest('.bubk'); const id = z?.getAttribute('data-idee');
+    return !!id && z.getAttribute('data-teil') === id && !!document.querySelector(`.bub-blase[data-teil="${id}"]`);
+  }));
   pruefe('B2 kein Pin an der Kartenecke für Gespräche an Ideen (nur der der Notiz)', (await P.locator('.comment-pin').count()) === 1);
   const zahl = await P.locator('.bubk[data-idee="i1"] .bubk-zahl').boundingBox();
   const bl = await blase(P, 'i1').boundingBox();
