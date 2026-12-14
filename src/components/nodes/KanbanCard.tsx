@@ -843,6 +843,7 @@ export function KanbanBody({ id, data }: { id: string; data: KanbanData }) {
       className={`kanban-item nodrag ${colIdx === done ? 'col-done' : colIdx === 0 ? 'col-first' : 'col-mid'} ${dragId === it.id ? 'dragging' : ''}`}
       key={it.id}
       data-kid={it.id}
+      data-teil={it.id}
       onPointerDown={makeTicketDrag(() => colsRef.current, {
         onStart: () => setDragId(it.id),
         onMove: (target) => setDropAt(target),
@@ -1184,6 +1185,7 @@ export function KanbanBody({ id, data }: { id: string; data: KanbanData }) {
             <div
               className={`kanban-col ${dragOverCol === colIdx && dragId ? 'drop-target' : ''}`}
               key={colIdx}
+              data-teil={`spalte:${colIdx}`}
             >
               <div className="kanban-col-head">
                 <input

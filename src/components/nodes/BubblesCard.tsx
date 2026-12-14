@@ -1642,15 +1642,15 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
             {/* M596: Filter über eine Variable — im WebGL-Weg ist er aus (die Leinwand malt), beim Export und Drucken wieder an */}
             <div className="bub-formen" aria-hidden="true" ref={formenEl} style={{ ['--bub-filter' as string]: `url(#bub-tropfen-${id})` }} data-taste="bub-formen">
               {gruppen.map(([gid, g]) => (
-                <i key={`kern-${gid}`} className="bub-form" style={{ background: pastell(BUBBLE_FARBEN[g.farbe % BUBBLE_FARBEN.length], 24) }} data-f={pastell(BUBBLE_FARBEN[g.farbe % BUBBLE_FARBEN.length], 24)}
+                <i key={`kern-${gid}`} data-teil={`gruppe:${gid}`} className="bub-form" style={{ background: pastell(BUBBLE_FARBEN[g.farbe % BUBBLE_FARBEN.length], 24) }} data-f={pastell(BUBBLE_FARBEN[g.farbe % BUBBLE_FARBEN.length], 24)}
                   ref={(el) => { if (el) kernFormen.current.set(gid, el); else kernFormen.current.delete(gid); }} />
               ))}
               {gruppen.map(([gid, g]) => (
-                <i key={`kopf-${gid}`} className="bub-form kuppe" style={{ background: pastell(BUBBLE_FARBEN[g.farbe % BUBBLE_FARBEN.length], 24) }} data-f={pastell(BUBBLE_FARBEN[g.farbe % BUBBLE_FARBEN.length], 24)}
+                <i key={`kopf-${gid}`} data-teil={`gruppe:${gid}`} className="bub-form kuppe" style={{ background: pastell(BUBBLE_FARBEN[g.farbe % BUBBLE_FARBEN.length], 24) }} data-f={pastell(BUBBLE_FARBEN[g.farbe % BUBBLE_FARBEN.length], 24)}
                   ref={(el) => { if (el) kopfFormen.current.set(gid, el); else kopfFormen.current.delete(gid); }} />
               ))}
               {blasen.map((b) => (
-                <i key={b.id} className="bub-form" data-idee={b.id} style={{ background: b.gruppe ? pastell(farbeVon(b), 24) : farbeVon(b) }} data-f={b.gruppe ? pastell(farbeVon(b), 24) : farbeVon(b)}
+                <i key={b.id} className="bub-form" data-idee={b.id} data-teil={b.id} data-teil-gruppe={b.gruppe ?? undefined} style={{ background: b.gruppe ? pastell(farbeVon(b), 24) : farbeVon(b) }} data-f={b.gruppe ? pastell(farbeVon(b), 24) : farbeVon(b)}
                   ref={(el) => { if (el) formen.current.set(b.id, el); else formen.current.delete(b.id); }} />
               ))}
               {/* M591: der Hals zwischen zwei Tropfen — feste Zahl Scheiben, ohne Hals Größe 0 (lib/bubblesFluessig.ts) */}
@@ -1674,7 +1674,7 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
         })}
         {gruppen.map(([gid, g]) => (
           <div key={gid} className={`bub-ring${gWahl === gid ? ' gewaehlt' : ''}`} ref={(el) => { if (el) ringe.current.set(gid, el); else ringe.current.delete(gid); }}
-            style={{ borderColor: BUBBLE_FARBEN[g.farbe % BUBBLE_FARBEN.length], background: `color-mix(in srgb, ${BUBBLE_FARBEN[g.farbe % BUBBLE_FARBEN.length]} 9%, transparent)` }} data-taste="bub-ring" data-gruppe={gid} />
+            style={{ borderColor: BUBBLE_FARBEN[g.farbe % BUBBLE_FARBEN.length], background: `color-mix(in srgb, ${BUBBLE_FARBEN[g.farbe % BUBBLE_FARBEN.length]} 9%, transparent)` }} data-taste="bub-ring" data-gruppe={gid} data-teil={`gruppe:${gid}`} />
         ))}
         {blasen.map((b) => (
           <div
@@ -1688,7 +1688,7 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
             data-farbe={b.gruppe ? undefined : freiFarbe(b.id)}
             data-frei={tropfen && !b.gruppe ? '' : undefined}
             data-gruppe={b.gruppe ?? undefined}
-            role="button" tabIndex={0} data-taste="bub-blase" data-id={b.id} data-punkte={b.punkte} data-mal={b.mal}
+            role="button" tabIndex={0} data-taste="bub-blase" data-id={b.id} data-teil={b.id} data-teil-gruppe={b.gruppe ?? undefined} data-punkte={b.punkte} data-mal={b.mal}
             title={zu(b) ? 'Idee von jemand anderem – noch verdeckt' : b.namen.length && !regeln.anonym ? `${b.text} – von ${b.namen.join(', ')}` : b.text}
             aria-label={zu(b) ? 'Idee von jemand anderem – noch verdeckt' : b.text}
             data-verdeckt={zu(b) ? '' : undefined}
@@ -1726,7 +1726,7 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
         {gruppen.map(([gid, g]) => (
           <span key={gid} className={`bub-ring-name${gWahl === gid ? ' gewaehlt' : ''}`} translate="no" ref={(el) => { if (el) namen.current.set(gid, el); else namen.current.delete(gid); }}
             style={{ color: BUBBLE_FARBEN[g.farbe % BUBBLE_FARBEN.length], ['--g' as string]: BUBBLE_FARBEN[g.farbe % BUBBLE_FARBEN.length], ...(tropfen ? { fontSize: `${Math.min(19, 12.5 + blasen.filter((b) => b.gruppe === gid).length * 0.9).toFixed(1)}px` } : {}) }} data-taste="bub-ring-name" data-gruppe={gid}
-            title="Ziehen verschiebt die Gruppe · Tippen: umbenennen, auflösen" onPointerDown={(e) => gruppeZiehen(e, gid)}>{g.name}</span>
+            data-teil={`gruppe:${gid}`} title="Ziehen verschiebt die Gruppe · Tippen: umbenennen, auflösen" onPointerDown={(e) => gruppeZiehen(e, gid)}>{g.name}</span>
         ))}
         {/* M608: Kommentare an den Ideen (Zahl, Sprechblasen, Gespräch unter der hervorgehobenen Idee) */}
         {!liste && (

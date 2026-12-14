@@ -26,6 +26,8 @@ type FeldArt = 'liste' | 'listeOpt' | 'text' | 'textOpt' | 'zahl' | 'objektOpt' 
 type Richten = (x: unknown, i: number) => unknown;
 const istSatz = (v: unknown): v is Satz => !!v && typeof v === 'object' && !Array.isArray(v);
 const textFeld = (v: unknown): v is string => typeof v === 'string';
+/** M605: Teil einer Karte im Aufbau (Block-, Ticket-, Knoten-Kennung): kurzer Text */
+const teilFeld = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 200;
 /** Ein Objekt, dessen genannte Felder Text bzw. Zahl sind — Fehlendes wird ergänzt (leer, 0, Kennung nach Stelle),
  *  nie der ganze Eintrag verworfen: Ein Ticket ohne Spalte ist immer noch ein Ticket. */
 const satzMit = (texte: string[], zahlen: string[] = []): Richten => (x, i) => {
@@ -54,7 +56,7 @@ const ausschnittOk = (v: unknown): boolean => punktOk(v) && endlich((v as Satz).
 const aufbauSchritt: Richten = (x, i) => {
   if (!istSatz(x) || !istSatz(x.ziel) || !textFeld(x.ziel.id) || !x.ziel.id || !textFeld(x.ziel.art)) return undefined;
   const heil = textFeld(x.id) && textFeld(x.effekt) && (x.start === 'klick' || x.start === 'mit' || x.start === 'nach')
-    && msOk(x.dauer) && msOk(x.verzoegerung) && (x.ziel.teil === undefined || textFeld(x.ziel.teil))
+    && msOk(x.dauer) && msOk(x.verzoegerung) && (x.ziel.teil === undefined || teilFeld(x.ziel.teil))
     && (x.nach === undefined || punktOk(x.nach)) && (x.ansicht === undefined || ausschnittOk(x.ansicht))
     && (x.abdunkeln === undefined || typeof x.abdunkeln === 'boolean');
   if (heil) return x;
@@ -65,7 +67,7 @@ const aufbauSchritt: Richten = (x, i) => {
   if (aus.nach !== undefined && !punktOk(aus.nach)) delete aus.nach;                 // M604: Ziel-Lage (Bewegen)
   if (aus.ansicht !== undefined && !ausschnittOk(aus.ansicht)) delete aus.ansicht;   // M604: Ausschnitt (Kamera)
   if (aus.abdunkeln !== undefined && typeof aus.abdunkeln !== 'boolean') delete aus.abdunkeln;
-  if (x.ziel.teil !== undefined && !textFeld(x.ziel.teil)) { const { teil: _t, ...ziel } = x.ziel; aus.ziel = ziel; }
+  if (x.ziel.teil !== undefined && !teilFeld(x.ziel.teil)) { const { teil: _t, ...ziel } = x.ziel; aus.ziel = ziel; }
   return aus;
 };
 /** Eine Liste richten; dieselbe Liste, wenn nichts zu tun war */
