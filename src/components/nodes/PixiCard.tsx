@@ -197,13 +197,17 @@ function beleben(wurzel: HTMLElement, svg: SVGSVGElement, blickG: SVGGElement, b
     id, art: 'pixi', wurzel,
     sichtbar: () => aktiv(),
     frei: () => hirn.frei && performance.now() >= gespieltBis && performance.now() >= gestenAb,
+    sagen,
     reagieren: (k: Kommentar) => {
       const ms = blaseDauer(k.text);
       sagen(k.text, ms);
-      wurzel.dataset.schautZu = k.karte;
-      window.setTimeout(() => { if (wurzel.dataset.schautZu === k.karte) delete wurzel.dataset.schautZu; }, ms);
+      // M599: ein Gruß oder eine Schalter-Antwort gilt keiner Karte — dann schaut Pixi geradeaus
+      if (k.karte) {
+        wurzel.dataset.schautZu = k.karte;
+        window.setTimeout(() => { if (wurzel.dataset.schautZu === k.karte) delete wurzel.dataset.schautZu; }, ms);
+      }
       const r = svg.getBoundingClientRect();
-      kommentarBlick = blickZu(k.dx, k.dy, Math.max(8, r.width * 32 / ANSICHT.w));
+      kommentarBlick = k.karte ? blickZu(k.dx, k.dy, Math.max(8, r.width * 32 / ANSICHT.w)) : { dx: 0, dy: 0 };
       const anim = PIXI_GESTE[k.geste];
       const bisher = kommentarBis;
       kommentarBis = performance.now() + PIXI_ANIMATIONEN[anim].dauer;   // vor dem Start: zeigen() setzt den Blick schon
@@ -378,7 +382,7 @@ export function PixiCard({ id, data, selected }: NodeProps<PixiNode>) {
             title={schlafen ? 'Schläft nach langer Ruhe ein – klicken: bleibt immer wach' : 'Bleibt immer wach – klicken: darf nach langer Ruhe einschlafen'}
             onClick={(e) => { e.stopPropagation(); setzen({ schlafen: schlafen ? false : undefined }); }}
           ><IMond size={14} /></button>
-          <KommentarSchalter klasse="pixi-kommentar" />
+          <KommentarSchalter klasse="pixi-kommentar" id={id} />
         </div>
       )}
     </div>

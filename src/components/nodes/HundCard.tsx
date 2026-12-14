@@ -280,14 +280,18 @@ function beleben(id: string | undefined, rasse: Rasse, wurzel: HTMLDivElement, c
     sichtbar: () => sichtbar && !document.hidden,
     frei: () => !hund.asleep && !hund.idleNap && !hund.act && !hund.folge.length && hund.partnerBilder <= 0
       && performance.now() >= gespieltBis,
+    sagen,
     reagieren: (k: Kommentar) => {
       const ms = blaseDauer(k.text);
       const r = canvas.getBoundingClientRect();
       const richtung = Math.abs(k.dx) < r.width * .3 ? 0 : Math.sign(k.dx);
       kommentarBlick = { x: richtung, y: Math.abs(k.dy) < r.height * .3 ? 0 : Math.sign(k.dy) };
       kommentarBis = performance.now() + Math.min(ms, 4000);
-      wurzel.dataset.schautZu = k.karte;
-      window.setTimeout(() => { if (wurzel.dataset.schautZu === k.karte) delete wurzel.dataset.schautZu; }, ms);
+      // M599: ein Gruß oder eine Schalter-Antwort gilt keiner Karte
+      if (k.karte) {
+        wurzel.dataset.schautZu = k.karte;
+        window.setTimeout(() => { if (wurzel.dataset.schautZu === k.karte) delete wurzel.dataset.schautZu; }, ms);
+      }
       // „Bewegung reduzieren": nur die Sprechblase
       if (!hund.ruhig) starten(hund, HUND_GESTE[k.geste][rasse], { richtung, wort: k.text });
       sagen(k.text, ms);
@@ -429,7 +433,7 @@ export function HundCard({ id, data, selected }: NodeProps<HundNode>) {
             title={schlafen ? 'Nickt nach langer Ruhe ein – klicken: bleibt immer wach' : 'Bleibt immer wach – klicken: darf nach langer Ruhe einnicken'}
             onClick={(e) => { e.stopPropagation(); setzen({ schlafen: schlafen ? false : undefined }); }}
           ><IMond size={14} /></button>
-          <KommentarSchalter klasse="hund-kommentar" />
+          <KommentarSchalter klasse="hund-kommentar" id={id} />
         </div>
       )}
     </div>

@@ -268,3 +268,22 @@ export function kommentieren(art: MaskottchenArt, node: AppNode, u: Umfeld): Ant
   // zur Sicherheit noch einmal: keine Adressen, Nummern, Links in der Blase
   return { ...a, text: bereinigen(a.text) };
 }
+
+/** M599: Neu aufs Board gesetzt, aber keine passende Karte daneben — das erste Lebenszeichen */
+export function gruss(art: MaskottchenArt, z: () => number): Antwort {
+  return A('begruessen', je(art, {
+    pixi: ['Hallo! Schön hier.', 'Oh, ein neuer Platz!'],
+    mops: ['Hm. Neuer Platz. Geht so.', 'Na gut, dann wohne ich jetzt hier.'],
+    boxer: ['Neuer Platz! Was gibt es hier?', 'Hallo! Hallo! Wer spielt mit?'],
+  }, z), 'gruss');
+}
+
+/** M599: Antwort auf den Sprechblasen-Schalter, wenn keine Karte daneben steht (bei „aus" immer) */
+const SCHALTER: Record<'aus' | 'selten' | 'oefter', Record<MaskottchenArt, string[]>> = {
+  oefter: { pixi: ['Ich sag jetzt öfter was.'], mops: ['Na gut, ich rede mehr.'], boxer: ['Juhu! Ich rede jetzt öfter!'] },
+  selten: { pixi: ['Ich sag ab und zu was.'], mops: ['Ab und zu ein Wort. Reicht.'], boxer: ['Ab und zu was, versprochen!'] },
+  aus: { pixi: ['Bin still.'], mops: ['Bin still. Endlich Ruhe.'], boxer: ['Bin still. Ganz still!'] },
+};
+export function schalterSatz(art: MaskottchenArt, stufe: 'aus' | 'selten' | 'oefter', z: () => number): Antwort {
+  return A(stufe === 'oefter' ? 'freuen' : 'nicken', je(art, SCHALTER[stufe], z), `schalter-${stufe}`);
+}

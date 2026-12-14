@@ -268,7 +268,8 @@ document.getElementById('plus').onclick=function(){z.textContent=String(+z.textC
   // Alle anhalten: Kontextmenü der Fläche
   await P.mouse.click(1000, 700, { button: 'right' });
   const eintrag = P.locator('[data-taste="tools-anhalten"]');
-  pruefe('C8 das Kontextmenü des Boards bietet „Alle Tools anhalten"', await eintrag.isVisible().catch(() => false));
+  // M599: auf das Menü warten statt sofort nachzusehen (flatterte auch auf dem Hauptzweig: das Menü kam einen Hauch später)
+  pruefe('C8 das Kontextmenü des Boards bietet „Alle Tools anhalten"', await eintrag.waitFor({ state: 'visible', timeout: 4000 }).then(() => true, () => false));
   await eintrag.click();
   const alleWeg = await warteBis(P, () => document.querySelectorAll('iframe.happ-frame').length === 0, 5000);
   pruefe('C9 … und hält alle Tools an', alleWeg);
