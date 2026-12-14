@@ -8,6 +8,9 @@ interface Props {
   /** Kontrolliert (z. B. via ✏️-Button); ohne diese Props triggert Doppelklick */
   editing?: boolean;
   onEditingChange?: (editing: boolean) => void;
+  /** M602: Der Name gehört zu etwas, das man als Ganzes zieht (Kachel der Übersicht) — dann kein `nodrag`,
+   *  sonst war die Schrift eine tote Stelle: weder ziehen noch (am Finger) schwenken. */
+  ziehbar?: boolean;
 }
 
 /**
@@ -15,7 +18,7 @@ interface Props {
  * Doppelklick oder kontrolliertes editing → Input mit Vorauswahl,
  * Enter/Blur übernimmt (getrimmt), Escape bricht ab.
  */
-export function InlineName({ value, onRename, className, style, editing, onEditingChange }: Props) {
+export function InlineName({ value, onRename, className, style, editing, onEditingChange, ziehbar }: Props) {
   const [internalEditing, setInternalEditing] = useState(false);
   const [draft, setDraft] = useState(value);
   const isEditing = editing ?? internalEditing;
@@ -27,7 +30,7 @@ export function InlineName({ value, onRename, className, style, editing, onEditi
   if (!isEditing) {
     return (
       <span
-        className={`${className ?? ''} nodrag`}
+        className={`${className ?? ''}${ziehbar ? '' : ' nodrag'}`}
         translate="no"
         style={style}
         title="Doppelklick zum Umbenennen"

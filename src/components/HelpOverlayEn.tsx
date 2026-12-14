@@ -18,6 +18,7 @@ export function NeuEn() {
             <section id="help-neu">
               <p>The latest releases in brief, newest first. Which version is currently running is shown at the bottom of the help.</p>
               <ul><NeuesteZuerst>
+                <li><b>Grab overview tiles anywhere (M602):</b> A board tile can now be dragged from anywhere – the title, the line below it and the preview, not just the top edge. With a finger, hold the tile briefly until it lifts, then drag it; swiping without holding moves the overview as before, a tap opens the board. Cards you move to another board with “Move to board” now land where you are looking on the target board – before, they sometimes ended up far outside the view and seemed to have vanished.</li>
                 <li><b>Agency with the Classic logo (M601):</b> In the Agency design the top left now also shows the app icon with “PixiNotes” next to it – in the same font, size and rounding as in Classic. The “pixi·notes” wordmark is gone, and in the overview there is no line under the name; the button’s background shows where you are.</li>
                 <li><b>Mascots you notice (M599):</b> Put Pixi, Pug or Boxer on the board or drag a figure next to a card, and after about five quiet seconds it says something about it – with no fitting card nearby it greets you. When you open a board, a figure speaks up after 8 to 15 seconds, then every 30 to 75 seconds (more often: 20 to 50). A click on the speech bubble below the selected figure answers right away: it comments on the card next to it or says what now applies – on “off” it says goodbye with “I’ll be quiet.”. The same figure says something at most every 12 seconds.</li>
                 <li><b>The logo shows the app icon (M598):</b> The top left now shows the blue app icon with the white P and the yellow note, next to “PixiNotes” in a calm sans-serif font – just as your phone shows the app. In pix·el the icon has hard, stepped corners and the name uses the pixel font; in Agency it sits in front of the “pixi·notes” wordmark. In a very narrow window only the icon remains. A click still takes you to the overview.</li>
@@ -373,7 +374,7 @@ export function HilfeEn() {
                 <li>On a phone, the path <b>“Project › Board”</b> in the header opens the same tree.</li>
                 <li>In the sidebar, drag the header of a space or project into place. In the tile overview, use the handle beside its name. Drop a project on a space header to put it last in that space. You can also use <b>⋯ → Move …</b>.</li>
                 <li>Selecting a card in the tree or overview opens its board and brings the card into view. An open sidebar stays visible.</li>
-                <li><b>Overview:</b> spaces as zones, boards as tiles – drag them to move them to other projects. The <b>Hierarchy ⇄ Graph</b> switch shows the link graph there (portals, [[Wikilinks]]).</li>
+                <li><b>Overview:</b> spaces as zones, boards as tiles – drag a tile from anywhere to move it to another project (with a finger: hold briefly, then drag; swiping moves the overview). The <b>Hierarchy ⇄ Graph</b> switch shows the link graph there (portals, [[Wikilinks]]).</li>
               </ul>
               <h4>⋯ on boards and projects</h4>
               <ul>
