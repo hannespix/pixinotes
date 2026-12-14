@@ -605,6 +605,7 @@ export default function AufbauModus() {
   });
   /* M605: Marken an den Teilen — gemessen im gezeichneten Bild der Karte (Lage auf der Fläche), neu, sobald sich die
      Karte ändert (ein Diagramm zeichnet sich nachgeladen, ein Ticket kommt dazu). Oben links am Teil, an einer Kante mittig. */
+  const MARKE_PX = 24;      // Höhe einer Teil-Marke (22 px, styles/35-rahmen-reise.css) samt Luft
   const teilSchluessel = liste.filter((s) => s.ziel.teil && istAuftritt(s)).map((s) => `${s.id}|${s.ziel.id}|${s.ziel.teil}`).join(',');
   const [teilLagen, setTeilLagen] = useState<Record<string, { x: number; y: number; kante: boolean; form: boolean }>>({});
   const listeJetzt = useRef(liste); listeJetzt.current = liste;
@@ -617,6 +618,7 @@ export default function AufbauModus() {
     const messen = () => {
       bild = 0;
       const aus: Record<string, { x: number; y: number; kante: boolean; form: boolean }> = {};
+      const punkte: Array<{ id: string; karte: string; pt: { x: number; y: number }; kante: boolean; form: boolean }> = [];
       for (const s of listeJetzt.current) {
         if (!s.ziel.teil || !istAuftritt(s)) continue;
         const els = teilElemente(s.ziel.id, s.ziel.teil).filter((e) => e.getClientRects().length > 0);
@@ -649,8 +651,20 @@ export default function AufbauModus() {
           }
         } else if (kante) pt = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
         else if (form) pt = { x: r.left, y: r.top };
-        const p = screenToFlowPosition(pt);
-        aus[s.id] = { x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, kante, form };
+        punkte.push({ id: s.id, karte: s.ziel.id, pt, kante, form });
+      }
+      // Kurze Zeilen im weiten Zoom (Absätze, Tickets): die Marken links davor lägen übereinander — dann rückt die
+      // spätere eine Markenbreite weiter nach links (Bildschirm-Punkte: die Marken haben feste Größe, M527)
+      const belegt: Array<{ x: number; y: number }> = [];
+      for (const q of punkte) {
+        if (!q.kante && !q.form) {
+          let x = q.pt.x;
+          while (belegt.some((b) => Math.abs(b.x - x) < MARKE_PX && Math.abs(b.y - q.pt.y) < MARKE_PX)) x -= MARKE_PX;
+          q.pt = { x, y: q.pt.y };
+        }
+        belegt.push(q.pt);
+        const p = screenToFlowPosition(q.pt);
+        aus[q.id] = { x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, kante: q.kante, form: q.form };
       }
       setTeilLagen((a) => (JSON.stringify(a) === JSON.stringify(aus) ? a : aus));
     };

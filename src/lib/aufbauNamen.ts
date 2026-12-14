@@ -26,7 +26,8 @@ export function kartenText(n: AppNode): string {
     const t = typeof c === 'string' ? c : Array.isArray(c) ? c.map((x) => (typeof (x as { text?: unknown }).text === 'string' ? (x as { text: string }).text : '')).join('') : '';
     if (t.trim()) return t.trim();
   }
-  if (typeof d.code === 'string') return d.code.split('\n').find((z) => z.trim())?.trim() ?? '';
+  // Diagramm: die erste Beschriftung einer Form („Start"), nicht die Kopfzeile („flowchart LR")
+  if (typeof d.code === 'string') return /\[\s*"?([^\]"]+)"?\s*\]|\(\s*"?([^)"]+)"?\s*\)|\{\s*"?([^}"]+)"?\s*\}/.exec(d.code)?.slice(1).find(Boolean)?.trim() ?? '';
   return '';
 }
 export const kuerzen = (t: string, max = 34): string => (t.length > max ? `${t.slice(0, max - 1)}…` : t);
