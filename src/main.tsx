@@ -15,6 +15,7 @@ import '@fontsource/atkinson-hyperlegible/700.css';
 import '@fontsource-variable/newsreader/opsz.css';
 import './index.css';
 import App from './App';
+const ReferentFenster = React.lazy(() => import('./components/ReferentFenster'));
 import { handleOAuthRedirect } from './lib/calKonten';
 import { initViewportInsets } from './lib/viewport';
 import { initAnzeige } from './lib/anzeige';
@@ -68,7 +69,10 @@ if (!handleOAuthRedirect()) {
   // M236: Die Kopfleiste vermisst sich selbst, statt dass das Stylesheet
   // ihre Breite errät — sonst wandert die Tab-Leiste beim Text-Zoom unter
   // die Aktionsleiste (User-Screenshot)
-  initKopfmass();
+  // M606: Das Referentenfenster (`?referent=…`) ist dieselbe App ohne Board — nur die Referentenansicht (nachgeladen).
+  // Ohne Kopfleiste nichts zu vermessen (der Messer wartete sonst Bild für Bild auf eine `.topbar`, die nie kommt).
+  const referent = /[?&]referent=/.test(location.search);
+  if (!referent) initKopfmass();
   // M368: Die Übersetzung des Browsers darf die Oberfläche nicht zum Absturz bringen — vor dem ersten
   // Rendern, damit jeder Knoten, den React anlegt, schon unter dem Schutz steht
   initUebersetzung();
@@ -83,7 +87,7 @@ if (!handleOAuthRedirect()) {
       {/* M213: letzte Rettungsleine — was hier ankommt, hätte sonst eine
           weiße Seite ergeben */}
       <ErrorBoundary what="PixiNotes" full>
-        <App />
+        {referent ? <React.Suspense fallback={null}><ReferentFenster /></React.Suspense> : <App />}
       </ErrorBoundary>
     </React.StrictMode>,
   );
@@ -93,7 +97,7 @@ if (!handleOAuthRedirect()) {
   void Promise.all([bereit, initSprache()]).then(() => { if (sprache() === 'en') startNamenAufEnglisch(); }).then(starten, starten).then(() => {
     // M574: Lief beim Neuladen eine Fokus-Runde der Zeiterfassung, nimmt ihr Wecker sie wieder auf — auch wenn das
     // Board mit der Karte gerade nicht offen ist. Ohne gemerkte Runde wird nichts geladen.
-    try { if (localStorage.getItem('pixinotes-fokus')) void import('./lib/fokusRunde').then((m) => m.weckerAusSpeicher()).catch(() => { /* Teil nicht ladbar: die Karte zeigt die Runde trotzdem */ }); } catch { /* privates Fenster */ }
+    try { if (!referent && localStorage.getItem('pixinotes-fokus')) void import('./lib/fokusRunde').then((m) => m.weckerAusSpeicher()).catch(() => { /* Teil nicht ladbar: die Karte zeigt die Runde trotzdem */ }); } catch { /* privates Fenster */ }
   });
 }
 

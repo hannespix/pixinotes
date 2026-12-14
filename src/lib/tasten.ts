@@ -56,6 +56,7 @@ export const KUERZEL: Kuerzel[] = [
   // M514 — ausgeführt in Tastatur.tsx (Start) und components/RahmenReise.tsx (Blättern)
   { id: 'rahmenReise', taste: 'Alt+Umschalt+P', was: 'Rahmen für Rahmen präsentieren, ab dem gewählten Rahmen (wie Doppelklick auf einen Rahmentitel) – und beenden', gruppe: 'Ansichten' },
   { id: 'rahmenBlaettern', taste: '→ / Leertaste / Bild↓', was: 'Rahmen-Reise: nächster Aufbau-Schritt, dann nächster Rahmen (← / Umschalt+Leertaste / Bild↑: zurück, Pos1 / Ende: erster / letzter Rahmen, Esc beendet)', gruppe: 'Ansichten', fremd: true },
+  { id: 'referentAnsicht', taste: 'R', was: 'Rahmen-Reise: Referentenansicht im zweiten Fenster – Notizen, nächster Schritt, Uhr', gruppe: 'Ansichten', fremd: true },
   { id: 'baumPfeile', taste: '↑ ↓ → ←', was: 'im Navigationsbaum: weitergehen, aufklappen, zuklappen bzw. zum Übergeordneten', gruppe: 'Ansichten', fremd: true },
   { id: 'uebersichtPfeile', taste: 'Pfeiltasten, Enter', was: 'in Übersicht und Netz: zum Board in dieser Richtung, Enter öffnet es', gruppe: 'Ansichten', fremd: true },
   { id: 'aufgabenTasten', taste: 'Leertaste / Enter / Strg+Enter', was: 'Aufgaben-Zentrale: erledigen / Werkzeuge aufklappen / zur Karte springen', gruppe: 'Ansichten', fremd: true },

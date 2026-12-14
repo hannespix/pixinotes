@@ -282,6 +282,7 @@ export function WeekBody({ id, data, selected, folie }: { id: string; data: Week
                   return (
                     <button
                       key={en.id}
+                      data-teil={en.id}
                       className={`week-entry${istHell(schrift) ? ' schrift-hell' : ''}`}
                       style={{
                         top: `${((oben - from) / span) * 100}%`,

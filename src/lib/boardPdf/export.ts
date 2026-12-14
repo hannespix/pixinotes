@@ -36,6 +36,8 @@ export interface PdfOptionen {
   original: boolean;
   /** je Karte: Notizen zusätzlich als Word */
   word: boolean;
+  /** M606: Sprechernotizen der Rahmen unter das Rahmenbild (Standard aus — sie sind für den Vortragenden) */
+  sprechernotizen?: boolean;
 }
 export interface Fortschritt { fertig: number; von: number; was: string }
 export interface Ergebnis { datei: string; bytes: number; dateien: number }
@@ -120,6 +122,12 @@ export async function boardPdfErstellen(board: BoardDoc, o: PdfOptionen, melde: 
         const bild = await aufnahme(k.bild, { edges: board.edges, rand: 24, fontEmbedCSS });
         if (bild) await s.bild(bild, { maxH: Math.max(200, s.rest - 20) });
         geschafft();
+      }
+      const notizen = o.sprechernotizen && k.rahmen ? String((k.rahmen.data as { notizen?: unknown }).notizen ?? '').trim() : '';
+      if (notizen) {
+        s.ueberschrift(t('Sprechernotizen'), 3);
+        for (const z of notizen.split(/\n+/)) if (z.trim()) s.text([{ text: z.trim() }], { zitat: true, nach: 3 });
+        s.abstand(8);
       }
       for (const n of k.karten) await karteSetzen(s, n, 2);
     };

@@ -135,7 +135,7 @@ const GESTALT: Record<string, { felder: Record<string, FeldArt>; eintraege?: Rec
   mermaid: { felder: { code: 'text' } },
   gantt: { felder: { title: 'text', rows: 'liste' }, eintraege: { rows: satzMit(['id', 'name', 'start', 'end']) }, bereich: { dayWidth: [0.01, 1000] } },
   calendar: { felder: { month: 'textOpt' } },
-  frame: { felder: { name: 'text', color: 'textOpt', aufbau: 'listeOpt' }, eintraege: { aufbau: aufbauSchritt } },   // M603: Aufbau-Schritte
+  frame: { felder: { name: 'text', color: 'textOpt', aufbau: 'listeOpt', notizen: 'textOpt' }, eintraege: { aufbau: aufbauSchritt } },   // M603: Aufbau-Schritte; M606: Sprechernotizen
   week: { felder: { title: 'text', entries: 'liste', cols: 'listeOpt', slots: 'listeOpt' }, eintraege: { entries: satzMit(['id', 'text'], ['day', 'start', 'dur']), cols: nurText, slots: nurText }, bereich: { from: [0, 1440], to: [0, 2880] } },
   sheet: { felder: { title: 'textOpt', cells: 'texteOpt', colW: 'objektOpt', links: 'texteOpt', stile: 'objektOpt', filter: 'objektOpt', stilListe: 'listeOpt', verbunden: 'listeOpt', umbau: 'listeOpt' }, eintraege: { verbunden: nurText, umbau: umbauSchritt }, bereich: { cols: [1, 702], rows: [1, 1048576], kopf: [0, 1048576], bis: [0, 1048576] } },   // Zeilen: so viele fasst Excel
   minutes: {

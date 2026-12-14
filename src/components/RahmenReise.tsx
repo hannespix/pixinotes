@@ -18,9 +18,14 @@
 // Kamera weiter. Zurück nimmt Schritte zurück; wer rückwärts in einen Rahmen kommt, findet ihn fertig aufgebaut.
 // Rahmen vor uns stehen noch leer, Rahmen hinter uns fertig. Endet die Reise, ist wieder alles zu sehen.
 //
+// M606: Referentenansicht — Taste R oder Knopf in der Leiste öffnet ein zweites Fenster für den Vortragenden (Notizen,
+// nächster Schritt, Schema, Uhr, Steuerung; lib/referent.ts, ReferentFenster.tsx); lässt der Browser keines zu, klappt
+// sie als Leiste hier auf. „Bearbeiten" (dort oder hier) zeigt kurz die Oberfläche, ohne die Reise zu verlieren. Wer
+// zuschaut (Folgende, und das Hauptfenster, solange ein Referentenfenster steuert), sieht keine Leiste — Esc holt sie.
+//
 // Leistung (M491): Die Leiste steht von Anfang an; während des Flugs ändert sich im DOM nichts außer der Kamera. Der
 // Flug ist React Flows zeitbasierte Kamerafahrt (d3, ein Ziel je Schritt) — bei reduzierter Bewegung springt sie.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useReactFlow, useStore as useRfStore, type Viewport } from '@xyflow/react';
 import { selectActiveBoard, useBoard } from '../store';
 import { rahmenReise, rahmenReiseBeenden, reiseAbo, reiseFlugSetzen, reiseLoesen, reiseRahmenSetzen, reiseStand } from '../lib/rahmenReise';
@@ -30,7 +35,13 @@ import { folgeIch, folgenSetzen, rahmenMelden, vorfuehrenMitVortrag, vortragZuEn
 import { ich, liveVerbunden, teilnehmerVon } from '../lib/liveStand';
 import { istNurBoard, nurBoardSetzen } from '../lib/nurBoard';
 import type { AppNode } from '../types';
-import { IChevronL, IChevronR, IX } from './Icons';
+import { IAppWindow, IChevronL, IChevronR, IMaximize, IPen, IX } from './Icons';
+import { nachLazy } from '../lib/nachLazy';
+import { referentAbo, referentAnmelden, referentEingebettetSetzen, referentOeffnen, referentReiseEnde, referentStandMelden, referentZustand } from '../lib/referent';
+import type { ReferentBefehl } from '../lib/referentKanal';
+import { referentStandBauen } from '../lib/referentStand';
+
+const ReferentAnsichtSpaet = nachLazy(() => import('./ReferentAnsicht'));
 import { ansichtVormerken } from './Board';
 import {
   BEWEGEN, BOARD_RAHMEN, KAMERA, aufbauDunkel, boardRahmen, boardUmriss, aufbauGruppen, aufbauVon, aufbauWirksam, aufbauZeitplan, kameraBei, reiseDunkel,
@@ -209,6 +220,7 @@ export default function RahmenReise() {
       reiseFlugSetzen(false);
       // M521: Nur das Board ist weg (Aufgaben, Präsentation, Übersicht) — die Reise geht weiter, sobald es wieder da ist
       if (reiseStand()) return;
+      referentReiseEnde();      // M606: das Referentenfenster sagt „beendet" (und verbindet sich mit der nächsten Reise)
       const vor = vorReise;
       vorReise = null;
       if (!vor?.nur) nurBoardSetzen(false);
@@ -221,7 +233,10 @@ export default function RahmenReise() {
   }, []);
   // Eine Karte im Fokus beendet „Oberfläche ausblenden" (M510) — danach steht wieder der Rahmen da, ohne Oberfläche
   const fokus = useBoard((s) => s.focusCard);
-  useEffect(() => { if (!fokus) nurBoardSetzen(true); }, [fokus]);
+  // M606: … außer im Bearbeiten-Modus — dann bleibt die Oberfläche, bis „Weiter präsentieren"
+  const [bearbeiten, setBearbeiten] = useState(false);
+  const bearbeitenRef = useRef(bearbeiten); bearbeitenRef.current = bearbeiten;
+  useEffect(() => { if (!fokus && !bearbeitenRef.current) nurBoardSetzen(true); }, [fokus]);
   // Anderes Board: Die Reise gehört zum Board, auf dem sie begann
   useEffect(() => {
     if (stand && stand.boardId !== boardId) { zurueck.current = false; rahmenReiseBeenden(); }
@@ -337,6 +352,13 @@ export default function RahmenReise() {
   useEffect(() => {
     const taste = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+      // M606: Bearbeiten — die Tasten gehören dem Board; nur Esc kehrt zur Präsentation zurück (nicht aus einem Feld)
+      if (bearbeitenRef.current) {
+        if (e.key !== 'Escape' || imFeld(e.target) || overlayOffen() || useBoard.getState().focusCard) return;
+        e.preventDefault(); e.stopImmediatePropagation();
+        setBearbeiten(false);
+        return;
+      }
       const st = useBoard.getState();
       if (st.focusCard || st.presenting || overlayOffen() || imFeld(e.target)) return;
       // M608: Ein offenes Gespräch oder eine hervorgehobene Idee schließt Esc zuerst — erst der nächste Druck beendet die Reise
@@ -350,7 +372,9 @@ export default function RahmenReise() {
       else if (k === 'ArrowLeft' || k === 'PageUp' || (k === ' ' && e.shiftKey && !knopf)) tun = () => schritt(-1);
       else if (k === 'Home') tun = () => schritt('erster');
       else if (k === 'End') tun = () => schritt('letzter');
-      else if (k === 'Escape') tun = beenden;
+      // M606: Wer zuschaut (die Leiste ist unsichtbar), holt mit dem ersten Esc die Leiste — das zweite beendet
+      else if (k === 'Escape') tun = publikumRef.current && !zeigenRef.current ? () => setZeigen(true) : beenden;
+      else if ((k === 'r' || k === 'R') && !e.shiftKey) tun = () => referentStarten();
       // M530: F passt in der Reise den Rahmen ein (wie die Landung) — vorher das ganze Board, der Rahmen war weg
       else if (k === 'f' || k === 'F') tun = () => fliegen(ruhig() ? 0 : 300);
       if (!tun) return;
@@ -360,12 +384,14 @@ export default function RahmenReise() {
     // Leertaste loslassen: React Flow hat das Schwenken (panActivationKeyCode) gar nicht erst begonnen — nichts zu tun
     window.addEventListener('keydown', taste, true);
     return () => window.removeEventListener('keydown', taste, true);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [schritt, beenden, fliegen]);
 
   // Wischen: Trackpad (waagerechtes Rad, zwei Finger) und Finger auf der Fläche
   useEffect(() => {
     let summe = 0; let zuletzt = 0; let sperre = 0;
     const rad = (e: WheelEvent) => {
+      if (bearbeitenRef.current) return;      // M606: im Bearbeiten-Modus schwenkt das Rad wie immer
       if (e.ctrlKey || Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.2) return;
       const t = e.target as HTMLElement | null;
       if (!t?.closest?.('.react-flow') || imFeld(t)) return;
@@ -382,7 +408,7 @@ export default function RahmenReise() {
     };
     let ab: { x: number; y: number; t: number; id: number } | null = null;
     const runter = (e: PointerEvent) => {
-      if (e.pointerType !== 'touch' || !e.isPrimary) { ab = null; return; }
+      if (e.pointerType !== 'touch' || !e.isPrimary || bearbeitenRef.current) { ab = null; return; }
       const t = e.target as HTMLElement | null;
       if (!t?.closest?.('.react-flow') || imFeld(t) || t.closest('button, a, input')) { ab = null; return; }
       ab = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
@@ -421,6 +447,61 @@ export default function RahmenReise() {
     if (!gefolgt && rahmenId) rahmenMelden(boardId, rahmenId, stufe);
   }, [gefolgt, rahmenId, boardId, stufe]);
 
+  /* ---------- M606: Referentenansicht ---------- */
+  const referent = useSyncExternalStore(referentAbo, referentZustand);
+  const referentAn = referent.verbunden || referent.eingebettet;
+  // Nur gerechnet, wenn jemand hinsieht (ein Referentenfenster ist verbunden oder die Leiste offen) — sonst nichts
+  const refStand = useMemo(() => (referentAn && stand && idx >= 0
+    ? referentStandBauen({ boardId, reise, idx, stufe, nodes, nodeMap, edges, drawings, vorhanden, bearbeiten, gefolgt: !!stand.gefolgt })
+    : null), [referentAn, stand, idx, boardId, reise, stufe, nodes, nodeMap, edges, drawings, vorhanden, bearbeiten]);
+  useEffect(() => { if (referentAn) referentStandMelden(refStand); }, [referentAn, refStand]);
+  const referentStarten = useCallback(() => {
+    if (referentOeffnen() === 'eingebettet') useBoard.getState().showToast('Kein zweites Fenster möglich – die Referentenansicht steht als Leiste hier.');
+  }, []);
+  const befehl = (b: ReferentBefehl) => {
+    if (!reiseStand()) return;
+    if (b.was === 'weiter') schritt(1);
+    else if (b.was === 'zurueck') schritt(-1);
+    else if (b.was === 'erster' || b.was === 'letzter') schritt(b.was);
+    else if (b.was === 'ende') beenden();
+    else if (b.was === 'bearbeiten') setBearbeiten((x) => !x);
+    else if (b.was === 'oeffnen') { const st = useBoard.getState(); if (selectActiveBoard(st).nodes.some((x) => x.id === b.id)) st.setFocusCard(b.id); }
+    else if (b.was === 'notiz' && typeof b.text === 'string') {
+      const st = useBoard.getState();
+      const r = st.boards.find((x) => x.id === b.boardId)?.nodes.find((x) => x.id === b.rahmen && x.type === 'frame');
+      if (r && (r.data as { notizen?: unknown }).notizen !== b.text) st.updateNodeDataOnBoard(b.boardId, b.rahmen, { notizen: b.text.slice(0, 20000) || undefined });
+    }
+  };
+  const befehlRef = useRef(befehl); befehlRef.current = befehl;
+  const befehlStabil = useCallback((b: ReferentBefehl) => befehlRef.current(b), []);
+  useEffect(() => referentAnmelden(befehlStabil), [befehlStabil]);
+  // Bearbeiten: die Oberfläche kommt (die Reise bleibt, wo sie ist); zurück: Auswahl weg, Oberfläche weg, Rahmen einpassen
+  useEffect(() => {
+    if (!bearbeiten) return;
+    nurBoardSetzen(false);
+    document.documentElement.setAttribute('data-reise-bearbeiten', '');
+    return () => {
+      document.documentElement.removeAttribute('data-reise-bearbeiten');
+      if (!reiseStand()) return;
+      const st = useBoard.getState();
+      if (st.focusCard) st.setFocusCard(null);
+      const gewaehlt = selectActiveBoard(st).nodes.filter((x) => x.selected);
+      if (gewaehlt.length) st.onNodesChange(gewaehlt.map((x) => ({ id: x.id, type: 'select' as const, selected: false })));
+      (document.activeElement as HTMLElement | null)?.blur?.();
+      nurBoardSetzen(true);
+      requestAnimationFrame(() => requestAnimationFrame(() => fliegenRef.current()));
+    };
+  }, [bearbeiten]);
+
+  /* ---------- M606: Publikum — wer zuschaut, sieht keine Leiste (außer auf eigenen Wunsch: Esc, Tipp, Zeiger darauf) ---------- */
+  const publikum = gefolgt || referent.verbunden;
+  const publikumRef = useRef(publikum); publikumRef.current = publikum;
+  const [zeigen, setZeigen] = useState(false);
+  const zeigenRef = useRef(zeigen); zeigenRef.current = zeigen;
+  useEffect(() => { if (!publikum) setZeigen(false); }, [publikum]);
+  const tippZeigt = useRef(false);
+  const vollbildGeht = typeof document !== 'undefined' && !!document.fullscreenEnabled;
+
   /* ---------- Leiste: steht, verblasst in Ruhe ---------- */
   const [blass, setBlass] = useState(false);
   useEffect(() => {
@@ -433,14 +514,39 @@ export default function RahmenReise() {
 
   if (!stand || !aktuell) return null;
   const name = (aktuell.data as { name?: string }).name || 'Rahmen';
+  const versteckt = publikum && !zeigen && !bearbeiten;
   return (
-    <div className="rahmen-reise-leiste" role="toolbar" aria-label="Rahmen-Reise" data-blass={blass ? '' : undefined} data-taste="rahmen-reise">
+    <>
+    <div className="rahmen-reise-leiste" role="toolbar" aria-label="Rahmen-Reise" data-blass={blass ? '' : undefined} data-taste="rahmen-reise"
+      data-publikum={versteckt ? '' : undefined} data-bearbeiten={bearbeiten ? '' : undefined}
+      // Am Finger: Der erste Tipp auf die unsichtbare Leiste zeigt sie nur (er löst keinen Knopf aus)
+      onPointerDownCapture={(e) => { tippZeigt.current = versteckt && e.pointerType !== 'mouse'; }}
+      onClickCapture={(e) => { if (tippZeigt.current) { tippZeigt.current = false; e.preventDefault(); e.stopPropagation(); setZeigen(true); } }}
+      onFocus={() => { if (versteckt) setZeigen(true); }}>
+      {bearbeiten ? <>
+        {/* Wo die Reise wartet — damit niemand beim Bearbeiten die Stelle vergisst */}
+        <span className="rr-zahl" data-taste="reise-zahl">{idx + 1} / {reise.length}</span>
+        {n > 0 && <span className="rr-schritt" data-taste="reise-schritt" data-schritt={stufe} data-schritte={n}>Schritt {stufe}/{n}</span>}
+        <button className="rr-praesentieren" onClick={() => setBearbeiten(false)} data-taste="reise-weiter-praesentieren" title="Zurück zur Präsentation (Esc)"><IChevronR size={16} /> Weiter präsentieren</button>
+      </> : <>
       <button onClick={() => schritt(-1)} disabled={idx <= 0 && stufe <= 0} aria-label={stufe > 0 ? 'Schritt zurück' : 'Vorheriger Rahmen'} title={stufe > 0 ? 'Schritt zurück (←)' : 'Vorheriger Rahmen (←)'} data-taste="reise-zurueck"><IChevronL size={18} /></button>
       <span className="rr-zahl" aria-live="polite" data-taste="reise-zahl">{idx + 1} / {reise.length}</span>
       <span className="rr-titel" translate="no">{name}</span>
       {n > 0 && <span className="rr-schritt" aria-live="polite" data-taste="reise-schritt" data-schritt={stufe} data-schritte={n}>Schritt {stufe}/{n}</span>}
       <button onClick={() => schritt(1)} disabled={idx >= reise.length - 1 && stufe >= n} aria-label={stufe < n ? 'Nächster Schritt' : 'Nächster Rahmen'} title={stufe < n ? 'Nächster Schritt (→)' : 'Nächster Rahmen (→)'} data-taste="reise-weiter"><IChevronR size={18} /></button>
+      <button onClick={referentStarten} aria-label="Referentenansicht" title="Referentenansicht: Notizen, nächster Schritt, Uhr (R)" data-taste="reise-referent"
+        aria-pressed={referentAn}><IAppWindow size={17} /></button>
+      <button onClick={() => setBearbeiten(true)} aria-label="Bearbeiten" title="Kurz bearbeiten – die Reise bleibt, wo sie ist" data-taste="reise-bearbeiten"><IPen size={16} /></button>
+      {vollbildGeht && <button onClick={() => { if (document.fullscreenElement) void document.exitFullscreen?.(); else void document.documentElement.requestFullscreen?.().catch(() => { /* nicht erlaubt */ }); }}
+        aria-label="Vollbild" title="Vollbild ein/aus" data-taste="reise-vollbild"><IMaximize size={16} /></button>}
+      </>}
       <button className="rr-ende" onClick={beenden} aria-label="Rahmen-Reise beenden" title="Beenden (Esc)" data-taste="reise-ende"><IX size={15} /></button>
     </div>
+    {referent.eingebettet && (
+      <Suspense fallback={null}>
+        <ReferentAnsichtSpaet stand={refStand} befehl={befehlStabil} eingebettet onZu={() => referentEingebettetSetzen(false)} />
+      </Suspense>
+    )}
+    </>
   );
 }
