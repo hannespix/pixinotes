@@ -102,6 +102,14 @@ function abstand(px: number, py: number, pts: [number, number][], dx: number, dy
 const masse = (n: AppNode) => ({ w: n.measured?.width ?? n.width ?? 260, h: n.measured?.height ?? n.height ?? 120 });
 type Kasten = { x: number; y: number; w: number; h: number };
 
+/** M604: Karten, die in keinem Rahmen liegen (Mitte außerhalb aller Rahmen) — sie baut der Board-Aufbau auf */
+function ohneRahmen(nodes: AppNode[]): AppNode[] {
+  const rahmenListe = nodes.filter((n) => n.type === 'frame' && !n.archived);
+  const ids = new Set(rahmenListe.map((r) => r.id));
+  return nodes.filter((n) => !n.archived && n.type !== 'frame' && !(n.parentId && ids.has(n.parentId))
+    && !rahmenListe.some((r) => { const g = masse(n); return imRahmen(r, n.position.x + g.w / 2, n.position.y + g.h / 2); }));
+}
+
 export default function AufbauModus() {
   const modus = useSyncExternalStore(reiseAbo, aufbauModusStand);
   const boardId = useBoard((s) => s.activeId);
@@ -197,7 +205,8 @@ export default function AufbauModus() {
   }, [modus]);
 
   /* ---------- Was gehört zum Rahmen? ---------- */
-  const mitglieder = useMemo(() => (!rahmen ? [] : rahmen.id === BOARD_RAHMEN ? nodes.filter((n) => !n.archived && n.type !== 'frame') : frameMembers(rahmen, nodes, true)), [rahmen, nodes]);
+  // M604: Zum Board-Aufbau gehört, was in keinem Rahmen liegt — Rahmen haben ihren eigenen Aufbau
+  const mitglieder = useMemo(() => (!rahmen ? [] : rahmen.id === BOARD_RAHMEN ? ohneRahmen(nodes) : frameMembers(rahmen, nodes, true)), [rahmen, nodes]);
   const imRahmenIds = useMemo(() => new Set(mitglieder.map((n) => n.id)), [mitglieder]);
   const zielGehoert = useCallback((z: AufbauZiel): boolean => {
     if (!rahmen) return false;
@@ -722,8 +731,7 @@ export default function AufbauModus() {
               if (rahmen.id === BOARD_RAHMEN) {
                 const u = boardUmriss(b.nodes);
                 if (u) f = { ...rahmen, position: { x: u.x, y: u.y }, width: u.w, height: u.h } as AppNode;
-                const rahmenListe = b.nodes.filter((n) => n.type === 'frame' && !n.archived);
-                mit = b.nodes.filter((n) => !n.archived && n.type !== 'frame' && !rahmenListe.some((r) => { const g = masse(n); return imRahmen(r, n.position.x + g.w / 2, n.position.y + g.h / 2); }));
+                mit = ohneRahmen(b.nodes);
               }
               const vorschlag = aufbauAutomatisch(f, mit, b.edges, b.drawings, kartenFolge, leseFolge);
               if (!vorschlag.length) { useBoard.getState().showToast('Hier liegt noch nichts, was sich aufbauen ließe.'); return; }

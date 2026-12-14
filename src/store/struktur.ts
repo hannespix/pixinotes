@@ -365,7 +365,7 @@ export function strukturScheibe(set: Setzen, get: Holen) {
       // … und mit dem geteilten Inhalt füllen
       const boards = get().boards.map((b) =>
         // M388: Kommentare und Hintergrund kamen nie an, obwohl cloneSharedBoard sie vorbereitet
-        b.id === id ? { ...b, nodes: doc.nodes, edges: doc.edges, drawings: doc.drawings, ...(doc.comments?.length ? { comments: doc.comments } : {}), ...(doc.bg ? { bg: doc.bg } : {}) } : b,
+        b.id === id ? { ...b, nodes: doc.nodes, edges: doc.edges, drawings: doc.drawings, ...(doc.comments?.length ? { comments: doc.comments } : {}), ...(doc.bg ? { bg: doc.bg } : {}), ...(doc.aufbau?.length ? { aufbau: doc.aufbau } : {}) } : b,   // M604: Board-Aufbau
       );
       set({
         ...(start ? ohneStartboard({ boards, spaces: get().spaces }, start.id) : { boards }),
@@ -511,11 +511,12 @@ export function strukturScheibe(set: Setzen, get: Holen) {
           view: 'board',
           lastDeleted: null,
           past: [...st.past.slice(-(HISTORY_LIMIT - 1)), {
-            boardId, nodes: quelle.nodes, edges: quelle.edges, drawings: quelle.drawings, comments: quelle.comments, remount: true,
+            boardId, nodes: quelle.nodes, edges: quelle.edges, drawings: quelle.drawings, comments: quelle.comments, aufbau: quelle.aufbau, remount: true,
           }],
           future: [],
           boards: st.boards.map((b) => (b.id === boardId
-            ? { ...b, nodes: stand.nodes, edges: stand.edges, drawings: stand.drawings ?? [], comments: stand.comments ?? b.comments }
+            // M604: der Board-Aufbau gehört zum Stand (fehlt er dort, hatte das Board damals keinen)
+            ? { ...b, nodes: stand.nodes, edges: stand.edges, drawings: stand.drawings ?? [], comments: stand.comments ?? b.comments, aufbau: stand.aufbau?.length ? stand.aufbau : undefined }
             : b)),
           // Notiz-Editoren lesen ihren Text nur beim Aufbau — sonst zeigten sie den alten Inhalt
           importEpoch: st.importEpoch + 1,
@@ -534,7 +535,7 @@ export function strukturScheibe(set: Setzen, get: Holen) {
         .map((e) => ({ ...e, id: kanteNeu.set(e.id, uid()).get(e.id) as string, source: karte.get(e.source) as string, target: karte.get(e.target) as string, selected: false }));
       const drawings = (stand.drawings ?? []).map((d) => ({ ...JSON.parse(JSON.stringify(d)), id: strichNeu.set(d.id, uid()).get(d.id) as string, anchor: d.anchor ? karte.get(d.anchor) : undefined }));
       const { geteiltVon: _g, geteiltVonName: _n, geteiltRolle: _r, gastLink: _l, archived: _a, ...eigen } = quelle;
-      const kopie: BoardDoc = { ...eigen, id: uid(), name: alsKopie.slice(0, 80) || `${quelle.name} (Stand)`, nodes: aufbauIdsNeu(nodes, karte, kanteNeu, strichNeu), edges, drawings, comments: [], aufbau: undefined, ...boardAufbauNeu((stand as { aufbau?: BoardDoc['aufbau'] }).aufbau, karte, kanteNeu, strichNeu) };
+      const kopie: BoardDoc = { ...eigen, id: uid(), name: alsKopie.slice(0, 80) || `${quelle.name} (Stand)`, nodes: aufbauIdsNeu(nodes, karte, kanteNeu, strichNeu), edges, drawings, comments: [], aufbau: undefined, ...boardAufbauNeu(stand.aufbau, karte, kanteNeu, strichNeu) };
       anhaengeMitnehmen(stand.nodes, karte);
       const boards = [...st.boards, kopie];
       const eigenes = quelle.geteiltVon ? st.spaces.filter((sp) => sp.id !== 'geteilt').flatMap((sp) => sp.projects)[0] : undefined;

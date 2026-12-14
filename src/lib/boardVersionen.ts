@@ -62,6 +62,8 @@ export interface VersionStand {
   edges: Edge[];
   drawings?: Stroke[];
   comments?: CommentThread[];
+  /** M604: Aufbau des ganzen Boards („Rahmen 0") — der Aufbau eines Rahmens steht in seinen Daten */
+  aufbau?: BoardDoc['aufbau'];
 }
 
 export const GRUND_TEXT: Record<VersionGrund, string> = {
@@ -111,6 +113,7 @@ function standVon(b: BoardDoc): VersionStand {
     edges: sauber.edges.map((e) => (e.selected ? { ...e, selected: false } : e)),
     ...(sauber.drawings?.length ? { drawings: sauber.drawings } : {}),
     ...(sauber.comments?.length ? { comments: sauber.comments } : {}),
+    ...(sauber.aufbau?.length ? { aufbau: sauber.aufbau } : {}),   // M604
   };
 }
 

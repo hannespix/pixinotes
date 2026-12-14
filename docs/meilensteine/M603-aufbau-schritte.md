@@ -1,8 +1,8 @@
 # M603 — Aufbau-Schritte: Rahmen bauen sich in der Rahmen-Reise Schritt für Schritt auf
 PR: #309 · Prüfreihe: `pruefungen/m603-aufbau-schritte.mjs` (Port 5603) · Datum: 2026-12-14
 
-Stufe 1 des „Seminar-Modus". Darauf bauen auf: M604 (Bewegen, Hervorheben, Kamera-Schritte), M605 (Schritte in Karten)
-und M606 (Referentenansicht und Publikum).
+Stufe 1 des „Seminar-Modus". Darauf bauen auf: [M604](M604-aufbau-bewegung.md) (Bewegen, Hervorheben, Kamera-Schritte,
+Dauer und Pause, Aufbau des ganzen Boards), M605 (Schritte in Karten) und M606 (Referentenansicht und Publikum).
 
 ## Warum
 Wunsch des Besitzers: „Für eine Präsentationssituation soll es möglich sein, Flowcharts, Cards, Module etc. in einer Art
@@ -119,11 +119,11 @@ interface AufbauSchritt { id: string; ziel: AufbauZiel; effekt: AufbauEffekt | (
   Änderung nötig, die Edge Function wurde nicht neu verteilt.
 
 ## Grenzen / offen
-- **Aufbau ohne Rahmen** (für das ganze Board) ist nicht gebaut. Vorschlag: eine Liste am Board (`board.aufbau`),
+- **Aufbau ohne Rahmen** (für das ganze Board): mit [M604](M604-aufbau-bewegung.md) gebaut. Ursprünglich offen: Vorschlag: eine Liste am Board (`board.aufbau`),
   die die Reise als „Rahmen 0" vor alle Rahmen stellt, und ein Eintrag im Board-Menü. Die Rechnung in `lib/aufbau.ts`
   hängt nicht am Rahmen; nur `aufbauVon` und die Reise-Reihenfolge müssten es kennen.
 - Die Präsentation (Presenter, Folien) kennt die Schritte nicht; sie zeigt Rahmen wie bisher fertig.
 - Rückwärts innerhalb eines Rahmens springt ohne Bewegung (wie eine Folienpräsentation).
-- Dauer je Schritt hat noch keine Oberfläche.
+- Dauer je Schritt hat noch keine Oberfläche (mit [M604](M604-aufbau-bewegung.md) erledigt).
 - Start-JS: Ins Start-Paket kommen nur `aufbauIds.ts`, der Reise-Zustand und der Host (wenige hundert Byte). Die
   Größen-Grenze aus m588 (A1, 2 060 000 B) war schon vor M603 auf dem Hauptzweig überschritten.

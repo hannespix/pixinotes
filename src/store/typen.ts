@@ -450,7 +450,7 @@ export interface BoardState {
    * Stand — als EIN Rückgängig-Schritt, und weil es eine gewöhnliche Änderung ist, geht sie wie jede andere in den
    * Sync. Mit `alsKopie` (Name) entsteht daneben ein neues Board mit frischen Kennungen. Rückgabe: Board-Id.
    */
-  standEinsetzen: (boardId: string, stand: { nodes: AppNode[]; edges: Edge[]; drawings?: Stroke[]; comments?: CommentThread[] }, alsKopie?: string) => string | null;
+  standEinsetzen: (boardId: string, stand: { nodes: AppNode[]; edges: Edge[]; drawings?: Stroke[]; comments?: CommentThread[]; aufbau?: AufbauSchritt[] }, alsKopie?: string) => string | null;
   /**
    * M460: Einzelne Karten aus einem gesicherten Stand zurückholen, ohne das übrige Board anzufassen: gelöschte kommen
    * wieder (samt ihren Verbindungen zu Karten, die es noch gibt), geänderte bekommen ihren damaligen Inhalt. EIN
