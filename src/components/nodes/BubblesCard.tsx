@@ -48,7 +48,8 @@ import { blasenSatz, type Satz } from '../../lib/bubblesSatz';
 import { konfetti, KONFETTI_MS, platzen } from '../../lib/bubblesEffekte';
 import { treppchenPlan, type Klotz } from '../../lib/bubblesTreppchen';
 import { gewonnenMelden } from '../../lib/arbeitsEreignis';
-import { overlayOffen } from '../../lib/overlay';
+import { fensterDarueber, overlayOffen } from '../../lib/overlay';
+import { BubKommentare, BubKommentarSchalter, begleiterSetzen, useIdeenGespraeche } from './BubblesKommentare';
 import type { FormLage, TropfenGl } from '../../lib/bubblesGl';
 import {
   anstossen, atmen, geleeNeu, geleeSchritt, halsDicke, halsScheiben, HALS_N, HALS_RISS, reichweite, RISS_MS, schubsen, verformung,
@@ -266,9 +267,21 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
   const hervor0 = phase === 'offen' ? lupe : wahl;
   const hervor = hervor0 && blasen.some((b) => b.id === hervor0 && !zu(b)) ? hervor0 : null;
   useEffect(() => { if (phase !== 'offen') setLupe(null); }, [phase]);
+  /* M608: Kommentare an den Ideen — Zahl am Rand, Gespräch unter der hervorgehobenen Idee, auf Wunsch alle eingeblendet
+     (BubblesKommentare.tsx). Einblenden gilt nur auf diesem Gerät, wie das Hervorheben. */
+  const ideenGespraeche = useIdeenGespraeche(id);
+  const kommZahl = useMemo(() => blasen.reduce((s, b) => s + (zu(b) ? 0 : b.ids.reduce((t, i) => t + (ideenGespraeche.get(i) ?? []).reduce((u, f) => u + (f.resolved ? 0 : f.msgs.length), 0), 0)), 0), [blasen, zu, ideenGespraeche]);
+  const [kommEin, setKommEin] = useState(false);
+  const kommIdeen = useMemo(() => blasen.map((b) => ({ id: b.id, ids: b.ids, zu: zu(b) })), [blasen, zu]);
+  const kommHervor = useCallback((bid: string) => { if (phase === 'offen') setLupe(bid); else { setWahl(bid); setGWahl(null); } }, [phase]);
   useEffect(() => {
     if (!hervor) return;
-    const taste = (e: KeyboardEvent) => { if (e.key === 'Escape' && !overlayOffen()) { setWahl(null); setLupe(null); } };
+    // M608: In der Präsentation (selbst ein „Fenster") zählt nur, was ÜBER ihr liegt — vorher schloss Esc dort nie die Hervorhebung
+    const taste = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (bubEl.current?.closest('.presenter') ? fensterDarueber(null, e) : overlayOffen()) return;
+      setWahl(null); setLupe(null);
+    };
     window.addEventListener('keydown', taste);
     return () => window.removeEventListener('keydown', taste);
   }, [hervor]);
@@ -482,6 +495,19 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
   const leiste = useRef(0);
   /** Höhe, in der die Blasen liegen dürfen (ohne die Leiste; bleibt zu wenig, die ganze Bühne) */
   const hoeheFrei = (h: number) => (leiste.current && h - leiste.current >= 96 ? h - leiste.current : h);
+  /* M608: Kommentare an Ideen (BubblesKommentare.tsx) — `kommPlatz` = so viel Platz braucht das Gespräch unter der
+     hervorgehobenen Idee (die Idee rückt dafür nach oben), `begleiter` = je Idee das Element, das die Physik mitführt */
+  const kommPlatz = useRef(0);
+  const [kommPlatzTakt, setKommPlatzTakt] = useState(0);
+  const kommPlatzMelden = useCallback((px: number) => { if (kommPlatz.current !== px) { kommPlatz.current = px; setKommPlatzTakt(px); } }, []);
+  const begleiter = useRef(new Map<string, HTMLElement>());
+  const kommAnmelden = useCallback((bid: string, el: HTMLElement | null) => {
+    if (!el) { begleiter.current.delete(bid); return; }
+    begleiter.current.set(bid, el);
+    const k = koerper.current.get(bid);
+    if (k) begleiterSetzen(el, k.x, k.y, k.r, mass.current.w, hoeheFrei(mass.current.h));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const zug = useRef<{ id: string; dx: number; dy: number; bewegt: boolean; vx: number; vy: number; px: number; py: number; pt: number } | null>(null);
   /** M378: Gruppen, die ich auf DIESEM Gerät von Hand verschoben habe (Board-unabhängig, nicht geteilt) */
   const versatz = useRef(new Map<string, { x: number; y: number }>());
@@ -753,6 +779,8 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
       if (weg < 0.2 && el.style.transform && el.dataset.mass === massKey) continue;
       gezeichnet.current.set(bid, { x: k.x, y: k.y, r: k.r, vf });
       el.style.transform = `translate(${(k.x - k.r).toFixed(1)}px, ${(k.y - k.r).toFixed(1)}px)${vf}`;
+      const bg = begleiter.current.get(bid);   // M608: das Gespräch der Idee geht mit
+      if (bg) begleiterSetzen(bg, k.x, k.y, k.r, mass.current.w, hoeheFrei(mass.current.h));
       if (el.dataset.mass !== massKey) {
         el.dataset.mass = massKey;
         el.style.width = dm; el.style.height = dm;
@@ -1149,7 +1177,8 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
    * ein Rand für Punkte und Gruppe (`.bub-detail`): Die Zeilen werden für 86 % des Radius gesetzt.
    */
   const satzHervor = useCallback((text: string, r0: number, schrift: string): Satz => {
-    const { w } = mass.current; const h = hoeheFrei(mass.current.h);
+    // M608: unter der Idee steht ihr Gespräch — die Blase wächst nur in den Platz darüber
+    const { w } = mass.current; const h = Math.max(120, hoeheFrei(mass.current.h) - kommPlatz.current);
     const fsMin = gross ? 22 : 16;
     const rMax = Math.max(20, Math.min(Math.min(w, h) * 0.44, Math.min(w, h) / 2 - 6));   // nie über den Rand der Bühne
     let rr = Math.min(rMax, Math.max(r0 * 1.35, 56));
@@ -1222,7 +1251,8 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
       for (const b of bs) { const a = plan.anker.get(b.id); podAnker.current.set(b.id, a ?? plan.rest); }
     }
     // M591: die hervorgehobene Idee rückt in die Mitte (über die Leiste unten, die beim Wählen erscheint)
-    if (hervorRef.current) podAnker.current.set(hervorRef.current, { x: w / 2, y: hoeheFrei(h) * 0.47 });
+    // M608: … mit Gespräch darunter in die Mitte des Platzes darüber
+    if (hervorRef.current) podAnker.current.set(hervorRef.current, { x: w / 2, y: kommPlatz.current ? Math.max(60, hoeheFrei(h) - kommPlatz.current) * 0.5 : hoeheFrei(h) * 0.47 });
     const kl = plan ? plan.kloetze : [];
     if (JSON.stringify(kl) !== JSON.stringify(kloetzeRef.current)) { kloetzeRef.current = kl; setKloetze(kl); }
     for (const k of [...satzRef.current.keys()]) if (!da.has(k)) satzRef.current.delete(k);
@@ -1334,7 +1364,7 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
     const k = hervor ? koerper.current.get(hervor) : undefined;
     if (k && !ruhig && tropfenRef.current) schubsen(k.gel, Math.PI / 2, 0.09);
     radienSetzen();
-  }, [hervor, radienSetzen, ruhig]);
+  }, [hervor, radienSetzen, ruhig, kommPlatzTakt]);
   const rangRef = useRef(rang);
   rangRef.current = rang;
   const phaseVor = useRef(phase);
@@ -1529,7 +1559,8 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
   };
 
   return (
-    <div ref={bubEl} className={`bub ${gross ? 'gross' : ''}${tropfen ? ' tropfen' : ''}${glAn && tropfen && !liste ? ' gl' : ''}${wirbelt ? ' wirbelt' : ''}${treppchen ? ' treppchen' : ''}${feiert ? ' feiert' : ''}${hervor ? ' hat-hervor' : ''}`} data-ohne-sperre="" data-taste="bubbles" data-phase={phase}>
+    <div ref={bubEl} className={`bub ${gross ? 'gross' : ''}${tropfen ? ' tropfen' : ''}${glAn && tropfen && !liste ? ' gl' : ''}${wirbelt ? ' wirbelt' : ''}${treppchen ? ' treppchen' : ''}${feiert ? ' feiert' : ''}${hervor ? ' hat-hervor' : ''}${kommEin ? ' komm-ein' : ''}`} data-ohne-sperre="" data-taste="bubbles" data-phase={phase}
+      data-esc-zuerst={hervor ? '' : undefined /* M608: Esc löst zuerst die Hervorhebung (Präsentation, Reise, Fokus warten) */}>
       <div className="bub-frage">
         <input
           className="bub-frage-feld nodrag" value={d.frage ?? ''} disabled={fest} placeholder="Worum geht es? Frage hier eintragen …" translate="no"
@@ -1545,6 +1576,8 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
         <span className="bub-zahl" data-taste="bub-zahl">{zahlWort(blasen.length, 'Idee', 'Ideen')}{personen > 1 ? ` · ${personen} Personen` : ''}</span>
         <button className={`bub-ansicht nodrag${liste ? ' an' : ''}`} onClick={() => { setListe((l) => !l); setWahl(null); setGWahl(null); setFallen(null); }} aria-pressed={liste}
           title={liste ? 'Zurück zu den Blasen' : 'Als Liste zeigen – nach Gruppen und Punkten geordnet'} data-taste="bub-ansicht">{liste ? <IBubbles size={15} /> : '☰'}</button>
+        {/* M608: Kommentare an den Ideen einblenden — nur, wenn es welche gibt */}
+        {kommZahl > 0 && !liste && <BubKommentarSchalter n={kommZahl} an={kommEin} onUmschalten={() => setKommEin((v) => !v)} />}
         {/* M591: nach dem Auswerten zwischen Siegertreppchen und der bisherigen Ansicht (Gruppen) wechseln */}
         {phase === 'fertig' && rang.length > 0 && !liste && (
           <button className={`bub-ansicht nodrag${treppchen ? ' an' : ''}`} onClick={() => { setFeiert(false); setTreppchenAus(treppchen); }} aria-pressed={treppchen}
@@ -1695,6 +1728,11 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
             style={{ color: BUBBLE_FARBEN[g.farbe % BUBBLE_FARBEN.length], ['--g' as string]: BUBBLE_FARBEN[g.farbe % BUBBLE_FARBEN.length], ...(tropfen ? { fontSize: `${Math.min(19, 12.5 + blasen.filter((b) => b.gruppe === gid).length * 0.9).toFixed(1)}px` } : {}) }} data-taste="bub-ring-name" data-gruppe={gid}
             title="Ziehen verschiebt die Gruppe · Tippen: umbenennen, auflösen" onPointerDown={(e) => gruppeZiehen(e, gid)}>{g.name}</span>
         ))}
+        {/* M608: Kommentare an den Ideen (Zahl, Sprechblasen, Gespräch unter der hervorgehobenen Idee) */}
+        {!liste && (
+          <BubKommentare nodeId={id} ideen={kommIdeen} hervor={hervor} einblenden={kommEin} gross={gross} anmelden={kommAnmelden}
+            onHervor={kommHervor} onPlatz={kommPlatzMelden} />
+        )}
         {/* M591: Ebene für Platzen und Konfetti (leer, solange nichts passiert) */}
         <div className="bub-effekte" ref={effekte} aria-hidden="true" />
         {/* M543: zeigt einen Zustand (wie „Mitmachen läuft") — auch außerhalb des Fokus und bei reduzierter Bewegung */}

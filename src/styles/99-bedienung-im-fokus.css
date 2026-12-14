@@ -7,7 +7,8 @@
    zeigt, bleibt: Titel, Daten, Spaltenköpfe, die laufende Zeiterfassung, ein gesetzter Filter, eine offene
    Abstimmung. Gilt nur auf dem Board; Karten-Fokus und Präsentation zeigen alles.
    Die Liste steht fünfmal (Übergang; Zeiger in Ruhe und mit Verzug; Finger; M510 „Oberfläche ausblenden" am Ende) —
-   neue Bedien-Klassen in alle fünf eintragen (m475 B2 vergleicht alle; M517). */
+   neue Bedien-Klassen in alle fünf eintragen (m475 B2 vergleicht alle; M517). M608: `.bubk-neu` („Kommentieren" unter
+   einer hervorgehobenen Idee); Zahl, Sprechblasen und Gespräch an Ideen sind Inhalt und bleiben. */
 @keyframes pn-bedienung-ein { from { opacity: 0; } }
 .react-flow__node :where(
     .kanban-add,
@@ -22,7 +23,8 @@
     .fl-werkzeuge,
     .bildtext-chips,
     .word-bearbeiten, .word-kopf-knoepfe:not(:has([aria-expanded='true'])),
-    .pfeil-neu-text
+    .pfeil-neu-text,
+    .bubk-neu
 ) { transition: opacity 0.14s ease; }
 @media (hover: hover) {
   .react-flow__node:not(.selected):not(:focus-within):not(:hover) :is(
@@ -38,7 +40,8 @@
     .fl-werkzeuge,
     .bildtext-chips,
     .word-bearbeiten, .word-kopf-knoepfe:not(:has([aria-expanded='true'])),
-    .pfeil-neu-text
+    .pfeil-neu-text,
+    .bubk-neu
   ) { opacity: 0; }
   /* Zeiger ruht auf der Karte: erst nach einem Moment einblenden. Als Animation (hält während des Verzugs bei 0),
      damit ein Klick — die Karte ist dann markiert, die Regel greift nicht mehr — sofort alles zeigt. */
@@ -55,7 +58,8 @@
     .fl-werkzeuge,
     .bildtext-chips,
     .word-bearbeiten, .word-kopf-knoepfe:not(:has([aria-expanded='true'])),
-    .pfeil-neu-text
+    .pfeil-neu-text,
+    .bubk-neu
   ) { animation: pn-bedienung-ein 0.16s ease 0.35s backwards; }
 }
 /* Finger: kein Zeiger, der ruhen könnte — erst antippen (markieren), dann bedienen. Unsichtbares fängt keinen Tipp. */
@@ -73,7 +77,8 @@
     .fl-werkzeuge,
     .bildtext-chips,
     .word-bearbeiten, .word-kopf-knoepfe:not(:has([aria-expanded='true'])),
-    .pfeil-neu-text
+    .pfeil-neu-text,
+    .bubk-neu
   ) { opacity: 0; pointer-events: none; }
 }
 /* M510: „Oberfläche ausblenden" (lib/nurBoard.tsx, 73-nur-board.css) — die Bedienung bleibt weg, auch an der gewählten
@@ -91,5 +96,6 @@ html[data-nur-board] .react-flow__node :is(
     .fl-werkzeuge,
     .bildtext-chips,
     .word-bearbeiten, .word-kopf-knoepfe:not(:has([aria-expanded='true'])),
-    .pfeil-neu-text
+    .pfeil-neu-text,
+    .bubk-neu
 ) { opacity: 0 !important; pointer-events: none !important; animation: none !important; }

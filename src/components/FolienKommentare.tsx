@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { selectActiveBoard, useBoard, selectNurLesen } from '../store';
 import { getAuthor, setAuthor } from '../lib/autor';
-import { IX } from './Icons';
+import { IPen, ITrash, IX } from './Icons';
 
 const zeit = (iso: string) => {
   const d = new Date(iso);
@@ -28,6 +28,19 @@ export function FolienKommentare({ karte, seite, faden, onFaden, geheZu, zu }: {
   const nurLesen = useBoard(selectNurLesen);
   const addCommentMsg = useBoard((s) => s.addCommentMsg);
   const toggleCommentResolved = useBoard((s) => s.toggleCommentResolved);
+  const editCommentMsg = useBoard((s) => s.editCommentMsg);
+  const removeCommentMsg = useBoard((s) => s.removeCommentMsg);
+  // M608: Ideen der Karte (Bubbles) — Gespräche an einer Idee tragen ihren Wortlaut als Überschrift
+  const ideen = useBoard((s) => {
+    const n = selectActiveBoard(s).nodes.find((k) => k.id === karte);
+    return n?.type === 'bubbles' ? (n.data as { ideen?: Record<string, { text?: string }> }).ideen : undefined;
+  });
+  /* M608: Bearbeiten und Löschen auch in der Präsentation (vorher nur antworten und erledigen). Gelöscht wird nach einer
+     Rückfrage IN der Spalte: window.confirm stand im Vollbild über einem schwarzen Schirm, am Telefon außerhalb der Folie. */
+  const [bearbeite, setBearbeite] = useState<string | null>(null);
+  const [entwurf, setEntwurf] = useState('');
+  const [frage, setFrage] = useState<string | null>(null);
+  const eingabe = useRef<HTMLTextAreaElement | null>(null);
   const [name, setName] = useState(getAuthor());
   const [text, setText] = useState('');
   const [antwort, setAntwort] = useState<string | null>(null);
@@ -43,7 +56,7 @@ export function FolienKommentare({ karte, seite, faden, onFaden, geheZu, zu }: {
   }, [alle, seite]);
 
   // andere Folie, andere Seite: Entwurf und Antwort-Ziel gehören nicht dorthin
-  useEffect(() => { setAntwort(null); setText(''); }, [karte, seite]);
+  useEffect(() => { setAntwort(null); setText(''); setBearbeite(null); setFrage(null); }, [karte, seite]);
   useEffect(() => { if (antwort && !hier.some((c) => c.id === antwort)) setAntwort(null); }, [antwort, hier]);
   // das angetippte Gespräch in den Blick holen
   useEffect(() => {
@@ -82,15 +95,62 @@ export function FolienKommentare({ karte, seite, faden, onFaden, geheZu, zu }: {
         {hier.map((c) => (
           <div key={c.id} data-faden={c.id} className={`fk-faden${c.resolved ? ' erledigt' : ''}${faden === c.id ? ' gewaehlt' : ''}${antwort === c.id ? ' antwort' : ''}`}
             onClick={() => onFaden(c.id)}>
-            {c.msgs.map((m) => (
-              <div className="fk-beitrag" key={`${m.author}\u0000${m.at}`}>
-                <span className="fk-meta"><b translate="no">{m.author}</b> · {zeit(m.at)}</span>
-                <span className="fk-text" translate="no">{m.text}</span>
-              </div>
-            ))}
+            {c.teil && (
+              <span className="fk-idee" data-taste="folien-kommentar-idee" translate="no">Idee: {(ideen?.[c.teil]?.text ?? '').slice(0, 60) || '…'}</span>
+            )}
+            {c.msgs.map((m) => {
+              const k = `${m.author}\u0000${m.at}`;
+              const speichern = () => { if (entwurf.trim()) editCommentMsg(c.id, m.at, m.author, entwurf); setBearbeite(null); };
+              return (
+                <div className="fk-beitrag" key={k}>
+                  <span className="fk-meta">
+                    <span><b translate="no">{m.author}</b> · {zeit(m.at)}{m.bearbeitet ? ' · bearbeitet' : ''}</span>
+                    {!nurLesen && bearbeite !== k && frage !== k && (
+                      <span className="fk-werkzeug">
+                        <button data-taste="folien-kommentar-bearbeiten" aria-label="Kommentar bearbeiten" title="Kommentar bearbeiten"
+                          onClick={(e) => { e.stopPropagation(); setFrage(null); setBearbeite(k); setEntwurf(m.text); }}><IPen size={12} /></button>
+                        <button data-taste="folien-kommentar-loeschen" aria-label="Diesen Beitrag löschen" title="Diesen Beitrag löschen"
+                          onClick={(e) => { e.stopPropagation(); setBearbeite(null); setFrage(k); }}><ITrash size={12} /></button>
+                      </span>
+                    )}
+                  </span>
+                  {bearbeite === k ? (
+                    <span className="fk-bearbeiten" onClick={(e) => e.stopPropagation()}>
+                      <textarea className="fk-eingabe" autoFocus value={entwurf} rows={Math.min(6, Math.max(2, entwurf.split('\n').length))}
+                        aria-label="Kommentar bearbeiten" data-taste="folien-kommentar-entwurf"
+                        onFocus={(e) => { const n = e.currentTarget.value.length; e.currentTarget.setSelectionRange(n, n); }}
+                        onChange={(e) => setEntwurf(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); speichern(); }
+                          // Esc bricht das Bearbeiten ab — nicht auch noch die Spalte oder den Vortrag
+                          else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setBearbeite(null); }
+                        }} />
+                      <span className="fk-knoepfe">
+                        <button onClick={() => setBearbeite(null)}>Abbrechen</button>
+                        <button className="fk-senden" data-taste="folien-kommentar-speichern" disabled={!entwurf.trim()} onClick={speichern}>Speichern</button>
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="fk-text" translate="no">{m.text}</span>
+                  )}
+                  {frage === k && (
+                    <span className="fk-frage" role="alert" onClick={(e) => e.stopPropagation()}
+                      onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setFrage(null); } }}>
+                      <span>{c.msgs.length === 1 ? 'Diesen Kommentar löschen?' : 'Diesen Beitrag löschen?'}</span>
+                      <button className="fk-ja" data-taste="folien-kommentar-loeschen-ja" autoFocus onClick={() => { setFrage(null); removeCommentMsg(c.id, m.at, m.author); }}>Löschen</button>
+                      <button data-taste="folien-kommentar-loeschen-nein" onClick={() => setFrage(null)}>Behalten</button>
+                    </span>
+                  )}
+                </div>
+              );
+            })}
             {!nurLesen && (
               <span className="fk-knoepfe">
-                <button data-taste="folien-antworten" onClick={(e) => { e.stopPropagation(); setAntwort(antwort === c.id ? null : c.id); onFaden(c.id); }}>Antworten</button>
+                <button data-taste="folien-antworten" onClick={(e) => {
+                  e.stopPropagation(); const an = antwort === c.id ? null : c.id; setAntwort(an); onFaden(c.id);
+                  // M608: gleich weiterschreiben können (Tastatur) — das Feld bekommt den Fokus
+                  if (an) requestAnimationFrame(() => eingabe.current?.focus());
+                }}>Antworten</button>
                 <button data-taste="folien-erledigt" onClick={(e) => { e.stopPropagation(); toggleCommentResolved(c.id); }}>{c.resolved ? 'Wieder öffnen' : 'Erledigt'}</button>
               </span>
             )}
@@ -117,7 +177,7 @@ export function FolienKommentare({ karte, seite, faden, onFaden, geheZu, zu }: {
             <input className="fk-name" placeholder="Dein Name (für Kollegen sichtbar)" value={name} onChange={(e) => setName(e.target.value)} />
           )}
           <textarea
-            className="fk-eingabe" data-taste="folien-kommentar-text" rows={2} value={text}
+            ref={eingabe} className="fk-eingabe" data-taste="folien-kommentar-text" rows={2} value={text}
             placeholder={antwort ? 'Antworten…' : seite != null ? 'Kommentar zu dieser Seite…' : 'Kommentar zur Folie…'}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); senden(); } }}

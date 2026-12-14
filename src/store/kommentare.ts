@@ -37,12 +37,14 @@ export function kommentareScheibe(set: Setzen, get: Holen, patchActive: AufsOffe
             ? { seite: target.seite, px: target.px, py: target.py } : {};
           // M336: Liegt die Karte als PDF-Seite offen, gehört auch ein Kommentar ohne Stelle zu DIESER
           // Seite — am rechten Rand, untereinander gestapelt, damit er beim Blättern mitgeht
-          const g = !('seite' in ort) ? offeneSeite(target.nodeId) : undefined;
+          const g = !('seite' in ort) && !target.teil ? offeneSeite(target.nodeId) : undefined;
           if (g) {
             const dort = comments.filter((c) => c.nodeId === target.nodeId && c.seite === g.seite).length;
             ort = { seite: g.seite, px: Math.round(g.breite - 40), py: Math.round(Math.min(g.hoehe - 30, 36 + dort * 34)) };
           }
-          comments.push({ id: threadId, nodeId: target.nodeId, ...ort, msgs: [msg] });
+          // M608: an einer Idee (teil) — ohne Stelle auf einer Seite
+          if (target.teil) ort = {};
+          comments.push({ id: threadId, nodeId: target.nodeId, ...ort, ...(target.teil ? { teil: target.teil.slice(0, 200) } : {}), msgs: [msg] });
         }
         return { comments };
       });
