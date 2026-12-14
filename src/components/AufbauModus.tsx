@@ -366,7 +366,7 @@ export default function AufbauModus() {
     }
     const name = zielName(s.ziel);
     return (
-      <button key={s.id} type="button" className={`aufbau-marke nodrag nopan${s.start !== 'klick' ? ' mit' : ''}`} data-taste="aufbau-marke" data-ziel={zielSchluessel(s.ziel)}
+      <button key={s.id} type="button" className={`aufbau-marke nodrag nopan${s.ziel.art === 'karte' ? ' an-karte' : ''}${s.start !== 'klick' ? ' mit' : ''}`} data-taste="aufbau-marke" data-ziel={zielSchluessel(s.ziel)}
         style={{ left: x, top: y }} onClick={() => klick(s.ziel)}
         aria-label={`Schritt ${nummern[i]}: ${name.art} – herausnehmen`} title={s.start === 'mit' ? 'Mit vorigem' : s.start === 'nach' ? 'Nach vorigem' : undefined}>
         {nummern[i] || 'A'}
