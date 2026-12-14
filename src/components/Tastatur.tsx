@@ -94,7 +94,7 @@ export function Tastatur() {
           const b = selectActiveBoard(jetzt);
           const start = reiseStart(b.nodes, b.edges, !!b.aufbau?.length);
           if (start) rahmenReiseStarten(jetzt.activeId, start);
-          else jetzt.showToast('Auf diesem Board gibt es noch keinen Rahmen und keinen Aufbau – lege einen Rahmen an oder lege im Rechtsklick-Menü der Fläche einen Aufbau fest.');
+          else jetzt.showToast('Kein Rahmen und kein Aufbau – lege einen Rahmen an oder im Rechtsklick-Menü der Fläche einen Aufbau fest.');
         }));
       }
       // M510: Oberfläche ausblenden — nur am Board; mit offenem Fenster gehört die Taste dem Fenster

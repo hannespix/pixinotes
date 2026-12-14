@@ -172,11 +172,12 @@ html[data-aufbau-vorschau] :is(.aufbau-marke, .aufbau-geist, .aufbau-kamera, .au
 .aufbau-liste .al-werkzeuge { display: flex; flex-wrap: wrap; gap: 6px; }
 .aufbau-liste .al-werkzeuge .al-knopf { min-height: 32px; padding: 0 10px; font-size: 12px; }
 .aufbau-liste .al-mehr { grid-column: 1 / -1; grid-row: 3; display: flex; flex-direction: column; gap: 6px; padding: 6px 2px 2px 30px; }
-.aufbau-liste .al-feld { display: flex; align-items: center; gap: 6px; font-size: 12px; }
-.aufbau-liste .al-feld > span:first-child { min-width: 78px; color: var(--muted); }
-.aufbau-liste .al-feld select { flex: 1; }
+.aufbau-liste .al-feld { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 12px; }
+/* Beschriftung über der Zeile: Auswahl und Zahl bekommen die ganze Breite (sonst blieb von „Langsam" nur „La") */
+.aufbau-liste .al-feld > span:first-child { flex-basis: 100%; color: var(--muted); }
+.aufbau-liste .al-feld select { flex: 1 1 0; min-width: 0; }
 .aufbau-liste .al-ms {
-  width: 70px; height: 28px; font: inherit; font-size: 12px; color: var(--ink); font-variant-numeric: tabular-nums;
+  width: 64px; height: 28px; font: inherit; font-size: 12px; color: var(--ink); font-variant-numeric: tabular-nums;
   background: var(--surface); border: 1px solid var(--feld-rand); border-radius: var(--r-sm); padding: 0 6px;
 }
 .aufbau-liste .al-einheit { color: var(--muted); }

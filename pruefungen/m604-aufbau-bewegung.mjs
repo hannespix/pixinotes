@@ -719,7 +719,7 @@ console.log('\n════ D: Board ohne Rahmen ════');
   await bis(async () => (await zustand(B.P)).activeId === 'bl', 6000);
   await frei(B.P);
   await B.P.keyboard.press('Alt+Shift+P');
-  pruefe('D6 ohne Rahmen und Aufbau: keine Reise, ein Hinweis sagt, was zu tun ist', await bis(async () => /keinen Rahmen und keinen Aufbau/.test(await B.P.locator('.toast, [role="status"]').allTextContents().then((t) => t.join(' ')).catch(() => '')), 5000) && !(await inReise(B.P)));
+  pruefe('D6 ohne Rahmen und Aufbau: keine Reise, ein Hinweis sagt, was zu tun ist', await bis(async () => /Kein Rahmen und kein Aufbau/.test(await B.P.locator('.toast, [role="status"]').allTextContents().then((t) => t.join(' ')).catch(() => '')), 5000) && !(await inReise(B.P)));
   await B.ctx.close();
 }
 
