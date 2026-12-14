@@ -26,6 +26,7 @@
 // Filter. Geht der Kontext verloren, übernimmt der Filter, bis er wieder da ist.
 
 import { ansichtAbo, BOARD_ZOOM } from './boardZoom';
+import { teilAbo, teilAnteil, teilLaeuft, teilRuhig } from './aufbauTeilStand';
 
 /** Lage einer Scheibe, wie BubblesCard sie setzt: links oben, Breite, Höhe (Bühnen-Punkte), Verformung als CSS */
 export interface FormLage { x: number; y: number; b: number; h: number; vf: string }
@@ -457,6 +458,7 @@ export function tropfenGl(canvas: HTMLCanvasElement, q: GlQuelle): TropfenGl | n
 
     // Scheiben sammeln (DOM-Reihenfolge = Stapel wie im Filter)
     const trepp = q.bub.classList.contains('treppchen');
+    const aufbauRuhig = teilRuhig();
     const kinder = q.formen.children;
     if (daten.length < kinder.length * 6 * PRO) daten = new Float32Array(kinder.length * 6 * PRO + 6 * PRO * 8);
     let n = 0;
@@ -474,7 +476,14 @@ export function tropfenGl(canvas: HTMLCanvasElement, q: GlQuelle): TropfenGl | n
       // Hülle der verformten Scheibe (plus ein Texel für die Kantenglättung)
       const ex = Math.abs(a) * hx + Math.abs(b) * hy + ch; const ey = Math.abs(c) * hx + Math.abs(dd) * hy + ch;
       if (cx + ex < fx || cx - ex > fx + fw || cy + ey < fy || cy - ey > fy + fhh) continue;
-      const farbe = farbeVon(el, jetzt, uebergang && !hals);   // der Hals hat keinen Farbübergang (nur .bub-form)
+      let farbe = farbeVon(el, jetzt, uebergang && !hals);   // der Hals hat keinen Farbübergang (nur .bub-form)
+      // M605: Aufbau in Schritten — eine versteckte Idee (bzw. Gruppe) malt nichts, eine erscheinende mit ihrem Anteil
+      if (!aufbauRuhig && !hals) {
+        const t = el.dataset.teil; const tg = el.dataset.teilGruppe;
+        const a = (t ? teilAnteil(`${karte()}#${t}`, jetzt) : 1) * (tg ? teilAnteil(`${karte()}#gruppe:${tg}`, jetzt) : 1);
+        if (a <= 0) continue;
+        if (a < 1) { farbe = [farbe[0], farbe[1], farbe[2], farbe[3] * a]; uebergangBis = Math.max(uebergangBis, jetzt + 1); }
+      }
       if (farbe[3] <= 0) continue;
       // Ecken im Lokalen (um einen Texel erweitert, durch die Streckung geteilt), dann über die Matrix auf die Bühne
       const mx = hx + ch * 1.5; const my = hy + ch * 1.5;
@@ -492,7 +501,7 @@ export function tropfenGl(canvas: HTMLCanvasElement, q: GlQuelle): TropfenGl | n
     const len = n * PRO;
     let gleich = !geaendert && n === letzteN;
     if (gleich) for (let i = 0; i < len; i++) if (daten[i] !== letzte[i]) { gleich = false; break; }
-    if (uebergangBis > jetzt) planeNachlauf();
+    if (uebergangBis > jetzt || (!aufbauRuhig && teilLaeuft(jetzt))) planeNachlauf();
     if (gleich) return;
     if (letzte.length < len) letzte = new Float32Array(daten.length);
     letzte.set(daten.subarray(0, len)); letzteN = n; geaendert = false;
@@ -579,6 +588,9 @@ export function tropfenGl(canvas: HTMLCanvasElement, q: GlQuelle): TropfenGl | n
     g.drawArrays(g.TRIANGLES, 0, 6);
     g.activeTexture(g.TEXTURE0);
   };
+  /** M605: Kennung der Karte (für den Aufbau in Schritten, lib/aufbauTeilStand.ts) */
+  let karteId: string | null = null;
+  const karte = (): string => (karteId ??= q.bub.closest('.react-flow__node')?.getAttribute('data-id') ?? '');
   const planeNachlauf = () => {
     if (nachlauf != null) return;
     nachlauf = requestAnimationFrame(() => { nachlauf = null; zeichnenJetzt(); });
@@ -606,6 +618,8 @@ export function tropfenGl(canvas: HTMLCanvasElement, q: GlQuelle): TropfenGl | n
   const teil = () => d[0] > 0.01 || d[1] > 0.01 || Math.abs(d[2] - innen[0]) > 0.01 || Math.abs(d[3] - innen[1]) > 0.01 || s < sollS;
   const beiVerschieben = () => { if (teil()) ansicht(); };
   const abmelden = ansichtAbo(beiVerschieben);
+  // M605: Teile versteckt oder erscheinend (Aufbau-Schritte) — neu malen
+  const aufbauAb = teilAbo(() => { geaendert = true; planeNachlauf(); });
   window.addEventListener(BOARD_ZOOM, ansicht);
   window.addEventListener('resize', ansicht);
   const beiVerlust = (e: Event) => { e.preventDefault(); verloren = true; ziele = null; q.modus(false); };
@@ -626,7 +640,7 @@ export function tropfenGl(canvas: HTMLCanvasElement, q: GlQuelle): TropfenGl | n
     freigeben: () => {
       if (frei) return;
       frei = true; kontexte -= 1;
-      io?.disconnect(); ro?.disconnect(); abmelden();
+      io?.disconnect(); ro?.disconnect(); abmelden(); aufbauAb();
       window.removeEventListener(BOARD_ZOOM, ansicht);
       window.removeEventListener('resize', ansicht);
       if (nachlauf != null) cancelAnimationFrame(nachlauf);
