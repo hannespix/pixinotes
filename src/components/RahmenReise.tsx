@@ -29,7 +29,8 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { useReactFlow, useStore as useRfStore, type Viewport } from '@xyflow/react';
 import { selectActiveBoard, useBoard } from '../store';
 import { rahmenReise, rahmenReiseBeenden, reiseAbo, reiseFlugSetzen, reiseLoesen, reiseRahmenSetzen, reiseStand } from '../lib/rahmenReise';
-import { overlayOffen } from '../lib/overlay';
+import { escZuerst, overlayOffen } from '../lib/overlay';
+import { useEscImVollbild } from '../lib/escImVollbild';
 import { folgeIch, folgenSetzen, rahmenMelden, vorfuehrenMitVortrag, vortragZuEnde, werFuehrtVor } from '../lib/vorfuehren';
 import { ich, liveVerbunden, teilnehmerVon } from '../lib/liveStand';
 import { istNurBoard, nurBoardSetzen } from '../lib/nurBoard';
@@ -76,6 +77,8 @@ reiseAbo(() => {
 });
 
 export default function RahmenReise() {
+  // M608: Im Vollbild gehört Esc der Reise (und dem, was in ihr offen ist), nicht dem Browser
+  useEscImVollbild('reise', true);
   const stand = useSyncExternalStore(reiseAbo, reiseStand);
   const boardId = useBoard((s) => s.activeId);
   const nodes = useBoard((s) => selectActiveBoard(s).nodes);
@@ -358,6 +361,8 @@ export default function RahmenReise() {
       }
       const st = useBoard.getState();
       if (st.focusCard || st.presenting || overlayOffen() || imFeld(e.target)) return;
+      // M608: Ein offenes Gespräch oder eine hervorgehobene Idee schließt Esc zuerst — erst der nächste Druck beendet die Reise
+      if (e.key === 'Escape' && (document.querySelector('.comment-panel') || escZuerst(document.querySelector('.react-flow')))) return;
       const t = e.target as HTMLElement | null;
       if (t?.closest?.('[role="menu"], [role="dialog"], .dock-menu, .sel-more-menu, .kontext-menue, .modal')) return;
       const knopf = !!t?.closest?.('button, a, [role="button"], summary');

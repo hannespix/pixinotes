@@ -360,6 +360,9 @@ html[data-alles-zeigen] [data-weit] .time-fokus[data-laeuft] { scale: none; }
 /* M263: Am Bildschirmrand geparkt — nur noch am Telefon, wo neben der Karte
    ohnehin kein Platz für eine Blase ist. */
 .comment-panel.fest { right: 14px; top: 86px; }
+/* M608: Mit offener Bildschirmtastatur bleibt das Eingabefeld über ihr — der Verlauf scrollt, statt nach unten zu wachsen */
+[data-keyboard='on'] .comment-panel.fest { max-height: calc(100dvh / var(--pn-anz, 1) - 98px - var(--kb)); }
+[data-keyboard='on'] .comment-panel.fest .comment-msgs { flex: 1 1 auto; min-height: 0; max-height: none; }
 /* … sonst als Sprechblase an der Karte, mit Zipfel zur Karte hin */
 .comment-panel.an-karte { animation: comment-pop 0.14s ease-out; }
 .comment-panel.an-karte::before {

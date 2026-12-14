@@ -8,6 +8,7 @@ import { drehe, winkelVon } from '../lib/drehung';
 import { IPen, ITrash, IX } from './Icons';
 import { wurzelZoom } from '../lib/anzeige';
 import { blasenAn, SEITEN_EREIGNIS, seiteVon, seitenKommentare } from '../lib/pdfSeiten';
+import { fensterDarueber } from '../lib/overlay';
 
 import { getAuthor, setAuthor } from '../lib/autor';
 // M502: Verfasser-Name im leichten Teil (Start-Paket) — hier weitergereicht für alle bisherigen Importe
@@ -222,6 +223,20 @@ function CommentPanel() {
   const [entwurf, setEntwurf] = useState('');
   // M388: … und der Antwort-Entwurf gehört zu SEINEM Faden — er wanderte sonst in den nächsten und wurde dort gesendet
   useEffect(() => { setBearbeite(null); setText(''); }, [openId]);
+  /* M608: Esc schließt das Gespräch — vorher blieb es stehen, und in der Rahmen-Reise beendete derselbe Druck die Reise
+     (im Vollbild sogar das Vollbild). Ein Fenster darüber (Suche, Einstellungen) geht vor; ein Feld außerhalb des
+     Gesprächs auch (dort bricht Esc dessen Eingabe ab). Das Bearbeiten-Feld eines Beitrags fängt Esc selbst ab. */
+  useEffect(() => {
+    if (!openId) return;
+    const taste = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || fensterDarueber(null, e)) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest?.('input, textarea, [contenteditable="true"]') && !t.closest('.comment-panel')) return;
+      setCommentOpen(null);
+    };
+    window.addEventListener('keydown', taste);
+    return () => window.removeEventListener('keydown', taste);
+  }, [openId, setCommentOpen]);
 
   const isNew = openId?.startsWith('new:') ?? false;
   const thread = isNew ? null : (board.comments ?? []).find((c) => c.id === openId);
@@ -421,7 +436,8 @@ export function CommentLayer() {
   return (
     <>
       <AnsichtPortal>
-        {threads.map((t) => (
+        {/* M608: Gespräche an einer Idee (teil) stehen in der Ideen-Karte selbst, nicht als Pin an ihrer Ecke */}
+        {threads.filter((t) => !t.teil).map((t) => (
           <CommentPin key={t.id} thread={t} werkzeug={werkzeug}
             nr={t.seite != null ? seitenKommentare(threads, t.nodeId, t.seite).findIndex((c) => c.id === t.id) + 1 : undefined} />
         ))}

@@ -214,6 +214,8 @@ export function gespraechVonAussen(c: Gespraech): Gespraech {
     const v: unknown = aus[k];
     if (v !== undefined && !endlich(v)) { if (aus === c) aus = { ...c }; delete aus[k]; }
   }
+  // M608: der Teil der Karte (Kennung einer Idee) nur als kurzer Text
+  if (aus.teil !== undefined && !(typeof aus.teil === 'string' && aus.teil.length > 0 && aus.teil.length <= 200)) { if (aus === c) aus = { ...c }; delete aus.teil; }
   return aus;
 }
 const LAGE = ['seite', 'px', 'py', 'bx', 'by', 'kx', 'ky'] as const;

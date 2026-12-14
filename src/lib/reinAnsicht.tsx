@@ -12,6 +12,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRandLeiste } from './randLeiste';
 import { FOKUS_ANSICHT_EREIGNIS } from './fokusAnsicht';
+import { useEscImVollbild } from './escImVollbild';
+import { escZuerst } from './overlay';
 
 export type ReinOrt = 'vortrag' | 'fokus';
 
@@ -39,6 +41,8 @@ export function useReinAnsicht(ort: ReinOrt, aktiv: boolean) {
   const umschalten = useCallback(() => setRein((v) => !v), []);
 
   useEffect(() => { if (!aktiv) setRein(false); }, [aktiv]);
+  // M608: Esc im Vollbild an die App — sonst beendet der Browser das Vollbild, und „Nur Inhalt" fällt mit
+  useEscImVollbild(`rein-${ort}`, rein);
 
   // Markierung am Wurzelelement, Vollbild, Zeiger
   useEffect(() => {
@@ -92,7 +96,7 @@ export function useReinAnsicht(ort: ReinOrt, aktiv: boolean) {
       if (e.key === 'f' || e.key === 'F') {
         e.preventDefault(); e.stopImmediatePropagation();
         if (!e.repeat) setRein((v) => !v);
-      } else if (e.key === 'Escape' && istRein()) {
+      } else if (e.key === 'Escape' && istRein() && !escZuerst()) {   // M608: erst die Hervorhebung im Inhalt
         e.preventDefault(); e.stopImmediatePropagation();
         setRein(false);
       }

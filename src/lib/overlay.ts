@@ -46,3 +46,10 @@ export function fensterDarueber(wurzel: Element | null, e?: Event): boolean {
   const i = wurzel ? liste.indexOf(wurzel) : -1;
   return liste.slice(i + 1).some(fremd);
 }
+
+/**
+ * M608: Etwas IN der Ansicht will Esc zuerst — eine hervorgehobene Idee (Bubbles), ein offenes Gespräch. Es trägt
+ * `data-esc-zuerst`; wer sonst auf Esc die ganze Ansicht schließt (Präsentation, Rahmen-Reise, Karten-Fokus), lässt
+ * diesen Druck durch. Vorher beendete Esc in der Präsentation den Vortrag, statt die Hervorhebung zu lösen.
+ */
+export const escZuerst = (wurzel: ParentNode | null = document): boolean => !!wurzel?.querySelector('[data-esc-zuerst]');

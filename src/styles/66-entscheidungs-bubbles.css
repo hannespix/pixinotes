@@ -81,6 +81,82 @@
 /* auf dem Rand des Kreises (nicht in der Ecke seines Quadrats — dort deckt sie die Nachbarblase zu) */
 .bub-mal { right: 6%; top: 6%; }
 .bub-punkte { left: 6%; top: 6%; }
+/* M608: Kommentare an Ideen (BubblesKommentare.tsx). Ein Begleiter je Idee ohne eigene Größe in der Mitte der Blase,
+   von der Physik mitgeführt (--bubk-r/-x/-y = Radius und Mitte, --bubk-w/-h = freie Bühne). Ruhig: eine kleine Zahl am
+   Rand; das Gespräch nur unter der hervorgehobenen Idee oder eingeblendet als Sprechblase. */
+.bubk { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 5; pointer-events: none; font-weight: 400; line-height: 1.35; text-align: left; }
+.bubk:not([style*='translate']) { visibility: hidden; }
+.bubk.hervor { z-index: 6; }
+.bub.hat-hervor .bubk:not(.hervor) { opacity: .55; }
+/* die Zahl ist eine Marke: feste Bildschirm-Größe in jeder Zoomstufe (M527), unten rechts auf dem Rand des Kreises */
+.bubk-zahl {
+  position: absolute; left: calc(var(--bubk-r, 30px) * .71); top: calc(var(--bubk-r, 30px) * .71); translate: -50% -50%; scale: var(--pn-inv, 1);
+  min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px 10px 10px 3px; border: 1px solid var(--border);
+  background: var(--surface-card); color: var(--ink); font: 700 11px/18px var(--font-ui, inherit); cursor: pointer; pointer-events: auto;
+}
+.bubk-zahl::after { content: ''; position: absolute; inset: -12px; }   /* Finger treffen auch daneben */
+.bubk-zahl:hover { border-color: var(--accent-strong); }
+.bubk-zahl:focus-visible, .bubk-sprech:focus-visible, .bubk-neu:focus-visible, .bubk-faden button:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 1px; }
+.bubk-sprech, .bubk-neu {
+  position: absolute; left: 0; top: calc(var(--bubk-r, 30px) + 7px); translate: -50% 0; pointer-events: auto; cursor: pointer;
+  background: var(--surface-card); color: var(--ink); border: 1px solid var(--border); border-radius: 10px; font: inherit; font-size: 11.5px;
+}
+.bubk-sprech { display: flex; flex-direction: column; gap: 1px; width: max-content; max-width: min(210px, calc(var(--bubk-w, 400px) * .46)); padding: 5px 9px; text-align: left; }
+.bubk-sprech::before {
+  content: ''; position: absolute; left: 50%; top: -5px; width: 8px; height: 8px; translate: -50% 0; rotate: 45deg;
+  background: inherit; border-left: 1px solid var(--border); border-top: 1px solid var(--border);
+}
+.bubk-sprech-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.bubk-sprech-mehr { font-size: 10.5px; color: var(--muted); }
+.bubk-sprech.erledigt { color: var(--muted); }
+.bubk-neu { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; white-space: nowrap; color: var(--muted); }
+/* der Knopf bekommt keinen eigenen Platz — in einer kleinen Bühne rückt er an den Rand der Idee, nie unter die Leiste */
+.bubk.hervor .bubk-neu { top: min(calc(var(--bubk-r, 30px) + 7px), calc(var(--bubk-h, 400px) - var(--bubk-y, 200px) - 32px)); }
+.bubk-neu:hover { color: var(--ink); border-color: var(--accent-strong); }
+/* das Gespräch unter der hervorgehobenen Idee — bleibt in der Bühne (waagerecht geklemmt, nach unten bis zur Leiste) */
+.bubk-faden {
+  --fw: min(300px, calc(var(--bubk-w, 400px) - 16px));
+  position: absolute; top: calc(var(--bubk-r, 30px) + 10px); width: var(--fw);
+  left: clamp(calc(8px - var(--bubk-x, 200px)), calc(var(--fw) / -2), calc(var(--bubk-w, 400px) - 8px - var(--bubk-x, 200px) - var(--fw)));
+  max-height: max(96px, calc(var(--bubk-h, 400px) - var(--bubk-y, 200px) - var(--bubk-r, 30px) - 18px));
+  display: flex; flex-direction: column; box-sizing: border-box; pointer-events: auto; cursor: default;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: var(--r-lg); font-size: 12.5px;
+  user-select: text;
+}
+.bubk-liste { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 7px 9px; display: flex; flex-direction: column; gap: 8px; }
+.bubk-gespraech { display: flex; flex-direction: column; gap: 6px; }
+.bubk-gespraech + .bubk-gespraech { border-top: 1px solid var(--border-soft); padding-top: 7px; }
+.bubk-gespraech.erledigt .bubk-beitrag { opacity: .6; }
+.bubk-beitrag { display: flex; flex-direction: column; gap: 1px; }
+.bubk-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10.5px; color: var(--muted); min-height: 20px; }
+.bubk-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.bubk-werkzeug { display: inline-flex; gap: 1px; opacity: .6; }
+.bubk-beitrag:hover .bubk-werkzeug, .bubk-werkzeug:focus-within { opacity: 1; }
+.bubk-werkzeug button, .bubk-erledigt, .bubk-frage button {
+  border: none; background: none; color: var(--muted); font: inherit; font-size: 11px; cursor: pointer; padding: 3px 5px; border-radius: var(--r-sm); display: inline-flex; align-items: center;
+}
+.bubk-werkzeug button:hover, .bubk-erledigt:hover, .bubk-frage button:hover { background: var(--surface-2); color: var(--ink); }
+.bubk-erledigt { align-self: flex-start; border: 1px solid var(--border-soft); padding: 2px 8px; }
+.bubk-frage { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 11.5px; }
+.bubk-frage .bubk-ja { color: var(--warn-text); font-weight: 700; }
+.bubk-schreiben { display: flex; gap: 6px; align-items: flex-end; padding: 7px 9px; border-top: 1px solid var(--border-soft); flex-wrap: wrap; }
+.bubk-faden:not(:has(.bubk-liste)) .bubk-schreiben { border-top: none; }
+.bubk-name, .bubk-eingabe {
+  flex: 1 1 120px; min-width: 0; border: 1px solid var(--feld-rand, var(--border)); border-radius: var(--r); background: var(--surface); color: var(--ink);
+  font: inherit; font-size: 12.5px; padding: 6px 8px; resize: none; box-sizing: border-box;
+}
+.bubk-name { flex-basis: 100%; }
+.bubk-name:focus, .bubk-eingabe:focus { outline: none; border-color: var(--accent-strong); }
+.bubk-senden { border: none; background: var(--accent-fill); color: #fff; font: inherit; font-size: 12px; font-weight: 700; padding: 6px 11px; border-radius: var(--r); cursor: pointer; }
+.bubk-senden:disabled { opacity: .45; cursor: default; }
+/* auf der Folie (Präsentation): größer, wie der Rest der Karte */
+.bub.gross .bubk-faden { --fw: min(420px, calc(var(--bubk-w, 600px) - 24px)); font-size: 15px; }
+.bub.gross .bubk-sprech, .bub.gross .bubk-neu { font-size: 14px; max-width: min(280px, calc(var(--bubk-w, 600px) * .46)); }
+.bub.gross .bubk-name, .bub.gross .bubk-eingabe { font-size: 15px; }
+/* Schalter oben: Symbol und Zahl */
+.bub-ansicht.bub-komm-schalter { width: auto; min-width: 26px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; gap: 3px; }
+.bub-komm-n { font-size: 11px; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .bubk-faden, .bubk-sprech { transition: none; } }
 .bub-meine {
   position: absolute; bottom: 3%; left: 50%; transform: translateX(-50%); border: none; cursor: pointer; font-family: inherit;
   background: rgba(22, 25, 30, 0.55); color: #fff; font-size: 9px; letter-spacing: 1px; line-height: 1; padding: 3px 7px; border-radius: 9px;

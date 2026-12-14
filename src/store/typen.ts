@@ -113,6 +113,8 @@ export interface CommentThread {
   /** M546: Pin an einer Karte (ohne Seite) verschoben — Stelle als Anteil von Breite und Höhe der Karte (fehlt = Ecke oben rechts) */
   kx?: number;
   ky?: number;
+  /** M608: Gespräch an einem Teil der Karte statt an der Karte — bei Ideen-Bubbles die Kennung der Idee */
+  teil?: string;
   resolved?: boolean;
   /** M362: `bearbeitet` = Zeitpunkt der letzten nachträglichen Änderung des Textes (fehlt bei unveränderten Beiträgen) */
   msgs: Array<{ author: string; text: string; at: string; bearbeitet?: string }>;
@@ -481,7 +483,7 @@ export interface BoardState {
   lookup: string | null;
   setLookup: (q: string | null) => void;
   /** Kommentar anhängen: an bestehenden Thread (threadId) oder neuen an einer Karte eröffnen */
-  addCommentMsg: (target: { threadId?: string; nodeId?: string; seite?: number; px?: number; py?: number }, author: string, text: string) => string | null;
+  addCommentMsg: (target: { threadId?: string; nodeId?: string; seite?: number; px?: number; py?: number; teil?: string }, author: string, text: string) => string | null;
   /** M362: Text eines Beitrags nachträglich ändern — der Beitrag ist über Verfasser + Zeitpunkt bestimmt */
   editCommentMsg: (threadId: string, at: string, author: string, text: string) => void;
   /** M362: einen einzelnen Beitrag löschen; der letzte Beitrag nimmt den ganzen Thread mit */

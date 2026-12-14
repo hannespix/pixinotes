@@ -1,5 +1,5 @@
 import { folgeNachbar, kartenFolge } from '../lib/kartenFolge';
-import { overlayOffen } from '../lib/overlay';
+import { escZuerst, overlayOffen } from '../lib/overlay';
 import { tagLokal } from '../lib/tag';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useBoard, type Tool } from '../store';
@@ -210,6 +210,8 @@ export function FocusSheet() {
       // M388: … auch Ticket-Fenster, Bild-Lupe und offene Menüs: Vorher schloss Esc den Fokus und ließ das Fenster stehen.
       // (Ein offenes Gespräch NEBEN der Karte zählt nicht dazu — es ist kein Fenster über ihr und bleibt beim Verlassen stehen.)
       if (document.querySelector('.sel-menu-fixed, .modal, .nav-panel, .bn-suggestion-menu, .ov-graph-ctx, [role="menu"], .dock-menu') || overlayOffen()) return;
+      // M608: Eine hervorgehobene Idee in der Karte schließt Esc zuerst (BubblesCard), dann erst den Fokus
+      if (escZuerst()) return;
       e.stopPropagation();
       close();
     };

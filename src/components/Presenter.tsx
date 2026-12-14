@@ -4,7 +4,8 @@ import { useCreateBlockNote } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/mantine';
 import type { PartialBlock } from '@blocknote/core';
 import { de as blockNoteDe, en as blockNoteEn } from '@blocknote/core/locales';
-import { fensterDarueber } from '../lib/overlay';
+import { escZuerst, fensterDarueber } from '../lib/overlay';
+import { useEscImVollbild } from '../lib/escImVollbild';
 import { sprache } from '../lib/sprache';
 import { selectActiveBoard, selectNurLesen, useBoard } from '../store';
 import { nodeToHtml } from '../lib/serializeFormate';
@@ -479,6 +480,8 @@ export function Presenter() {
       if (e.key === 'Escape' && ansichtMenuRef.current) setAnsichtMenu(false);
       else if (e.key === 'Escape' && werkzeugRef.current) setWerkzeug(null);
       else if (e.key === 'Escape' && kommRef.current) setKommOffen(false);
+      // M608: … und lässt der Folie ihren Esc (eine hervorgehobene Idee schließt sich selbst), statt den Vortrag zu beenden
+      else if (e.key === 'Escape' && escZuerst(document.querySelector('.presenter-slide'))) return;
       else if (frei && !nurLesenRef.current && (taste === 'p' || taste === 'm' || taste === 'e')) waehleRef.current(taste === 'p' ? 'pen' : taste === 'm' ? 'marker' : 'eraser');
       else if (frei && taste === 'k') setKommOffen((v) => !v);
       else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && taste === 'z' && werkzeugRef.current) useBoard.getState().undo();
@@ -544,6 +547,8 @@ export function Presenter() {
   // M393: Auf einer Tool-Folie gehört der Schirm dem Tool — die Kopfzeile kommt am oberen Rand
   // M426: Nur Inhalt – Folie randlos über den ganzen Schirm, ohne Kopf- und Fußzeile (F, Esc)
   const reinAnsicht = useReinAnsicht('vortrag', open);
+  // M608: Im Vollbild reicht der Browser Esc an den Vortrag weiter (Feld → Spalte → Präsentation), statt das Vollbild zu beenden
+  useEscImVollbild('vortrag', open);
   const rand = useRandLeiste(open && current?.type === 'htmlapp' && !reinAnsicht.rein, 2200);
   useEffect(() => { if (reinAnsicht.rein) { setKommOffen(false); setAnsichtMenu(false); } }, [reinAnsicht.rein]);
   const art = current ? dokumentArt(current) : null;
