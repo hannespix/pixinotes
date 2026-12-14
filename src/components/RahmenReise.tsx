@@ -109,8 +109,10 @@ export default function RahmenReise() {
   // Per Auswahl, Suche oder Fokus angesprochene versteckte Ziele werden aufgedeckt — nichts wird unsichtbar bearbeitet
   const [freigelegt, setFreigelegt] = useState<ReadonlySet<string>>(new Set());
   const fokusKarte = useBoard((s) => s.focusCard);
-  const roh = useMemo(() => (stand && idx >= 0 ? reiseVersteckt(reise, idx, autoWartet ? -1 : stufe, edges, drawings, vorhanden) : new Set<string>()),
-    [stand, idx, reise, autoWartet, stufe, edges, drawings, vorhanden]);
+  const nodeMap = useMemo(() => new Map(nodes.map((x) => [x.id, x])), [nodes]);
+  // M605: mit den Karten — eine Kante im Diagramm folgt ihren Knoten (lib/aufbauTeile.ts teilFolgen)
+  const roh = useMemo(() => (stand && idx >= 0 ? reiseVersteckt(reise, idx, autoWartet ? -1 : stufe, edges, drawings, vorhanden, nodeMap) : new Set<string>()),
+    [stand, idx, reise, autoWartet, stufe, edges, drawings, vorhanden, nodeMap]);
   useEffect(() => {
     if (!roh.size) return;
     const an = [...nodes.filter((x) => x.selected || x.id === fokusKarte).map((x) => `k:${x.id}`), ...edges.filter((e) => e.selected).map((e) => `e:${e.id}`)]
@@ -120,7 +122,6 @@ export default function RahmenReise() {
   const verstecktSchluessel = [...roh].filter((k) => !freigelegt.has(k)).sort().join('|');
   /* ---------- M604: Bewegen (Anzeige-Lage), Abdunkeln, Kamera — je Stufe gerechnet, gleich auf jedem Gerät ---------- */
   const eff = autoWartet ? -1 : stufe;
-  const nodeMap = useMemo(() => new Map(nodes.map((x) => [x.id, x])), [nodes]);
   const lage = useMemo(() => (stand && idx >= 0 ? reiseLage(reise, idx, eff, nodeMap, vorhanden) : new Map()), [stand, idx, reise, eff, nodeMap, vorhanden]);
   const lageSchluessel = [...lage].map(([k, v]) => `${k}:${Math.round(v.dx)},${Math.round(v.dy)}`).sort().join('|');
   const lageRef = useRef(lage); lageRef.current = lage;

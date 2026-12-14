@@ -7,8 +7,9 @@
 // Einblenden, keine Wege, kein Zeichnen.
 import type { AufbauSchritt } from '../types';
 import type { Stroke } from '../store/typen';
-import { AUSTRITT, BEWEGEN, EINTRITT, HERVORHEBEN, KAMERA, aufbauZeitplan } from './aufbau';
+import { AUSTRITT, BEWEGEN, EINTRITT, HERVORHEBEN, KAMERA, aufbauZeitplan, zielSchluessel } from './aufbau';
 import { lageSetzen, lageStand, type AnzeigeVersatz } from './aufbauLage';
+import { teilLauf, teilLaeufeEnde, teilVersteckSetzen } from './aufbauTeilStand';
 
 const STIL_ID = 'pn-aufbau-versteckt';
 const DUNKEL_ID = 'pn-aufbau-dunkel';
@@ -19,13 +20,24 @@ const css = (s: string) => (typeof CSS !== 'undefined' && CSS.escape ? CSS.escap
 
 /** Die Elemente eines Ziels im DOM (eine Verbindung hat Linie, Schatten und Beschriftung an drei Stellen) */
 function selektoren(schluessel: string): string[] {
-  const art = schluessel[0]; const id = css(schluessel.slice(2).split('#')[0]);
+  const art = schluessel[0];
+  const raute = art === 'k' ? schluessel.indexOf('#') : -1;
+  const id = css(raute > 0 ? schluessel.slice(2, raute) : schluessel.slice(2));
+  // M605: ein Teil einer Karte — `data-teil` (Diagramm, Kanban, Tabelle, Bubbles), bei Notizen der Block der obersten
+  // Ebene (BlockNotes eigenes `data-id`, im Editor wie in der ruhenden Notiz); eine Gruppe nimmt ihre Ideen mit
+  if (raute > 0) {
+    const roh = schluessel.slice(raute + 1); const t = css(roh); const k = `.react-flow__node[data-id="${id}"]`;
+    return [`${k} [data-teil="${t}"]`, `${k} .bn-editor > .bn-block-group > .bn-block-outer[data-id="${t}"]`,
+      ...(roh.startsWith('gruppe:') ? [`${k} [data-teil-gruppe="${css(roh.slice(7))}"]`] : [])];
+  }
   if (art === 'k') return [`.react-flow__node[data-id="${id}"]`];
   if (art === 'e') return [`.react-flow__edge[data-id="${id}"]`, `.pn-kante-schatten[data-kante="${id}"]`, `.edge-label[data-edge-id="${id}"]`];
   if (art === 's') return [`[data-strich="${id}"]`];
   return [];
 }
 const elemente = (schluessel: string): HTMLElement[] => selektoren(schluessel).flatMap((s) => [...document.querySelectorAll<HTMLElement>(s)]);
+/** M605: die Elemente eines Teils (für die Nummernmarken im Aufbau-Modus) */
+export const teilElemente = (karte: string, teil: string): HTMLElement[] => elemente(`k:${karte}#${teil}`);
 
 /* ---------- Versteckt: ein Stylesheet ---------- */
 let zuletzt = new Set<string>();
@@ -36,6 +48,8 @@ function schreiben(): void {
   const regeln = [...zuletzt].filter((k) => !laufendRaus.has(k)).flatMap(selektoren);
   // !important: Die Hülle einer Karte trägt `pointer-events` inline (React Flow) — versteckt darf nichts angeklickt werden
   const text = regeln.length ? `${regeln.join(',\n')} { opacity: 0 !important; pointer-events: none !important; }` : '';
+  // M605: dieselbe Menge für Zeichner ohne CSS (WebGL-Tropfen der Bubbles, lib/aufbauTeilStand.ts)
+  teilVersteckSetzen(new Set([...zuletzt].filter((k) => k.startsWith('k:') && k.includes('#') && !laufendRaus.has(k)).map((k) => k.slice(2))));
   if (text === geschrieben) return;
   geschrieben = text;
   let el = document.getElementById(STIL_ID) as HTMLStyleElement | null;
@@ -61,6 +75,7 @@ export function anhalten(): void {
   for (const t of uhren.splice(0)) clearTimeout(t);
   for (const a of [...laufend]) { try { a.cancel(); } catch { /* schon fertig */ } }
   laufend.clear();
+  teilLaeufeEnde();
   for (const f of aufraeumen.splice(0)) f();
   if (laufendRaus.size) { laufendRaus.clear(); schreiben(); }
 }
@@ -86,6 +101,7 @@ export function dauerVon(s: AufbauSchritt, striche?: Map<string, Stroke>): numbe
   if (s.effekt === BEWEGEN) return 800;          // M604
   if (s.effekt === HERVORHEBEN) return 1000;
   if (s.effekt === KAMERA) return 900;
+  if (s.ziel.teil) return s.effekt === 'zeichnen' ? 600 : s.effekt === 'einblenden' ? 360 : 460;     // M605: Teile, etwas zügiger
   if (s.ziel.art === 'kante') return s.effekt === 'zeichnen' ? 700 : 420;
   if (s.ziel.art === 'strich') {
     const st = striche?.get(s.ziel.id);
@@ -324,6 +340,66 @@ function strich(id: string, effekt: string, ab: number, ms: number, st: Stroke |
   }
 }
 
+/* ---------- M605: Teile einer Karte ----------
+   Dieselben Effekte wie bei Karten, nur an den Elementen des Teils: ein Knoten im Diagramm (SVG-Gruppe mit eigenem
+   `transform`-Attribut), ein Block, ein Ticket, eine Zeile, eine Blase. Wachsen nimmt bei SVG das `transform` des
+   Attributs als Basis (sonst überschriebe es die Lage), bei HTML die Einzeleigenschaft `scale` bzw. das Inline-
+   `transform` (Blasen) — wie bei Karten. Eine Kante im Diagramm zeichnet sich wie ein Pfeil (Spitze am Ende). */
+function wachsenTeil(el: Element, t: KeyframeAnimationOptions): void {
+  const svg = el instanceof SVGElement;
+  if (svg) {
+    // translate(x, y) des Attributs als CSS (mit Einheit); origin 0 0 im Nutzerraum = wie das Attribut selbst
+    const m = /translate\(\s*(-?[\d.e-]+)[\s,]+(-?[\d.e-]+)\s*\)/.exec(el.getAttribute('transform') ?? '');
+    if (!m) { merken(el.animate([{ opacity: 0 }, { opacity: 1 }], t)); return; }
+    const basis = `translate(${m[1]}px, ${m[2]}px)`;
+    merken(el.animate([{ opacity: 0, transform: `${basis} scale(.4)`, transformBox: 'view-box', transformOrigin: '0 0' },
+      { opacity: 1, transform: basis, transformBox: 'view-box', transformOrigin: '0 0' }], t));
+    return;
+  }
+  const inline = (el as HTMLElement).style.transform;
+  if (inline && inline !== 'none') {
+    merken(el.animate([{ opacity: 0, transform: `${inline} scale(.6)` }, { opacity: 1, transform: inline }], t));
+    return;
+  }
+  merken(el.animate([{ opacity: 0, scale: '.6' }, { opacity: 1, scale: '1' }], t));
+}
+function teilAbspielen(k: string, effekt: string, ab: number, ms: number, zoom: number): void {
+  const t = { delay: ab, duration: ms, easing: WEICH, fill: 'backwards' as FillMode };
+  const els = elemente(k);
+  if (!els.length) return;
+  const jetzt = performance.now();
+  teilLauf(k.slice(2), jetzt + ab, ms, effekt === AUSTRITT);
+  for (const el of els) {
+    if (effekt === AUSTRITT) { raus(el, k, t); continue; }
+    if (bewegungRuhig() || effekt === 'einblenden') { merken(el.animate([{ opacity: 0 }, { opacity: 1 }], t)); continue; }
+    if (effekt === 'zeichnen') {
+      if (el instanceof SVGPathElement) {
+        const spitzen = ['marker-end', 'marker-start'].map((a) => [a, el.getAttribute(a)] as const).filter(([, v]) => v);
+        const zurueck = () => { for (const [a, v] of spitzen) if (v && !el.getAttribute(a)) el.setAttribute(a, v); };
+        const anim = linieZeichnen(el, ab, ms);
+        if (anim) {
+          for (const [a] of spitzen) el.removeAttribute(a);
+          anim.addEventListener('finish', zurueck); anim.addEventListener('cancel', zurueck);
+          aufraeumen.push(zurueck);
+          continue;
+        }
+      }
+      // die Beschriftung einer Kante kommt gegen Ende ihrer Linie
+      merken(el.animate([{ opacity: 0 }, { opacity: 1 }], { ...t, delay: ab + ms * 0.7, duration: 260 }));
+      continue;
+    }
+    if (effekt === 'wachsen') { wachsenTeil(el, t); continue; }
+    if (effekt.startsWith('von-')) {
+      // Teile liegen in der Karte: ein kürzerer Weg als bei ganzen Karten (rund 60 Bildschirmpunkte)
+      const w = Math.round(60 / Math.max(0.05, zoom));
+      const v = effekt === 'von-links' ? `${-w}px 0` : effekt === 'von-rechts' ? `${w}px 0` : effekt === 'von-oben' ? `0 ${-w}px` : `0 ${w}px`;
+      merken(el.animate([{ opacity: 0, translate: v }, { opacity: 1, translate: '0 0' }], t));
+      continue;
+    }
+    merken(el.animate([{ opacity: 0 }, { opacity: 1 }], t));
+  }
+}
+
 /**
  * Eine Gruppe abspielen (ein Weiter bzw. die automatische Gruppe beim Betreten). Die Sichtbarkeit hat der Aufrufer
  * schon gesetzt (versteckenSetzen, im selben Bild): Erscheinende sind nicht mehr versteckt — bis zu ihrem Beginn hält
@@ -337,21 +413,24 @@ export function gruppeAbspielen(gruppe: AufbauSchritt[], o: { striche?: Map<stri
   let ende = 0;
   for (const { s, ab, bis } of plan) {
     ende = Math.max(ende, bis);
-    const k = `${s.ziel.art === 'kante' ? 'e' : s.ziel.art === 'strich' ? 's' : 'k'}:${s.ziel.id}`;
-    if (o.ohne?.has(k) || s.ziel.teil) continue;
+    const k = zielSchluessel(s.ziel);
+    if (o.ohne?.has(k)) continue;
     const ms = bis - ab;
     // M604: Bewegen (lageWechseln) und Kamera (RahmenReise) laufen woanders; Hervorheben pulsiert hier
     if (s.effekt === BEWEGEN || s.effekt === KAMERA) continue;
     if (s.effekt === HERVORHEBEN) { for (const el of elemente(k)) hervorheben(el, vorab + ab, ms); continue; }
     if (!EINTRITT.includes(s.effekt) && s.effekt !== AUSTRITT) continue;     // unbekannt (spätere Fassung): neutral
     if (s.effekt === AUSTRITT && elemente(k).length) { laufendRaus.add(k); schreiben(); }
+    if (s.ziel.teil) { teilAbspielen(k, s.effekt, vorab + ab, ms, o.zoom); continue; }     // M605
     if (s.ziel.art === 'karte') { for (const el of elemente(k)) karte(el, s.effekt, vorab + ab, ms, o.zoom); }
     else if (s.ziel.art === 'kante') kante(s.ziel.id, s.effekt, vorab + ab, ms);
     else if (s.ziel.art === 'strich') strich(s.ziel.id, s.effekt, vorab + ab, ms, o.striche?.get(s.ziel.id));
   }
   for (const k of o.folgen ?? []) {
     if (o.ohne?.has(k)) continue;
-    for (const el of elemente(k)) merken(el.animate([{ opacity: 0 }, { opacity: 1 }], { delay: vorab + ende, duration: bewegungRuhig() ? 120 : 260, fill: 'backwards' }));
+    const ms = bewegungRuhig() ? 120 : 260;
+    for (const el of elemente(k)) merken(el.animate([{ opacity: 0 }, { opacity: 1 }], { delay: vorab + ende, duration: ms, fill: 'backwards' }));
+    if (k.includes('#')) teilLauf(k.slice(2), performance.now() + vorab + ende, ms);
   }
   return vorab + ende;
 }

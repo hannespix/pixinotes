@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { NodeToolbar, Position, type NodeProps } from '@xyflow/react';
 import { runDerived, useBoard } from '../../store';
 import { useKarteFestId } from '../../store/selektoren';   // M531 (direkt: store.ts behält seine Namen, m480)
@@ -6,6 +6,7 @@ import type { MermaidNode } from '../../types';
 import { IWand, IUhr } from '../Icons';
 import { MenuHuelle } from '../EbenenMenu';
 import { aiReady } from '../../lib/ai';
+import { flowTeileMarkieren } from '../../lib/mermaidTeile';
 import { aiMermaid, buildMermaidSource, LEGACY_MERMAID_DEFAULT, MERMAID_STYLES, MERMAID_TEMPLATES as TEMPLATES, mermaidResteWeg, mermaidZeichnen } from '../../lib/mermaid';
 import {
   addGanttSection, addGanttTask, addMindChild, addPie, addQuadrantPoint,
@@ -253,6 +254,10 @@ export function MermaidCard({ id, data: roh, selected, width: nodeW, height: nod
     if (data.fitOnLoad) runDerived(() => updateNodeData(id, { fitOnLoad: undefined }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [svg]);
+
+  // M605: Teile des Flowcharts kennzeichnen (Knoten `A`, Kante `A->B`) — im selben Bild wie das neue SVG, damit ein im
+  // Aufbau verstecktes Teil nicht kurz aufblitzt (lib/mermaidTeile.ts, lib/aufbauAnzeige.ts)
+  useLayoutEffect(() => { if (svg) flowTeileMarkieren(previewRef.current); }, [svg]);
 
   // Ausgewählten Flowchart-Schritt im SVG markieren (Klasse aufs <g>)
   useEffect(() => {

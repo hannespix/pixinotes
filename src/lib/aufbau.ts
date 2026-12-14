@@ -14,6 +14,7 @@
 import type { Edge } from '@xyflow/react';
 import type { AppNode, AufbauAusschnitt, AufbauEffekt, AufbauPunkt, AufbauSchritt, AufbauStart, AufbauZiel } from '../types';
 import type { Stroke } from '../store/typen';
+import { teilDa, teilFolgen } from './aufbauTeile';
 
 /** Effekte, mit denen ein Ziel erscheint — vorher ist es versteckt */
 export const EINTRITT: readonly string[] = ['einblenden', 'wachsen', 'von-links', 'von-rechts', 'von-oben', 'von-unten', 'zeichnen'];
@@ -56,8 +57,10 @@ export const zielSchluessel = (z: AufbauZiel): string => `${z.art === 'kante' ? 
 /** Vorgabe-Effekt je Art: Verbindungen und Striche zeichnen sich, alles andere blendet ein */
 export const effektVorgabe = (art: AufbauZiel['art']): AufbauEffekt => (art === 'karte' ? 'einblenden' : 'zeichnen');
 
-/** Welche Effekte für eine Art angeboten werden (die Seitenliste) */
-export function effekteFuer(art: AufbauZiel['art']): AufbauEffekt[] {
+/** Welche Effekte für eine Art angeboten werden (die Seitenliste). M605: ein Teil einer Karte erscheint oder geht —
+ *  eine Kante im Diagramm (`A->B`) zeichnet sich auch; Bewegen und Hervorheben gelten ganzen Karten. */
+export function effekteFuer(art: AufbauZiel['art'], teil?: string): AufbauEffekt[] {
+  if (teil) return [...(teil.includes('->') ? ['zeichnen' as const] : []), 'einblenden', 'wachsen', 'von-links', 'von-rechts', 'von-oben', 'von-unten', 'ausblenden'];
   if (art === 'karte') return ['einblenden', 'wachsen', 'von-links', 'von-rechts', 'von-oben', 'von-unten', 'ausblenden', 'bewegen', 'hervorheben'];
   return ['zeichnen', 'einblenden', 'ausblenden'];
 }
@@ -69,16 +72,23 @@ export function aufbauVon(f: AppNode | undefined): AufbauSchritt[] {
 }
 
 /** Gibt es das Ziel (noch)? Fehlende Ziele (gelöscht, archiviert) zählen nicht — Rückgängig bringt sie samt Schritt zurück */
-export interface Vorhanden { karten: Set<string>; kanten: Set<string>; striche: Set<string> }
+export interface Vorhanden {
+  karten: Set<string>; kanten: Set<string>; striche: Set<string>;
+  /** M605: Gibt es den Teil in der Karte (noch)? (aus den Daten der Karte, lib/aufbauTeile.ts) */
+  teil?: (karte: string, teil: string) => boolean;
+}
 export function vorhandenAus(nodes: AppNode[], edges: Edge[], drawings: Stroke[] | undefined): Vorhanden {
+  const m = new Map(nodes.map((n) => [n.id, n]));
   return {
     karten: new Set(nodes.filter((n) => !n.archived).map((n) => n.id)),
+    teil: (karte, teil) => teilDa(m.get(karte), teil),
     kanten: new Set(edges.map((e) => e.id)),
     striche: new Set((drawings ?? []).filter((s) => s.seite == null).map((s) => s.id)),
   };
 }
 export function zielDa(z: AufbauZiel, v: Vorhanden): boolean {
-  return z.art === 'kante' ? v.kanten.has(z.id) : z.art === 'strich' ? v.striche.has(z.id) : z.art === 'karte' ? v.karten.has(z.id) : false;
+  return z.art === 'kante' ? v.kanten.has(z.id) : z.art === 'strich' ? v.striche.has(z.id)
+    : z.art === 'karte' ? v.karten.has(z.id) && (!z.teil || !!v.teil?.(z.id, z.teil)) : false;
 }
 /** Die wirksame Liste: nur Einträge, deren Ziel es gibt; der erste wirksame Eintrag ist nie „mit/nach" einem fehlenden */
 export const aufbauWirksam = (liste: AufbauSchritt[], v: Vorhanden): AufbauSchritt[] => liste.filter((s) => s.effekt === KAMERA || zielDa(s.ziel, v));
@@ -138,7 +148,7 @@ export function aufbauVersteckt(liste: AufbauSchritt[], stufe: number, aus = new
  */
 export function reiseVersteckt(
   reise: AppNode[], aktuell: number, stufe: number,
-  edges: Edge[], drawings: Stroke[] | undefined, v: Vorhanden,
+  edges: Edge[], drawings: Stroke[] | undefined, v: Vorhanden, nodes?: ReadonlyMap<string, AppNode>,
 ): Set<string> {
   const aus = new Set<string>();
   const gelistet = new Set<string>();
@@ -157,6 +167,19 @@ export function reiseVersteckt(
   for (const s of drawings ?? []) {
     const k = `s:${s.id}`;
     if (s.anchor && !gelistet.has(k) && aus.has(`k:${s.anchor}`)) aus.add(k);
+  }
+  // M605: Teile, die einem versteckten Teil folgen (eine Kante im Diagramm, deren Knoten noch nicht da ist)
+  if (nodes) {
+    const je = new Map<string, { aus: Set<string>; gelistet: Set<string> }>();
+    const von = (k: string) => { const i = k.indexOf('#'); return i > 2 && k.startsWith('k:') ? [k.slice(2, i), k.slice(i + 1)] as const : null; };
+    for (const [menge, feld] of [[aus, 'aus'], [gelistet, 'gelistet']] as const) {
+      for (const k of menge) {
+        const t = von(k); if (!t) continue;
+        let e = je.get(t[0]); if (!e) { e = { aus: new Set(), gelistet: new Set() }; je.set(t[0], e); }
+        e[feld].add(t[1]);
+      }
+    }
+    for (const [karte, e] of je) if (e.aus.size) for (const t of teilFolgen(nodes.get(karte), e.aus, e.gelistet)) aus.add(`k:${karte}#${t}`);
   }
   return aus;
 }

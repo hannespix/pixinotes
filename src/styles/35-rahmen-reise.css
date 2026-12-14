@@ -83,6 +83,10 @@ html[data-aufbau-vorschau] :is(.aufbau-marke, .aufbau-geist, .aufbau-kamera, .au
 /* M604: weitere Marken an derselben Karte (Hervorheben) stehen nebeneinander; der gewählte Eintrag trägt einen Ring */
 .aufbau-marke.zusatz { gap: 2px; grid-auto-flow: column; transform: translate(calc(-100% + 6px + var(--k, 1) * 34px), calc(-100% + 6px)); }
 .aufbau-marke.gewaehlt { box-shadow: 0 0 0 3px var(--accent); }
+/* M605: Marken an Teilen einer Karte (Knoten, Absätze, Tickets, Zeilen, Ideen) — kleiner, auf der oberen linken Ecke
+   des Teils; an einer Kante im Diagramm mittig auf der Linie */
+.aufbau-marke.an-teil { min-width: 22px; height: 22px; padding: 0 5px; font-size: 12px; transform: translate(-45%, -45%); }
+.aufbau-marke.an-teil.an-kante { transform: translate(-50%, -50%); }
 
 /* M604: Bewegen — Geisterkarte am Ziel (gestrichelt, ziehbar) und gestrichelter Weg vom Start dorthin. Linien in
    Bildschirm-Stärke (non-scaling), Rahmen über --pn-inv (M527) */
@@ -142,6 +146,7 @@ html[data-aufbau-vorschau] :is(.aufbau-marke, .aufbau-geist, .aufbau-kamera, .au
   padding: 6px; border-radius: var(--r-sm); background: var(--surface-2);
 }
 .aufbau-liste .al-schritt.mit { margin-left: 10px; }
+.aufbau-liste .al-schritt.teil .al-nr { min-width: 22px; height: 22px; }   /* M605: Teil einer Karte */
 .aufbau-liste .al-schritt.fehlt { opacity: .6; }
 .aufbau-liste .al-schritt.zieht { outline: 2px dashed var(--muted); }
 .aufbau-liste .al-schritt.ziel { box-shadow: inset 0 3px 0 var(--accent); }
@@ -184,6 +189,26 @@ html[data-aufbau-vorschau] :is(.aufbau-marke, .aufbau-geist, .aufbau-kamera, .au
 .aufbau-liste .al-haken { display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; }
 .aufbau-liste .al-tipp { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.35; }
 .aufbau-liste .al-reihe { display: flex; flex-wrap: wrap; gap: 4px; }
+/* M605: die aufgeklappten Teile einer Karte — Häkchen je Teil, Nummer des Schritts; höchstens gut ein Drittel der Höhe */
+.aufbau-liste .al-teile {
+  display: flex; flex-direction: column; gap: 6px; max-height: 38%; min-height: 0; padding: 8px;
+  border-radius: var(--r-sm); background: var(--surface-2);
+}
+.aufbau-liste .alt-kopf { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.aufbau-liste .alt-kopf .al-text { flex: 1; min-width: 0; }
+.aufbau-liste .al-zu.klein { width: 28px; height: 28px; flex: none; }
+.aufbau-liste .alt-liste { list-style: none; margin: 0; padding: 0; overflow: auto; min-height: 0; display: flex; flex-direction: column; gap: 2px; }
+.aufbau-liste .alt-teil label { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 4px; border-radius: var(--r-sm); cursor: pointer; }
+.aufbau-liste .alt-teil label:hover { background: var(--surface-3); }
+.aufbau-liste .alt-teil.innen label { padding-left: 18px; }
+.aufbau-liste .alt-teil input { margin: 0; flex: none; }
+.aufbau-liste .alt-nr {
+  flex: none; min-width: 20px; height: 20px; padding: 0 4px; border-radius: var(--r-pill); display: grid; place-items: center;
+  font-weight: 800; font-size: 12px; font-variant-numeric: tabular-nums;
+}
+.aufbau-liste .alt-teil.an .alt-nr { background: var(--ink); color: var(--surface); }
+.aufbau-liste .alt-art { flex: none; font-weight: 700; font-size: 12px; }
+.aufbau-liste .alt-teil .al-text { min-width: 0; }
 .aufbau-liste .al-knopf.klein { min-height: 28px; padding: 0 8px; font-size: 12px; }
 .aufbau-liste .al-fuss { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; border-top: 1px solid var(--border-soft); }
 .aufbau-liste .al-knopf {

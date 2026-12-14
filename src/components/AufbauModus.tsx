@@ -27,12 +27,13 @@ import {
   aufbauZeitplan, boardRahmen, boardUmriss, effekteFuer, imRahmen, istAuftritt, kameraBei, lageAufFlaeche, reiseDunkel, reiseLage,
   reiseVersteckt, schrittNeu, strichMitte, ursprung, verschieben, vorhandenAus, zielDa, zielSchluessel,
 } from '../lib/aufbau';
-import { anhalten, aufbauAnzeigeEnde, bewegungRuhig, dauerVon, dunkelSetzen, flaechenZoom, gruppeAbspielen, lageWechseln, versteckenSetzen, type Gleiten } from '../lib/aufbauAnzeige';
+import { anhalten, aufbauAnzeigeEnde, bewegungRuhig, dauerVon, dunkelSetzen, flaechenZoom, gruppeAbspielen, lageWechseln, teilElemente, versteckenSetzen, type Gleiten } from '../lib/aufbauAnzeige';
+import { TEIL_ART_NAME, teilDa, teilEffekt, teileAutomatisch, teileVon, teilWeisen, type Teil, type TeilWeise } from '../lib/aufbauTeile';
 import { lageSetzen } from '../lib/aufbauLage';
 import { frameMembers } from '../lib/arrange';
 import { kartenFolge, leseFolge } from '../lib/kartenFolge';
 import { AnsichtPortal } from './AnsichtPortal';
-import { ICrop, IGriff, IMoveTo, IPlay, ITarget, IWand, IX, IZoomIn } from './Icons';
+import { ICrop, IGriff, IStack, IMoveTo, IPlay, ITarget, IWand, IX, IZoomIn } from './Icons';
 import type { AppNode, AufbauAusschnitt, AufbauPunkt, AufbauSchritt, AufbauStart, AufbauZiel } from '../types';
 
 const EFFEKTE = [
@@ -238,7 +239,58 @@ export default function AufbauModus() {
   /* ---------- Gewählter Eintrag (M604): darunter seine Einstellungen; Bewegen/Hervorheben gelten seiner Karte ---------- */
   const [gewaehlt, setGewaehlt] = useState<string | null>(null);
   const gewaehltSchritt = liste.find((s) => s.id === gewaehlt);
-  const karteGewaehlt = gewaehltSchritt && gewaehltSchritt.ziel.art === 'karte' && gewaehltSchritt.effekt !== KAMERA && nodeMap.has(gewaehltSchritt.ziel.id) ? gewaehltSchritt.ziel.id : null;
+  const gewaehltKarte = gewaehltSchritt && gewaehltSchritt.ziel.art === 'karte' && gewaehltSchritt.effekt !== KAMERA && nodeMap.has(gewaehltSchritt.ziel.id) ? gewaehltSchritt.ziel.id : null;
+  // M605: Bewegen und Hervorheben gelten ganzen Karten — nicht ihren Teilen
+  const karteGewaehlt = gewaehltKarte && !gewaehltSchritt?.ziel.teil ? gewaehltKarte : null;
+
+  /* ---------- M605: Teile einer Karte (Diagramm, Notiz, Kanban, Tabelle, Bubbles; lib/aufbauTeile.ts) ----------
+     „Teile einzeln aufbauen …" klappt in der Liste die Teile der gewählten Karte auf (Häkchen = eigener Schritt);
+     ebenso wählt dann ein Klick auf einen Teil in der Karte. Teil-Schritte sind gewöhnliche Einträge der Liste
+     (Ziel mit `teil`): Reihenfolge, Effekt, Auslösung, Dauer und Rückgängig wie bei allen anderen. */
+  const [teilKarte, setTeilKarte] = useState<string | null>(null);
+  const teilKarteRef = useRef(teilKarte); teilKarteRef.current = teilKarte;
+  const teilNode = teilKarte ? nodeMap.get(teilKarte) : undefined;
+  const karteTeile = useMemo(() => teileVon(teilNode) ?? [], [teilNode]);
+  useEffect(() => { if (teilKarte && !teilNode) setTeilKarte(null); }, [teilKarte, teilNode]);
+  const teilbar = gewaehltKarte && (teileVon(nodeMap.get(gewaehltKarte))?.length ?? 0) > 0 ? gewaehltKarte : null;
+  const istTeilVon = (id: string, s: AufbauSchritt) => s.ziel.art === 'karte' && s.ziel.id === id && !!s.ziel.teil && istAuftritt(s);
+  /** Ein neuer Teil-Schritt kommt hinter den letzten Eintrag seiner Karte (die Karte selbst oder ihre Teile), sonst ans Ende */
+  const teilEinfuegen = (l: AufbauSchritt[], s: AufbauSchritt): AufbauSchritt[] => {
+    let i = -1;
+    l.forEach((x, j) => { if (x.ziel.art === 'karte' && x.ziel.id === s.ziel.id && x.effekt !== KAMERA) i = j; });
+    const at = i < 0 ? l.length : i + 1;
+    return [...l.slice(0, at), s, ...l.slice(at)];
+  };
+  const teilSchritt = (id: string, t: Pick<Teil, 'id' | 'art'>, start: AufbauStart = 'klick') => schrittNeu({ art: 'karte', id, teil: t.id }, start, teilEffekt(t));
+  const teilArt = (id: string, teil: string): Teil['art'] => teileVon(nodeMap.get(id))?.find((t) => t.id === teil)?.art ?? (nodeMap.get(id)?.type === 'sheet' ? 'zeile' : 'block');
+  /** Rückt ein „mit/nach vorigem" an den Anfang, wird es ein eigener Schritt (wie beim Herausnehmen, `ohne`) */
+  const anfangKlick = (l: AufbauSchritt[]): AufbauSchritt[] => (l[0] && l[0].start !== 'klick' && liste[0]?.start === 'klick' ? [{ ...l[0], start: 'klick' }, ...l.slice(1)] : l);
+  const teilUmschalten = (id: string, t: Teil) => {
+    const i = liste.findIndex((s) => istTeilVon(id, s) && s.ziel.teil === t.id);
+    if (i >= 0) { schreiben(ohne(liste, i)); return; }
+    const neu = teilSchritt(id, t);
+    zuletzt.current = neu.id;
+    schreiben(teilEinfuegen(liste, neu), andereOhne(new Set([zielSchluessel(neu.ziel)])));
+  };
+  /** Vorschlag für die Teile einer Karte — ersetzt ihre bisherigen Teil-Schritte (an deren Stelle bzw. hinter die Karte) */
+  const teileAuto = (id: string, weise: TeilWeise = 'einzeln') => {
+    const n = nodeMap.get(id);
+    const vorschlag = n ? teileAutomatisch(n, weise).map((x) => schrittNeu({ art: 'karte', id, teil: x.teil }, x.start, x.effekt)) : [];
+    if (!vorschlag.length) { useBoard.getState().showToast('Diese Karte hat noch keine Teile, die sich aufbauen ließen.'); return; }
+    const erster = liste.findIndex((s) => istTeilVon(id, s));
+    const rest = anfangKlick(liste.filter((s) => !istTeilVon(id, s)));
+    let neu: AufbauSchritt[];
+    if (erster >= 0) neu = [...rest.slice(0, erster), ...vorschlag, ...rest.slice(erster)];
+    else { neu = rest; for (const s of vorschlag) neu = teilEinfuegen(neu, s); }
+    zuletzt.current = null;
+    schreiben(neu, andereOhne(new Set(vorschlag.map((s) => zielSchluessel(s.ziel)))));
+  };
+  const teileLeeren = (id: string) => { if (liste.some((s) => istTeilVon(id, s))) schreiben(anfangKlick(liste.filter((s) => !istTeilVon(id, s)))); };
+  /** Aufklappen; hat die Karte noch keine Teil-Schritte, steht gleich der Vorschlag da (abwählen geht mit einem Haken) */
+  const teileOeffnen = (id: string) => {
+    setTeilKarte(id);
+    if (!liste.some((s) => istTeilVon(id, s))) teileAuto(id);
+  };
 
   /* ---------- Klick auf ein Element ---------- */
   const zuletzt = useRef<string | null>(null);
@@ -263,21 +315,36 @@ export default function AufbauModus() {
       return;
     }
     // Stand es im Aufbau eines anderen Rahmens, wandert es hierher (ein Ziel gehört genau einem Aufbau)
-    const neu = schrittNeu(z);
+    // M605: Ein Teil kommt hinter die übrigen Einträge seiner Karte, mit dem Effekt seiner Art
+    const neu = z.teil ? teilSchritt(z.id, { id: z.teil, art: teilArt(z.id, z.teil) }) : schrittNeu(z);
     zuletzt.current = neu.id;
     setGewaehlt(neu.id);
-    schreiben([...liste, neu], andereOhne(new Set([k])));
+    schreiben(z.teil ? teilEinfuegen(liste, neu) : [...liste, neu], andereOhne(new Set([k])));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rahmen, liste, schreiben, zielGehoert, andereOhne, gewaehlt]);
 
   // Klicks im Modus gehören dem Aufbau: Karten, Pfeile und Striche wählen statt bearbeiten. Die Fläche selbst
   // (schwenken, zoomen), die Liste, die Marken, Geisterkarten und Kamera-Ausschnitte bleiben, was sie sind.
   const klickRef = useRef(klick); klickRef.current = klick;
   useEffect(() => {
-    const treffer = (e: PointerEvent | MouseEvent): AufbauZiel | null | 'durch' => {
+    const treffer = (e: PointerEvent | MouseEvent): AufbauZiel | null | 'durch' | 'nichts' => {
       const t = e.target as HTMLElement | null;
       if (!t?.closest?.('.react-flow') || t.closest('.aufbau-marke, .aufbau-liste, .aufbau-geist, .aufbau-kamera')) return 'durch';
       const st = useBoard.getState();
       const b = selectActiveBoard(st);
+      // M605: Sind die Teile einer Karte aufgeklappt, wählt ein Klick in diese Karte ihre Teile (daneben: nichts)
+      const tk = teilKarteRef.current;
+      const knoten = tk ? t.closest<HTMLElement>('.react-flow__node[data-id]') : null;
+      if (tk && knoten?.dataset.id === tk) {
+        let teil = t.closest('[data-teil]')?.getAttribute('data-teil') ?? null;
+        if (!teil) {
+          // Notiz: der Block der obersten Ebene (BlockNote verschachtelt Blöcke in Blöcke)
+          let bl = t.closest<HTMLElement>('.bn-block-outer'); let oben: HTMLElement | null = null;
+          while (bl && knoten.contains(bl)) { oben = bl; bl = bl.parentElement?.closest<HTMLElement>('.bn-block-outer') ?? null; }
+          teil = oben?.dataset.id ?? null;
+        }
+        return teil && teilDa(b.nodes.find((n) => n.id === tk), teil) ? { art: 'karte', id: tk, teil } : 'nichts';
+      }
       const p = screenToFlowPosition({ x: e.clientX, y: e.clientY });
       const z = flaechenZoom();
       // Striche liegen über den Karten — zuerst sie (Abstand zur Linie, mindestens 8 Bildschirmpunkte)
@@ -303,6 +370,7 @@ export default function AufbauModus() {
       const z = treffer(e);
       if (z === 'durch') return;
       if (vorschauStopp.current) { vorschauStopp.current(); e.preventDefault(); e.stopPropagation(); return; }
+      if (z === 'nichts') { e.preventDefault(); e.stopPropagation(); return; }
       if (!z) return;     // leere Fläche (auch der eigene Rahmen): schwenken wie immer
       e.preventDefault(); e.stopPropagation();
       klickRef.current(z);
@@ -330,7 +398,9 @@ export default function AufbauModus() {
     const taste = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       e.preventDefault(); e.stopImmediatePropagation();
-      if (rechteckModus) { setRechteckModus(false); setRechteck(null); } else if (vorschauStopp.current) vorschauStopp.current(); else schliessen();
+      if (rechteckModus) { setRechteckModus(false); setRechteck(null); } else if (vorschauStopp.current) vorschauStopp.current();
+      else if (teilKarteRef.current) setTeilKarte(null);    // M605: erst die aufgeklappten Teile
+      else schliessen();
     };
     window.addEventListener('keydown', taste, true);
     return () => window.removeEventListener('keydown', taste, true);
@@ -361,7 +431,7 @@ export default function AufbauModus() {
     vorschauStopp.current = ende;
     setVorschau(true);
     document.documentElement.setAttribute('data-aufbau-vorschau', '');
-    let vor = reiseVersteckt([rahmen], 0, -1, b.edges, b.drawings, v);
+    let vor = reiseVersteckt([rahmen], 0, -1, b.edges, b.drawings, v, karten);
     versteckenSetzen(vor);
     const gruppen = auto.length ? [auto, ...klicks] : klicks;
     let ab = 250;
@@ -370,7 +440,7 @@ export default function AufbauModus() {
       const plan = aufbauZeitplan(g, (s) => dauerVon(s, striche));
       const lang = plan.reduce((m, p) => Math.max(m, p.bis), 0);
       timer.push(window.setTimeout(() => {
-        const jetzt = reiseVersteckt([rahmen], 0, stufe, b.edges, b.drawings, v);
+        const jetzt = reiseVersteckt([rahmen], 0, stufe, b.edges, b.drawings, v, karten);
         const eigene = new Set(g.map((s) => zielSchluessel(s.ziel)));
         const folgen = [...vor].filter((k) => !jetzt.has(k) && !eigene.has(k));
         vor = jetzt;
@@ -510,6 +580,11 @@ export default function AufbauModus() {
   const zielName = (s: AufbauSchritt): { art: string; text: string } => {
     const z = s.ziel;
     if (s.effekt === KAMERA) return { art: 'Kamera', text: s.ansicht ? `${Math.round(s.ansicht.w)} × ${Math.round(s.ansicht.h)}` : 'ganzer Rahmen' };
+    if (z.art === 'karte' && z.teil) {     // M605: „Diagramm · Knoten  Start"
+      const n = nodeMap.get(z.id); const t = teileVon(n)?.find((x) => x.id === z.teil);
+      const zeile = /^z(\d+)$/.exec(z.teil);
+      return { art: `${ARTEN[n?.type ?? ''] ?? 'Karte'} · ${t ? TEIL_ART_NAME[t.art] : zeile ? TEIL_ART_NAME.zeile : 'Teil'}`, text: t?.text ?? (zeile ? `${zeile[1]} (leer)` : '') };
+    }
     if (z.art === 'karte') { const n = nodeMap.get(z.id); return { art: ARTEN[n?.type ?? ''] ?? 'Karte', text: n ? kuerzen(kartenText(n)) : '' }; }
     if (z.art === 'kante') {
       const e = edges.find((x) => x.id === z.id);
@@ -523,7 +598,7 @@ export default function AufbauModus() {
   /* ---------- Marken: an der Karte oben links, in der Mitte des Pfeils, am Anfang des Strichs ---------- */
   const zusatzJe = new Map<string, number>();
   const marken = liste.map((s, i) => {
-    if (s.effekt === KAMERA || s.effekt === BEWEGEN || !zielDa(s.ziel, vorhanden)) return null;     // M604: an Ausschnitt bzw. Geisterkarte
+    if (s.effekt === KAMERA || s.effekt === BEWEGEN || s.ziel.teil || !zielDa(s.ziel, vorhanden)) return null;     // M604: an Ausschnitt bzw. Geisterkarte; M605: Teile unten
     let x = 0; let y = 0;
     if (s.ziel.art === 'karte') { const n = nodeMap.get(s.ziel.id)!; const a = lageAufFlaeche(n, nodeMap); x = a.x; y = a.y; }
     else if (s.ziel.art === 'kante') {
@@ -548,6 +623,51 @@ export default function AufbauModus() {
         style={{ left: x, top: y, ...(nr ? { ['--k' as string]: nr } : {}) }} onClick={() => (nr ? setGewaehlt(s.id) : klick(s.ziel))}
         aria-label={nr ? `Schritt ${nummern[i]}: Hervorheben – wählen` : `Schritt ${nummern[i]}: ${name.art} – herausnehmen`} title={nr ? 'Hervorheben' : s.start === 'mit' ? 'Mit vorigem' : s.start === 'nach' ? 'Nach vorigem' : undefined}>
         {nr ? <ITarget size={12} /> : null}{nummern[i] || 'A'}
+      </button>
+    );
+  });
+  /* M605: Marken an den Teilen — gemessen im gezeichneten Bild der Karte (Lage auf der Fläche), neu, sobald sich die
+     Karte ändert (ein Diagramm zeichnet sich nachgeladen, ein Ticket kommt dazu). Oben links am Teil, an einer Kante mittig. */
+  const teilSchluessel = liste.filter((s) => s.ziel.teil && istAuftritt(s)).map((s) => `${s.id}|${s.ziel.id}|${s.ziel.teil}`).join(',');
+  const [teilLagen, setTeilLagen] = useState<Record<string, { x: number; y: number; kante: boolean }>>({});
+  const listeJetzt = useRef(liste); listeJetzt.current = liste;
+  useEffect(() => {
+    if (!teilSchluessel) { setTeilLagen((a) => (Object.keys(a).length ? {} : a)); return; }
+    let bild = 0;
+    const messen = () => {
+      bild = 0;
+      const aus: Record<string, { x: number; y: number; kante: boolean }> = {};
+      for (const s of listeJetzt.current) {
+        if (!s.ziel.teil || !istAuftritt(s)) continue;
+        const el = teilElemente(s.ziel.id, s.ziel.teil).find((e) => e.getClientRects().length > 0);
+        if (!el) continue;
+        const r = el.getBoundingClientRect(); const kante = s.ziel.teil.includes('->');
+        const p = screenToFlowPosition(kante ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: r.left, y: r.top });
+        aus[s.id] = { x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, kante };
+      }
+      setTeilLagen((a) => (JSON.stringify(a) === JSON.stringify(aus) ? a : aus));
+    };
+    const bald = () => { if (!bild) bild = requestAnimationFrame(messen); };
+    bald();
+    const ids = [...new Set(teilSchluessel.split(',').map((x) => x.split('|')[1]))];
+    const mo = new MutationObserver(bald);
+    const ro = new ResizeObserver(bald);
+    for (const id of ids) {
+      const k = document.querySelector(`.react-flow__node[data-id="${typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(id) : id}"]`);
+      if (k) { mo.observe(k, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-teil', 'transform'] }); ro.observe(k); }
+    }
+    window.addEventListener('resize', bald);
+    return () => { cancelAnimationFrame(bild); mo.disconnect(); ro.disconnect(); window.removeEventListener('resize', bald); };
+  }, [teilSchluessel, nodes, screenToFlowPosition]);
+  const teilMarken = liste.map((s, i) => {
+    const l = s.ziel.teil && istAuftritt(s) ? teilLagen[s.id] : undefined;
+    if (!l) return null;
+    const name = zielName(s);
+    return (
+      <button key={s.id} type="button" className={`aufbau-marke an-teil nodrag nopan${l.kante ? ' an-kante' : ''}${s.start !== 'klick' ? ' mit' : ''}${gewaehlt === s.id ? ' gewaehlt' : ''}`}
+        data-taste="aufbau-teil-marke" data-ziel={zielSchluessel(s.ziel)} style={{ left: l.x, top: l.y }} onClick={() => klick(s.ziel)}
+        aria-label={`Schritt ${nummern[i]}: ${name.art} ${name.text} – herausnehmen`} title={s.start === 'mit' ? 'Mit vorigem' : s.start === 'nach' ? 'Nach vorigem' : undefined}>
+        {nummern[i] || 'A'}
       </button>
     );
   });
@@ -603,7 +723,7 @@ export default function AufbauModus() {
             <defs><marker id="aufbau-weg-spitze" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" /></marker></defs>
             {wege.map((w) => <line key={w.id} x1={w.x0} y1={w.y0} x2={w.x1} y2={w.y1} markerEnd="url(#aufbau-weg-spitze)" className={gewaehlt === w.id ? 'gewaehlt' : undefined} data-weg={w.id} />)}
           </svg>
-          {kameras}{geister}{marken}
+          {kameras}{geister}{marken}{teilMarken}
         </div>
       </AnsichtPortal>
       {rechteckModus && (
@@ -633,18 +753,60 @@ export default function AufbauModus() {
             title="Der jetzt sichtbare Ausschnitt wird ein Kamera-Schritt (vorher hinzoomen)"><IZoomIn size={14} /> Kamera hier</button>
           <button type="button" className="al-knopf" data-taste="aufbau-kamera-rechteck" aria-pressed={rechteckModus} onClick={() => { setRechteckModus(!rechteckModus); setRechteck(null); }}
             title="Einen Ausschnitt auf der Fläche aufziehen"><ICrop size={14} /> Ausschnitt</button>
+          {/* M605: Teile der gewählten Karte (Knoten, Absätze, Tickets, Zeilen, Ideen) einzeln */}
+          <button type="button" className="al-knopf" data-taste="aufbau-teile" disabled={!teilbar} aria-expanded={!!teilbar && teilKarte === teilbar}
+            onClick={() => { if (teilbar) { if (teilKarte === teilbar) setTeilKarte(null); else teileOeffnen(teilbar); } }}
+            title={teilbar ? 'Formen, Absätze, Tickets, Zeilen oder Ideen der Karte nacheinander erscheinen lassen' : 'Erst ein Diagramm, eine Notiz, ein Kanban, eine Tabelle oder Ideen in der Liste wählen'}>
+            <IStack size={14} /> Teile einzeln aufbauen …
+          </button>
         </div>
+        {teilKarte && teilNode && (
+          <section className="al-teile" data-taste="aufbau-teile-liste" aria-label="Teile der Karte">
+            <header className="alt-kopf">
+              <span className="al-art">{ARTEN[teilNode.type ?? ''] ?? 'Karte'}</span>
+              <span className="al-text" translate="no">{kuerzen(kartenText(teilNode), 26)}</span>
+              <button type="button" className="al-zu klein" data-taste="aufbau-teile-zu" onClick={() => setTeilKarte(null)} aria-label="Teile zuklappen" title="Zuklappen (Esc)"><IX size={14} /></button>
+            </header>
+            <p className="al-tipp">Haken: der Teil erscheint als eigener Schritt. Du kannst Teile auch direkt in der Karte anklicken.</p>
+            {karteTeile.length ? (
+              <ul className="alt-liste" aria-label="Teile">
+                {karteTeile.map((t) => {
+                  const i = liste.findIndex((x) => istTeilVon(teilKarte, x) && x.ziel.teil === t.id);
+                  return (
+                    <li key={t.id} className={`alt-teil${t.in ? ' innen' : ''}${i >= 0 ? ' an' : ''}`} data-teil-zeile={t.id}>
+                      <label>
+                        <input type="checkbox" checked={i >= 0} data-taste="aufbau-teil-haken" onChange={() => teilUmschalten(teilKarte, t)} />
+                        <span className="alt-nr" aria-hidden="true">{i >= 0 ? nummern[i] || 'A' : ''}</span>
+                        <span className="alt-art">{TEIL_ART_NAME[t.art]}</span>
+                        <span className="al-text" translate="no">{t.text}</span>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : <p className="al-tipp">Diese Karte hat noch keine Teile.</p>}
+            <div className="al-reihe">
+              {teilWeisen(teilNode).map((w) => (
+                <button key={w} type="button" className="al-knopf klein" data-taste={`aufbau-teile-auto-${w}`} onClick={() => teileAuto(teilKarte, w)}
+                  title={w === 'gruppe' ? 'Ein Schritt je Spalte bzw. Gruppe' : 'Reihenfolge der Karte, Pfeile nach ihren Formen'}>
+                  <IWand size={13} /> {w === 'gruppe' ? (teilNode.type === 'kanban' ? 'Je Spalte' : 'Nach Gruppe') : 'Automatisch'}
+                </button>
+              ))}
+              <button type="button" className="al-knopf klein leise" data-taste="aufbau-teile-leeren" onClick={() => teileLeeren(teilKarte)}>Keine Teile</button>
+            </div>
+          </section>
+        )}
         {!leer && (
           <ol className="al-schritte" ref={listeRef} aria-label="Schritte">
             {liste.map((s, i) => {
               const da = s.effekt === KAMERA || zielDa(s.ziel, vorhanden);
               const name = zielName(s);
-              const effekte = s.effekt === KAMERA ? [KAMERA] : effekteFuer(s.ziel.art === 'kante' || s.ziel.art === 'strich' ? s.ziel.art : 'karte');
+              const effekte = s.effekt === KAMERA ? [KAMERA] : effekteFuer(s.ziel.art === 'kante' || s.ziel.art === 'strich' ? s.ziel.art : 'karte', s.ziel.teil);
               const wirdZiel = zug && zug.nach === i && zug.von !== i;
               const offen = gewaehlt === s.id;
               const vorgabe = dauerVon({ ...s, dauer: undefined });
               return (
-                <li key={s.id} className={`al-schritt${s.start !== 'klick' ? ' mit' : ''}${!da ? ' fehlt' : ''}${zug?.von === i ? ' zieht' : ''}${wirdZiel ? ' ziel' : ''}${offen ? ' gewaehlt' : ''}`} data-ziel={zielSchluessel(s.ziel)} data-effekt={s.effekt} data-taste="aufbau-schritt">
+                <li key={s.id} className={`al-schritt${s.ziel.teil ? ' teil' : ''}${s.start !== 'klick' ? ' mit' : ''}${!da ? ' fehlt' : ''}${zug?.von === i ? ' zieht' : ''}${wirdZiel ? ' ziel' : ''}${offen ? ' gewaehlt' : ''}`} data-ziel={zielSchluessel(s.ziel)} data-effekt={s.effekt} data-taste="aufbau-schritt">
                   <button type="button" className="al-griff" ref={(el) => { if (el) griffe.current.set(s.id, el); else griffe.current.delete(s.id); }}
                     aria-label={`Schritt ${i + 1} verschieben (Pfeiltasten)`} title="Ziehen oder Pfeiltasten: umsortieren"
                     onKeyDown={(e) => griffTaste(e, i)} onPointerDown={(e) => griffRunter(e, i)} onPointerMove={griffZiehen} onPointerUp={griffHoch} onPointerCancel={() => setZug(null)}>

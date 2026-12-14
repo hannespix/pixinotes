@@ -665,7 +665,7 @@ export function SheetBody({ id, data: daten }: { id: string; data: SheetData }) 
           </thead>
           <tbody>
             {reihen.map((zeile) => { const z = zeile - 1; const istKopf = filterAn && zeile === kopf; return (
-              <tr key={z} className={istKopf ? 'sheet-kopfzeile' : filterAn && ansicht && zeile >= ansicht.bereich.von && zeile <= ansicht.bereich.bis ? 'sheet-datenzeile' : undefined} data-zeile={zeile}>
+              <tr key={z} className={istKopf ? 'sheet-kopfzeile' : filterAn && ansicht && zeile >= ansicht.bereich.von && zeile <= ansicht.bereich.bis ? 'sheet-datenzeile' : undefined} data-zeile={zeile} data-teil={`z${zeile}`}>
                 <th className={`sheet-kopf sheet-zeilenkopf${gefiltert && ansicht && zeile >= ansicht.bereich.von && zeile <= ansicht.bereich.bis ? ' gefiltert' : ''}${r && z >= r.z0 && z <= r.z1 ? ' gewaehlt' : ''}`}
                   onMouseDown={(e) => kopfRunter(e, 'z', z)} onContextMenu={(e) => kontext(e, 'z', 0, z)}>{z + 1}</th>
                 {Array.from({ length: cols }, (_, s) => {
