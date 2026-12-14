@@ -1,5 +1,5 @@
 # M598 — Das Logo zeigt das App-Zeichen, daneben den Namen
-PR: #… · Prüfreihe: `pruefungen/m598-logo-zeichen.mjs` · Datum: 2026-12-14
+PR: #304 · Prüfreihe: `pruefungen/m598-logo-zeichen.mjs` · Datum: 2026-12-14
 
 ## Warum
 Der Logo-Knopf oben links zeigte nur die Wortmarke „Pixi**Notes**“ in der Serife (Newsreader, M416). Der Besitzer
