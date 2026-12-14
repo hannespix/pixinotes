@@ -34,6 +34,10 @@ interface SpaceZoneData { space: Space; accent: string; [key: string]: unknown }
 interface ProjectZoneData { project: Project; spaceId: string; leer?: boolean; [key: string]: unknown }
 interface BoardTileData { board: BoardDoc; projectId: string; accent: string; [key: string]: unknown }
 
+/** M602: Kachel am Finger: so lange halten, bis sie sich hebt; so weit darf der Finger dabei wandern (sonst Schwenken);
+ *  so nah am Rand der Fläche rollt die Ansicht mit */
+const FINGER_HALTEN_MS = 260, FINGER_SPIELRAUM = 9, FINGER_RAND = 44;
+
 const SPACE_ACCENTS = ['#4f7cff', '#e07a3f', '#3fa564', '#a05fd4', '#d44f6e'];
 
 // Kachel- und Layout-Maße (Canvas-Koordinaten)
@@ -169,7 +173,7 @@ function OverviewCanvas() {
   const setProjektSortierung = useBoard((s) => s.setProjektSortierung);
   const openBoard = useBoard((s) => s.openBoard);
   const flaeche = useRef<HTMLDivElement>(null);
-  const { getViewport } = useReactFlow();
+  const { getViewport, setViewport } = useReactFlow();
   // tick erzwingt Neu-Layout nach einem Drag (Kacheln rasten in die Zonen zurück)
   const [tick, setTick] = useState(0);
 
@@ -227,7 +231,8 @@ function OverviewCanvas() {
   useEffect(() => {
     const z = ziehe.current;
     setRfNodes(layoutNodes.map((n) => {
-      if (z && n.id === z.id) return { ...n, position: { x: z.x, y: z.y }, dragging: true };
+      // M602: Den Finger-Zug führt nicht React Flow — die Klasse `dragging` (heben, neigen) setzen wir dann selbst
+      if (z && n.id === z.id) return { ...n, position: { x: z.x, y: z.y }, dragging: true, ...(fingerZug.current?.aktiv ? { className: 'dragging' } : {}) };
       if (vorschau && n.id === `p-${vorschau.projectId}`) return { ...n, className: 'ovc-ziel' };
       return ebeneMitziehen(n, ebenenZug.current);
     }));
@@ -255,6 +260,198 @@ function OverviewCanvas() {
     const col = Math.max(0, Math.min(cols - 1, Math.round((node.position.x - (hit.x + GAP)) / (BW + GAP))));
     const row = Math.max(0, Math.round((node.position.y - (hit.y + PROJ_HEAD)) / (BH + GAP)));
     return { projectId: hit.id, index: Math.min(andere.length, row * cols + col) };
+  };
+
+  /**
+   * M602: Ein Zug einer Kachel — dieselben drei Schritte für die Maus (React Flow zieht) und den Finger (eigener Zug
+   * nach kurzem Halten, siehe unten). Vorher stand die Rechnung direkt in den React-Flow-Ereignissen; der Finger
+   * braucht sie ohne React Flow.
+   */
+  const kachelZugBeginnt = (node: Node, zeit: number) => {
+    ziehe.current = { id: node.id, x: node.position.x, y: node.position.y };
+    neigung.current?.stop();
+    neigung.current = neigungsFeder(document.querySelector(`.ov-canvas .react-flow__node[data-id="${node.id}"]`), '--zieh-neigung');
+    tempo.current = tempoMesser(node.position.x, zeit);
+  };
+  const kachelZugSchritt = (node: Node, zeit: number) => {
+    const z = ziehe.current;
+    if (node.type !== 'ovBoard' || !z) return;
+    z.x = node.position.x; z.y = node.position.y;
+    // Neigung wie ein angehobenes Blatt: in Zugrichtung, gedeckelt (lib/ziehGefuehl.ts)
+    if (tempo.current) neigung.current?.tempo(tempo.current.messen(node.position.x, zeit));
+    const p = platzFuer(node);
+    const boardId = (node.data as { board: BoardDoc }).board.id;
+    const alt = vorschauRef.current;
+    if (!p) { if (alt) setVorschau(null); return; }
+    if (!alt || alt.projectId !== p.projectId || alt.index !== p.index) setVorschau({ boardId, ...p });
+  };
+  const kachelZugEndet = (node: Node) => {
+    ziehe.current = null;
+    neigung.current?.loslassen();
+    if (node.type !== 'ovBoard') return;
+    const data = node.data as { board: BoardDoc; projectId: string };
+    const v = vorschauRef.current ?? (() => { const p = platzFuer(node); return p ? { boardId: data.board.id, ...p } : null; })();
+    setVorschau(null);
+    if (v) {
+      // Genau die Vorschau übernehmen: Platz im Ziel-Projekt (vor welchem Board?)
+      const ziel = anzeigeSpaces.flatMap((sp) => sp.projects).find((p) => p.id === v.projectId);
+      const vorher = spaces.flatMap((sp) => sp.projects).find((p) => p.id === v.projectId);
+      if (ziel && vorher) {
+        const sichtbar = ziel.boardIds.filter((id) => boards.some((b) => b.id === id));
+        const liste = sichtbar.includes(data.board.id) ? sichtbar : (() => { const l = sichtbar.filter((id) => id !== data.board.id); l.splice(Math.min(l.length, v.index), 0, data.board.id); return l; })();
+        const vor = liste[liste.indexOf(data.board.id) + 1];
+        const alteListe = vorher.boardIds.filter((id) => boards.some((b) => b.id === id));
+        const geaendert = v.projectId !== data.projectId || liste.some((id, k) => id !== alteListe[k]);
+        if (geaendert) {
+          /* M310: Innerhalb des Projekts umsortiert — ein automatisch sortiertes Projekt wird manuell */
+          if (v.projectId === data.projectId && vorher.sortierung && vorher.sortierung !== 'manuell') setProjektSortierung(v.projectId, 'manuell');
+          moveBoard(data.board.id, v.projectId, vor);
+        }
+      }
+    }
+    setTick((t) => t + 1);
+  };
+  /** M602: Zug ohne Ablegen beenden (zweiter Finger, Abbruch des Systems) — die Kachel rastet an ihren alten Platz */
+  const kachelZugAbbrechen = () => {
+    if (!ziehe.current) return;
+    ziehe.current = null;
+    neigung.current?.loslassen();
+    setVorschau(null);
+    setTick((t) => t + 1);
+  };
+  // Die Finger-Ereignisse hängen am Fenster und leben länger als ein Render — sie rufen immer die neuesten Fassungen
+  const kachelZug = useRef({ schritt: kachelZugSchritt, ende: kachelZugEndet, abbrechen: kachelZugAbbrechen });
+  kachelZug.current = { schritt: kachelZugSchritt, ende: kachelZugEndet, abbrechen: kachelZugAbbrechen };
+  const rfNodesRef = useRef(rfNodes);
+  rfNodesRef.current = rfNodes;
+
+  /**
+   * M602: Kacheln am Finger ziehen — nach kurzem HALTEN.
+   *
+   * Die Übersicht wird am Finger geschwenkt (am Telefon stehen die Projekte untereinander, die Kacheln füllen fast
+   * die ganze Breite). Zöge jede Berührung einer Kachel sofort, ließe sich die Übersicht nur noch auf den schmalen
+   * Fugen zwischen den Kacheln bewegen. Darum wie auf dem Startbildschirm eines Telefons: Wischen schwenkt, Halten
+   * (FINGER_HALTEN_MS) hebt die Kachel an, danach folgt sie dem Finger. Ein kurzer Tipp öffnet das Board wie bisher.
+   *
+   * Umsetzung: Beim Aufsetzen bekommt die Kachel `nodrag`, und ihr Knoten verliert für diese Berührung das `nopan`,
+   * das React Flow jedem ziehbaren Knoten gibt — d3-drag und d3-zoom prüfen beides genau in diesem Moment, die
+   * Berührung geht also ans Schwenken. Nach dem Halten übernimmt dieser Zug: Fingerbewegungen gehen nicht mehr an
+   * die Fläche (kein Schwenken), die Kachel folgt dem Finger, am Rand der Fläche rollt die Ansicht mit. Die Maus
+   * zieht weiter über React Flow (sofort, ab 6 Punkten).
+   */
+  const fingerZug = useRef<{
+    finger: number; nodeId: string; start: Pt; jetzt: Pt; griff: Pt | null; aktiv: boolean;
+    uhr: number; rand: number; kachel: Element | null; knoten: Element; weg: () => void;
+  } | null>(null);
+  const fingerFlaeche = (p: Pt): Pt | null => {
+    const kasten = flaeche.current?.getBoundingClientRect();
+    if (!kasten) return null;
+    const { x, y, zoom } = getViewport();
+    return { x: (inLayout(p.x - kasten.left) - x) / zoom, y: (inLayout(p.y - kasten.top) - y) / zoom };
+  };
+  const fingerLage = (z: NonNullable<typeof fingerZug.current>): Node | null => {
+    const node = rfNodesRef.current.find((n) => n.id === z.nodeId);
+    const p = fingerFlaeche(z.jetzt);
+    if (!node || !p || !z.griff) return null;
+    return { ...node, position: { x: p.x - z.griff.x, y: p.y - z.griff.y } };
+  };
+  const fingerSchieben = (z: NonNullable<typeof fingerZug.current>, zeit: number) => {
+    const node = fingerLage(z);
+    if (!node) return;
+    setRfNodes((nds) => nds.map((n) => (n.id === node.id ? { ...n, position: node.position, dragging: true, className: 'dragging' } : n)));
+    kachelZug.current.schritt(node, zeit);
+  };
+  const fingerZugEnde = (ablegen: boolean) => {
+    const z = fingerZug.current;
+    if (!z) return;
+    fingerZug.current = null;
+    window.clearTimeout(z.uhr);
+    window.clearInterval(z.rand);
+    z.weg();
+    // `nodrag` erst nach den Ersatz-Mausereignissen des Tipps wieder weg (sie kommen nach touchend)
+    const { kachel, knoten } = z;
+    window.setTimeout(() => {
+      if (fingerZug.current?.knoten === knoten) return;
+      kachel?.classList.remove('nodrag');
+      if (knoten.classList.contains('draggable')) knoten.classList.add('nopan');
+    }, 450);
+    if (!z.aktiv) return;
+    // Nach einem Zug kein Klick hinterher (er öffnete sonst das Board)
+    const schlucken = (e: Event) => { e.stopPropagation(); e.preventDefault(); };
+    window.addEventListener('click', schlucken, true);
+    window.setTimeout(() => window.removeEventListener('click', schlucken, true), 450);
+    const node = fingerLage(z);
+    if (ablegen && node) kachelZug.current.ende(node); else kachelZug.current.abbrechen();
+  };
+  const fingerAufsetzen = (e: React.TouchEvent) => {
+    if (e.touches.length !== 1) { if (fingerZug.current) fingerZugEnde(false); return; }
+    const ziel = e.target as Element;
+    const knoten = ziel.closest?.('.react-flow__node-ovBoard');
+    // Menü-Knopf und das Namensfeld im Bearbeiten behalten ihren Tipp
+    if (!knoten || ziel.closest('.nodrag, input, button, textarea')) return;
+    const nodeId = knoten.getAttribute('data-id');
+    const t = e.changedTouches[0];
+    if (!nodeId || !t) return;
+    if (fingerZug.current) fingerZugEnde(false);
+    const kachel = knoten.querySelector('.ovc-tile');
+    kachel?.classList.add('nodrag');
+    knoten.classList.remove('nopan');
+    const bewegt = (ev: TouchEvent) => {
+      const z = fingerZug.current;
+      const f = z && [...ev.changedTouches].find((x) => x.identifier === z.finger);
+      if (!z || !f) return;
+      if (ev.touches.length > 1) { fingerZugEnde(false); return; }
+      z.jetzt = { x: f.clientX, y: f.clientY };
+      if (!z.aktiv) {
+        // Gewischt, bevor die Zeit um war: das ist Schwenken — die Fläche hat die Berührung schon
+        if (Math.hypot(z.jetzt.x - z.start.x, z.jetzt.y - z.start.y) > FINGER_SPIELRAUM) fingerZugEnde(false);
+        return;
+      }
+      ev.preventDefault();
+      ev.stopPropagation();
+      fingerSchieben(z, ev.timeStamp);
+    };
+    const los = (ev: TouchEvent) => {
+      const z = fingerZug.current;
+      if (!z || ![...ev.changedTouches].some((x) => x.identifier === z.finger)) return;
+      if (z.aktiv && ev.cancelable) ev.preventDefault();
+      fingerZugEnde(ev.type === 'touchend');
+    };
+    const opt = { capture: true, passive: false } as const;
+    window.addEventListener('touchmove', bewegt, opt);
+    window.addEventListener('touchend', los, opt);
+    window.addEventListener('touchcancel', los, opt);
+    const weg = () => {
+      window.removeEventListener('touchmove', bewegt, opt);
+      window.removeEventListener('touchend', los, opt);
+      window.removeEventListener('touchcancel', los, opt);
+    };
+    const start = { x: t.clientX, y: t.clientY };
+    fingerZug.current = { finger: t.identifier, nodeId, start, jetzt: start, griff: null, aktiv: false, uhr: 0, rand: 0, kachel, knoten, weg };
+    fingerZug.current.uhr = window.setTimeout(() => {
+      const z = fingerZug.current;
+      const node = z && rfNodesRef.current.find((n) => n.id === z.nodeId);
+      const p = z && fingerFlaeche(z.start);
+      if (!z || !node || !p) return;
+      z.aktiv = true;
+      z.griff = { x: p.x - node.position.x, y: p.y - node.position.y };
+      kachelZugBeginnt(node, performance.now());
+      setRfNodes((nds) => nds.map((n) => (n.id === node.id ? { ...n, dragging: true, className: 'dragging' } : n)));
+      try { navigator.vibrate?.(8); } catch { /* nicht überall erlaubt */ }
+      // Am Rand der Fläche rollt die Ansicht mit, solange der Finger dort steht
+      z.rand = window.setInterval(() => {
+        const zz = fingerZug.current;
+        const kasten = flaeche.current?.getBoundingClientRect();
+        if (!zz?.aktiv || !kasten) return;
+        const schritt = (a: number, lo: number, hi: number) => (a < lo + FINGER_RAND ? 1 : a > hi - FINGER_RAND ? -1 : 0) * 10;
+        const sx = schritt(zz.jetzt.x, kasten.left, kasten.right);
+        const sy = schritt(zz.jetzt.y, kasten.top, kasten.bottom);
+        if (!sx && !sy) return;
+        const v = getViewport();
+        void setViewport({ x: v.x + sx, y: v.y + sy, zoom: v.zoom });
+        fingerSchieben(zz, performance.now());
+      }, 30);
+    }, FINGER_HALTEN_MS);
   };
 
   const ebenenZeiger = (e: MouseEvent | TouchEvent) => {
@@ -310,8 +507,13 @@ function OverviewCanvas() {
       ref={flaeche}
       className={`board-wrap ov-canvas${weich ? ' ov-weich' : ''}${vorschau ? ' ov-zieht' : ''}`}
       onTouchStartCapture={(e) => {
+        fingerAufsetzen(e);   // M602: Kachel halten und ziehen
         // Zweiter Finger dreht den Zug in die Pinch-Geste. React Flow bricht dann ohne onNodeDragStop ab.
-        if (e.touches.length < 2 || !ebenenZug.current) return;
+        if (e.touches.length < 2) return;
+        // M602: … auch bei einer Kachel, die React Flow zog — sie blieb sonst als `ziehe` hängen und schwebte
+        // beim nächsten Neu-Layout weiter an der alten Fingerstelle (gehoben, mitten über einem Projekt).
+        kachelZugAbbrechen();
+        if (!ebenenZug.current) return;
         ebenenZug.current = null;
         setEbenenZiel(null);
         setTick((t) => t + 1);
@@ -341,6 +543,10 @@ function OverviewCanvas() {
         nodesConnectable={false}
         deleteKeyCode={null}
         nodeDragThreshold={6}
+        /* M602: Ein Klick, bei dem die Hand ein, zwei Punkte zuckt, bleibt ein Klick. Ohne das schluckte d3-drag
+           jeden Klick nach der kleinsten Bewegung (Abstand 0) — die Kachel öffnete dann nicht, gezogen wurde aber
+           auch nicht (erst ab 6 Punkten). */
+        nodeClickDistance={6}
         proOptions={{ hideAttribution: true }}
         onNodeClick={(_, node) => {
           if (node.type === 'ovBoard') openBoard((node.data as { board: BoardDoc }).board.id);
@@ -356,10 +562,7 @@ function OverviewCanvas() {
             return;
           }
           if (node.type !== 'ovBoard') return;
-          ziehe.current = { id: node.id, x: node.position.x, y: node.position.y };
-          neigung.current?.stop();
-          neigung.current = neigungsFeder(document.querySelector(`.ov-canvas .react-flow__node[data-id="${node.id}"]`), '--zieh-neigung');
-          tempo.current = tempoMesser(node.position.x, e.timeStamp);
+          kachelZugBeginnt(node, e.timeStamp);
         }}
         onNodeDrag={(e, node) => {
           const ebene = ebenenZug.current;
@@ -372,16 +575,7 @@ function OverviewCanvas() {
             setEbenenZiel(zeiger.innen ? zielFuerEbene(p, ebene) : null);
             return;
           }
-          const z = ziehe.current;
-          if (node.type !== 'ovBoard' || !z) return;
-          z.x = node.position.x; z.y = node.position.y;
-          // Neigung wie ein angehobenes Blatt: in Zugrichtung, gedeckelt (lib/ziehGefuehl.ts)
-          if (tempo.current) neigung.current?.tempo(tempo.current.messen(node.position.x, e.timeStamp));
-          const p = platzFuer(node);
-          const boardId = (node.data as { board: BoardDoc }).board.id;
-          const alt = vorschauRef.current;
-          if (!p) { if (alt) setVorschau(null); return; }
-          if (!alt || alt.projectId !== p.projectId || alt.index !== p.index) setVorschau({ boardId, ...p });
+          kachelZugSchritt(node, e.timeStamp);
         }}
         onNodeDragStop={(e, node) => {
           const ebene = ebenenZug.current;
@@ -397,30 +591,7 @@ function OverviewCanvas() {
             setTick((t) => t + 1);
             return;
           }
-          ziehe.current = null;
-          neigung.current?.loslassen();
-          if (node.type !== 'ovBoard') return;
-          const data = node.data as { board: BoardDoc; projectId: string };
-          const v = vorschauRef.current ?? (() => { const p = platzFuer(node); return p ? { boardId: data.board.id, ...p } : null; })();
-          setVorschau(null);
-          if (v) {
-            // Genau die Vorschau übernehmen: Platz im Ziel-Projekt (vor welchem Board?)
-            const ziel = anzeigeSpaces.flatMap((sp) => sp.projects).find((p) => p.id === v.projectId);
-            const vorher = spaces.flatMap((sp) => sp.projects).find((p) => p.id === v.projectId);
-            if (ziel && vorher) {
-              const sichtbar = ziel.boardIds.filter((id) => boards.some((b) => b.id === id));
-              const liste = sichtbar.includes(data.board.id) ? sichtbar : (() => { const l = sichtbar.filter((id) => id !== data.board.id); l.splice(Math.min(l.length, v.index), 0, data.board.id); return l; })();
-              const vor = liste[liste.indexOf(data.board.id) + 1];
-              const alteListe = vorher.boardIds.filter((id) => boards.some((b) => b.id === id));
-              const geaendert = v.projectId !== data.projectId || liste.some((id, k) => id !== alteListe[k]);
-              if (geaendert) {
-                /* M310: Innerhalb des Projekts umsortiert — ein automatisch sortiertes Projekt wird manuell */
-                if (v.projectId === data.projectId && vorher.sortierung && vorher.sortierung !== 'manuell') setProjektSortierung(v.projectId, 'manuell');
-                moveBoard(data.board.id, v.projectId, vor);
-              }
-            }
-          }
-          setTick((t) => t + 1);
+          kachelZugEndet(node);
         }}
       >
         <Background variant={BackgroundVariant.Dots} gap={26} size={1.6} />
@@ -2141,6 +2312,7 @@ function BoardTile({ data }: NodeProps<Node<BoardTileData, 'ovBoard'>>) {
       <InlineName
         value={board.name}
         className="ov-board-name"
+        ziehbar
         editing={editing}
         onEditingChange={setEditing}
         onRename={(name) => renameBoard(board.id, name)}
@@ -2181,7 +2353,11 @@ function BoardMiniMap({ board, accent }: { board: BoardDoc; accent: string }) {
   const minY = Math.min(...ys), maxY = Math.max(...board.nodes.map((n) => n.position.y + maß(n).h));
   const w = Math.max(1, maxX - minX), h = Math.max(1, maxY - minY);
   return (
-    <svg className="ov-minimap nodrag" viewBox="0 0 100 46" preserveAspectRatio="xMidYMid meet">
+    /* M602: kein `nodrag` mehr — die Vorschau ist der größte Teil der Kachel. Mit `nodrag` ließ sich die Kachel
+       dort weder ziehen noch (am Finger) schwenken, und am Finger zog Chrome den Tipp sogar von der Beschriftung
+       auf die Mini-Karten (Touch-Anpassung an das nächste klickbare Element): Ziehen ging nur noch am oberen Rand.
+       Ein Klick auf eine Mini-Karte bleibt ein Klick (React Flow: `nodeClickDistance`), ein Zug zieht die Kachel. */
+    <svg className="ov-minimap" viewBox="0 0 100 46" preserveAspectRatio="xMidYMid meet">
       {board.nodes.slice(0, 40).map((n) => {
         const m = maß(n);
         return (

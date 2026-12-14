@@ -804,7 +804,7 @@ export function SelectionToolbar() {
                 sp.projects.map((p) =>
                   p.boardIds
                     .map((bid) => boards.find((b) => b.id === bid))
-                    .filter((b): b is typeof boards[number] => !!b && b.id !== board.id)
+                    .filter((b): b is typeof boards[number] => !!b && b.id !== board.id && b.geteiltRolle !== 'lesen')   // M602: nur zum Lesen geteilt nimmt nichts an
                     .map((b) => (
                       <button
                         key={b.id}

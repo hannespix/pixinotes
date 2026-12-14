@@ -20,6 +20,7 @@ import { snapBoards, HISTORY_LIMIT, historyMuted, mutedHistory, lastEditKey, las
 import { runDerived, inDerived } from './speicher';
 import { wordVon } from '../lib/wordBezug';
 import { quelleGeaendert } from '../lib/pfeilNeuStand';
+import { sichtbarerAusschnitt } from '../lib/boardAnsicht';
 
 const VORLAGEN_MAX = 40;
 
@@ -350,6 +351,9 @@ export function kartenScheibe(set: Setzen, get: Holen, patchActive: AufsOffene) 
       const src = s.boards.find((b) => b.id === s.activeId);
       const tgt = s.boards.find((b) => b.id === targetBoardId);
       if (!src || !tgt || src.id === tgt.id) return;
+      // M602: Ein nur zum Lesen geteiltes Ziel nimmt nichts an (Leseschutz, M360) — vorher verschwand die Karte vom
+      // alten Board, kam aber auf dem neuen nie an.
+      if (tgt.geteiltRolle === 'lesen') { get().showToast(`„${tgt.name}" ist nur zum Lesen freigegeben – dorthin lässt sich nichts verschieben.`); return; }
       const idSet = new Set(ids);
       // Rahmen nehmen ihre Mitglieder mit (dieselbe Regel wie beim Ziehen)
       // M521: auch die archivierten — sie blieben sonst unsichtbar auf dem alten Board zurück (wie M390 beim Ziehen)
@@ -357,6 +361,13 @@ export function kartenScheibe(set: Setzen, get: Holen, patchActive: AufsOffene) 
         if (n.type === 'frame' && idSet.has(n.id)) {
           for (const m of frameMembers(n, src.nodes, true, true)) idSet.add(m.id);
         }
+      }
+      // M602: Kinder (`parentId`) gehören zu ihrem Elternknoten — sie liegen relativ zu ihm und gehen mit. Blieben sie
+      // zurück, zeigten sie auf einen Elternknoten, den es auf dem alten Board nicht mehr gibt: React Flow zeichnet sie
+      // dann nicht (unsichtbar, aber noch da).
+      for (let neu = true; neu;) {
+        neu = false;
+        for (const n of src.nodes) if (n.parentId && idSet.has(n.parentId) && !idSet.has(n.id)) { idSet.add(n.id); neu = true; }
       }
       const moving = src.nodes.filter((n) => idSet.has(n.id));
       if (moving.length === 0) return;
@@ -373,19 +384,44 @@ export function kartenScheibe(set: Setzen, get: Holen, patchActive: AufsOffene) 
       });
 
       // Freie Stelle im Ziel suchen — die RELATIVE Anordnung der Gruppe bleibt
-      const minX = Math.min(...moving.map((n) => n.position.x));
-      const minY = Math.min(...moving.map((n) => n.position.y));
-      const maxX = Math.max(...moving.map((n) => n.position.x + (n.width ?? n.measured?.width ?? 260)));
-      const maxY = Math.max(...moving.map((n) => n.position.y + (n.height ?? n.measured?.height ?? 160)));
-      const spot = findFreeSpot(tgt.nodes, { x: minX, y: minY }, { w: maxX - minX, h: maxY - minY });
+      // M602: Lage auf der Fläche — eine Karte mit Elternknoten (`parentId`) liegt relativ zu ihm
+      const nachId = new Map(src.nodes.map((n) => [n.id, n]));
+      const absolut = (n: AppNode, tiefe = 0): { x: number; y: number } => {
+        const p = n.parentId ? nachId.get(n.parentId) : undefined;
+        if (!p || tiefe > 8) return n.position;
+        const o = absolut(p, tiefe + 1);
+        return { x: o.x + n.position.x, y: o.y + n.position.y };
+      };
+      const minX = Math.min(...moving.map((n) => absolut(n).x));
+      const minY = Math.min(...moving.map((n) => absolut(n).y));
+      const maxX = Math.max(...moving.map((n) => absolut(n).x + (n.width ?? n.measured?.width ?? 260)));
+      const maxY = Math.max(...moving.map((n) => absolut(n).y + (n.height ?? n.measured?.height ?? 160)));
+      // M602: … und zwar dort, wo man auf dem Ziel-Board hinsieht. Vorher galt die alte Lage (Koordinaten des
+      // QUELL-Boards): Auf dem Ziel lag die Karte dann oft weit außerhalb des gemerkten Ausschnitts — „unsichtbar".
+      // Ist das Ziel in dieser Sitzung noch nicht offen gewesen, passt es sich beim Aufschlagen ein; dann rechts
+      // neben seinen Inhalt (oben bündig), damit das Einpassen nicht wegen eines fernen Ausreißers alles verkleinert.
+      const groesse = { w: maxX - minX, h: maxY - minY };
+      const sicht = sichtbarerAusschnitt(tgt.id);
+      const da = tgt.nodes.filter((n) => !n.archived);
+      const wunsch = sicht
+        ? { x: sicht.x + Math.max(24, (sicht.w - groesse.w) / 2), y: sicht.y + Math.max(24, (sicht.h - groesse.h) / 2) }
+        : da.length
+          ? { x: Math.max(...da.map((n) => n.position.x + sizeOf(n).w)) + 80, y: Math.min(...da.map((n) => n.position.y)) }
+          : { x: minX, y: minY };
+      const spot = findFreeSpot(tgt.nodes, wunsch, groesse);
       const dx = spot.x - minX;
       const dy = spot.y - minY;
 
-      const movedNodes = moving.map((n) => ({
-        ...n,
-        selected: false,
-        position: { x: n.position.x + dx, y: n.position.y + dy },
-      }) as AppNode);
+      const movedNodes = moving.map((n) => {
+        // M602: Was das Ziel-Board nicht kennt, bleibt zurück: ein Elternknoten (`parentId`, etwa aus einem Import),
+        // der nicht mitwandert — React Flow zeichnet eine Karte mit fehlendem Elternteil gar nicht —, dazu
+        // `hidden` (von React Flow, nicht von PixiNotes) und Zug-/Auswahl-Reste. Die Lage wird dann absolut.
+        const { parentId, extent, hidden: _h, dragging: _d, ...rest } = n as AppNode & { extent?: unknown; hidden?: boolean; dragging?: boolean };
+        // Der Elternknoten wandert mit: Lage bleibt relativ zu ihm
+        if (parentId && idSet.has(parentId)) return { ...rest, parentId, ...(extent ? { extent } : {}), selected: false } as AppNode;
+        const lage = absolut(n);
+        return { ...rest, selected: false, position: { x: lage.x + dx, y: lage.y + dy } } as AppNode;
+      });
       // Nur Verbindungen, deren BEIDE Enden mitwandern — Misch-Kanten entfallen
       const movedEdges = src.edges.filter((e) => idSet.has(e.source) && idSet.has(e.target));
       // Geankerte Striche sind RELATIV zur Karte (M127) — wandern unverändert mit
@@ -415,6 +451,17 @@ export function kartenScheibe(set: Setzen, get: Holen, patchActive: AufsOffene) 
           return b;
         }),
       });
+      // M602: Hat ein Schutz (Kartensperre eines Kollegen, Gastrechte) den Schritt halb verworfen, fehlt eine Karte auf
+      // BEIDEN Boards — dann den ganzen Schritt zurücknehmen, statt sie zu verlieren.
+      const nachher = get().boards;
+      const imZiel = new Set(nachher.find((b) => b.id === tgt.id)?.nodes.map((n) => n.id));
+      const imQuell = new Set(nachher.find((b) => b.id === src.id)?.nodes.map((n) => n.id));
+      if (moving.some((n) => !imZiel.has(n.id) && !imQuell.has(n.id)) || moving.some((n) => imZiel.has(n.id) && imQuell.has(n.id))) {
+        get().undo();
+        set({ future: get().future.slice(0, -1) });   // der verworfene Schritt lässt sich nicht „wiederholen"
+        get().showToast(`Verschieben nach „${tgt.name}" ging nicht – eine Karte ist gerade gesperrt. Nichts wurde verändert.`);
+        return;
+      }
       get().showToast(
         `${moving.length === 1 ? 'Karte' : `${moving.length} Karten`} nach „${tgt.name}" verschoben – Strg+Z holt alles zurück.`,
         'schritt',   // M388: „Rückgängig" nimmt das Verschieben zurück (vorher: stellte irgendein früher Gelöschtes wieder her)

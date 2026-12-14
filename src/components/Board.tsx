@@ -1,4 +1,5 @@
 import { nachLazy } from '../lib/nachLazy';
+import { gemerkteAnsicht } from '../lib/boardAnsicht';
 import { fokusAnsicht, fokusAnsichtMarkieren, fokusStufeLoesen, fokusZoomFuer, FOKUS_ANSICHT_EREIGNIS, FOKUS_ZOOM_EREIGNIS } from '../lib/fokusAnsicht';
 import { overlayOffen } from '../lib/overlay';
 import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -257,7 +258,7 @@ const AuswahlLeiste = memo(function AuswahlLeiste() {
  * über den Inhalt, sie muss nichts überleben und würde als Zustand nur bei
  * jedem Schwenk eine Speicher-Runde auslösen.
  */
-const gemerkteAnsicht = new Map<string, { x: number; y: number; zoom: number }>();
+// M602: die Karte selbst liegt in lib/boardAnsicht.ts (auch der Store liest sie: Karten auf ein anderes Board legen)
 /** M530: Die Rahmen-Reise endet, während das Board nicht zu sehen ist — beim Wiederkommen gilt die Ansicht von vor ihr */
 /** M595: Eine Vorlage will eingepasst werden – überlebt den Neuaufbau der Leinwand */
 let einpassenWunsch: { boardId: string; seit: number } | null = null;
