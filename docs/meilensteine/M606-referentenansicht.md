@@ -39,7 +39,7 @@ ohne Bedienleisten. Und mitten im Vortrag kurz etwas ändern, ohne die Stelle zu
   Linie, dort wo keine Beschriftung steht (im weiten Zoom außen an der Beschriftung). Ein Schritt „mit/nach vorigem"
   zeigt keine zweite Nummer mehr, sondern einen Ring; der Zeiger auf einer Marke hebt die ganze Gruppe hervor. Liegen
   kurze Zeilen im weiten Zoom so dicht, dass sich zwei Marken berühren würden, rückt die spätere eine Markenbreite nach
-  links (Nachtrag, PR #NACHTRAG). Diagramme heißen im Schema und in „Als Nächstes" nach ihrer ersten Form, nicht
+  links (Nachtrag, PR #314). Diagramme heißen im Schema und in „Als Nächstes" nach ihrer ersten Form, nicht
   „flowchart LR".
 - **Wochenplan-Termine als Teile** (Vorschlag aus M605): `data-teil` an jedem Termin, Reihenfolge Tag, Beginn;
   „Woche · Termin Begrüßung".
