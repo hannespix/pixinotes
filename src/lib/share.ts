@@ -7,6 +7,7 @@ import { boardVonAussen, gestaltLaden, kartenVonAussen } from './sicher';
 import type { BoardDoc } from '../store';
 import { uid, type AppNode, type KanbanData } from '../types';
 import { anhangKarte, uebernimmDateien, type SyncDatei } from './syncFolder';
+import { aufbauIdsNeu } from './aufbauIds';
 
 interface SharePayload {
   app: 'pixinotes-board';
@@ -119,9 +120,10 @@ export function cloneSharedBoard(board0: BoardDoc, idMap: Map<string, string> = 
     }
     return clone;
   });
+  const kanteMap = new Map<string, string>(); const strichMap = new Map<string, string>();
   const edges = (board.edges ?? [])
     .filter((e) => idMap.has(e.source) && idMap.has(e.target))
-    .map((e) => ({ ...e, id: `e-${uid()}`, source: idMap.get(e.source)!, target: idMap.get(e.target)! }));
+    .map((e) => { const id = `e-${uid()}`; kanteMap.set(e.id, id); return { ...e, id, source: idMap.get(e.source)!, target: idMap.get(e.target)! }; });
   /**
    * M340: Zeichnungen und Kommentare mitnehmen — an den NEUEN Karten.
    * Vorher wanderten die Striche unverändert mit: Ihr Anker zeigte auf die Karten-Id des Absenders,
@@ -129,9 +131,10 @@ export function cloneSharedBoard(board0: BoardDoc, idMap: Map<string, string> = 
    * unsichtbar. Freie Striche bleiben frei; Striche an Karten, die nicht mitkamen, entfallen.
    */
   const drawings = (board.drawings ?? []).flatMap((s) => {
-    if (!s.anchor) return [{ ...s, id: uid() }];
-    const ziel = idMap.get(s.anchor);
-    return ziel ? [{ ...s, id: uid(), anchor: ziel }] : [];
+    const ziel = s.anchor ? idMap.get(s.anchor) : undefined;
+    if (s.anchor && !ziel) return [];
+    const id = uid(); strichMap.set(s.id, id);
+    return [ziel ? { ...s, id, anchor: ziel } : { ...s, id }];
   });
   const comments = (board.comments ?? []).flatMap((c) => {
     if (!c.nodeId) return [{ ...c, id: uid() }];
@@ -141,7 +144,7 @@ export function cloneSharedBoard(board0: BoardDoc, idMap: Map<string, string> = 
   return {
     id: uid(),
     name: `${board.name ?? 'Board'} (geteilt)`,
-    nodes,
+    nodes: aufbauIdsNeu(nodes, idMap, kanteMap, strichMap),   // M603
     edges,
     drawings,
     ...(comments.length ? { comments } : {}),

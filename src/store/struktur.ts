@@ -12,6 +12,7 @@ import type { Stroke, BoardDoc, Project, EbeneLoeschen, Space, BoardState, Setze
 import { HISTORY_LIMIT, mutedHistory, tippBuendelEnde, NOTIZ_EXTERN } from './verlauf';
 import { nextName, defaultHierarchy, START_BOARD_NAME, ohneVorsatz, istStartName, leererStart, leeresStartboard, ohneStartboard } from './start';
 import { anhaengeMitnehmen } from './karten';
+import { aufbauIdsNeu } from '../lib/aufbauIds';
 
 /** M398: Stand vor dem letzten Löschen eines Projekts oder Bereichs – wie der Import nur für die laufende Sitzung */
 let ebenenUndo: {
@@ -452,24 +453,25 @@ export function strukturScheibe(set: Setzen, get: Holen) {
         id: karte.get(n.id) as string,
         selected: false,
       }));
+      const kanteNeu = new Map<string, string>(); const strichNeu = new Map<string, string>();
       const edges = (quelle.edges ?? [])
         .filter((e) => karte.has(e.source) && karte.has(e.target))
         .map((e) => ({
           ...e,
-          id: neueId(),
+          id: kanteNeu.set(e.id, neueId()).get(e.id) as string,
           source: karte.get(e.source) as string,
           target: karte.get(e.target) as string,
         }));
       const drawings = (quelle.drawings ?? []).map((d) => ({
         ...JSON.parse(JSON.stringify(d)),
-        id: neueId(),
+        id: strichNeu.set(d.id, neueId()).get(d.id) as string,
         anchor: d.anchor ? karte.get(d.anchor) : undefined,
       }));
       // M360: Die Kopie eines geteilten Boards gehört mir — ohne Besitzer-Kennung und ohne Leseschutz
       const { geteiltVon: _g, geteiltVonName: _n, geteiltRolle: _r, gastLink: _l, ...eigen } = quelle;
       const kopie = {
         ...eigen, id: neueId(), name: `${quelle.name} (Kopie)`,
-        nodes, edges, drawings, comments: [],
+        nodes: aufbauIdsNeu(nodes, karte, kanteNeu, strichNeu), edges, drawings, comments: [],
       };
       const boards = [...st.boards, kopie];
       anhaengeMitnehmen(quelle.nodes, karte);
@@ -524,11 +526,12 @@ export function strukturScheibe(set: Setzen, get: Holen) {
         if (n.parentId && karte.has(n.parentId)) (k as { parentId?: string }).parentId = karte.get(n.parentId);
         return k;
       });
+      const kanteNeu = new Map<string, string>(); const strichNeu = new Map<string, string>();
       const edges = stand.edges.filter((e) => karte.has(e.source) && karte.has(e.target))
-        .map((e) => ({ ...e, id: uid(), source: karte.get(e.source) as string, target: karte.get(e.target) as string, selected: false }));
-      const drawings = (stand.drawings ?? []).map((d) => ({ ...JSON.parse(JSON.stringify(d)), id: uid(), anchor: d.anchor ? karte.get(d.anchor) : undefined }));
+        .map((e) => ({ ...e, id: kanteNeu.set(e.id, uid()).get(e.id) as string, source: karte.get(e.source) as string, target: karte.get(e.target) as string, selected: false }));
+      const drawings = (stand.drawings ?? []).map((d) => ({ ...JSON.parse(JSON.stringify(d)), id: strichNeu.set(d.id, uid()).get(d.id) as string, anchor: d.anchor ? karte.get(d.anchor) : undefined }));
       const { geteiltVon: _g, geteiltVonName: _n, geteiltRolle: _r, gastLink: _l, archived: _a, ...eigen } = quelle;
-      const kopie: BoardDoc = { ...eigen, id: uid(), name: alsKopie.slice(0, 80) || `${quelle.name} (Stand)`, nodes, edges, drawings, comments: [] };
+      const kopie: BoardDoc = { ...eigen, id: uid(), name: alsKopie.slice(0, 80) || `${quelle.name} (Stand)`, nodes: aufbauIdsNeu(nodes, karte, kanteNeu, strichNeu), edges, drawings, comments: [] };
       anhaengeMitnehmen(stand.nodes, karte);
       const boards = [...st.boards, kopie];
       const eigenes = quelle.geteiltVon ? st.spaces.filter((sp) => sp.id !== 'geteilt').flatMap((sp) => sp.projects)[0] : undefined;

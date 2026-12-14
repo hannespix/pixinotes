@@ -13,9 +13,14 @@
 // (Vorfuehren.tsx). Beginnt die Reise auf dem eigenen Board, während andere dabei sind, führt sie von selbst vor —
 // wie die Präsentation — und endet die Vorführung mit ihr.
 //
+// M603: Aufbau-Schritte — trägt der Rahmen eine Schrittliste (lib/aufbau.ts), zeigt Weiter zuerst den nächsten Schritt
+// (Karten blenden ein, Pfeile zeichnen sich, Striche ziehen sich nach; lib/aufbauAnzeige.ts), erst danach fährt die
+// Kamera weiter. Zurück nimmt Schritte zurück; wer rückwärts in einen Rahmen kommt, findet ihn fertig aufgebaut.
+// Rahmen vor uns stehen noch leer, Rahmen hinter uns fertig. Endet die Reise, ist wieder alles zu sehen.
+//
 // Leistung (M491): Die Leiste steht von Anfang an; während des Flugs ändert sich im DOM nichts außer der Kamera. Der
 // Flug ist React Flows zeitbasierte Kamerafahrt (d3, ein Ziel je Schritt) — bei reduzierter Bewegung springt sie.
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useReactFlow, useStore as useRfStore, type Viewport } from '@xyflow/react';
 import { selectActiveBoard, useBoard } from '../store';
 import { rahmenReise, rahmenReiseBeenden, reiseAbo, reiseFlugSetzen, reiseLoesen, reiseRahmenSetzen, reiseStand } from '../lib/rahmenReise';
@@ -26,6 +31,9 @@ import { istNurBoard, nurBoardSetzen } from '../lib/nurBoard';
 import type { AppNode } from '../types';
 import { IChevronL, IChevronR, IX } from './Icons';
 import { ansichtVormerken } from './Board';
+import { aufbauGruppen, aufbauVon, aufbauWirksam, klickZahl, reiseVersteckt, vorhandenAus, zielSchluessel } from '../lib/aufbau';
+import { anhalten, aufbauAnzeigeEnde, flaechenZoom, gruppeAbspielen, versteckenSetzen } from '../lib/aufbauAnzeige';
+import type { Stroke } from '../store';
 
 /** Platz über dem Rahmen für seinen Titel (die Titel-Leiste sitzt 30 Punkte über der Fläche, 30-zeichnen…css) */
 const KOPF = 34;
@@ -66,6 +74,58 @@ export default function RahmenReise() {
   const rahmenId = stand?.rahmen ?? '';
   const idx = reise.findIndex((f) => f.id === rahmenId);
   const aktuell: AppNode | undefined = reise[idx];
+
+  /* ---------- M603: Aufbau-Schritte ---------- */
+  const drawings = useBoard((s) => selectActiveBoard(s).drawings);
+  const vorhanden = useMemo(() => vorhandenAus(nodes, edges, drawings), [nodes, edges, drawings]);
+  const liste = useMemo(() => aufbauWirksam(aufbauVon(aktuell), vorhanden), [aktuell, vorhanden]);
+  const gruppen = useMemo(() => aufbauGruppen(liste), [liste]);
+  const n = gruppen.klicks.length;
+  const stufe = Math.max(0, Math.min(n, stand?.schritt ?? 0));
+  // Die automatische Gruppe (Einträge vor dem ersten Klick) läuft, wenn die Kamera beim Rahmen angekommen ist
+  const autoGelaufen = useRef<string | null>(null);
+  const [, neuZeichnen] = useState(0);
+  const autoWartet = stufe === 0 && gruppen.auto.length > 0 && autoGelaufen.current !== rahmenId;
+  const landung = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (!autoWartet) return;
+    const fertig = () => { if (autoGelaufen.current === rahmenId) return; autoGelaufen.current = rahmenId; landung.current = null; neuZeichnen((x) => x + 1); };
+    landung.current = fertig;
+    // Fliegt nichts (Rahmen schon eingepasst) oder bricht der Flug ab, läuft sie trotzdem
+    const t = window.setTimeout(fertig, 1600);
+    return () => { clearTimeout(t); if (landung.current === fertig) landung.current = null; };
+  }, [autoWartet, rahmenId]);
+  // Per Auswahl, Suche oder Fokus angesprochene versteckte Ziele werden aufgedeckt — nichts wird unsichtbar bearbeitet
+  const [freigelegt, setFreigelegt] = useState<ReadonlySet<string>>(new Set());
+  const fokusKarte = useBoard((s) => s.focusCard);
+  const roh = useMemo(() => (stand && idx >= 0 ? reiseVersteckt(reise, idx, autoWartet ? -1 : stufe, edges, drawings, vorhanden) : new Set<string>()),
+    [stand, idx, reise, autoWartet, stufe, edges, drawings, vorhanden]);
+  useEffect(() => {
+    if (!roh.size) return;
+    const an = [...nodes.filter((x) => x.selected || x.id === fokusKarte).map((x) => `k:${x.id}`), ...edges.filter((e) => e.selected).map((e) => `e:${e.id}`)]
+      .filter((k) => roh.has(k) && !freigelegt.has(k));
+    if (an.length) setFreigelegt((f) => new Set([...f, ...an]));
+  }, [nodes, edges, fokusKarte, roh, freigelegt]);
+  const verstecktSchluessel = [...roh].filter((k) => !freigelegt.has(k)).sort().join('|');
+  const vorher = useRef<{ rahmen: string; eff: number; versteckt: Set<string> }>({ rahmen: '', eff: -2, versteckt: new Set() });
+  useLayoutEffect(() => {
+    const jetzt = new Set(verstecktSchluessel ? verstecktSchluessel.split('|') : []);
+    const eff = autoWartet ? -1 : stufe;
+    const v = vorher.current;
+    vorher.current = { rahmen: rahmenId, eff, versteckt: jetzt };
+    const weiter = v.rahmen === rahmenId && eff === v.eff + 1;
+    if (!weiter && (v.rahmen !== rahmenId || eff < v.eff)) anhalten();
+    versteckenSetzen(jetzt);
+    if (!weiter) return;
+    // Ein Schritt weiter: dieselbe Stilrechnung, im selben Bild beginnt die Bewegung
+    const gruppe = eff === 0 ? gruppen.auto : gruppen.klicks[eff - 1] ?? [];
+    const eigene = new Set(gruppe.map((s) => zielSchluessel(s.ziel)));
+    const folgen = [...v.versteckt].filter((k) => !jetzt.has(k) && !eigene.has(k));
+    const striche = new Map((drawings ?? []).map((st: Stroke) => [st.id, st]));
+    gruppeAbspielen(gruppe, { striche, zoom: flaechenZoom(), folgen, ohne: freigelegt });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [verstecktSchluessel, rahmenId, stufe, autoWartet]);
+  useEffect(() => () => aufbauAnzeigeEnde(), []);
   const { setViewport, getViewport, getInternalNode } = useReactFlow();
   const breite = useRfStore((s) => s.width);
   const hoehe = useRfStore((s) => s.height);
@@ -145,6 +205,7 @@ export default function RahmenReise() {
       flug.current += 1;
       leiste()?.removeAttribute('data-reise-flug');
       reiseFlugSetzen(false);
+      landung.current?.();      // M603: jetzt läuft die automatische Gruppe des Rahmens
     };
     void Promise.resolve(setViewport({ x, y, zoom }, { duration: ms })).then(gelandet);
     // Bricht etwas anderes die Fahrt ab (Mausrad, eine fremde Kamerafahrt), meldet React Flow nie ihr Ende — dann gilt
@@ -180,16 +241,31 @@ export default function RahmenReise() {
   }, [breite, hoehe, massRahmen, aktuell?.id]);
 
   /* ---------- Blättern ---------- */
+  const klicksVon = useCallback((f: AppNode) => klickZahl(aufbauWirksam(aufbauVon(f), vorhanden)), [vorhanden]);
   const schritt = useCallback((ziel: number | 'erster' | 'letzter') => {
     const r = reiseStand();
     if (!r || !reise.length) return;
     const i = reise.findIndex((f) => f.id === r.rahmen);
-    const j = ziel === 'erster' ? 0 : ziel === 'letzter' ? reise.length - 1 : Math.max(0, Math.min(reise.length - 1, i + ziel));
     // Wer folgt und selbst blättert, löst sich und reist ab hier allein weiter
     if (r.gefolgt) { folgenSetzen(r.boardId, false); reiseLoesen(); }
-    if (j === i) { fliegen(); return; }    // am Ende: nur zurechtrücken
-    reiseRahmenSetzen(reise[j].id);
-  }, [reise, fliegen]);
+    // M603: Weiter zeigt zuerst den nächsten Aufbau-Schritt, Zurück nimmt ihn zurück — erst dann wechselt der Rahmen
+    if (i >= 0 && typeof ziel === 'number') {
+      const nHier = klicksVon(reise[i]);
+      const st = Math.max(0, Math.min(nHier, r.schritt));
+      if (ziel > 0 && landung.current) { landung.current(); return; }      // die automatische Gruppe sofort
+      if (ziel > 0 && st < nHier) { reiseRahmenSetzen(r.rahmen, st + 1); return; }
+      if (ziel < 0 && st > 0) { reiseRahmenSetzen(r.rahmen, st - 1); return; }
+    }
+    const j = ziel === 'erster' ? 0 : ziel === 'letzter' ? reise.length - 1 : Math.max(0, Math.min(reise.length - 1, i + ziel));
+    if (j === i) {
+      // Schon beim ersten/letzten Rahmen: Pos1 baut ihn von vorn auf, Ende zeigt ihn fertig; am Rand nur zurechtrücken
+      if (ziel === 'erster') reiseRahmenSetzen(r.rahmen, 0);
+      else if (ziel === 'letzter' && i >= 0) reiseRahmenSetzen(r.rahmen, klicksVon(reise[i]));
+      fliegen(); return;
+    }
+    // Rückwärts betreten: fertig aufgebaut (wie in einer Folienpräsentation); vorwärts und per Sprung: von vorn
+    reiseRahmenSetzen(reise[j].id, ziel === -1 ? klicksVon(reise[j]) : 0);
+  }, [reise, fliegen, klicksVon]);
   const beenden = useCallback(() => { if (reiseStand()?.gefolgt) folgenSetzen(reiseStand()!.boardId, false); rahmenReiseBeenden(); }, []);
 
   // Tasten: in der Erfassungsphase, damit Board (Pfeile verschieben Karten, Pos1/Ende wählen) und Leertaste (Schwenken)
@@ -276,8 +352,8 @@ export default function RahmenReise() {
     return () => { rahmenMelden(b.id, null); vortragZuEnde(b.id); };
   }, [gefolgt]);
   useEffect(() => {
-    if (!gefolgt && rahmenId) rahmenMelden(boardId, rahmenId);
-  }, [gefolgt, rahmenId, boardId]);
+    if (!gefolgt && rahmenId) rahmenMelden(boardId, rahmenId, stufe);
+  }, [gefolgt, rahmenId, boardId, stufe]);
 
   /* ---------- Leiste: steht, verblasst in Ruhe ---------- */
   const [blass, setBlass] = useState(false);
@@ -293,10 +369,11 @@ export default function RahmenReise() {
   const name = (aktuell.data as { name?: string }).name || 'Rahmen';
   return (
     <div className="rahmen-reise-leiste" role="toolbar" aria-label="Rahmen-Reise" data-blass={blass ? '' : undefined} data-taste="rahmen-reise">
-      <button onClick={() => schritt(-1)} disabled={idx <= 0} aria-label="Vorheriger Rahmen" title="Vorheriger Rahmen (←)" data-taste="reise-zurueck"><IChevronL size={18} /></button>
+      <button onClick={() => schritt(-1)} disabled={idx <= 0 && stufe <= 0} aria-label={stufe > 0 ? 'Schritt zurück' : 'Vorheriger Rahmen'} title={stufe > 0 ? 'Schritt zurück (←)' : 'Vorheriger Rahmen (←)'} data-taste="reise-zurueck"><IChevronL size={18} /></button>
       <span className="rr-zahl" aria-live="polite" data-taste="reise-zahl">{idx + 1} / {reise.length}</span>
       <span className="rr-titel" translate="no">{name}</span>
-      <button onClick={() => schritt(1)} disabled={idx >= reise.length - 1} aria-label="Nächster Rahmen" title="Nächster Rahmen (→)" data-taste="reise-weiter"><IChevronR size={18} /></button>
+      {n > 0 && <span className="rr-schritt" aria-live="polite" data-taste="reise-schritt" data-schritt={stufe} data-schritte={n}>Schritt {stufe}/{n}</span>}
+      <button onClick={() => schritt(1)} disabled={idx >= reise.length - 1 && stufe >= n} aria-label={stufe < n ? 'Nächster Schritt' : 'Nächster Rahmen'} title={stufe < n ? 'Nächster Schritt (→)' : 'Nächster Rahmen (→)'} data-taste="reise-weiter"><IChevronR size={18} /></button>
       <button className="rr-ende" onClick={beenden} aria-label="Rahmen-Reise beenden" title="Beenden (Esc)" data-taste="reise-ende"><IX size={15} /></button>
     </div>
   );
