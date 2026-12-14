@@ -83,11 +83,13 @@ export function Vorfuehren() {
   // M514: Ich folge: Zeigt der Vorführende Rahmen für Rahmen (Rahmen-Reise), reise ich mit — jedes Gerät füllt seinen
   // Schirm mit demselben Rahmen. Endet seine Reise, endet meine; löse ich mich, reise ich ab hier allein weiter.
   const dortRahmen = folge && z && !imVortrag ? z.rahmen : null;
+  // M603: … und Schritt für Schritt mit seinem Aufbau (nur die Stufe kommt an, keine Daten)
+  const dortSchritt = dortRahmen ? z?.schritt ?? 0 : 0;
   const rahmenGefolgt = useRef(false);
   useEffect(() => {
     const r = reiseStand();
     if (dortRahmen) {
-      rahmenReiseStarten(boardId, dortRahmen, true); rahmenGefolgt.current = true;
+      rahmenReiseStarten(boardId, dortRahmen, true, dortSchritt); rahmenGefolgt.current = true;
       return;
     }
     if (!rahmenGefolgt.current) return;
@@ -96,7 +98,7 @@ export function Vorfuehren() {
     // Vorführung vorbei oder Reise beim Vorführenden beendet: hier auch. Habe ich mich gelöst, reise ich allein weiter.
     if (folge || !z) rahmenReiseBeenden(); else reiseLoesen();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dortRahmen, folge, boardId, !z]);
+  }, [dortRahmen, dortSchritt, folge, boardId, !z]);
 
   // Ich folge: Dokument-Karten klappen auf und blättern mit
   const dortDok = folge && z && !imVortrag ? JSON.stringify(z.dok) : '';

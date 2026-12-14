@@ -47,3 +47,90 @@ html[data-rahmen-reise] .nur-board-ecke { display: none !important; }
 }
 @media (max-width: 640px) { .rahmen-reise-leiste .rr-titel { max-width: 30vw; } }
 @media (prefers-reduced-motion: reduce) { .rahmen-reise-leiste { transition: none; } }
+.rahmen-reise-leiste .rr-schritt {
+  font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap;
+  padding: 3px 8px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--ink);
+}
+
+/* ================= M603: Aufbau-Schritte — festlegen (AufbauModus.tsx) ================= */
+/* Im Rahmen-Menü: wie viele Schritte der Rahmen schon hat */
+.aufbau-zahl {
+  margin-left: auto; min-width: 20px; height: 18px; padding: 0 6px; border-radius: var(--r-pill);
+  display: inline-grid; place-items: center; font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums;
+  background: var(--surface-2); color: var(--ink);
+}
+/* Im Modus wählt ein Klick, statt zu bearbeiten — der Zeiger sagt es */
+html[data-aufbau-modus] .react-flow__node:not(.react-flow__node-frame),
+html[data-aufbau-modus] .react-flow__edge,
+html[data-aufbau-modus] .react-flow__node .card-body { cursor: pointer; }
+
+/* Nummernmarken: in der Fläche verankert, in jeder Zoomstufe gleich groß (M527: `--pn-inv`, Ursprung oben links) */
+.aufbau-marken { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 1001; }
+.aufbau-marke {
+  position: absolute; transform: translate(-50%, -50%); transform-origin: 0 0; scale: var(--pn-inv, 1);
+  min-width: 26px; height: 26px; padding: 0 7px; border-radius: var(--r-pill);
+  display: grid; place-items: center; pointer-events: auto; cursor: pointer;
+  background: var(--ink); color: var(--surface); border: 2px solid var(--surface);
+  font-family: inherit; font-weight: 800; font-size: 13px; line-height: 1; font-variant-numeric: tabular-nums;
+}
+.aufbau-marke.mit { background: var(--surface); color: var(--ink); border-color: var(--ink); }
+.aufbau-marke:hover { background: var(--accent-strong); color: var(--surface); border-color: var(--surface); }
+/* An einer Karte sitzt die Marke außen vor der oberen linken Ecke — sie verdeckt den Anfang des Inhalts nicht.
+   Pfeile und Striche tragen sie mittig auf der Linie. */
+.aufbau-marke.an-karte { transform: translate(calc(-100% + 6px), calc(-100% + 6px)); }
+.aufbau-marke:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+html[data-aufbau-vorschau] .aufbau-marke { display: none; }
+
+/* Die Liste rechts (am Telefon unten) — schlank, ruhig, nur solange der Modus offen ist */
+.aufbau-liste {
+  position: fixed; right: 12px; top: calc(64px + var(--safe-top, 0px)); bottom: calc(12px + var(--safe-bottom, 0px));
+  width: 296px; z-index: 70; display: flex; flex-direction: column; gap: 8px; padding: 12px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: var(--r-lg);
+  box-shadow: var(--chrome-shadow); font-size: 13px;
+}
+@media (max-width: 639px) {
+  .aufbau-liste { left: 8px; right: 8px; top: auto; width: auto; height: 42vh; bottom: calc(8px + var(--safe-bottom, 0px)); }
+}
+.aufbau-liste .al-kopf { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.aufbau-liste h2 { margin: 0; font-size: 15px; font-weight: 800; }
+.aufbau-liste .al-rahmen { margin: 2px 0 0; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.aufbau-liste .al-zu { width: 32px; height: 32px; display: grid; place-items: center; border: none; background: none; color: var(--ink); border-radius: var(--r-pill); cursor: pointer; }
+.aufbau-liste .al-zu:hover { background: var(--surface-2); }
+.aufbau-liste .al-hinweis { margin: 0; color: var(--muted); line-height: 1.4; }
+.aufbau-liste .al-schritte { list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+.aufbau-liste .al-schritt {
+  display: grid; grid-template-columns: auto auto 1fr 1fr auto; grid-template-rows: auto auto; align-items: center; gap: 2px 6px;
+  padding: 6px; border-radius: var(--r-sm); background: var(--surface-2);
+}
+.aufbau-liste .al-schritt.mit { margin-left: 10px; }
+.aufbau-liste .al-schritt.fehlt { opacity: .6; }
+.aufbau-liste .al-schritt.zieht { outline: 2px dashed var(--muted); }
+.aufbau-liste .al-schritt.ziel { box-shadow: inset 0 3px 0 var(--accent); }
+.aufbau-liste .al-griff { grid-row: 1 / 3; width: 24px; height: 44px; display: grid; place-items: center; border: none; background: none; color: var(--muted); cursor: grab; touch-action: none; border-radius: var(--r-sm); }
+.aufbau-liste .al-griff:hover, .aufbau-liste .al-griff:focus-visible { background: var(--surface-3); color: var(--ink); }
+.aufbau-liste .al-nr {
+  grid-row: 1; min-width: 24px; height: 24px; padding: 0 6px; border-radius: var(--r-pill); display: grid; place-items: center;
+  background: var(--ink); color: var(--surface); font-weight: 800; font-size: 12px; font-variant-numeric: tabular-nums;
+}
+.aufbau-liste .al-schritt.mit .al-nr { background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
+.aufbau-liste .al-name { grid-column: 3 / 5; grid-row: 1; min-width: 0; display: flex; gap: 6px; align-items: baseline; overflow: hidden; }
+.aufbau-liste .al-art { font-weight: 700; white-space: nowrap; }
+.aufbau-liste .al-text { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aufbau-liste .al-weg { grid-row: 1; grid-column: 5; width: 28px; height: 28px; display: grid; place-items: center; border: none; background: none; color: var(--muted); border-radius: var(--r-pill); cursor: pointer; }
+.aufbau-liste .al-weg:hover { background: var(--surface-3); color: var(--ink); }
+.aufbau-liste select {
+  grid-row: 2; min-width: 0; height: 28px; font: inherit; font-size: 12px; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--feld-rand); border-radius: var(--r-sm); padding: 0 4px;
+}
+.aufbau-liste .al-effekt { grid-column: 2 / 4; }
+.aufbau-liste .al-start { grid-column: 4 / 6; }   /* bis unter das Entfernen-Kreuz: „Nach vorigem" passt ganz hinein */
+.aufbau-liste .al-fuss { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; border-top: 1px solid var(--border-soft); }
+.aufbau-liste .al-knopf {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: var(--r-pill);
+  border: 1px solid var(--border); background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer;
+}
+.aufbau-liste .al-knopf:hover:not(:disabled) { background: var(--surface-2); }
+.aufbau-liste .al-knopf:disabled { color: var(--muted); cursor: default; }
+.aufbau-liste .al-knopf.leise { border-color: transparent; color: var(--muted); }
+.aufbau-liste .al-knopf.haupt { margin-left: auto; background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.aufbau-liste :is(button, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

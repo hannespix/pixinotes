@@ -507,7 +507,32 @@ export interface FrameData {
   name: string;
   /** Pastell-Tönung (Hex) — fehlt ⇒ neutral */
   color?: string;
+  /** M603: Aufbau-Schritte für die Rahmen-Reise (lib/aufbau.ts) — fehlt oder leer ⇒ alles ist sofort zu sehen */
+  aufbau?: AufbauSchritt[];
   [key: string]: unknown;
+}
+
+/**
+ * M603: Was ein Aufbau-Schritt zeigt (oder nimmt): eine Karte (auch Bild, Modul, kleinerer Rahmen), eine Verbindung oder
+ * ein Freihand-Strich des Boards. `teil` ist für M605 frei (ein Teil IN einer Karte: Absatz, Ticket, Zeile) — wer ihn
+ * nicht kennt, behandelt das Ziel wie die ganze Karte. Unbekannte `art` (spätere Fassungen) bleiben stehen und wirken nicht.
+ */
+export interface AufbauZiel { art: 'karte' | 'kante' | 'strich'; id: string; teil?: string }
+/**
+ * M603: Wie das Ziel erscheint (Eintritt), verschwindet (`ausblenden`) oder sich zeichnet. Eine spätere Fassung darf
+ * weitere Werte setzen (M604: Bewegung, Hervorheben, Kamera) — wer sie nicht kennt, ändert an der Sichtbarkeit nichts.
+ */
+export type AufbauEffekt = 'einblenden' | 'wachsen' | 'von-links' | 'von-rechts' | 'von-oben' | 'von-unten' | 'zeichnen' | 'ausblenden';
+/** M603: `klick` = eigener Schritt (Weiter), `mit` = zusammen mit dem vorigen Eintrag, `nach` = gleich nach dem vorigen */
+export type AufbauStart = 'klick' | 'mit' | 'nach';
+export interface AufbauSchritt {
+  /** Kennung des Eintrags (Reihenfolge, Verweise späterer Fassungen) — nicht die des Ziels */
+  id: string;
+  ziel: AufbauZiel;
+  effekt: AufbauEffekt | (string & {});
+  start: AufbauStart;
+  /** Dauer der Bewegung in ms — fehlt ⇒ Vorgabe je Effekt */
+  dauer?: number;
 }
 export type FrameNode = Node<FrameData, 'frame'>;
 

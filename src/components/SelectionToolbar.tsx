@@ -27,7 +27,7 @@ import { frameMembers, sizeOf } from '../lib/arrange';
 import { istDrehbar, winkelVon } from '../lib/drehung';
 import {
   IKanteLinks, IKanteMitteX, IKanteRechts, IKanteOben, IKanteMitteY, IKanteUnten, IVerteilenX, IVerteilenY, IAlsZeile, IAlsSpalte,
-  IGleichBreit, IGleichHoch, IGleichGross, IGroesser, IKleiner, IRaster, IPacken, IOrdnen, ISchraeg,
+  IGleichBreit, IGleichHoch, IGleichGross, IGroesser, IKleiner, IRaster, IPacken, IOrdnen, ISchraeg, IReihenfolge,
 } from './Icons';
 import { vorschauArt } from '../lib/fileStore';
 import { bildBearbeitbar, bildBearbeiten } from './BildEditorHost';
@@ -38,7 +38,7 @@ import { arrangeFrameInside, FRAME_COLORS, rahmenAnpassen, rahmenAuto, rahmenAut
 import type { ArrangeMode } from '../lib/arrange';
 import { KARTEN_EREIGNIS, kartenWunschNehmen } from '../lib/kontextmenue';
 import { zahlWort } from '../lib/sprache';
-import { rahmenReiseStarten } from '../lib/rahmenReise';
+import { aufbauModusSetzen, rahmenReiseStarten } from '../lib/rahmenReise';
 import { richtung } from '../lib/kartenFolge';
 import { taste } from '../lib/tasten';
 import { PFEIL_KI_PAARE, QUELLE_NAME, verbundeneQuellArten } from '../lib/pfeilUebernahmeArten';
@@ -540,6 +540,10 @@ export function SelectionToolbar() {
                   {/* M514: Rahmen für Rahmen präsentieren — ab diesem Rahmen */}
                   <button data-taste="rahmen-praesentieren" onClick={() => { setMenu(null); rahmenReiseStarten(board.id, singleFrame.id); }}>
                     <IPlay size={14} /> Rahmen präsentieren{taste('rahmenReise') && <kbd className="kontext-taste">{taste('rahmenReise')}</kbd>}
+                  </button>
+                  {/* M603: Reihenfolge, in der sich der Rahmen in der Reise aufbaut */}
+                  <button data-taste="aufbau-festlegen" onClick={() => { setMenu(null); aufbauModusSetzen(board.id, singleFrame.id); }}>
+                    <IReihenfolge size={14} /> Aufbau festlegen …{(singleFrame.data as { aufbau?: unknown[] }).aufbau?.length ? <span className="aufbau-zahl">{(singleFrame.data as { aufbau?: unknown[] }).aufbau!.length}</span> : null}
                   </button>
                   <button onClick={renameFrame}><IPen size={14} /> Umbenennen{taste('rahmenUmbenennen') && <kbd className="kontext-taste">{taste('rahmenUmbenennen')}</kbd>}</button>
                   {(() => {
