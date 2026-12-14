@@ -212,10 +212,11 @@ console.log('E  Einstellung');
   pruefe('E4 aus: kein Zeitgeber', aus.laeuft === false, aus);
   const r0 = aus.reaktionen;
   const versuch = await P.evaluate(() => window.__pnKommentarJetzt('n1', 'px'));
-  await P.waitForTimeout(800);
+  await P.waitForTimeout(800); // M585 bewusst fest: Nachweis, dass nach „aus" kein Kommentar kommt
   const nachher = await zaehler(P);
   const blase = (await pixi(P, 'px')).blase;
-  pruefe('E5 aus: kein Kommentar, keine Sprechblase', versuch === false && nachher.reaktionen === r0 && !blase, { versuch, nachher, blase });
+  // M599: der Schalter antwortet sofort — bei „aus" mit einem Abschied („Bin still."); das ist kein Kommentar zur Karte
+  pruefe('E5 aus: kein Kommentar, keine Sprechblase (außer dem Abschied des Schalters)', versuch === false && nachher.reaktionen === r0 && (!blase || /still/.test(blase)) && !/Messestand/.test(blase), { versuch, nachher, blase });
   pruefe('E6 die Einstellung steht nicht im Board', (await P.evaluate(() => localStorage.getItem('pixinotes-board'))) === vorher || !/kommentar/.test(await P.evaluate(() => localStorage.getItem('pixinotes-board'))));
   // der Hund zeigt denselben Stand (gilt für alle Maskottchen)
   const rm = await P.evaluate(() => { const b = document.querySelector('.react-flow__node[data-id="m"]').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 3 }; });
@@ -265,7 +266,7 @@ console.log('G  Takt im Bild, kein Zeitgeber außerhalb');
   for (let i = 0; i < 8; i++) { await P.mouse.wheel(0, 900); await P.waitForTimeout(60); }
   const weg = await warteBis(P, () => P.evaluate(() => [...document.querySelectorAll('.pixi, .hund')].every((e) => e.hasAttribute('data-ruht'))), 5000);
   const z1 = await warteBis(P, async () => { const z = await zaehler(P); return z.laeuft === false ? z : null; }, 3000);
-  await P.waitForTimeout(2000);
+  await P.waitForTimeout(2000); // M585 bewusst fest: Nachweis, dass außerhalb des Bildes kein Zeitgeber gestellt wird
   const z2 = await zaehler(P);
   pruefe('G3 außerhalb des Bildes kein Zeitgeber und kein Kommentar', !!weg && !!z1 && z2.laeuft === false && z2.reaktionen === z1.reaktionen && z2.gestellt === z1.gestellt, { weg, z1, z2 });
   await ctx.close();
@@ -281,7 +282,7 @@ console.log('H  Nichts in den Store, Tippen');
   await warteBis(P, async () => { const n = await P.evaluate(() => localStorage.getItem('pixinotes-board')); const gleich = n === st; st = n; return gleich; }, 5000, 700);
   await P.evaluate(() => { window.__setzen = 0; const o = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'pixinotes-board') window.__setzen += 1; return o.call(this, k, v); }; });
   for (const [k, v] of [['n1', 'px'], ['k', 'm'], ['c', 'b']]) await ausloesen(P, k, v);
-  await P.waitForTimeout(1500);
+  await P.waitForTimeout(1500); // M585 bewusst fest: Nachweis, dass Kommentare nichts in den Stand schreiben
   const geschrieben = await P.evaluate(() => window.__setzen);
   pruefe('H1 Kommentare schreiben nichts in den gespeicherten Stand', geschrieben === 0, geschrieben);
   // Tippen in einer Karte: je Taste wird nichts gemessen; nach der Ruhe schaut einer zur Karte
@@ -336,10 +337,10 @@ if (IDEEN) {
     await ausloesen(P, 'n1', 'px'); await bild('pixi-notiz');
     await ausloesen(P, 'k', 'm'); await bild('mops-kanban');
     await ausloesen(P, 'i', 'b'); await bild('boxer-ideen');
-    await P.waitForTimeout(2500);
+    await P.waitForTimeout(2500); // M585 bewusst fest: nur für das Video (PN_IDEEN), die Blase steht
     await ausloesen(P, 'g', 'px'); await bild('pixi-termin');
     await ausloesen(P, 'b', 'm'); await bild('mops-begruesst');
-    await P.waitForTimeout(3000);
+    await P.waitForTimeout(3000); // M585 bewusst fest: nur für das Video (PN_IDEEN), Ausklang
     const v = P.video();
     await ctx.close();
     if (v) { const p = await v.path(); copyFileSync(p, path.join(IDEEN, `m590-maskottchen-nachbarn-${art}.webm`)); }
