@@ -130,6 +130,13 @@ const oben = (P, sel) => P.evaluate((s) => {
   if (r.bottom > innerHeight + 1 || r.top < -1) return `außerhalb ${Math.round(r.top)}..${Math.round(r.bottom)}`;
   return true;
 }, sel);
+/** Klicken und gleich danach (vor dem nächsten Bild) nachsehen, wo der Fokus steht — eine schnell getippte Taste ginge
+ *  sonst an die Präsentation (Kürzel) statt ins Feld */
+const fokusSofort = (P, sel) => P.evaluate(async (s) => {
+  document.querySelector(s).click();
+  await new Promise((r) => setTimeout(r, 0));
+  const a = document.activeElement; return a ? `${a.tagName.toLowerCase()}.${[...a.classList].join('.')}` : '';
+}, sel);
 const aktiv = (P) => P.evaluate(() => { const a = document.activeElement; return a ? `${a.tagName.toLowerCase()}.${[...a.classList].join('.')}` : ''; });
 /** Vollbild per echter Nutzergeste (CDP mit userGesture) — wie ein Klick auf einen Knopf, der requestFullscreen ruft */
 async function vollbildAn(B) {
@@ -181,11 +188,15 @@ console.log('\n════ A: Präsentation im Vollbild – Kommentar-Spalte �
   pruefe('A3 neuer Kommentar per Enter angelegt und gespeichert', !!neu?.boards[0].comments.find((c) => c.msgs.some((m) => m.text === 'Neuer Punkt im Vortrag')));
   pruefe('A4 Vollbild und Präsentation bleiben', (await voll(P)) === 'HTML' && (await P.locator('.presenter').count()) === 1);
   // antworten: Fokus ins Feld
+  const sofort = await fokusSofort(P, '.fk-faden[data-faden="c-n1"] [data-taste="folien-antworten"]');
+  pruefe('A5 „Antworten" legt den Fokus sofort ins Feld (noch im selben Bild)', sofort.startsWith('textarea.fk-eingabe'), sofort);
+  // M608: gleich weitertippen (echte Tasten, keine Pause) — kein Buchstabe darf als Kürzel an die Präsentation gehen
   await P.locator('.fk-faden[data-faden="c-n1"] [data-taste="folien-antworten"]').click();
-  pruefe('A5 „Antworten" legt den Fokus ins Feld', await warteBis(async () => (await aktiv(P)).startsWith('textarea.fk-eingabe'), { ms: 3000 }), await aktiv(P));
-  await P.keyboard.insertText('Stimmt so');
+  await P.locator('.fk-faden[data-faden="c-n1"] [data-taste="folien-antworten"]').click();
+  await P.keyboard.type('Mache ich so');
   await P.keyboard.press('Enter');
-  pruefe('A6 Antwort hängt am Gespräch', await warteBis(async () => (await faden(P, 'c-n1'))?.msgs.length === 2, { ms: 6000 }));
+  pruefe('A6 Antwort hängt am Gespräch, vollständig getippt (kein Buchstabe als Kürzel verloren)', await warteBis(async () => (await faden(P, 'c-n1'))?.msgs[1]?.text === 'Mache ich so', { ms: 6000 })
+    && (await P.locator('.presenter.mit-stift').count()) === 0, (await faden(P, 'c-n1'))?.msgs);
   // bearbeiten
   await P.locator('.fk-faden[data-faden="c-n1"] .fk-beitrag').first().hover();
   await P.locator('.fk-faden[data-faden="c-n1"] [data-taste="folien-kommentar-bearbeiten"]').first().click();
@@ -261,8 +272,8 @@ console.log('\n════ B: Ideen-Bubbles auf dem Board ════');
   await tippe(P, 'i9');
   await P.waitForSelector('.bubk[data-idee="i9"] .bubk-neu', { timeout: 4000 });
   pruefe('B10 ohne Kommentar: nur der leise Knopf „Kommentieren"', (await P.locator('.bubk[data-idee="i9"] .bubk-faden').count()) === 0 && (await oben(P, '.bubk[data-idee="i9"] .bubk-neu')) === true);
-  await P.locator('.bubk[data-idee="i9"] .bubk-neu').click();
-  pruefe('B11 „Kommentieren" öffnet das Feld mit Fokus', await warteBis(async () => (await aktiv(P)).startsWith('textarea.bubk-eingabe'), { ms: 3000 }));
+  const sofortB = await fokusSofort(P, '.bubk[data-idee="i9"] .bubk-neu');
+  pruefe('B11 „Kommentieren" öffnet das Feld mit Fokus (sofort, noch im selben Bild)', sofortB.startsWith('textarea.bubk-eingabe'), sofortB);
   await P.keyboard.insertText('Wer spricht?');
   await P.keyboard.press('Enter');
   const st = await gespeichert(P, (s) => s.boards[0].comments.some((c) => c.teil === 'i9'));

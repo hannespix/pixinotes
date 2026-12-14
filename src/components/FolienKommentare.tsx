@@ -148,8 +148,9 @@ export function FolienKommentare({ karte, seite, faden, onFaden, geheZu, zu }: {
               <span className="fk-knoepfe">
                 <button data-taste="folien-antworten" onClick={(e) => {
                   e.stopPropagation(); const an = antwort === c.id ? null : c.id; setAntwort(an); onFaden(c.id);
-                  // M608: gleich weiterschreiben können (Tastatur) — das Feld bekommt den Fokus
-                  if (an) requestAnimationFrame(() => eingabe.current?.focus());
+                  // M608: gleich weiterschreiben können (Tastatur) — das Feld bekommt den Fokus sofort, nicht erst im
+                  // nächsten Bild: eine schnell getippte Taste ginge sonst als Kürzel an die Präsentation („m" = Marker)
+                  if (an) eingabe.current?.focus();
                 }}>Antworten</button>
                 <button data-taste="folien-erledigt" onClick={(e) => { e.stopPropagation(); toggleCommentResolved(c.id); }}>{c.resolved ? 'Wieder öffnen' : 'Erledigt'}</button>
               </span>

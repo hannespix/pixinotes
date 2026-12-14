@@ -144,7 +144,7 @@ function IdeeGespraech({ nodeId, idee, faeden, nurLesen, schreibt, setSchreibt }
     if (nurLesen) return null;
     return (
       <button className="bubk-neu" data-taste="bub-kommentar-neu" onPointerDown={(e) => e.stopPropagation()}
-        onClick={(e) => { e.stopPropagation(); setSchreibt(true); requestAnimationFrame(() => feld.current?.focus()); }}>
+        onClick={(e) => { e.stopPropagation(); setSchreibt(true); }}>
         <IComment size={13} />Kommentieren
       </button>
     );
@@ -173,7 +173,7 @@ function IdeeGespraech({ nodeId, idee, faeden, nurLesen, schreibt, setSchreibt }
           {!getAuthor() && (
             <input className="bubk-name" placeholder="Dein Name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Dein Name" />
           )}
-          <textarea ref={feld} className="bubk-eingabe" data-taste="bub-kommentar-text" rows={1} value={text}
+          <textarea ref={feld} autoFocus={!faeden.length} className="bubk-eingabe" data-taste="bub-kommentar-text" rows={1} value={text}
             placeholder={offen ? 'Antworten…' : 'Kommentar zu dieser Idee…'} aria-label={offen ? 'Antworten' : 'Kommentar zu dieser Idee'}
             enterKeyHint="send"
             onChange={(e) => setText(e.target.value)}

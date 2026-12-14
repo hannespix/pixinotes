@@ -88,6 +88,13 @@ Protokollen); Emojis tippt man über die Systemtastatur wie in jedes Feld.
   `[data-keyboard='on'] .folien-kommentare`), `30-zeichnen-rahmen-zeit.css` (`[data-keyboard='on'] .comment-panel.fest`),
   `99-bedienung-im-fokus.css` (`.bubk-neu` in allen fünf Listen).
 
+## Nachtrag: Fokus sofort im Feld
+Beim Aufnehmen der Belegbilder fehlte einer Antwort der erste Buchstabe („ache ich" statt „Mache ich"), und die
+Stift-Leiste stand offen: „Antworten" in der Spalte legte den Fokus erst im nächsten Bild (`requestAnimationFrame`) ins
+Feld — wer sofort tippt, schickt den ersten Buchstaben als Kürzel an die Präsentation (`m` = Marker, `p` = Stift).
+Jetzt fokussiert der Klick das Feld sofort (`FolienKommentare`), „Kommentieren" an der Idee über `autoFocus` beim
+Einhängen (`BubblesKommentare`). Prüfreihe: A5/B11 sehen noch vor dem nächsten Bild nach, A6 tippt ohne Pause.
+
 ## Grenzen / offen
 - Keyboard Lock gibt es nur in Chromium (Chrome, Edge). Firefox und Safari beenden das Vollbild mit Esc weiter selbst;
   die Präsentation bleibt dann offen.
