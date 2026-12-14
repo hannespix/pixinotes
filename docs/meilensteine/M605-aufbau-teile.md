@@ -1,5 +1,5 @@
 # M605 — Aufbau-Schritte in Karten hinein: Formen und Pfeile, Absätze, Tickets, Zeilen, Ideen
-PR: #? · Prüfreihe: `pruefungen/m605-aufbau-teile.mjs` (Port 5605) · Datum: 2026-12-14
+PR: #312 · Prüfreihe: `pruefungen/m605-aufbau-teile.mjs` (Port 5605) · Datum: 2026-12-14
 
 Stufe 3 des „Seminar-Modus" nach [M603](M603-aufbau-schritte.md) und [M604](M604-aufbau-bewegung.md). Danach: M606
 (Referentenansicht und Publikum).
