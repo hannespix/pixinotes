@@ -10,7 +10,7 @@
  *      der Maus violett umrissen; Kanban-Spalte 13 px auf #f0f2eb, Ticket 9 px; Umschalter als Segment (8/5 px, gewählt
  *      weiß mit violetter Schrift); Fenster 17 px mit Etikett „PIXINOTES" über dem Titel (500, −0,045 em); Felder 7 px;
  *      Kontextmenü mit weicher Wolke; Hinweis (Toast) warm-schwarz, 8 px; Fokusring 3 px #8951ff.
- *   D  Wortmarke (M561): „pixi · notes“ als ruhender Schriftzug.
+ *   D  Logo (M601, vorher Wortmarke „pixi · notes“ aus M561): App-Zeichen + „PixiNotes“ in Geist wie Klassisch.
  *   E  Kontrast-Scan (werkzeug/kontrast-pruefen.mjs) hell und dunkel: Karten (Notiz mit allen Editor-Farben, Kanban,
  *      Protokoll, Tabelle) ruhend/ausgewählt/Fokus, Board, Einstellungen (dazu Ränder und Fokusringe ≥ 3:1), Hilfe,
  *      Suche, Kontextmenü — keine Schrift unter 4,5:1. Dunkel: eigener Grund.
@@ -157,7 +157,7 @@ console.log('════ B/C: Schrift und Formen ════');
   pruefe('C unter der Maus: Kante violett (#cfb5ff) wie die Projektkarten in vave.log', hover !== null, await stil(P, '.react-flow__node[data-id="k1"]', 'boxShadow'));
   await P.mouse.move(1400, 960);
   await foto(P, 'agency-hell-board');
-  await foto(P, 'agency-wortmarke', '.logo');
+  await foto(P, 'agency-logo', '.logo');   // M601: Logo wie Klassisch
 
   // Einstellungen: Fenster, Etikett, Titel, Umschalter, Felder
   await P.locator('[data-taste="einstellungen"]').first().click(); await P.waitForSelector('.modal-head h2'); await P.waitForTimeout(400);
@@ -207,26 +207,28 @@ console.log('════ B/C: Schrift und Formen ════');
 {
   const { ctx, P } = await seite(ALLE(), { lesbar: true });
   pruefe('B „Besser lesbar" gewinnt auch in Agency (Atkinson)', /Atkinson/.test(await stil(P, 'body', 'fontFamily')) && /Atkinson/.test(await stil(P, '.logo', 'fontFamily')));
-  pruefe('D „Besser lesbar“ zeigt den Schriftzug sichtbar', await P.locator('.agency-pixi').isVisible());
+  // M601: der Name im Logo ist .logo-name wie in Klassisch
+  pruefe('D „Besser lesbar“ zeigt den Namen sichtbar', await P.locator('.logo .logo-name').isVisible());
   await ctx.close();
 }
 
 console.log('════ D: Marke ════');
 {
   const { ctx, P } = await seite([{ ...KARTEN[2], position: { x: 300, y: 300 } }]);
+  // M601: Agency zeigt das Logo von Klassisch – App-Zeichen + „PixiNotes“ in Geist, keine Wortmarke pixi·notes mehr
   const marke = await P.evaluate(() => {
     const l = document.querySelector('.logo');
+    const n = l.querySelector('.logo-name');
     return {
-      pixi: l.querySelector('.agency-pixi')?.textContent,
-      notes: l.querySelector('.agency-notes')?.textContent,
+      name: n?.textContent, schrift: n ? getComputedStyle(n).fontFamily : '',
+      zeichen: !!l.querySelector('.logo-zeichen svg'),
       label: l.getAttribute('aria-label'),
-      versteckt: l.querySelector('.agency-wortmarke')?.getAttribute('aria-hidden'),
+      wortmarke: l.querySelectorAll('.agency-wortmarke, .agency-pixi, .agency-trennpunkt').length,
     };
   });
-  pruefe('D Wortmarke pixi · notes, Name für Vorleser bleibt',
-    marke.pixi === 'pixi' && marke.notes === 'notes' && marke.label === 'PixiNotes – zur Übersicht' && marke.versteckt === 'true', marke);
-  pruefe('D die ruhende Wortmarke besteht aus sichtbarem Text', await P.locator('.agency-pixi').isVisible()
-    && await P.locator('.agency-wortmarke svg').count() === 0);
+  pruefe('D Logo wie Klassisch: Zeichen + „PixiNotes“ in Geist, Name für Vorleser bleibt',
+    marke.name === 'PixiNotes' && /^"?PN Geist/.test(marke.schrift) && marke.zeichen && marke.label === 'PixiNotes – zur Übersicht', marke);
+  pruefe('D keine Agency-Wortmarke mehr', marke.wortmarke === 0, marke);
   await ctx.close();
 }
 

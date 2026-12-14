@@ -5,6 +5,7 @@
  * M583), rechts „PixiNotes" in einer ruhigen serifenlosen Schrift. Das Zeichen ist in allen Looks dasselbe Motiv,
  * nur die Wortmarke folgt dem Look: Klassisch die UI-Schrift (Geist, 600), pix·el die Pixelschrift (und ein Zeichen
  * mit harten, gestuften Kanten), Agency die eigene Wortmarke „pixi·notes".
+ * M601: Agency zeigt seit M601 genau das Logo von Klassisch (Zeichen gleich gerundet, „PixiNotes" in Geist).
  *
  * Gemessen wird Verhalten: was gezeichnet ist (Pixel, Lage, berechnete Stile), nicht der Quelltext.
  *
@@ -14,7 +15,7 @@
  *   B  Dieselbe Quelle wie die PWA-Symbole (werkzeug/app-zeichen.mjs): P-Pfad und Farben gleich; im Bild Blau, Weiß
  *      und Gelb; auf DPR 1, 2 und 3 als Vektor (kein Bild) und mit sattem Weiß im P (scharf, nicht verwaschen).
  *   C  Form je Look: Klassisch Rundung wie das PWA-Symbol (22 %), pix·el eckig mit gestuften Ecken und eckigem P,
- *      Agency gerundet wie die Knöpfe (--r-sm); Größe und Rundung kommen aus Tokens.
+ *      Agency (M601) gerundet wie Klassisch; Größe und Rundung kommen aus Tokens.
  *   D  „Besser lesbar": Name in Atkinson (alle Looks); hoher Kontrast: 1-px-Kontur in Textfarbe (alle Looks);
  *      erzwungene Farben: das Zeichen behält seine Farben.
  *   E  Schmal: bei 360 passt jeder Look mit Namen, bei 320 steht nur das Zeichen (der Name im aria-label).
@@ -76,7 +77,7 @@ const auf = async ({ design = 'klassisch', theme = 'light', breite = 1280, dpr =
   // das Attribut des Looks steht, die Schrift ist geladen
   await warteBis(() => P.evaluate((d) => (document.documentElement.dataset.design ?? 'klassisch') === d, design));
   // Farben erst messen, wenn der Übergang hell → dunkel durch ist (Fläche und Schrift des Logos stehen still)
-  await stabil(() => P.evaluate(() => { const c = getComputedStyle(document.querySelector('.logo')); const n = document.querySelector('.logo-name, .agency-pixi'); return [c.backgroundColor, c.color, n && getComputedStyle(n).color]; }), { ruhe: 300 });
+  await stabil(() => P.evaluate(() => { const c = getComputedStyle(document.querySelector('.logo')); const n = document.querySelector('.logo-name'); return [c.backgroundColor, c.color, n && getComputedStyle(n).color]; }), { ruhe: 300 });
   return { ctx, P };
 };
 
@@ -84,11 +85,11 @@ const auf = async ({ design = 'klassisch', theme = 'light', breite = 1280, dpr =
 const messen = (P) => P.evaluate(() => {
   const logo = document.querySelector('.logo');
   const z = logo.querySelector('.logo-zeichen');
-  const name = logo.querySelector('.logo-name, .agency-wortmarke');
+  const name = logo.querySelector('.logo-name');
   const akt = document.querySelector('.top-actions');
   const box = (e) => { if (!e || !e.getClientRects().length) return null; const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height }; };
   const cs = (e) => (e ? getComputedStyle(e) : null);
-  const schriftEl = logo.querySelector('.logo-name, .agency-pixi');
+  const schriftEl = logo.querySelector('.logo-name');
   return {
     logo: box(logo), zeichen: box(z), name: box(name), akt: box(akt),
     nameText: name ? name.textContent : '', nameSichtbar: !!(name && name.getClientRects().length && cs(name).display !== 'none'),
@@ -130,7 +131,8 @@ const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? 
 const verhaeltnis = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 
-const SCHRIFT = { klassisch: /^"?PN Geist/, pixel: /^"?PN Jersey/, agency: /Readex/ };
+// M601: Agency setzt den Namen wie Klassisch in Geist (nicht mehr Readex)
+const SCHRIFT = { klassisch: /^"?PN Geist/, pixel: /^"?PN Jersey/, agency: /^"?PN Geist/ };
 
 console.log('A  Je Look, hell und dunkel, breit und Handy');
 for (const design of LOOKS) for (const theme of ['light', 'dark']) for (const breite of [1280, 390]) {
@@ -142,7 +144,7 @@ for (const design of LOOKS) for (const theme of ['light', 'dark']) for (const br
     m.zeichen && m.zeichen.w === 24 && m.zeichen.h === 24 && m.name && m.zeichen.r <= m.name.l && ganz(m.zeichen.l) && ganz(m.zeichen.t)
     && m.zeichen.l >= m.logo.l && m.zeichen.t >= m.logo.t && m.zeichen.b <= m.logo.b, m);
   pruefe(`A2 ${tag}: Schrift des Looks (${m.schrift.split(',')[0]} ${m.gewicht})`, SCHRIFT[design].test(m.schrift) && !/Newsreader/.test(m.schrift)
-    && (design !== 'klassisch' || Number(m.gewicht) === 600), m.schrift);
+    && (design === 'pixel' || Number(m.gewicht) === 600), m.schrift);
   pruefe(`A3 ${tag}: nichts läuft über`, m.nameSichtbar && !m.abgeschnitten && m.name.r <= m.logo.r && m.akt.r <= breite - 4 && m.seiteBreit <= m.fenster
     && /PixiNotes|pixinotes/.test(m.nameText.replace(/\s/g, '')), m);
   const zuWenig = await kontrastScan(P, '.logo');
@@ -195,8 +197,9 @@ console.log('C  Form je Look');
   pruefe('C3 pix·el: die Ecke ist um ein Rahmen-Pixel gestuft', !blau(px.ecke) && blau(px.innen), px);
   await p.ctx.close();
   const a = await auf({ design: 'agency' }); const ma = await messen(a.P);
-  pruefe('C4 Agency: gerundet wie die Knöpfe des Looks (--r-sm), Wortmarke pixi·notes bleibt', ma.rund === ma.token.rsm && ma.rund === '8px'
-    && (await a.P.locator('.logo .agency-wortmarke .agency-trennpunkt').count()) === 1 && ma.nameText.replace(/\s/g, '') === 'pixinotes', ma);
+  // M601: Agency hat das Logo von Klassisch – gleiche Rundung, „PixiNotes" statt der Wortmarke pixi·notes
+  pruefe('C4 Agency: gerundet wie Klassisch (22 %), Name „PixiNotes", keine Agency-Wortmarke', Math.abs(parseFloat(ma.rund) - 24 * 0.22) < 0.05
+    && (await a.P.locator('.logo .agency-wortmarke').count()) === 0 && ma.nameText === 'PixiNotes', ma);
   await a.ctx.close();
 }
 
