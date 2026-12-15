@@ -24,6 +24,7 @@ import { HtmlAppSlide } from './nodes/HtmlAppCard';
 import { useRandLeiste } from '../lib/randLeiste';
 import { ReinRand, useReinAnsicht } from '../lib/reinAnsicht';
 import { FOLIEN_FARBEN, type FolienWerkzeug } from '../lib/folienWerkzeug';
+import { STAERKEN, istStufe, staerkeSetzen, staerkeWas, staerkenLesen } from '../lib/stiftStaerken';
 import { useTippGesten } from '../lib/tippGesten';
 import { ansichtGemerkt, ansichtMerken, FOLIEN_ANSICHTEN, useFolienZoom, type FolienAnsicht } from '../lib/folienZoom';
 import { useZiehRollen } from '../lib/ziehRollen';
@@ -366,6 +367,10 @@ export function Presenter() {
   const nurLesen = useBoard(selectNurLesen);
   const [werkzeug, setWerkzeug] = useState<FolienWerkzeug | null>(null);
   const [farben, setFarben] = useState<{ pen: string; marker: string }>({ pen: FOLIEN_FARBEN.pen[0], marker: FOLIEN_FARBEN.marker[0] });
+  // M609: Stärke von Stift, Textmarker und Radierer — dieselbe Wahl wie auf dem Board (lib/stiftStaerken.ts)
+  // (bei jedem Öffnen neu gelesen: dazwischen kann sie auf dem Board gewechselt haben)
+  const [staerken, setStaerken] = useState(staerkenLesen);
+  useEffect(() => { if (open) setStaerken(staerkenLesen()); }, [open]);
   const [kommOffen, setKommOffen] = useState(false);
   const [faden, setFaden] = useState<string | null>(null);
   const werkzeugRef = useRef(werkzeug); werkzeugRef.current = werkzeug;
@@ -825,7 +830,7 @@ export function Presenter() {
       {/* M394: Zeichenschicht über der Folie, Werkzeuge erst, wenn gezeichnet wird, Kommentare als Spalte */}
       {slides.length > 0 && (
         <Suspense fallback={null}>
-          <FolienStift folie={cur.id} werkzeug={werkzeug} farbe={werkzeug === 'marker' ? farben.marker : farben.pen} darf={!nurLesen}
+          <FolienStift folie={cur.id} werkzeug={werkzeug} farbe={werkzeug === 'marker' ? farben.marker : farben.pen} staerken={staerken} darf={!nurLesen}
             onPin={(id) => { setFaden(id); setKommOffen(true); }} onWisch={(d) => { selbst(); schritt(d); }} />
         </Suspense>
       )}
@@ -834,6 +839,16 @@ export function Presenter() {
           <button className={werkzeug === 'pen' ? 'an' : ''} data-taste="folien-pen" aria-pressed={werkzeug === 'pen'} title="Stift (P)" aria-label="Stift" onClick={() => setWerkzeug('pen')}><IPen size={16} /></button>
           <button className={werkzeug === 'marker' ? 'an' : ''} data-taste="folien-marker" aria-pressed={werkzeug === 'marker'} title="Textmarker (M)" aria-label="Textmarker" onClick={() => setWerkzeug('marker')}><IHighlighter size={16} /></button>
           <button className={werkzeug === 'eraser' ? 'an' : ''} data-taste="folien-radierer" aria-pressed={werkzeug === 'eraser'} title="Radierer (E)" aria-label="Radierer" onClick={() => setWerkzeug('eraser')}><IEraser size={16} /></button>
+          {/* M609: drei Stufen wie auf dem Board — dieselben Namen, dieselben Punkte */}
+          <span className="folien-staerken" role="group" aria-label={staerkeWas(werkzeug)}>
+            {STAERKEN[werkzeug].stufen.map((st, i) => (
+              <button key={st.name} className={`folien-dicke ${istStufe(staerken[werkzeug], st.w) ? 'an' : ''}`} data-taste="folien-dicke" data-staerke={st.w}
+                title={`${st.name} (${st.w} Pt.)`} aria-label={`${staerkeWas(werkzeug)} ${st.name.toLowerCase()}`} aria-pressed={istStufe(staerken[werkzeug], st.w)}
+                onClick={() => setStaerken(staerkeSetzen(staerken, werkzeug, st.w))}>
+                <i className={werkzeug === 'eraser' ? 'ring' : werkzeug === 'marker' ? 'balken' : ''} style={{ width: 4 + i * 3.5, height: werkzeug === 'marker' ? 3 + i * 2.5 : 4 + i * 3.5 }} />
+              </button>
+            ))}
+          </span>
           {werkzeug !== 'eraser' && (
             <span className="folien-farben">
               {FOLIEN_FARBEN[werkzeug].map((f, i) => (
