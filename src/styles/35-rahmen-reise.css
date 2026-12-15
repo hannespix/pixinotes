@@ -239,7 +239,7 @@ html[data-aufbau-vorschau] :is(.aufbau-marke, .aufbau-geist, .aufbau-kamera, .au
 .aufbau-kamera .ak-marke { background: var(--ink); }
 .aufbau-kamera.gewaehlt .ak-marke { background: var(--accent-strong); }
 /* M604: Ausschnitt aufziehen — eine Fläche über dem Board (die Liste bleibt bedienbar) */
-.aufbau-rechteck-flaeche { position: fixed; inset: 0; z-index: 65; cursor: crosshair; touch-action: none; }
+.aufbau-rechteck-flaeche { position: fixed; inset: 0; z-index: 65; cursor: var(--zeiger-fadenkreuz); touch-action: none; }
 .aufbau-rechteck { position: absolute; border: 2px dashed var(--accent-strong); background: var(--accent-soft); border-radius: 4px; pointer-events: none; }
 
 /* Die Liste rechts (am Telefon unten) — schlank, ruhig, nur solange der Modus offen ist */
