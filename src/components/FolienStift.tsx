@@ -21,12 +21,19 @@ import { seitenKommentare } from '../lib/pdfSeiten';
 import { wurzelZoom } from '../lib/anzeige';
 import { MarkerGruppen, StrichPfad } from './StrichPfad';
 import { FOLIE_ZOOM, type FolieZoom, type FolienWerkzeug } from '../lib/folienWerkzeug';
+import type { Staerken } from '../lib/stiftStaerken';
 
 /** Die Inhaltsbreite einer Folie in Einheiten der Folien-Striche */
 const EINHEIT = 1000;
-/** Strichstärken in Schirmpunkten */
-const DICKE = { pen: 3.2, marker: 18 };
-const RADIUS = 11;
+/**
+ * M609: Strichstärken und Radierergröße kommen aus der Wahl des Geräts (lib/stiftStaerken.ts) — dieselbe wie auf dem
+ * Board, in Schirmpunkten wie dort: „Fein" ist auf der Folie so dick wie „Fein" auf dem Board bei Zoom 1 (der
+ * Wurzel-Zoom der Anzeige zählt mit, wie auf dem Board). Bis M609 galten feste 3,2 / 18 Punkte; schon gezeichnete
+ * Striche tragen ihre Breite selbst (`width`) und bleiben, wie sie sind.
+ */
+const dicke = (st: Staerken, tool: 'pen' | 'marker') => st[tool] * wurzelZoom();
+/** Wie der Strich-Radierer des Boards: etwas mehr als die gewählte Größe */
+const radius = (st: Staerken) => st.eraser * 1.2 * wurzelZoom();
 const STIFT_KEY = 'pixinotes-stift';
 
 interface Lage {
@@ -91,11 +98,13 @@ function trifft(s: Stroke, x: number, y: number, r: number): boolean {
   return false;
 }
 
-export function FolienStift({ folie, werkzeug, farbe, darf, onPin, onWisch }: {
+export function FolienStift({ folie, werkzeug, farbe, staerken, darf, onPin, onWisch }: {
   /** Karte der Folie */
   folie: string;
   werkzeug: FolienWerkzeug | null;
   farbe: string;
+  /** M609: gewählte Stärken (Schirmpunkte) */
+  staerken: Staerken;
   /** false: nur ansehen (Board „nur lesen") */
   darf: boolean;
   /** Tipp auf einen Kommentar-Pin der Seite */
@@ -108,6 +117,7 @@ export function FolienStift({ folie, werkzeug, farbe, darf, onPin, onWisch }: {
   const addStrokeFertig = useBoard((s) => s.addStrokeFertig);
   const eraseStrokesById = useBoard((s) => s.eraseStrokesById);
   const beginEraseGesture = useBoard((s) => s.beginEraseGesture);
+  const staerkenRef = useRef(staerken); staerkenRef.current = staerken;
   const [lage, setLage] = useState<Lage | null>(null);
   const lageRef = useRef<Lage | null>(null);
   const [laufend, setLaufend] = useState<Stroke | null>(null);
@@ -172,7 +182,7 @@ export function FolienStift({ folie, werkzeug, farbe, darf, onPin, onWisch }: {
   };
   const radieren = (x: number, y: number) => {
     const l = lageRef.current ?? lage;
-    const r = RADIUS / l.k;
+    const r = radius(staerkenRef.current) / l.k;
     const treffer = (useBoard.getState().boards.find((b) => b.id === useBoard.getState().activeId)?.drawings ?? [])
       .filter((s) => s.anchor === folie && s.seite === l.seite && trifft(s, x, y, r)).map((s) => s.id);
     if (treffer.length) eraseStrokesById(treffer);
@@ -181,7 +191,7 @@ export function FolienStift({ folie, werkzeug, farbe, darf, onPin, onWisch }: {
     const z = zug.current;
     if (!z || z.art !== 'strich') return;
     const l = lageRef.current ?? lage;
-    setLaufend({ id: 'laufend', tool: z.tool, color: farbe, width: DICKE[z.tool] / l.k, points: z.punkte.slice(), druck: z.stift ? z.druck.slice() : undefined });
+    setLaufend({ id: 'laufend', tool: z.tool, color: farbe, width: dicke(staerkenRef.current, z.tool) / l.k, points: z.punkte.slice(), druck: z.stift ? z.druck.slice() : undefined });
   };
 
   /** Was rollt, wenn die Folie geschoben wird: das Blatt des Dokuments, sonst die Fläche, die in sich rollt, sonst die Folie */
@@ -314,7 +324,7 @@ export function FolienStift({ folie, werkzeug, farbe, darf, onPin, onWisch }: {
     }
     const rund = (n: number) => Math.round(n * 100) / 100;
     addStrokeFertig({
-      id: uid(), tool: z.tool, color: farbe, width: rund(DICKE[z.tool] / l.k),
+      id: uid(), tool: z.tool, color: farbe, width: rund(dicke(staerkenRef.current, z.tool) / l.k),
       points: punkte.map((p) => [rund(p[0]), rund(p[1])] as [number, number]),
       ...(druck ? { druck: druck.map((d) => Math.round(d * 100) / 100) } : {}),
       anchor: folie, seite: l.seite, seitenBreite: true,

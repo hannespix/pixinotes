@@ -16,6 +16,7 @@ const strukturLaden = (): Promise<Struktur> => import('../lib/handschriftStruktu
 import { bboxVon, imLasso, istKritzel, istWaagerechteLinie, lassoPolygon, punktImLasso, ueberdeckung, type Box } from '../lib/stiftGesten';
 import { inhaltMitEinfuegung, inhaltOhneBereiche, offsetUnterPunkt, woerterImBlock, woerterMarkieren, type BlockInhalt, type Wort } from '../lib/stiftText';
 import { aiReady } from '../lib/ai';
+import { STAERKEN, istStufe, staerkeSetzen as staerkeMerken, staerkeWas, staerkenLesen, type StaerkeWerkzeug } from '../lib/stiftStaerken';
 import { noteTitle } from '../lib/notiz';
 import { blocksToText } from '../lib/serialize';
 import { makeNote } from '../lib/nodes';
@@ -35,30 +36,8 @@ const MARKER_COLORS = ['#fff200', '#aaff00', '#ff9100', '#ff2d95', '#00e5ff', '#
  *  M324: 550 → 320 ms — „Formen einrasten schneller". Kürzer wäre riskant: beim
  *  Schreiben setzt der Stift zwischen Buchstaben ähnlich kurz ab. */
 const HOLD_MS = 320;
-/**
- * M354: Stärken in BILDSCHIRM-Punkten — so dick, wie man es beim Zeichnen sieht, gleich ob die Karte
- * gerade groß oder klein im Bild ist. Bisher galten feste Board-Punkte: Im Fokus (Zoom 1,25) oder auf
- * einer klein gezogenen PDF wirkte selbst „fein" fett. Je Werkzeug drei Stufen zum schnellen Wechseln
- * und ein Regler für alles dazwischen; die Wahl bleibt am Gerät gespeichert.
- */
-export const STAERKEN = {
-  pen: { stufen: [{ name: 'Fein', w: 1.2 }, { name: 'Mittel', w: 2.2 }, { name: 'Dick', w: 4 }], min: 0.4, max: 10, schritt: 0.1, vorgabe: 1.2 },
-  marker: { stufen: [{ name: 'Schmal', w: 8 }, { name: 'Mittel', w: 14 }, { name: 'Breit', w: 22 }], min: 4, max: 40, schritt: 1, vorgabe: 14 },
-  eraser: { stufen: [{ name: 'Klein', w: 6 }, { name: 'Mittel', w: 12 }, { name: 'Groß', w: 24 }], min: 3, max: 48, schritt: 1, vorgabe: 12 },
-} as const;
-type StaerkeWerkzeug = keyof typeof STAERKEN;
-const STAERKEN_KEY = 'pixinotes-stift-staerken';
-function staerkenLesen(): Record<StaerkeWerkzeug, number> {
-  const v = { pen: STAERKEN.pen.vorgabe as number, marker: STAERKEN.marker.vorgabe as number, eraser: STAERKEN.eraser.vorgabe as number };
-  try {
-    const g = JSON.parse(localStorage.getItem(STAERKEN_KEY) ?? '{}') as Partial<Record<StaerkeWerkzeug, number>>;
-    for (const k of Object.keys(v) as StaerkeWerkzeug[]) {
-      const x = g[k];
-      if (typeof x === 'number' && x >= STAERKEN[k].min && x <= STAERKEN[k].max) v[k] = x;
-    }
-  } catch { /* Vorgaben */ }
-  return v;
-}
+// M354/M609: Stärken je Werkzeug (drei Stufen + Regler) und ihr Speicher liegen in lib/stiftStaerken.ts — die
+// Präsentation (FolienStift) nimmt dieselbe Wahl.
 /** Board-Breite aus Bildschirm-Punkten — der Zoom wird begrenzt, damit ein Strich aus der Vogelschau nicht riesig wird */
 const aufBoard = (bild: number, zoom: number) => Math.round((bild / Math.min(4, Math.max(0.25, zoom))) * 100) / 100;
 /** M324: Nach dem Absetzen so lange Ruhe → erkannter Text als Vorschlag */
@@ -131,11 +110,8 @@ export function DrawingLayer() {
   const ai = useBoard((s) => s.ai);
   const [erkennt, setErkennt] = useState(false);
   const [staerken, setStaerken] = useState(staerkenLesen);
-  const staerkeSetzen = (w: StaerkeWerkzeug, x: number) => setStaerken((alt) => {
-    const neu = { ...alt, [w]: Math.min(STAERKEN[w].max, Math.max(STAERKEN[w].min, x)) };
-    try { localStorage.setItem(STAERKEN_KEY, JSON.stringify(neu)); } catch { /* egal */ }
-    return neu;
-  });
+  // M609: Die Präsentation setzt dieselbe Wahl — das Board ist währenddessen ausgehängt und liest sie beim Einhängen neu
+  const staerkeSetzen = (w: StaerkeWerkzeug, x: number) => setStaerken(staerkeMerken(staerken, w, x));
   /** M324: Vorschlag nach der Schreibpause — Text (oder „erkenne…"), Lage in Flow-Koordinaten */
   const [vorschlag, setVorschlag] = useState<{ ids: string[]; text: string; zeilen: ZeileMitArt[]; x: number; y: number; oben: number; status: 'erkennt' | 'ki' | 'fertig' } | null>(null);
   const vorschlagTimer = useRef<number | null>(null);
@@ -1397,16 +1373,17 @@ export function DrawingLayer() {
           const w: StaerkeWerkzeug = tool === 'eraser' ? 'eraser' : isMarker ? 'marker' : 'pen';
           const def = STAERKEN[w];
           const jetzt = staerken[w];
-          const was = w === 'eraser' ? 'Radierergröße' : w === 'marker' ? 'Markerbreite' : 'Strichstärke';
+          const was = staerkeWas(w);
           return (
             <>
               {def.stufen.map((st, i) => (
                 <button
                   key={st.name}
-                  className={`draw-dicke ${Math.abs(jetzt - st.w) < 0.05 ? 'on' : ''}`}
+                  className={`draw-dicke ${istStufe(jetzt, st.w) ? 'on' : ''}`}
                   title={`${st.name} (${st.w} Pt.)`}
                   aria-label={`${was} ${st.name.toLowerCase()}`}
                   data-staerke={st.w}
+                  aria-pressed={istStufe(jetzt, st.w)}
                   onClick={() => staerkeSetzen(w, st.w)}
                 >
                   <i className={w === 'eraser' ? 'ring' : w === 'marker' ? 'balken' : ''} style={{ width: 4 + i * 3.5, height: w === 'marker' ? 3 + i * 2.5 : 4 + i * 3.5 }} />

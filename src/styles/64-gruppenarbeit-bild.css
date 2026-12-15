@@ -533,12 +533,24 @@ html[data-alles-zeigen] :is(.gruppen-timer, .reakt-schicht) { display: none !imp
 .folien-farben { display: inline-flex; flex-direction: column; align-items: center; gap: 6px; padding: 7px 0; margin: 2px 0; border-top: 1px solid rgba(255, 255, 255, .14); border-bottom: 1px solid rgba(255, 255, 255, .14); }
 .folien-farbe { width: 22px; height: 22px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .28); padding: 0; cursor: pointer; }
 .folien-farbe.an { border-color: #fff; box-shadow: 0 0 0 2px var(--accent-fill); }
+/* M609: Stärke — drei Stufen wie die Board-Palette (Punkt, Balken, Ring), zwischen Werkzeugen und Farben */
+.folien-staerken { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 0; margin: 2px 0; border-top: 1px solid rgba(255, 255, 255, .14); border-bottom: 1px solid rgba(255, 255, 255, .14); }
+.folien-staerken + .folien-farben { border-top: none; margin-top: 0; }
+.folien-dicke { width: 30px; height: 30px; padding: 0; border: none; border-radius: 50%; background: none; display: grid; place-items: center; cursor: pointer; }
+.folien-dicke i { display: block; border-radius: 50%; background: #e9ebee; }
+.folien-dicke i.balken { border-radius: 2px; opacity: .8; }
+.folien-dicke i.ring { background: none; border: 1.5px solid #e9ebee; box-sizing: border-box; }
+.folien-dicke:hover { background: rgba(255, 255, 255, .1); }
+.folien-dicke.an { box-shadow: inset 0 0 0 1.5px #fff; background: rgba(255, 255, 255, .14); }
 .folien-palette button:focus-visible, .folien-farbe:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 /* flache und schmale Schirme: quer unter der Kopfzeile — die Säule läge sonst auf dem Text */
 @media (max-height: 520px), (max-width: 620px) {
   .folien-palette { left: 50%; top: 52px; transform: translateX(-50%); flex-direction: row; max-height: none; max-width: calc(100% - 16px); padding: 5px 6px; overflow-x: auto; }
   .folien-palette > button, .folien-farbe { flex: none; }
   .folien-farben { flex-direction: row; padding: 0 7px; margin: 0 2px; border: none; border-left: 1px solid rgba(255, 255, 255, .14); border-right: 1px solid rgba(255, 255, 255, .14); }
+  .folien-staerken { flex-direction: row; padding: 0 5px; margin: 0 2px; border: none; border-left: 1px solid rgba(255, 255, 255, .14); border-right: 1px solid rgba(255, 255, 255, .14); }
+  .folien-staerken + .folien-farben { border-left: none; margin-left: 0; }
+  .folien-dicke { flex: none; }
 }
 /* Kommentare: eine Spalte rechts — auf breiten Schirmen rückt die Folie zur Seite, nichts wird verdeckt */
 .folien-kommentare {
