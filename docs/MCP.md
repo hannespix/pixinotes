@@ -63,6 +63,11 @@ Schreibt die App (oder ein anderes Gerät) zwischen Lesen und Schreiben, liest d
 | `pixinotes_hochladen` | Bild oder Datei als Karte auf ein Board legen (M568) – aus Text, Base64, von einer https-Adresse, über einen Upload in zwei Schritten oder (nur lokal) von einem Pfad. Siehe [Bilder und Dateien](#bilder-und-dateien-m568) |
 | `pixinotes_datei_abrufen` | Den Inhalt einer Karte als Datei abholen (M573): Datei-Karte, Bild-Karte, jede Notiz als Word-Datei – bei einer Word-Notiz die aktuelle Fassung oder das Original. Kleine Textdateien als Text, sonst eine Download-Adresse auf Zeit (Konto) oder eine Datei im freigegebenen Ordner (lokal). Siehe [Dateien abrufen](#dateien-abrufen-m573) |
 
+Seit M611 steht im Board des PixiNotes-Kontos für ein großes eingebettetes Bild (oder eine eingebettete Datei) nur
+ein Verweis; der Inhalt liegt als `inhalt-<Kennung>` im Dateispeicher (`docs/meilensteine/M611-konto-abgleich-schlank.md`).
+Der Server trägt Verweise beim Schreiben unverändert weiter, und `pixinotes_datei_abrufen` holt den Inhalt dazu
+(`mcp/abruf.ts`, `inhaltLesen` in `mcp/kontoSpeicher.ts`). Die Edge Function muss dafür einmal neu ausgerollt werden.
+
 **„aktuell"** (M565): Wo ein Board anzugeben ist, genügt `aktuell` – gemeint ist das Board, an dem zuletzt gearbeitet
 wurde (im Konto: die zuletzt geschriebene Board-Zeile; sonst die jüngste inhaltliche Änderung einer Karte; ohne beides
 das Board, das die App beim letzten Ablegen offen hatte). Was im Browser gerade offen ist, sieht der Server nicht:

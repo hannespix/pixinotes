@@ -3,6 +3,7 @@ import { nachLazy } from '../../lib/nachLazy';
 import type { NodeProps } from '@xyflow/react';
 import { wordEntschaerfen } from '../../lib/sicher';
 import { mutedHistory, runDerived, selectActiveBoard, useBoard, useKarteFest } from '../../store';
+import { istInhaltVerweis } from '../../lib/inhaltVerweis';
 import type { FileNode } from '../../types';
 import { formatBytes, MAX_EMBED_BYTES } from '../../lib/parseEmail';
 import { triggerDownload } from '../../lib/download';
@@ -200,6 +201,8 @@ export function FileCard({ id, data, selected }: NodeProps<FileNode>) {
    */
   if (istBild && !bildKaputt && file.rahmen !== true) {
     const anlegen = (e: React.SyntheticEvent<HTMLImageElement>) => {
+      // M611: Der Platzhalter eines noch nicht geholten Inhalts ist nicht das Bild — seine Form nicht übernehmen
+      if (istInhaltVerweis(file.dataUrl)) return;
       const el = e.currentTarget;
       if (!(el.naturalWidth > 0 && el.naturalHeight > 0)) return;
       const st = useBoard.getState();

@@ -25,6 +25,9 @@ export interface Speicher {
   sichern(stand: Stand, geaendert: Set<string>, anhaenge?: Map<string, Anhang>): Promise<void>;
   /** M566: Den Anhang einer Karte als Text lesen (Quelltext einer HTML-App) — `null`, wenn er hier nicht liegt */
   anhangLesen(id: string): Promise<string | null>;
+  /** M611: Einen großen eingebetteten Inhalt lesen, für den im Board des Kontos nur ein Verweis steht
+   *  (Objekt `inhalt-<Kennung>` im Dateispeicher) — `null`, wenn er dort nicht liegt. Nur das PixiNotes-Konto. */
+  inhaltLesen?(kennung: string): Promise<string | null>;
   /** M568: größter Anhang, den diese Ablage nimmt (Bytes) */
   anhangMax: number;
   /**

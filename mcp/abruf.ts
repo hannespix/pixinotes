@@ -28,6 +28,7 @@
 //
 // Ohne Node-Module (läuft auch in der Edge Function).
 import type { AppNode } from '../src/types';
+import { kennungVon, verweisKennung } from '../src/lib/kontoVerweis';   // M611
 import { WORD_MIME, wordVon } from '../src/lib/wordBezug';
 import { noteTitle } from '../src/lib/notiz';
 import { docxAusBloecken } from '../src/lib/wordSchreiben';
@@ -145,11 +146,30 @@ async function quelleVon(n: AppNode, fassung: Fassung): Promise<Quelle> {
 }
 
 /**
+ * M611: Im Board des Kontos steht für ein großes eingebettetes Bild (oder eine eingebettete Datei) nur ein Verweis —
+ * der Inhalt liegt im Dateispeicher (src/lib/kontoInhalte.ts). Zum Abrufen wird er geholt und geprüft; ist er nicht zu
+ * bekommen, gilt die Karte als „ohne Inhalt in dieser Ablage" (nie wird das Platzhalter-Bild des Verweises geliefert).
+ * Der Server ändert an den Boards dabei nichts: Was er schreibt, trägt den Verweis unverändert weiter.
+ */
+async function mitInhalt(n: AppNode, sp: Speicher): Promise<AppNode> {
+  const d = (n.data ?? {}) as Record<string, unknown>;
+  for (const feld of ['src', 'dataUrl']) {
+    const k = verweisKennung(d[feld]);
+    if (!k) continue;
+    const t = (await sp.inhaltLesen?.(k).catch(() => null)) ?? null;
+    const gut = typeof t === 'string' && t.startsWith('data:') && kennungVon(t) === k;
+    return { ...n, data: { ...d, [feld]: gut ? t : '' } } as AppNode;
+  }
+  return n;
+}
+
+/**
  * Den Inhalt einer Karte abrufen. `fassung` zählt nur bei Notizen (aktuell = als Word-Datei errechnet, original = die
  * Datei, aus der eine Word-Notiz entstand); `als`: auto = kleine Textdateien als Text, sonst Download-Adresse bzw.
  * Datei auf dem Rechner; adresse = immer die Adresse; bild = das Bild zum Ansehen in der Antwort.
  */
-export async function karteAbrufen(n: AppNode, fassung: Fassung, als: AbrufArt, h: AbrufHilfen): Promise<AbrufErgebnis> {
+export async function karteAbrufen(n0: AppNode, fassung: Fassung, als: AbrufArt, h: AbrufHilfen): Promise<AbrufErgebnis> {
+  const n = await mitInhalt(n0, h.sp);
   const q = await quelleVon(n, fassung);
   if ('grund' in q) return q;
   if (q.art === 'netz') return { text: `Das Bild „${q.name}" ist von einer Internet-Adresse eingebunden – sein Inhalt liegt nicht in PixiNotes. Adresse: ${q.url}` };

@@ -62,6 +62,46 @@ const lesen = (): Record<string, Eintrag> => { try { return JSON.parse(localStor
 const schreiben = (m: Record<string, Eintrag>): void => { try { localStorage.setItem(KEY, JSON.stringify(m)); } catch { /* voll */ } };
 const basisKey = (boardId: string): string => `gast:basis:${boardId}`;
 
+// ---------- M611: Große Inhalte liegen im Dateispeicher des Besitzers, in seiner Zeile steht ein Verweis ----------
+// (lib/kontoInhalte.ts, nachgeladen). Ein Gast holt die Inhalte über signierte Adressen, die das Gerät des Besitzers
+// an den Link bzw. die Freigabe schreibt (wie die Anhänge, M384) — in der Liste `dateien` als `inhalt-<Kennung>`.
+type InhalteModul = typeof import('./kontoInhalte');
+let inhalteModul: InhalteModul | null = null;
+const inhalteLaden = async (): Promise<InhalteModul | null> => (inhalteModul ??= await import('./kontoInhalte').catch(() => null));
+const offenTimer = new Map<string, ReturnType<typeof setTimeout>>();
+/** Die Zeile des Besitzers (als Objekt) in die Form des Stores bringen: Verweise durch ihre Inhalte ersetzen */
+async function gastEinsetzen(roh: unknown, boardId: string, dateien: GastDatei[] | undefined): Promise<unknown> {
+  const ki = await inhalteLaden();
+  if (!ki) return roh;
+  const server = supabaseKonfig().url;
+  const adressen = new Map<string, string>();
+  for (const d of dateien ?? []) if (typeof d?.id === 'string' && d.id.startsWith('inhalt-') && typeof d.url === 'string') adressen.set(d.id.slice('inhalt-'.length), d.url);
+  const e = await ki.einsetzen(roh, {
+    wurzeln: () => useBoard.getState().boards,
+    boardId,
+    holen: async (kennung) => {
+      const url = adressen.get(kennung);
+      // nur signierte Adressen des eigenen Servers
+      if (!url || !server || !url.startsWith(`${server}/storage/v1/object/sign/pixinotes/`)) return null;
+      const r = await fetch(url);
+      return r.ok ? r.text() : null;
+    },
+  });
+  ki.offenMerken(boardId, e.offen);
+  // Ein Inhalt war (noch) nicht zu bekommen — meist steht seine Adresse einen Augenblick nach der Zeile am Link.
+  // Der Verweis bleibt stehen (Platzhalter), später noch einmal lesen.
+  clearTimeout(offenTimer.get(boardId));
+  const warten = ki.offenIn(boardId);
+  if (warten !== null) offenTimer.set(boardId, setTimeout(() => { if (lesen()[boardId]) void abgleichen(boardId); }, warten + 50));
+  return e.wert;
+}
+/** Für den Weg zum Server: Was der Besitzer als Verweis hält, geht als Verweis zurück. Neues reist im Board — in den
+ *  Dateispeicher des Besitzers schreibt nur dessen Gerät (es macht die Karte mit seinem nächsten Schreiben schlank). */
+const gastSchlank = <T,>(x: T, boardId: string): T => {
+  const ki = inhalteModul;
+  return ki ? ki.schlank(x, (k) => ki.istBekannt(boardId, k)) : x;
+};
+
 class GastFehler extends Error { constructor(public art: 'vorbedingung' | 'keine-freigabe' | 'netz' | 'fehlt' | 'abgelehnt' | 'nicht-erlaubt', text: string) { super(text); } }
 /** Server-Funktion mit dem öffentlichen Schlüssel aufrufen — kein Konto nötig */
 async function rpc<T>(name: string, body: unknown): Promise<T> {
@@ -561,6 +601,7 @@ async function holen(boardId: string, vorSchreiben = false): Promise<void> {
     let roh: unknown = JSON.parse(g.inhalt);
     // M538: Verweise einer älteren App-Fassung erst durch die Bilder dieses Geräts ersetzen (sonst würde das Bild leer)
     if (g.inhalt.includes('"pixinotes-ablage:')) roh = (await import('../store/ablageIdb').then((a) => a.verweiseReparieren({ boards: [roh as BoardDoc] }), () => ({ boards: [roh as BoardDoc] }))).boards[0];
+    roh = await gastEinsetzen(roh, boardId, g.dateien);   // M611
     const b = boardVonAussen(roh, boardId); if (!b) return; fremd = gezeichnet(b, g, e.token);
   } catch { return; }
   if (!tabellenMischen.f) await import('./tabellenUmbau').catch(() => null);   // M528: Tabellen nach Umbau-Protokoll mischen
@@ -745,7 +786,9 @@ async function hinaus(boardId: string, nachgesehen?: { version?: number }): Prom
   const mitWenn = riskant && wenn !== undefined;
   try {
     // `wenn` reist nur zum Server, nicht in den Kanal (`p` bleibt der reine Patch)
-    const r = await rpc<{ version: number; vor: number; geprueft?: boolean }>('gast_aendern', { p_token: e.token, p_patch: mitWenn ? { ...p, wenn: { version: wenn } } : p });
+    // M611: zum Server mit Verweisen (`sende`); Kanal und Kette behalten den Patch in Store-Form (`p`)
+    const sende = gastSchlank(p, boardId);
+    const r = await rpc<{ version: number; vor: number; geprueft?: boolean }>('gast_aendern', { p_token: e.token, p_patch: mitWenn ? { ...sende, wenn: { version: wenn } } : sende });
     vorbedingungVersuche.delete(boardId);
     const v = Number(r.version); const vor = Number(r.vor);
     kanaele.get(boardId)?.senden('delta', JSON.stringify(p).length <= DELTA_MAX_ZEICHEN ? { v, vor, p } : { v, vor });
@@ -783,7 +826,9 @@ async function hinausGanz(boardId: string, versuch = 0): Promise<void> {
   const text = kern(zuSchreiben);
   if (basis && text === kern(basis)) return;
   try {
-    const v = await rpc<number | string>('gast_schreiben', { p_token: e.token, p_inhalt: text, p_stempel: stempel(text), p_wenn_version: e.version });
+    // M611: der Inhalt mit Verweisen; der Stempel gilt weiter der Store-Form
+    const sende = inhalteModul?.hatGrosses(zuSchreiben) ? JSON.stringify(gastSchlank(JSON.parse(text) as unknown, boardId)) : text;
+    const v = await rpc<number | string>('gast_schreiben', { p_token: e.token, p_inhalt: sende, p_stempel: stempel(text), p_wenn_version: e.version });
     const m = lesen();
     if (m[boardId]) { m[boardId] = { ...m[boardId], version: Number(v) }; schreiben(m); }
     basisSetzen(boardId, ohneAuswahl(zuSchreiben));
@@ -810,7 +855,7 @@ async function serverGilt(boardId: string): Promise<void> {
   try { g = await rpc<Gelesen | null>('gast_lesen', { p_token: e.token }); } catch { return; }
   if (!g) { beendet(boardId); return; }
   let fremd: BoardDoc;
-  try { const b = boardVonAussen(JSON.parse(g.inhalt), boardId); if (!b) return; fremd = gezeichnet(b, g, e.token); } catch { return; }
+  try { const b = boardVonAussen(await gastEinsetzen(JSON.parse(g.inhalt), boardId, g.dateien), boardId); if (!b) return; fremd = gezeichnet(b, g, e.token); } catch { return; }
   const st = useBoard.getState();
   const lokal = st.boards.find((b) => b.id === boardId);
   if (!lokal) return;
@@ -1061,7 +1106,13 @@ const anhangKenn = (liste: Array<{ id: string; groesse?: number }>): string => J
 async function anhangListe(s: { url?: string; userId: string }, board: BoardDoc, alt: GastDatei[]): Promise<GastDatei[] | null> {
   // M371: Datei-Karten und eigene HTML-Tools (deren Quelltext liegt wie ein Anhang im Konto)
   const karten = board.nodes.filter((n) => !!anhangKarte(n) && !n.archived && !(n.data as { dataUrl?: string }).dataUrl);
-  const soll = anhangKenn(karten.map((n) => ({ id: n.id, groesse: anhangKarte(n)!.size })));
+  // M611: dazu die großen eingebetteten Inhalte, die im Dateispeicher liegen (im Board des Kontos steht nur ihr Verweis).
+  // Was die Liste schon nennt, bleibt, solange das Board den Inhalt noch enthält — ob er „gesichert" ist, weiß dieses
+  // Gerät erst wieder nach dem ersten Blick in den Dateispeicher (sonst fiele nach jedem Neustart alles aus der Liste).
+  const ki = await inhalteLaden();
+  const inhalte = ki ? [...ki.inhalteIn(board).keys()].filter((k) => ki.istGesichert(k) || alt.some((d) => d.id === `inhalt-${k}`)) : [];
+  const inhaltGroesse = (k: string): number => Number(k.slice(k.lastIndexOf('-') + 1)) || 0;
+  const soll = anhangKenn([...karten.map((n) => ({ id: n.id, groesse: anhangKarte(n)!.size })), ...inhalte.map((k) => ({ id: `inhalt-${k}`, groesse: inhaltGroesse(k) }))]);
   /* M388: Die Adressen gelten 30 Tage statt zehn Jahre und werden erneuert, sobald weniger als die Hälfte übrig
      ist (oder sie noch aus der Zeit ohne Ablauf stammen). Eine signierte Adresse lässt sich nicht einzeln
      zurückziehen — wer sie einmal hatte, kam auch nach „Link widerrufen" weiter an die Datei. */
@@ -1084,6 +1135,19 @@ async function anhangListe(s: { url?: string; userId: string }, board: BoardDoc,
       const d = anhangKarte(n)!;
       dateien.push({ id: n.id, name: d.name, mime: d.mime, groesse: d.size, url: /^https?:/.test(relativ) ? relativ : `${s.url ?? ''}/storage/v1${relativ.startsWith('/') ? '' : '/'}${relativ}`, bis: jetzt + ANHANG_GILT_MS });
     } catch { if (vorher) dateien.push({ ...vorher, groesse: anhangKarte(n)!.size }); /* diese Datei beim nächsten Mal */ }
+  }
+  for (const k of inhalte) {
+    const id = `inhalt-${k}`;
+    const vorher = alt.find((d) => d.id === id);
+    if (vorher && frisch(vorher)) { dateien.push(vorher); continue; }
+    try {
+      const sig = await kontoAnfrage(`${s.url ?? ''}/storage/v1/object/sign/pixinotes/${encodeURIComponent(s.userId)}/${encodeURIComponent(id)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ expiresIn: Math.round(ANHANG_GILT_MS / 1000) }) });
+      if (!sig.ok) { if (vorher) dateien.push(vorher); continue; }
+      const j = (await sig.json()) as { signedURL?: string; signedUrl?: string };
+      const relativ = j.signedURL ?? j.signedUrl ?? '';
+      if (!relativ) { if (vorher) dateien.push(vorher); continue; }
+      dateien.push({ id, name: 'inhalt', mime: 'text/plain', groesse: inhaltGroesse(k), url: /^https?:/.test(relativ) ? relativ : `${s.url ?? ''}/storage/v1${relativ.startsWith('/') ? '' : '/'}${relativ}`, bis: jetzt + ANHANG_GILT_MS });
+    } catch { if (vorher) dateien.push(vorher); }
   }
   return anhangKenn(dateien) === anhangKenn(alt) && JSON.stringify(dateien.map((d) => d.url)) === JSON.stringify(alt.map((d) => d.url)) ? null : dateien;
 }
@@ -1195,6 +1259,7 @@ export async function gastBeitreten(token: string): Promise<GastErgebnis> {
   let roh: BoardDoc;
   try { roh = JSON.parse(g.inhalt) as BoardDoc; } catch { throw new Error('Das geteilte Board ist beschädigt.'); }
   if (!roh?.id || typeof roh.id !== 'string' || !Array.isArray(roh.nodes)) throw new Error('Das geteilte Board ist beschädigt.');
+  roh = (await gastEinsetzen(roh, roh.id, g.dateien)) as BoardDoc;   // M611: Verweise des Besitzers durch die Inhalte ersetzen
   roh = boardVonAussen(roh, roh.id) ?? roh;   // M388: ungültige Karten fallen weg, Adressen werden entschärft
   const st = useBoard.getState();
   let da = st.boards.find((b) => b.id === roh.id);
@@ -1250,6 +1315,9 @@ export function gastVerlassen(boardId: string): void {
 export function initGastSync(): void {
   if (gestartet) return;
   gestartet = true;
+  // M611: Lädt das Gerät des Besitzers neue Inhalte in den Dateispeicher, erneuert es die Adressen für seine Gäste,
+  // BEVOR es die Zeile mit den Verweisen schreibt (lib/kontoSync.ts ruft den Haken)
+  void inhalteLaden().then((ki) => { if (ki) ki.inhalteHaken.freigeben = anhaengeFreigeben; });
   {
     // Selbstheilung: Ein Board, das als „per Link" markiert ist, aber keinen Eintrag (mehr) hat, bekommt ihn wieder —
     // der erste Abgleich holt Version, Rolle und Kanal. (Eintrag ohne solches Board: räumt der Abgleich weg.)

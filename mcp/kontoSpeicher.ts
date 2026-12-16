@@ -144,6 +144,13 @@ export function kontoSpeicher(o: KontoZugang): Speicher {
       if (!res.ok) throw new Error(`PixiNotes-Konto: HTTP ${res.status}`);
       return res.text();
     },
+    async inhaltLesen(kennung) {
+      await anmelden();
+      const res = await hole(platz(`inhalt-${kennung}`, true), { headers: { apikey: o.key, Authorization: `Bearer ${token}` } });
+      if (res.status === 400 || res.status === 404) return null;
+      if (!res.ok) throw new Error(`PixiNotes-Konto: HTTP ${res.status}`);
+      return res.text();
+    },
     anhangMax: KONTO_DATEI_MAX,
     // M573: der Anhang Byte für Byte — gelesen wird höchstens bis zur Grenze, eine angekündigte Übergröße gar nicht
     async anhangBytes(id, max) {

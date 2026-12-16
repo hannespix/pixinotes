@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import type { NodeProps } from '@xyflow/react';
 import { runDerived, selectActiveBoard, useBoard, useKarteFest } from '../../store';
+import { istInhaltVerweis } from '../../lib/inhaltVerweis';
 import { triggerDownload } from '../../lib/download';
 import type { ImageNode } from '../../types';
 import { CardShell } from './CardShell';
@@ -42,6 +43,8 @@ export function ImageCard({ id, data, selected }: NodeProps<ImageNode>) {
      rahmenlos stünde das Bild dann mit leeren Streifen in seiner Auswahl. Einmal an das Bild anlegen. */
   const anlegen = (e: SyntheticEvent<HTMLImageElement>) => {
     if (rahmen) return;
+    // M611: Der Platzhalter eines noch nicht geholten Inhalts ist nicht das Bild — seine Form nicht übernehmen
+    if (istInhaltVerweis(img.src)) return;
     const el = e.currentTarget;
     if (!(el.naturalWidth > 0 && el.naturalHeight > 0)) return;
     const s = useBoard.getState();
