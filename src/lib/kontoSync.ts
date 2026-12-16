@@ -49,6 +49,24 @@ export const DATEI_SOFORT_BYTES = 8 * 1024 * 1024;
 export const dateiMaxBytes = (s: KontoSitzung | null = loadKonto()): number => (s?.anbieter === 'supabase' ? DATEI_MAX_BYTES_KONTO : DATEI_MAX_BYTES);
 export const kontoDateiMaxMb = (s: KontoSitzung | null = loadKonto()): number => Math.round(dateiMaxBytes(s) / (1024 * 1024));
 const BUCKET = 'pixinotes';
+
+// ---------- M611: Große Inhalte liegen im Dateispeicher, im Board-Stand des Kontos steht ein Verweis ----------
+// Die Übersetzung (lib/kontoInhalte.ts) wird nachgeladen — sie gehört nicht ins Start-Paket. Nur beim PixiNotes-Konto:
+// Google Drive und OneDrive halten das Board weiter als eine Datei mit allem darin.
+type InhalteModul = typeof import('./kontoInhalte');
+let inhalteModul: InhalteModul | null = null;
+const inhalteLaden = async (): Promise<InhalteModul | null> => {
+  if (loadKonto()?.anbieter !== 'supabase') return null;
+  return (inhalteModul ??= await import('./kontoInhalte').catch(() => null));
+};
+/** Karten je eigenem Board, die auf dem Server noch große data-URLs tragen (aus der Zeit davor oder von einem älteren
+ *  Gerät) — sie werden beim nächsten eigenen Schreiben dieses Boards mit schlank (kein Massenlauf) */
+const fettKarten = new Map<string, Set<string>>();
+/** Ein Verweis, der beim letzten Lesen offen blieb, ließ sich jetzt auflösen — der Stand gehört eingearbeitet, auch
+ *  wenn der Server sonst nichts Neues hat */
+let nachgeloest = false;
+/** Inhalte, die dieses Gerät hat, auf die das Konto verweist — nachsehen, ob ihr Objekt im Dateispeicher (noch) steht */
+const inhaltPruefen = new Set<string>();
 export const GOOGLE_SCOPE_DRIVE = 'https://www.googleapis.com/auth/drive.appdata';
 export const MS_SCOPE_DRIVE = 'Files.ReadWrite.AppFolder User.Read offline_access';
 
@@ -83,6 +101,8 @@ export function kontoAbmelden(): void {
   zuGrossSetzen({});   // M581: ohne Konto bleibt kein Board „zu groß für den Abgleich"
   anmeldungNoetig = false;
   angewandt = null;
+  // M611: Was im Dateispeicher dieses Kontos liegt, gilt für das nächste nicht
+  inhalteModul?.lagerVergessen(); fettKarten.clear(); fremdAdressen.clear(); inhaltPruefen.clear(); nachgeloest = false;
 }
 
 // ---------- Anmeldung ----------
@@ -157,6 +177,8 @@ export async function kontoLoeschen(): Promise<void> {
   zuGrossSetzen({});   // M581: ohne Konto bleibt kein Board „zu groß für den Abgleich"
   anmeldungNoetig = false;
   angewandt = null;
+  // M611: Was im Dateispeicher dieses Kontos liegt, gilt für das nächste nicht
+  inhalteModul?.lagerVergessen(); fettKarten.clear(); fremdAdressen.clear(); inhaltPruefen.clear(); nachgeloest = false;
 }
 
 /** Gültiges Token — still erneuert, wenn nötig. Wirft mit Klartext, wenn eine neue Anmeldung nötig ist. */
@@ -691,6 +713,93 @@ export async function kontoObjekteLoeschen(namen: string[]): Promise<number> {
   return n;
 }
 
+// ---------- M611: Inhalte (`inhalt-<Kennung>`) im Dateispeicher ----------
+const inhaltPfad = (kennung: string, lesen = false): string => {
+  const s = loadKonto();
+  return `${s?.url ?? ''}/storage/v1/object/${lesen ? 'authenticated/' : ''}${BUCKET}/${encodeURIComponent(s?.userId ?? '')}/${encodeURIComponent(`inhalt-${kennung}`)}`;
+};
+const inhaltZugang = (): import('./kontoInhalte').Zugang => ({
+  async liste() {
+    const o = await kontoObjekte();
+    if (!o) return null;
+    const aus = new Set<string>();
+    for (const name of o.keys()) if (name.startsWith('inhalt-')) aus.add(name.slice('inhalt-'.length));
+    return aus;
+  },
+  async hochladen(kennung, text) {
+    // Als Text (die data-URL selbst): Sie kommt genau so zurück, und die Prüfsumme lässt sich ohne Umrechnen prüfen
+    const res = await anfrage(inhaltPfad(kennung), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8', 'x-upsert': 'true' }, body: text });
+    if (res.ok) return 'ok';
+    const t = await res.text().catch(() => '');
+    // Dateispeicher fehlt (Migration M329 nicht eingespielt): für diese Sitzung bleibt alles im Board wie bisher
+    if (res.status === 404 || (res.status === 400 && /[Bb]ucket not found/.test(t))) return 'aus';
+    return 'fehler';
+  },
+});
+/** Einen Inhalt aus dem EIGENEN Ordner holen — `null`: nicht zu bekommen (die Prüfsumme prüft der Aufrufer) */
+async function inhaltHolen(kennung: string): Promise<string | null> {
+  const res = await anfrage(inhaltPfad(kennung, true));
+  return res.ok ? res.text() : null;
+}
+/** Die signierten Adressen der Inhalte eines geteilten Boards (stehen an der Freigabe, vom Gerät des Besitzers) */
+const fremdAdressen = new Map<string, { am: number; adressen: Map<string, string> }>();
+async function fremdInhaltHolen(besitzer: string, boardId: string, kennung: string): Promise<string | null> {
+  const s = loadKonto();
+  if (!s?.userId || !s.url) return null;
+  let e = fremdAdressen.get(boardId);
+  if (!e || Date.now() - e.am > 20_000) {
+    const r = await anfrage(`${restUrl()}/board_freigaben?select=dateien&besitzer=eq.${encodeURIComponent(besitzer)}&board_id=eq.${encodeURIComponent(boardId)}&gast_id=eq.${encodeURIComponent(s.userId)}`, { cache: 'no-store' });
+    if (!r.ok) return null;
+    const z = (await r.json()) as Array<{ dateien?: Array<{ id?: unknown; url?: unknown }> | null }>;
+    const adressen = new Map<string, string>();
+    for (const d of (Array.isArray(z[0]?.dateien) ? z[0].dateien : [])) {
+      if (typeof d?.id === 'string' && d.id.startsWith('inhalt-') && typeof d.url === 'string') adressen.set(d.id.slice('inhalt-'.length), d.url);
+    }
+    e = { am: Date.now(), adressen };
+    fremdAdressen.set(boardId, e);
+  }
+  const url = e.adressen.get(kennung);
+  // nur signierte Adressen des eigenen Servers — nie irgendeine Adresse, die jemand in die Liste schreibt
+  if (!url || !url.startsWith(`${s.url}/storage/v1/object/sign/${BUCKET}/`)) return null;
+  const res = await fetch(url);
+  return res.ok ? res.text() : null;
+}
+/** Wo ein Inhalt auf diesem Gerät stecken kann */
+const inhaltWurzeln = (): unknown[] => [...useBoard.getState().boards, ...[...gelesen.values()].map((g) => g.board)];
+/**
+ * Eine Board-Zeile vom Server (als Objekt) in die Form des Stores bringen. Eigene Zeile: `besitzer` leer.
+ * Merkt, was offen blieb (späterer Versuch) und welche Karten auf dem Server noch große Inhalte tragen.
+ */
+async function zeileEinsetzen(roh: unknown, boardId: string, besitzer?: string): Promise<{ roh: unknown; verweise: number }> {
+  const ki = await inhalteLaden();
+  if (!ki) return { roh, verweise: 0 };
+  const e = await ki.einsetzen(roh, besitzer
+    ? { wurzeln: inhaltWurzeln, holen: (k) => fremdInhaltHolen(besitzer, boardId, k), boardId }
+    : { wurzeln: inhaltWurzeln, holen: inhaltHolen });
+  if (ki.offenMerken(boardId, e.offen)) nachgeloest = true;
+  if (!besitzer) {
+    if (e.fett.length) fettKarten.set(boardId, new Set(e.fett)); else fettKarten.delete(boardId);
+    for (const k of e.lokal) inhaltPruefen.add(k);
+  }
+  return { roh: e.wert, verweise: e.verweise.length };
+}
+/**
+ * Regel gegen stillen Verlust: Verweist das Konto auf einen Inhalt, den dieses Gerät selbst hat, sieht es einmal nach,
+ * ob das Objekt im Dateispeicher steht — und lädt es sonst (wieder) hoch. So heilt sich ein Verweis ohne Objekt, sobald
+ * irgendein Gerät mit dem Inhalt das Board liest.
+ */
+async function inhalteNachsehen(): Promise<void> {
+  const ki = await inhalteLaden();
+  if (!ki || !inhaltPruefen.size || getWriterRole() !== 'writer') return;
+  const kennungen = [...inhaltPruefen].filter((k) => !ki.istGesichert(k));
+  inhaltPruefen.clear();
+  if (!kennungen.length) return;
+  const wurzeln = inhaltWurzeln();
+  const inhalte = new Map<string, () => string | null>();
+  for (const k of kennungen) inhalte.set(k, () => ki.lokalFinden(k, wurzeln));
+  await ki.sicherstellen(inhalte, inhaltZugang()).catch(() => 0);
+}
+
 let nachreichenAm = 0;
 /**
  * M529 (b): Dateien, die dieses Gerät hat und die im Konto fehlen, hochladen. Zwei Fälle: Die Umgebung nennt die
@@ -997,8 +1106,9 @@ export async function kontoLesen(): Promise<{ payload: SyncPayload; kenn: Kenn }
     // Unverändert seit dem letzten Lesen? Dann aus dem Lese-Speicher — NICHT aus der Basis:
     // Die Basis trägt nur eingearbeitete Stände; nach einem „später" (der Nutzer tippte)
     // hielte sie den alten Inhalt und die Zusammenführung sähe fremde Karten als gelöscht.
+    // M611: … außer, es stehen noch Verweise offen und ein neuer Versuch ist fällig
     const c = gelesen.get(id);
-    if (c && c.st === st) {
+    if (c && c.st === st && !inhalteModul?.offenFaellig(id)) {
       boards.push(c.board);
       if (SERVER_STEMPEL.test(st)) alias[id] = alt.alias?.[id]?.st === st ? alt.alias[id] : { st, hash: fingerabdruck(c.board) };
       continue;
@@ -1009,7 +1119,8 @@ export async function kontoLesen(): Promise<{ payload: SyncPayload; kenn: Kenn }
     // nie der Inhalt (lib/sicher.ts). Ist die Datei kein Board mehr, gilt sie NICHT als gelöscht: Der hiesige Stand
     // bleibt und repariert sie mit dem nächsten Schreiben. (Vorher löschte ein kaputter Inhalt das Board überall.)
     let b: BoardDoc | null = null;
-    try { b = boardVonAussen(JSON.parse(t), id); } catch { b = null; }
+    // M611: Verweise auf Inhalte im Dateispeicher zuerst durch die Inhalte ersetzen — ab hier Store-Form
+    try { b = boardVonAussen((await zeileEinsetzen(JSON.parse(t), id)).roh, id); } catch { b = null; }
     if (b) {
       gelesen.set(id, { st, board: b }); boards.push(b);
       if (SERVER_STEMPEL.test(st)) alias[id] = { st, hash: fingerabdruck(b) };
@@ -1047,18 +1158,23 @@ export async function kontoLesen(): Promise<{ payload: SyncPayload; kenn: Kenn }
         const altF = alt.fremd?.[f.board_id];
         const c = gelesen.get(f.board_id);
         let b: BoardDoc | null = null;
-        if (c && altF && c.st === `v${z.version}` && altF.version === String(z.version)) b = c.board;
+        let stFremd: string;
+        if (c && altF && c.st === `v${z.version}` && altF.version === String(z.version) && !inhalteModul?.offenFaellig(f.board_id)) { b = c.board; stFremd = altF.stempel; }
         else {
           // M388: geprüft und mit der Kennung der Freigabe (nicht der aus dem Inhalt); kein Board → wie „nicht lesbar"
-          b = boardVonAussen(JSON.parse(z.inhalt), f.board_id);
+          // M611: Verweise des Besitzers über die Adressen an der Freigabe auflösen
+          const e = await zeileEinsetzen(JSON.parse(z.inhalt), f.board_id, f.besitzer);
+          b = boardVonAussen(e.roh, f.board_id);
           if (!b) throw new Error('kein Board');
           gelesen.set(f.board_id, { st: `v${z.version}`, board: b });
+          // der Stempel gilt dem Inhalt in Store-Form (damit vergleicht das Schreiben) — nicht dem Text mit Verweisen
+          stFremd = stempel(e.verweise ? JSON.stringify(e.roh) : z.inhalt);
         }
         b = { ...b, geteiltVon: f.besitzer, geteiltVonName: f.besitzer_email };
         // M360: nur lesend geteilt — die Oberfläche ändert das Board nicht (Leseschutz im Speicher)
         if (f.rolle === 'lesen') b.geteiltRolle = 'lesen'; else delete b.geteiltRolle;
         boards.push(b);
-        fremd[f.board_id] = { besitzer: f.besitzer, version: String(z.version), stempel: stempel(z.inhalt) };
+        fremd[f.board_id] = { besitzer: f.besitzer, version: String(z.version), stempel: stFremd };
         if (z.updated_at && z.updated_at > savedAt) savedAt = z.updated_at;
       } catch {
         // Ein fremdes Board darf den Abgleich nicht aufhalten. M360: Ließ sich seine Zeile gerade nicht lesen
@@ -1128,6 +1244,8 @@ export async function kontoLesen(): Promise<{ payload: SyncPayload; kenn: Kenn }
   // M383: … und nur, wenn dieser Stand hier auch eingearbeitet wurde (nicht bloß gelesen, während der Nutzer tippte)
   if (vorfahre && vorfahre.drin !== false && vorfahre.etag !== etag && !veraltet) await basisMerken('konto', { boards: vorfahre.boards, spaces: vorfahre.spaces });
   await basenMerken(etag, { boards, spaces }, kennMarke(kenn), false);
+  // M611: nebenher — fehlt ein Objekt im Dateispeicher, dessen Inhalt dieses Gerät hat, geht es (wieder) hinauf
+  if (inhaltPruefen.size) void inhalteNachsehen().catch(() => {});
   return { payload, kenn };
 }
 
@@ -1183,8 +1301,10 @@ function rollenAnders(fremd: Array<Pick<BoardDoc, 'id' | 'geteiltVon' | 'geteilt
     && !fremdeFreigaben.some((f) => f.board_id === b.id && f.besitzer === b.geteiltVon));
 }
 /** Die Board-Zeile eines Besitzers (RLS: nur, wenn er sie mit mir geteilt hat) */
-async function fremdZeile(besitzer: string, boardId: string): Promise<{ inhalt: string; version: number; updated_at?: string } | null> {
-  const res = await anfrage(`${restUrl()}/konto_dateien?select=inhalt,version,updated_at&user_id=eq.${encodeURIComponent(besitzer)}&name=eq.${encodeURIComponent(`${BOARD_PREFIX}${boardId}.json`)}`, { cache: 'no-store' });
+async function fremdZeile(besitzer: string, boardId: string, nurVersion = false): Promise<{ inhalt: string; version: number; updated_at?: string } | null> {
+  // M611 `nurVersion`: Der Blick alle 60 s will nur wissen, OB sich etwas geändert hat — er lud bisher jedes Mal den
+  // ganzen Inhalt jedes geteilten Boards
+  const res = await anfrage(`${restUrl()}/konto_dateien?select=${nurVersion ? '' : 'inhalt,'}version,updated_at&user_id=eq.${encodeURIComponent(besitzer)}&name=eq.${encodeURIComponent(`${BOARD_PREFIX}${boardId}.json`)}`, { cache: 'no-store' });
   if (!res.ok) throw new Error(`PixiNotes-Konto: HTTP ${res.status}`);
   const z = (await res.json()) as Array<{ inhalt: string; version: number; updated_at?: string }>;
   return z[0] ?? null;
@@ -1273,13 +1393,14 @@ async function fremdSchreiben(besitzer: string, boardId: string, text: string, s
         const z = await fremdZeile(besitzer, boardId).catch(() => null);
         if (z) {
           try {
-            const gelesenesBoard = boardVonAussen(JSON.parse(z.inhalt), boardId);
+            const eingesetzt = await zeileEinsetzen(JSON.parse(z.inhalt), boardId, besitzer);
+            const gelesenesBoard = boardVonAussen(eingesetzt.roh, boardId);
             if (!gelesenesBoard) throw new Error('kein Board');
             const frisch = { ...gelesenesBoard, geteiltVon: besitzer, geteiltVonName: liste.find((f) => f.board_id === boardId)?.besitzer_email, geteiltRolle: 'lesen' as const };
             const st = useBoard.getState();
             st.importSync(st.boards.map((b) => (b.id === boardId ? frisch : b)), st.spaces, st.activeId, { geaendert: [boardId] });
             const kenn = await kennLesen();
-            await idbSet(KENN_KEY, { ...kenn, fremd: { ...(kenn.fremd ?? {}), [boardId]: { besitzer, version: String(z.version), stempel: stempel(z.inhalt) } } } satisfies Kenn);
+            await idbSet(KENN_KEY, { ...kenn, fremd: { ...(kenn.fremd ?? {}), [boardId]: { besitzer, version: String(z.version), stempel: stempel(eingesetzt.verweise ? JSON.stringify(eingesetzt.roh) : z.inhalt) } } } satisfies Kenn);
           } catch { /* der nächste Abgleich holt den Stand */ }
         }
         useBoard.getState().showToast('Der Besitzer hat dieses Board auf „Nur lesen" gestellt – deine letzte Änderung wurde nicht übernommen.', false, 8000);
@@ -1409,6 +1530,11 @@ async function kontoWriteRoh(nochmal: boolean, nachMerge = false): Promise<strin
   // nicht liegt), die übrigen gehen hinaus. Hier bleibt es vollständig; das Band am Board sagt, was los ist.
   const mitGrenze = sitz?.anbieter === 'supabase';
   const zuGross: Record<string, ZuGross> = {};
+  // M611: Beim PixiNotes-Konto reisen große eingebettete Inhalte nicht mehr im Board — sie liegen im Dateispeicher,
+  // im Board steht ein Verweis (lib/kontoInhalte.ts). Der STEMPEL eines Boards gilt weiter seinem Inhalt in Store-Form
+  // (mit den Inhalten): So bleibt er derselbe wie bei Geräten mit älterer App-Fassung, und ein Board, das sich nicht
+  // geändert hat, wird nicht angefasst — auch wenn es auf dem Server noch in der alten, dicken Form liegt.
+  const ki = await inhalteLaden();
   for (const b of eigene) {
     const t = JSON.stringify(b);
     texte.set(b.id, t);
@@ -1416,6 +1542,30 @@ async function kontoWriteRoh(nochmal: boolean, nachMerge = false): Promise<strin
     // M366: Der Stempel stammt vom Server und der Inhalt ist noch der gelesene → unverändert, nichts schreiben
     const al = kenn.alias?.[b.id];
     if (al && kenn.boards[b.id] === al.st && al.hash === fingerabdruck(b)) { stempelNeu[b.id] = al.st; aliasBleibt[b.id] = al; }
+  }
+  /** M611: die Fassung für den Server je geändertem eigenem Board (mit Verweisen) */
+  const schlankBoards = new Map<string, BoardDoc>();
+  if (ki) {
+    // Erst die Inhalte in den Dateispeicher, dann die Zeile: Ein Verweis geht nur hinaus, wenn sein Objekt dort steht.
+    // Nur für Boards, die sich geändert haben — und nur, was dort noch fehlt (ein Bild reist genau einmal).
+    const noetig = new Map<string, () => string | null>();
+    for (const b of eigene) {
+      if (stempelNeu[b.id] === kenn.boards[b.id] || !ki.hatGrosses(b)) continue;
+      for (const [k, griff] of ki.inhalteIn(b)) if (!ki.istGesichert(k)) noetig.set(k, griff);
+    }
+    if (noetig.size) {
+      const neu = await ki.sicherstellen(noetig, inhaltZugang()).catch(() => 0);
+      // Gäste dieses Boards brauchen die Adressen der neuen Objekte, bevor sie die Zeile mit den Verweisen lesen
+      if (neu > 0) await ki.inhalteHaken.freigeben?.().catch(() => {});
+    }
+    for (const b of eigene) {
+      if (stempelNeu[b.id] === kenn.boards[b.id] || !ki.hatGrosses(b)) continue;
+      const sb = ki.schlank(b, ki.istGesichert);
+      if (sb !== b) { schlankBoards.set(b.id, sb); texte.set(b.id, JSON.stringify(sb)); }
+    }
+  }
+  for (const b of eigene) {
+    const t = texte.get(b.id)!;
     if (mitGrenze && stempelNeu[b.id] !== kenn.boards[b.id] && t.length > KONTO_ZEILE_MAX) {
       const imKonto = !!kenn.boards[b.id];
       zuGross[b.id] = { zeichen: t.length, imKonto };
@@ -1426,9 +1576,13 @@ async function kontoWriteRoh(nochmal: boolean, nachMerge = false): Promise<strin
   const fremdPlan: Array<{ b: BoardDoc; text: string; st: string }> = [];
   for (const b of fremde) {
     const { geteiltVon: _g, geteiltVonName: _n, geteiltRolle: _r, gastLink: _l, ...rein } = b;
-    const text = JSON.stringify(rein);
-    const st = stempel(text);
+    const voll = JSON.stringify(rein);
+    const st = stempel(voll);
     if (kenn.fremd?.[b.id]?.stempel === st) continue;
+    // M611: Was der Besitzer als Verweis hält, geht als Verweis zurück (sein Objekt liegt bei ihm). Neues, das dieser
+    // Gast einfügt, reist im Board — in den Dateispeicher des Besitzers darf nur dessen Gerät schreiben; es macht die
+    // Karte mit seinem nächsten eigenen Schreiben schlank.
+    const text = ki && ki.hatGrosses(rein) ? JSON.stringify(ki.schlank(rein, (k) => ki.istBekannt(b.id, k))) : voll;
     // M581: dieselbe Grenze für geteilte Boards anderer Konten (freigabe_schreiben schreibt in dieselbe Tabelle)
     if (mitGrenze && text.length > KONTO_ZEILE_MAX) { zuGross[b.id] = { zeichen: text.length, imKonto: !!kenn.fremd?.[b.id] }; continue; }
     fremdPlan.push({ b, text, st });
@@ -1472,11 +1626,34 @@ async function kontoWriteRoh(nochmal: boolean, nachMerge = false): Promise<strin
             const f = vor ? patchFuer(vor, b) : null;
             if (!f) continue;                                     // Name, Reihenfolge … geändert: das ganze Board
             if (!f.p) { stempelNeu[b.id] = alt; aliasBleibt[b.id] = { st: alt, hash: fingerabdruck(b) }; continue; }   // nur anders gemessen
-            if (JSON.stringify(f.p).length > PATCH_MAX_ZEICHEN) continue;
-            const r = await boardAendern(sitz.userId, b.id, f.p, payload.savedAt, { umgebung: kenn.etag });
+            // M611: Der Patch reist mit Verweisen. Dazu — einmalig — die Karten dieses Boards, die auf dem Server noch
+            // ihre großen Inhalte tragen (Zeile aus der Zeit davor): in derselben Fassung wie dort, nur mit Verweis.
+            // Das ändert am Inhalt nichts, darum nur, wenn der Server die Vorbedingung prüft (er schreibt dann allein
+            // auf genau dem Stand, den dieses Gerät kennt — sonst könnte die Karte eine neuere eines anderen ersetzen).
+            let sende: Patch = f.p;
+            const fett = new Set(fettKarten.get(b.id) ?? []);
+            if (ki) {
+              sende = ki.schlank(f.p, ki.istGesichert);
+              const drin = new Set((sende.nodes?.set ?? []).map((n) => n.id));
+              const weg = new Set(sende.nodes?.del ?? []);
+              const dazu: Array<{ id: string }> = [];
+              if (fett.size && vorbedingung === 'ja') {
+                for (const n of f.stand.nodes) {
+                  if (!fett.has(n.id) || drin.has(n.id) || weg.has(n.id)) continue;
+                  const sn = ki.schlank(n, ki.istGesichert);
+                  if (sn !== n && !ki.hatGrosses(sn)) dazu.push(sn);
+                }
+              }
+              if (dazu.length) sende = { ...sende, nodes: { ...(sende.nodes ?? {}), set: [...(sende.nodes?.set ?? []), ...dazu] } };
+              for (const id of weg) fett.delete(id);
+              for (const n of sende.nodes?.set ?? []) { if (ki.hatGrosses(n)) fett.add(n.id); else fett.delete(n.id); }
+            }
+            if (JSON.stringify(sende).length > PATCH_MAX_ZEICHEN) continue;
+            const r = await boardAendern(sitz.userId, b.id, sende, payload.savedAt, { umgebung: kenn.etag });
             if (!r || r.umgebung === null) continue;
             // Hat inzwischen ein anderer geschrieben, liegt die eigene Änderung jetzt auf dessen Stand — den erst holen
             if (String(r.umgebung_vor) !== kenn.etag) throw new VorbedingungFehler();
+            if (ki) { if (fett.size) fettKarten.set(b.id, fett); else fettKarten.delete(b.id); }
             const st = `v${r.version}`;
             gepatcht.set(b.id, alt);
             stempelNeu[b.id] = st; aliasBleibt[b.id] = { st, hash: fingerabdruck(b) };
@@ -1493,8 +1670,10 @@ async function kontoWriteRoh(nochmal: boolean, nachMerge = false): Promise<strin
             const pf = vor && kf ? patchFuer(ohneFreigabeFelder(vor), ohneFreigabeFelder(f.b)) : null;
             if (!pf || !vor || !kf) continue;
             if (!pf.p) { fremdNeu[f.b.id] = { ...kf, stempel: f.st }; fremdErledigt.add(f.b.id); continue; }
-            if (JSON.stringify(pf.p).length > PATCH_MAX_ZEICHEN) continue;
-            const r = await boardAendern(f.b.geteiltVon!, f.b.id, pf.p, undefined, { version: kf.version });
+            // M611: Verweise des Besitzers bleiben Verweise (siehe oben)
+            const sendeF = ki ? ki.schlank(pf.p, (k) => ki.istBekannt(f.b.id, k)) : pf.p;
+            if (JSON.stringify(sendeF).length > PATCH_MAX_ZEICHEN) continue;
+            const r = await boardAendern(f.b.geteiltVon!, f.b.id, sendeF, undefined, { version: kf.version });
             if (!r) continue;                                     // etwa: Freigabe beendet oder nur noch lesend — das klärt der bisherige Weg
             if (String(r.vor) !== kf.version) throw new VorbedingungFehler();
             fremdNeu[f.b.id] = { besitzer: f.b.geteiltVon!, version: String(r.version), stempel: f.st };
@@ -1599,6 +1778,15 @@ async function kontoWriteRoh(nochmal: boolean, nachMerge = false): Promise<strin
     }
     // M529: was eben hinaufging, fehlt nicht mehr
     for (const d of plan.schreiben) if (d.name.startsWith(DATEI_PREFIX)) await fehltVergessen(d.name.slice(DATEI_PREFIX.length));
+    // M611: Boards, die als Ganzes hinausgingen, liegen jetzt in der schlanken Fassung dort — dick ist nur noch, was
+    // (noch) nicht in den Dateispeicher ging
+    if (ki) {
+      for (const b of eigene) {
+        if (!plan.schreiben.some((d) => d.name === `${BOARD_PREFIX}${b.id}.json`)) continue;
+        const dick = (schlankBoards.get(b.id) ?? b).nodes.filter((n) => ki.hatGrosses(n)).map((n) => n.id);
+        if (dick.length) fettKarten.set(b.id, new Set(dick)); else fettKarten.delete(b.id);
+      }
+    }
     const groessen = Object.fromEntries(Object.entries(dateienMeta).filter(([, m]) => !!m.groesse).map(([id, m]) => [id, m.groesse as number]));
     await idbSet(KENN_KEY, { boards: stempelNeu, dateien: Object.keys(dateienMeta), etag, savedAt: payload.savedAt, kern, fremd: fremdNeu, groessen, ...(Object.keys(aliasBleibt).length ? { alias: aliasBleibt } : {}) } satisfies Kenn);
     angewandt = kennMarke({ etag, fremd: fremdNeu });
@@ -1728,6 +1916,7 @@ class SpaeterFehler extends Error { constructor() { super('Der Nutzer tippt gera
 let angewandt: string | null = null;
 async function einarbeiten(p: SyncPayload, nebenkopie = false): Promise<EinarbeitenErgebnis> {
   const e = await fremdStandEinarbeiten(p, kontoWeg(), nebenkopie);
+  if (e !== 'spaeter') nachgeloest = false;   // M611: der neu gelesene Stand (mit den nachgeholten Inhalten) ist verarbeitet
   if (e === 'gleich' || e === 'uebernommen' || e === 'zusammengefuehrt' || e === 'geschrieben') {
     const k = await kennLesen();
     angewandt = kennMarke(k);
@@ -1804,7 +1993,8 @@ export async function checkKontoRemote(erzwingen = false, nurWennNeu = false): P
     const r = await kontoLesen();
     if (!r) return null;
     // M360: Ein Rollenwechsel (bearbeiten ↔ nur lesen) ändert keinen Inhalt und keinen Zeitstempel — er zählt trotzdem
-    if (r.payload.savedAt === kontoStamp() && !rollenAnders(r.payload.boards)) { staleHintShown = false; emitSyncStatus('konto', 'ok', r.payload.savedAt); return 'gleich'; }
+    // M611: … ebenso ein Inhalt, der beim letzten Lesen noch nicht zu bekommen war und jetzt da ist
+    if (r.payload.savedAt === kontoStamp() && !rollenAnders(r.payload.boards) && !nachgeloest) { staleHintShown = false; emitSyncStatus('konto', 'ok', r.payload.savedAt); return 'gleich'; }
     const e = await einarbeiten(r.payload);
     if (e === 'uebernommen') {
       useBoard.getState().showToast(`Neuerer Stand aus ${kontoLabel()} übernommen (${new Date(r.payload.savedAt).toLocaleString('de-DE')}).`);
@@ -1990,18 +2180,24 @@ export function initKontoSync(): void {
           let fremdNeu = bekannt !== jetzt || rollenAnders(liste.map((f) => ({ id: f.board_id, geteiltVon: f.besitzer, geteiltRolle: f.rolle === 'lesen' ? 'lesen' as const : undefined })));
           if (!fremdNeu) {
             for (const f of liste) {
-              const z = await fremdZeile(f.besitzer, f.board_id).catch(() => null);
+              const z = await fremdZeile(f.besitzer, f.board_id, true).catch(() => null);
               if (z && String(z.version) !== kenn.fremd?.[f.board_id]?.version) { fremdNeu = true; break; }
             }
           }
           if (fremdNeu) { await checkKontoRemote(true); return; }
         }
       }
+      // M611: Ein Verweis blieb offen (Inhalt noch nicht im Dateispeicher, Adresse noch nicht an der Freigabe) und
+      // ein neuer Versuch ist fällig — das Lesen holt nur die betroffenen Boards neu
+      if (inhalteModul?.offenIrgendwoFaellig()) { await checkKontoRemote(true); return; }
       const kopf = await laufwerk().kopf(UMGEBUNG);
       if (kopf === null || kopf === kenn.etag) return;
       await checkKontoRemote(true, true);
     })().catch(() => {});
   }, TAKT_MS);
+  // M611: Neue Adressen an einer Freigabe oder das Netz ist wieder da — offene Verweise gleich noch einmal versuchen
+  window.addEventListener('pixinotes:freigaben-geaendert', () => { fremdAdressen.clear(); inhalteModul?.offenSofort(); });
+  window.addEventListener('online', () => { inhalteModul?.offenSofort(); });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void checkKontoRemote().catch(() => {});
     else if (loadKonto() && localStorage.getItem(KONTO_DIRTY_KEY)) { clearTimeout(timer); wartetSeit = 0; void autoPush(); }
