@@ -153,6 +153,10 @@ async function dienste(ctx) {
     if (!uid) return json(route, 401, { message: 'JWT expired' });
     const t = /^\/storage\/v1\/object\/(?:authenticated\/)?pixinotes\/(.+)$/.exec(pfad);
     if (t) {
+      // M611: Große eingebettete Inhalte gingen sonst in den Dateispeicher und das Board wäre im Konto klein — diese
+      // Reihe prüft die Grenze der Zeile. Ihr Server nimmt solche Objekte nicht („Bucket not found", wie ein Server
+      // ohne eingerichteten Dateispeicher): Die App lässt die Inhalte dann im Board wie vor M611.
+      if ((m === 'POST' || m === 'PUT') && /\/inhalt-/.test(t[1])) return json(route, 400, { statusCode: '404', error: 'Bucket not found', message: 'Bucket not found' });
       if (m === 'POST' || m === 'PUT') { sb.objekte.set(t[1], { body: req.postDataBuffer() ?? Buffer.alloc(0), mime: req.headers()['content-type'] ?? 'application/octet-stream' }); return json(route, 200, { Key: `pixinotes/${t[1]}` }); }
       if (m === 'GET') { const o = sb.objekte.get(t[1]); return o ? route.fulfill({ status: 200, contentType: o.mime, headers: cors, body: o.body }) : json(route, 400, { error: 'not found' }); }
       if (m === 'DELETE') { sb.objekte.delete(t[1]); return json(route, 200, {}); }

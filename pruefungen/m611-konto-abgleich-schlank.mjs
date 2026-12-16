@@ -16,8 +16,11 @@
  *   G  Gast per Link: bekommt die Adressen vom Gerät des Besitzers, sieht das Bild, schreibt mit Verweis zurück
  *   X  Verweis ohne erreichbares Objekt: ruhiger Platzhalter, nichts wird überschrieben; ein Gerät, das den Inhalt
  *      hat, reicht das Objekt nach, danach erscheint das Bild
+ *   R  Signal statt Zeilen-Mitschnitt (vorbereitete Migration 20261216100000): Ein Server ohne die Migration lehnt
+ *      die Signal-Themen ab und alles läuft wie bisher (A–X); mit ihr kommen Änderungen über das Signal an, auch wenn
+ *      der Mitschnitt der Tabelle abgeschaltet ist
  *
- * Aufruf: node pruefungen/m611-konto-abgleich-schlank.mjs [U A B L G X] [--laut]
+ * Aufruf: node pruefungen/m611-konto-abgleich-schlank.mjs [U A B L G X R] [--laut]
  */
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { einstBereich, syncWeg } from '../werkzeug/einstellungen-bedienen.mjs';
@@ -142,6 +145,20 @@ if (will('U')) {
   }
 }
 
+if (will('U')) {
+  // Der MCP-Server liest die Zeilen des Kontos so, wie sie dort stehen — beim Abrufen einer Karte löst er den Verweis auf
+  const datei = path.join(SD, 'abruf.mjs');
+  execFileSync(path.join(__repo, 'node_modules/.bin/esbuild'), [path.join(__repo, 'mcp/abruf.ts'), '--bundle', '--format=esm', '--platform=node', `--outfile=${datei}`, '--log-level=error']);
+  const { karteAbrufen } = await import(pathToFileURL(datei).href);
+  const karte = { id: 'i1', type: 'image', position: { x: 0, y: 0 }, data: { src: ki.verweisVon(K_BILD), name: 'rauschen.png' } };
+  const sp = (inhalt) => ({ name: 'Test', anhangBytes: async () => null, inhaltLesen: async (k) => (k === K_BILD ? inhalt : null) });
+  const r = await karteAbrufen(karte, 'aktuell', 'bild', { sp: sp(BILD) });
+  pruefe('U16 MCP-Server: „Datei abrufen" liefert für eine Bild-Karte mit Verweis das Bild aus dem Dateispeicher', r.bild?.mimeType === 'image/png' && r.bild.data === BILD.slice(BILD.indexOf(',') + 1), JSON.stringify(r).slice(0, 160));
+  const r2 = await karteAbrufen(karte, 'aktuell', 'bild', { sp: sp(BILD_2) });
+  const r3 = await karteAbrufen(karte, 'aktuell', 'bild', { sp: sp(null) });
+  pruefe('U17 … ist der Inhalt nicht zu bekommen (oder ein anderer), sagt er das – und liefert nie das Platzhalter-Bild', 'grund' in r2 && 'grund' in r3 && !r2.bild && !r3.bild, JSON.stringify([r2, r3]).slice(0, 200));
+}
+
 const browser = await chromium.launch({ executablePath: CHROMIUM, args: ['--no-sandbox'] });
 const T0 = Date.now();
 const zeit = () => ((Date.now() - T0) / 1000).toFixed(2).padStart(7);
@@ -151,7 +168,13 @@ const zeit = () => ((Date.now() - T0) / 1000).toFixed(2).padStart(7);
 const SB_URL = 'https://test.supabase.co';
 const SB_KEY = 'anon-test-key';
 const TOKEN_G = 'gasttoken6112345678901234';
-const sb = { nutzer: new Map(), tokens: new Map(), refresh: new Map(), zeilen: new Map(), sockets: [], objekte: new Map(), n: 0, freigabeDateien: [], gastVersion: 0 };
+const sb = {
+  nutzer: new Map(), tokens: new Map(), refresh: new Map(), zeilen: new Map(), sockets: [], objekte: new Map(), n: 0, freigabeDateien: [],
+  /** Kennt der Server die Signal-Themen (Migration 20261216100000)? Ohne sie lehnt er den Beitritt ab — wie heute */
+  signalDa: false, signalBeitritte: [],
+  /** `konto_dateien` aus der Publikation genommen (Migration 20261216110000): kein Zeilen-Mitschnitt mehr */
+  ohneMitschnitt: false,
+};
 /** Protokoll: { t, geraet, art, info, status, bytes } — `bytes` = Länge dessen, was das Gerät geschickt hat */
 const protokoll = [];
 const log = (geraet, art, info = '', status = 200, bytes = 0) => {
@@ -190,6 +213,14 @@ const zeilenVon = (uid) => [...sb.zeilen.values()].filter((z) => z.user_id === u
 const zeile = (uid, name) => sb.zeilen.get(`${uid}/${name}`);
 const zeileText = (uid, name) => zeile(uid, name)?.inhalt ?? '';
 const melden = (uid, name, type) => {
+  // das Signal der Datenbank: nur für die Umgebung, nur an das Thema des Besitzers, ohne Inhalt
+  if (name === 'umgebung.json') {
+    for (const s of sb.sockets) {
+      if (steuer.offline.has(s.geraet) || !s.signale.has(`realtime:konto:${uid}`)) continue;
+      try { s.ws.send(JSON.stringify({ topic: `realtime:konto:${uid}`, event: 'broadcast', payload: { event: 'konto', type: 'broadcast', payload: { name, user_id: uid, type } }, ref: null })); } catch { /* zu */ }
+    }
+  }
+  if (sb.ohneMitschnitt) return;
   for (const s of sb.sockets) {
     if (!s.uid || s.uid !== uid || steuer.offline.has(s.geraet)) continue;
     if (!(s.filter ?? []).some((f) => f.table === 'konto_dateien' && f.filter === `user_id=eq.${uid}`)) continue;
@@ -372,10 +403,19 @@ async function dienste(ctx, geraet) {
     return json(route, 404, { message: `unbekannt: ${m} ${pfad}` });
   });
   await ctx.routeWebSocket(/realtime\/v1\/websocket/, (ws) => {
-    const eintrag = { ws, uid: null, filter: [], geraet };
+    const eintrag = { ws, uid: null, filter: [], geraet, signale: new Set() };
     sb.sockets.push(eintrag);
     ws.onMessage((roh) => {
       const j = JSON.parse(String(roh));
+      if (j.event === 'phx_join' && /^realtime:(konto|board):/.test(String(j.topic))) {
+        // privater Kanal: nur mit der Richtlinie aus der Migration, nur das eigene Thema
+        const e = sb.tokens.get(j.payload?.access_token);
+        const darf = sb.signalDa && j.payload?.config?.private === true && !!e && j.topic === `realtime:konto:${e.uid}`;
+        sb.signalBeitritte.push({ geraet, topic: j.topic, darf });
+        if (darf) eintrag.signale.add(j.topic);
+        ws.send(JSON.stringify({ topic: j.topic, event: 'phx_reply', payload: darf ? { status: 'ok', response: {} } : { status: 'error', response: { reason: 'Unauthorized: You do not have permissions to read from this Channel topic' } }, ref: j.ref }));
+        return;
+      }
       if (j.event === 'phx_join' && typeof j.topic === 'string' && !j.topic.startsWith('realtime:pn-') && j.topic === 'realtime:konto') {
         const e = sb.tokens.get(j.payload?.access_token);
         eintrag.uid = e?.uid ?? null;
@@ -507,7 +547,7 @@ const objektNamen = () => [...sb.objekte.keys()].filter((k) => k.includes('/inha
 /** Das Konto ist auf dem Stand des Geräts: nichts Ungesichertes mehr */
 const gesichert = (P) => warteBis(() => P.evaluate(() => !localStorage.getItem('pixinotes:konto-dirty')), 20000);
 
-if (will('A') || will('B') || will('L') || will('G') || will('X')) {
+if (will('A') || will('B') || will('L') || will('G') || will('X') || will('R')) {
   // ══ A ═════════════════════════════════════════════════════════════════
   console.log('\n════ A: Hochladen – Inhalte einmal in den Dateispeicher, die Zeile ohne data-URL ════');
   const A = await geraet('A', standA());
@@ -704,6 +744,38 @@ if (will('A') || will('B') || will('L') || will('G') || will('X')) {
     await warte(11000);
     pruefe('X6 … ohne dass dafür etwas ins Konto geschrieben wird', seit(m3, 'E', 'patch').length === 0 && seit(m3, 'E', 'stapel').length === 0 && ki.verweisKennung(serverKarte('i1')?.data.src) === K_BILD, `${protokoll.slice(m3).filter((p) => p.geraet === 'E' && ['patch', 'stapel'].includes(p.art)).map((p) => p.info)}`);
     await E.ctx.close();
+  }
+  // ══ R ═════════════════════════════════════════════════════════════════
+  if (will('R')) {
+    console.log('\n════ R: Signal statt Zeilen-Mitschnitt – mit und ohne die vorbereitete Migration ════');
+    const abgelehnt = sb.signalBeitritte.filter((b) => b.geraet === 'A');
+    pruefe('R1 ohne die Migration: Gerät A fragte nach dem Signal-Thema, wurde abgewiesen – und gleicht trotzdem live ab (oben)', abgelehnt.length >= 1 && abgelehnt.every((b) => !b.darf && b.topic === `realtime:konto:${besitzerUid}`) && sb.sockets.some((s) => s.geraet === 'A' && s.filter.length > 0), JSON.stringify(abgelehnt));
+    // Der Server bekommt die Migration; `konto_dateien` ist aus dem Mitschnitt genommen
+    sb.signalDa = true; sb.ohneMitschnitt = true;
+    const S = await geraet('S', standLeer(7));
+    await anmelden(S.P, 'ich@beispiel.de', 'geheim-611', false);
+    await warteBis(async () => (await zustand(S.P)).boards.some((b) => b.id === 'bx'));
+    await S.P.locator('.tabs.spalte .side-board', { hasText: 'Planung' }).first().click().catch(() => {});
+    await warteBis(() => sb.sockets.some((s) => s.geraet === 'S' && s.signale.has(`realtime:konto:${besitzerUid}`)), 15000);
+    pruefe('R2 mit der Migration: Das Gerät hört auf das Signal-Thema seines Kontos', sb.sockets.some((s) => s.geraet === 'S' && s.signale.has(`realtime:konto:${besitzerUid}`)));
+    await warteBis(async () => !!(await lagenVon(S.P)).n1, 15000);
+    await gesichert(A.P);
+    // Zweimal: Eine Änderung von A steht auf S, lange bevor dessen Abruf (alle 10 s) an der Reihe wäre
+    const dauern = [];
+    for (const [dx, dy] of [[24, 0], [0, 24]]) {
+      await leerKlick(A.P);
+      const m = protokoll.length;
+      const neu = await ziehen(A.P, 'n1', dx, dy);
+      await warteBis(() => seit(m, 'A', 'patch').length > 0, 15000);
+      const t0 = seit(m, 'A', 'patch')[0]?.t ?? 0;
+      await warteBis(async () => (await lagenVon(S.P)).n1 === neu, 9000);
+      const gelesen = seit(m, 'S', 'lesen', 'board-bx.json')[0];
+      dauern.push(gelesen && (await lagenVon(S.P)).n1 === neu ? gelesen.t - t0 : 99999);
+      await gesichert(A.P);
+    }
+    pruefe(`R3 ohne Mitschnitt, nur über das Signal: Die Änderung wird ${dauern.join(' ms und ')} ms nach dem Schreiben gelesen (der Abruf käme erst nach bis zu 10 s)`, dauern.every((d) => d < 2500), `${dauern}`);
+    await S.ctx.close();
+    sb.signalDa = false; sb.ohneMitschnitt = false;
   }
   pruefe('Z1 kein Gerät hatte einen Skriptfehler', A.fehler.length === 0 && (!B || B.fehler.length === 0), `${[...A.fehler, ...(B?.fehler ?? [])].join(' | ')}`);
   await A.ctx.close();

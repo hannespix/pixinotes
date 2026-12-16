@@ -316,7 +316,18 @@ export interface RealtimeEreignis { tabelle: string; name: string; userId: strin
  * sich nach einem Abbruch mit wachsender Pause neu (bis 60 s). Kein Fehler
  * nach außen: ohne Realtime bleibt der Takt.
  */
-export function sbRealtime(k: SupabaseKonfig, token: string, userId: string, onChange: (ev: RealtimeEreignis) => void, besitzer: string[] = [], email = '', holeToken?: () => Promise<string>): RealtimeGriff {
+/**
+ * M611: Signal-Themen. Mit der Migration 20261216100000_konto_signal.sql schickt die Datenbank nach jeder Änderung an
+ * `konto_dateien` ein kleines Signal über Realtime-Broadcast (Themen `konto:<Nutzer>` und `board:<Besitzer>:<Board>`,
+ * private Kanäle) — statt dass der Dienst jede geänderte Zeile ganz mitschneidet. Die App tritt diesen Themen
+ * zusätzlich bei und behandelt ein Signal wie die bisherige Meldung. Ohne die Migration lehnt der Server den Beitritt
+ * ab: Dann gilt für diese Sitzung der bisherige Weg allein (`signalAus`), ebenso, wenn die Verbindung unmittelbar nach
+ * dem Beitritt abreißt. Mit und ohne Migration ändert sich am übrigen Verhalten nichts.
+ */
+let signalAus = false;
+export function sbRealtime(k: SupabaseKonfig, token: string, userId: string, onChange: (ev: RealtimeEreignis) => void, besitzer: string[] = [], email = '', holeToken?: () => Promise<string>, signale: string[] = []): RealtimeGriff {
+  const signalThemen = new Set(signale.map((s) => `realtime:${s}`));
+  let signalGefragt = 0;
   let ws: WebSocket | null = null;
   let aktiv = true, verbunden = false, ref = 0, pause = 1000;
   let herz: ReturnType<typeof setInterval> | undefined;
@@ -346,7 +357,11 @@ export function sbRealtime(k: SupabaseKonfig, token: string, userId: string, onC
       /* M388: mit einem GÜLTIGEN Token beitreten. Nach mehr als einer Stunde Pause war das gemerkte abgelaufen — der
          Beitritt wurde abgewiesen, niemand versuchte es erneut, und die Antwort auf den Herzschlag ließ die Anzeige
          trotzdem „live verbunden" melden. */
-      const beitreten = () => senden('phx_join', { config: { broadcast: { self: false }, presence: { key: '' }, postgres_changes: aenderungen }, access_token: jwt });
+      const beitreten = () => {
+        // M611: zuerst die Signal-Themen, zuletzt der eigentliche Kanal (an seiner Antwort hängt „verbunden")
+        if (!signalAus) for (const t of signalThemen) { signalGefragt = Date.now(); senden('phx_join', { config: { broadcast: { self: false, ack: false }, presence: { key: '' }, private: true }, access_token: jwt }, t); }
+        senden('phx_join', { config: { broadcast: { self: false }, presence: { key: '' }, postgres_changes: aenderungen }, access_token: jwt });
+      };
       if (holeToken) void holeToken().then((t) => { jwt = t; }).catch(() => { /* dann mit dem gemerkten */ }).finally(beitreten);
       else beitreten();
       clearInterval(herz);
@@ -355,11 +370,20 @@ export function sbRealtime(k: SupabaseKonfig, token: string, userId: string, onC
     };
     ws.onmessage = (m) => {
       try {
-        const j = JSON.parse(String(m.data)) as { topic?: string; event?: string; payload?: { status?: string; data?: { type?: string; table?: string; record?: { name?: string; user_id?: string; besitzer?: string }; old_record?: { name?: string; user_id?: string; besitzer?: string } } } };
+        const j = JSON.parse(String(m.data)) as { topic?: string; event?: string; payload?: { status?: string; payload?: { name?: unknown; user_id?: unknown; type?: unknown }; data?: { type?: string; table?: string; record?: { name?: string; user_id?: string; besitzer?: string }; old_record?: { name?: string; user_id?: string; besitzer?: string } } } };
         // nur die Antwort auf den eigenen Kanal zählt; eine Absage → neu verbinden (mit Pause, dann frischem Token)
         if (j.event === 'phx_reply' && j.topic === topic) {
           if (j.payload?.status === 'ok') verbunden = true;
           else if (j.payload?.status === 'error') { verbunden = false; try { ws?.close(); } catch { /* egal */ } }
+        }
+        // M611: Signal-Themen — eine Absage schaltet sie für diese Sitzung ab (der Server kennt sie nicht), ein Signal
+        // zählt wie die Meldung über eine geänderte Zeile
+        if (typeof j.topic === 'string' && signalThemen.has(j.topic)) {
+          if (j.event === 'phx_reply' && j.payload?.status === 'error') signalAus = true;
+          if (j.event === 'phx_reply' && j.payload?.status === 'ok') signalGefragt = 0;
+          const p = j.event === 'broadcast' ? j.payload?.payload : null;
+          if (p && typeof p.name === 'string') onChange({ tabelle: 'konto_dateien', name: p.name, userId: typeof p.user_id === 'string' ? p.user_id : '', typ: typeof p.type === 'string' ? p.type : '' });
+          return;
         }
         if (j.event === 'postgres_changes') {
           const d = j.payload?.data;
@@ -369,6 +393,9 @@ export function sbRealtime(k: SupabaseKonfig, token: string, userId: string, onC
       } catch { /* egal */ }
     };
     ws.onclose = () => {
+      // M611: riss die Verbindung gleich nach dem Beitritt zu den Signal-Themen ab, ohne dass der Kanal stand: ohne sie weiter
+      if (signalGefragt && !verbunden && Date.now() - signalGefragt < 3000) signalAus = true;
+      signalGefragt = 0;
       verbunden = false;
       clearInterval(herz);
       if (!aktiv) return;
@@ -380,7 +407,7 @@ export function sbRealtime(k: SupabaseKonfig, token: string, userId: string, onC
   verbinden();
   return {
     stop() { aktiv = false; clearInterval(herz); clearTimeout(neuTimer); try { ws?.close(); } catch { /* egal */ } ws = null; },
-    token(neu) { jwt = neu; senden('access_token', { access_token: neu }); },
+    token(neu) { jwt = neu; senden('access_token', { access_token: neu }); if (!signalAus) for (const t of signalThemen) senden('access_token', { access_token: neu }, t); },
     get verbunden() { return verbunden; },
   };
 }

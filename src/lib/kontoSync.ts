@@ -868,7 +868,9 @@ function realtimeStarten(): void {
   if (!s || s.anbieter !== 'supabase' || !s.token || !s.userId) return;
   const uid = s.userId;
   const besitzer = [...new Set(fremdeFreigaben.map((f) => f.besitzer))].sort();
-  realtimeBesitzer = besitzer.join(',');
+  realtimeBesitzer = realtimeSchluessel();
+  // M611: die Signal-Themen der Datenbank (Migration 20261216100000) — das eigene Konto und jedes geteilte Board
+  const signale = [`konto:${uid}`, ...fremdeFreigaben.filter((f) => f.besitzer !== uid).map((f) => `board:${f.besitzer}:${f.board_id}`)];
   const planen = (fn: () => Promise<unknown>) => {
     clearTimeout(realtimeTimer);
     realtimeTimer = setTimeout(() => { void fn().catch(() => {}); }, 400);
@@ -892,7 +894,7 @@ function realtimeStarten(): void {
       if (kopf === null || kopf === kenn.etag) return; // die eigene Änderung
       await checkKontoRemote(true, true);
     });
-  }, besitzer, s.name ?? '', () => (anmeldungNoetig ? Promise.reject(new Error('Anmeldung nötig')) : tokenHolen().then((r) => r.token)));
+  }, besitzer, s.name ?? '', () => (anmeldungNoetig ? Promise.reject(new Error('Anmeldung nötig')) : tokenHolen().then((r) => r.token)), signale);
 }
 function realtimeStoppen(): void {
   clearTimeout(realtimeTimer);
@@ -1256,8 +1258,10 @@ interface FremdFreigabe { besitzer: string; besitzer_email: string; board_id: st
 let fremdeFreigaben: FremdFreigabe[] = [];
 /** M360: Die Liste oben stammt aus einer geglückten Abfrage dieser Sitzung (nicht nur der leere Anfangswert) */
 let freigabenGeladen = false;
-/** Besitzer, auf deren Zeilen Realtime gerade lauscht (um einen Neustart zu erkennen) */
+/** Besitzer und geteilte Boards, auf die Realtime gerade lauscht (um einen Neustart zu erkennen) */
 let realtimeBesitzer = '';
+/** M611: je geteiltem Board ein Signal-Thema — kommt ein Board dazu, tritt Realtime neu bei */
+const realtimeSchluessel = (): string => fremdeFreigaben.map((f) => `${f.besitzer}:${f.board_id}`).sort().join(',');
 const restUrl = (): string => `${loadKonto()?.url ?? ''}/rest/v1`;
 const JSON_KOPF = { 'Content-Type': 'application/json' };
 async function rpc<T>(name: string, body: unknown): Promise<T> {
@@ -1276,7 +1280,7 @@ async function freigabenLaden(): Promise<FremdFreigabe[]> {
   const liste = await rpc<FremdFreigabe[]>('freigaben_fuer_mich', {});
   fremdeFreigaben = Array.isArray(liste) ? liste : [];
   freigabenGeladen = true;
-  const schluessel = [...new Set(fremdeFreigaben.map((f) => f.besitzer))].sort().join(',');
+  const schluessel = realtimeSchluessel();
   if (schluessel !== realtimeBesitzer && realtime) setTimeout(() => realtimeStarten(), 0);
   return fremdeFreigaben;
 }
