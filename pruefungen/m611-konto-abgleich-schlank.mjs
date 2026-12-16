@@ -725,9 +725,16 @@ if (will('A') || will('B') || will('L') || will('G') || will('X') || will('R')) 
     const bild = await bildVon(E.P, 'i1');
     pruefe('X1 fehlt das Objekt, zeigt die Karte den ruhigen Platzhalter (der Verweis ist selbst ein gültiges Bild)', bild?.breite === 320 && ki.verweisKennung(bild.src) === K_BILD && E.fehler.length === 0, `${bild?.breite} ${E.fehler}`);
     pruefe('X2 … die anderen Inhalte des Boards sind da', (await ausAblage(E.P, K_PDF)) === PDF || (await karteVon(E.P, 'f1'))?.data.dataUrl === PDF);
+    // Der Platzhalter ist nicht das Bild: Was die Karte von selbst aus ihrem Bild ableitet (Höhe anlegen, Text
+    // erkennen), bleibt aus — sonst reiste beides mit dem nächsten Schreiben ins Konto und zu allen Geräten
+    const vorX = serverKarte('i1');
+    const gelesenAlsText = await warteBis(async () => /PixiNotes-Konto|neu laden/i.test(String((await karteVon(E.P, 'i1'))?.data.ocrText ?? '')), 6000);
     const m1 = protokoll.length;
     const neu = await ziehen(E.P, 'i1', 20, 20);
     await warteBis(() => lage(serverKarte('i1')) === neu, 20000);
+    pruefe('X2b der Platzhalter gilt nicht als Bild: Seine Form und seine Schrift landen weder an der Karte noch im Konto', !gelesenAlsText && serverKarte('i1')?.height === vorX?.height && (await karteVon(E.P, 'i1'))?.height === vorX?.height
+      && serverKarte('i1')?.data.ocrText === vorX?.data.ocrText && serverKarte('i1')?.data.ocrFuer === vorX?.data.ocrFuer,
+    `Höhe ${vorX?.height} → Gerät ${(await karteVon(E.P, 'i1'))?.height}, Konto ${serverKarte('i1')?.height}; Text am Gerät: ${String((await karteVon(E.P, 'i1'))?.data.ocrText ?? '').slice(0, 40)}`);
     pruefe('X3 das Gerät verschiebt die Karte: Im Konto steht weiter derselbe Verweis (nichts überschrieben), auf Gerät A weiter das Bild', !!neu && ki.verweisKennung(serverKarte('i1')?.data.src) === K_BILD && seit(m1, 'E', 'datei-auf').length === 0 && await warteBis(async () => (await lagenVon(A.P)).i1 === neu, 25000) && (await bildVon(A.P, 'i1'))?.src === BILD, `${String(serverKarte('i1')?.data.src).slice(-40)}`);
     // Ein Gerät, das den Inhalt hat, sieht beim nächsten Lesen nach und reicht das Objekt nach
     const m2 = protokoll.length;

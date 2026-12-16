@@ -55,9 +55,19 @@ const BUCKET = 'pixinotes';
 // Google Drive und OneDrive halten das Board weiter als eine Datei mit allem darin.
 type InhalteModul = typeof import('./kontoInhalte');
 let inhalteModul: InhalteModul | null = null;
+/** Für welches Konto gilt, was dieses Gerät über den Dateispeicher weiß? */
+let inhalteNutzer = '';
 const inhalteLaden = async (): Promise<InhalteModul | null> => {
-  if (loadKonto()?.anbieter !== 'supabase') return null;
-  return (inhalteModul ??= await import('./kontoInhalte').catch(() => null));
+  const s = loadKonto();
+  if (s?.anbieter !== 'supabase') return null;
+  inhalteModul ??= await import('./kontoInhalte').catch(() => null);
+  // Ein anderes Konto (ohne Abmelden dazwischen): Was im Dateispeicher des vorigen lag, liegt nicht in diesem —
+  // sonst ginge ein Verweis hinaus, dessen Objekt es hier nicht gibt
+  if (inhalteModul && (s.userId ?? '') !== inhalteNutzer) {
+    if (inhalteNutzer) { inhalteModul.lagerVergessen(); fettKarten.clear(); fremdAdressen.clear(); inhaltPruefen.clear(); }
+    inhalteNutzer = s.userId ?? '';
+  }
+  return inhalteModul;
 };
 /** Karten je eigenem Board, die auf dem Server noch große data-URLs tragen (aus der Zeit davor oder von einem älteren
  *  Gerät) — sie werden beim nächsten eigenen Schreiben dieses Boards mit schlank (kein Massenlauf) */

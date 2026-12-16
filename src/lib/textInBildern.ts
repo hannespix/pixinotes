@@ -17,6 +17,7 @@
  *   · Abschaltbar unter Einstellungen → Suche → „Bilder und Dokumente durchsuchen" (M564: ein Schalter
  *     zusammen mit den Inhalten von Dokumenten, lib/inhaltSucheStand.ts — kein Board-Inhalt).
  */
+import { istInhaltVerweis } from './inhaltVerweis';
 import { mutedHistory, runDerived, useBoard } from '../store';
 import { inhaltSucheAn } from './inhaltSucheStand';
 import type { AppNode } from '../types';
@@ -36,9 +37,12 @@ export function bildTextUmgestellt(an: boolean): void {
 
 /** Ist diese Karte ein Bild, dessen Text sich erkennen lässt? */
 export function istBildKarte(n: AppNode): boolean {
-  if (n.type === 'image') return typeof n.data.src === 'string' && n.data.src.length > 0;
+  // M611: Ein Verweis, dessen Inhalt noch nicht geholt ist, zeigt nur den Platzhalter — dessen Schrift ist kein Text
+  // des Bildes (er stünde sonst in der Suche und reiste mit dem nächsten Schreiben zu allen Geräten)
+  if (n.type === 'image') return typeof n.data.src === 'string' && n.data.src.length > 0 && !istInhaltVerweis(n.data.src);
   if (n.type === 'file') {
     const d = n.data;
+    if (istInhaltVerweis(d.dataUrl)) return false;
     return vorschauArt(String(d.name ?? ''), d.mime) === 'bild' && (!!d.dataUrl || d.lokal === true);
   }
   return false;
