@@ -31472,6 +31472,13 @@ function kontoSpeicher(o) {
       if (!res.ok) throw new Error(`PixiNotes-Konto: HTTP ${res.status}`);
       return res.text();
     },
+    async inhaltLesen(kennung) {
+      await anmelden();
+      const res = await hole(platz(`inhalt-${kennung}`, true), { headers: { apikey: o.key, Authorization: `Bearer ${token}` } });
+      if (res.status === 400 || res.status === 404) return null;
+      if (!res.ok) throw new Error(`PixiNotes-Konto: HTTP ${res.status}`);
+      return res.text();
+    },
     anhangMax: KONTO_DATEI_MAX,
     // M573: der Anhang Byte für Byte — gelesen wird höchstens bis zur Grenze, eine angekündigte Übergröße gar nicht
     async anhangBytes(id, max) {
@@ -43077,6 +43084,59 @@ ${kiOpsText(ALLE_MODULE)}
 // mcp/abruf.ts
 init_define_import_meta_env();
 
+// src/lib/kontoVerweis.ts
+init_define_import_meta_env();
+
+// src/lib/kontoPlatzhalter.ts
+init_define_import_meta_env();
+var PLATZHALTER_PNG = "iVBORw0KGgoAAAANSUhEUgAAAUAAAABUAQMAAADJbnzQAAAABlBMVEWAgIB4eHgEspimAAAAAnRSTlMk/6p5wxMAAAATdEVYdENvbW1lbnQAUGl4aU5vdGVzLi6xfyYqAAACFklEQVR42u3Uz2vTYBgH8CeJzIpTe/Dwlo21zILXlohGDF0pJVRRxJsHD1leSXYos9DLhDHeUlwrdq2hB1tk29Hr/oSExGWH0p4HOwwCq4dZepwQf5B2COkP6FXMF17ICx+ePPA+7wvgx4+ffy0ERCYIAKK76KksBhpILkyKQDkizYkUABgEmAkQM8OCVBWAE92NBWOQzTn8myLqf+8rXWpbZnlsdW5B++qOVRuBF866Ugwdn/Tx78K2gnlF2W0S50anu0u8sNGeU5hQs3KKHxaq2L6/zoYa4KAe5jQvXDxMKMzCj8opjhecVeNBll3ZX3JQNh8bg/JfSFYNNsuulPbOJsJDhQkVhhDb8R6LQLPQeX781z23R2cAFRw/s0NNzdhp5RcqozCPi6h/nnOhzMZsoxMmulXJ1+YnntD8jAdOncw6Ghf+7fhf3oDLBKYbx73RA0iSEC5fMS6nCebGi4kAEfczSZAGNiSnwC83N7lPHH/AVV99Q09u23y3yhhlajGxkfPCliqnm5HXWqsuE/Q4WpfTx3Q0oy8LzxreHitByVQjKc08EEj4yPycyryko2s6LbwreyuWgpKjRrYGcClgfkg9b9N3j/SE8HMEko+SpkaSA4gCZi2VoehoQF8WCiOwrErpAawLBF2LlqSnL4Y9fvXCX7WqtKEiXjP3hDV0/V6RV/bpO5b+KPH2vT+Jfvz4mTV/AJeK0IbiTjkUAAAAAElFTkSuQmCC";
+var PLATZHALTER_FRUEHER = [];
+
+// src/lib/kontoVerweis.ts
+var INHALT_MAX = 45e6;
+var MARKE = "pixinotes-inhalt:1:";
+var KENNUNG = /^[0-9a-z]{1,12}-[0-9a-z]{1,12}-(\d{1,10})$/;
+var KOPF = "data:image/png;base64,";
+var ANFANG = KOPF + PLATZHALTER_PNG;
+var ANFAENGE = [ANFANG, ...PLATZHALTER_FRUEHER.map((p) => KOPF + p)];
+var VERWEIS_MAX = ANFAENGE.reduce((m, a) => Math.max(m, a.length), 0) + 200;
+function streu(s, seed) {
+  let h1 = 3735928559 ^ seed;
+  let h2 = 1103547991 ^ seed;
+  let hoch = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    hoch |= c;
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  if (hoch > 127) return null;
+  h1 = Math.imul(h1 ^ h1 >>> 16, 2246822507) ^ Math.imul(h2 ^ h2 >>> 13, 3266489909);
+  h2 = Math.imul(h2 ^ h2 >>> 16, 2246822507) ^ Math.imul(h1 ^ h1 >>> 13, 3266489909);
+  return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+}
+function kennungVon(daten) {
+  if (daten.length > INHALT_MAX) return null;
+  const a = streu(daten, 1);
+  if (a === null) return null;
+  const b = streu(daten, 7);
+  return `${a.toString(36)}-${b.toString(36)}-${daten.length}`;
+}
+function verweisKennung(v) {
+  if (typeof v !== "string" || v.length > VERWEIS_MAX || !v.startsWith(KOPF)) return null;
+  const anfang = ANFAENGE.find((a) => v.startsWith(a));
+  if (!anfang) return null;
+  let rest;
+  try {
+    rest = atob(v.slice(anfang.length));
+  } catch {
+    return null;
+  }
+  if (!rest.startsWith(MARKE)) return null;
+  const k = rest.slice(MARKE.length);
+  return KENNUNG.test(k) ? k : null;
+}
+
 // src/lib/wordSchreiben.ts
 init_define_import_meta_env();
 
@@ -43528,26 +43588,26 @@ async function docxAusBloecken(bloecke, layout = {}) {
   let rumpf = ebene(alle, 0);
   if (!rumpf || rumpf.endsWith("</w:tbl>")) rumpf += "<w:p/>";
   const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
-  const KOPF = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  const KOPF2 = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
   const quer = seite[0] > seite[1];
-  const dokument = `${KOPF}<w:document ${NS} xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${rumpf}<w:sectPr><w:pgSz w:w="${seite[0]}" w:h="${seite[1]}"${quer ? ' w:orient="landscape"' : ""}/><w:pgMar w:top="${rand[0]}" w:right="${rand[1]}" w:bottom="${rand[2]}" w:left="${rand[3]}" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const dokument = `${KOPF2}<w:document ${NS} xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${rumpf}<w:sectPr><w:pgSz w:w="${seite[0]}" w:h="${seite[1]}"${quer ? ' w:orient="landscape"' : ""}/><w:pgMar w:top="${rand[0]}" w:right="${rand[1]}" w:bottom="${rand[2]}" w:left="${rand[3]}" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
   const g = (faktor) => {
     const n = Math.round(grund * faktor);
     return `<w:sz w:val="${n}"/><w:szCs w:val="${n}"/>`;
   };
   const f = esc2(schrift);
   const vorlage = (id, name, pPr, rPr, mehr = '<w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/>') => `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/>${mehr}${pPr ? `<w:pPr>${pPr}</w:pPr>` : ""}${rPr ? `<w:rPr>${rPr}</w:rPr>` : ""}</w:style>`;
-  const stile = `${KOPF}<w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${f}" w:hAnsi="${f}" w:cs="${f}"/>${g(1)}</w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>` + vorlage("Heading1", "heading 1", '<w:keepNext/><w:spacing w:before="360" w:after="120"/><w:outlineLvl w:val="0"/>', `<w:b/>${g(1.7)}`) + vorlage("Heading2", "heading 2", '<w:keepNext/><w:spacing w:before="280" w:after="100"/><w:outlineLvl w:val="1"/>', `<w:b/>${g(1.4)}`) + vorlage("Heading3", "heading 3", '<w:keepNext/><w:spacing w:before="220" w:after="80"/><w:outlineLvl w:val="2"/>', `<w:b/>${g(1.15)}`) + vorlage("ListParagraph", "List Paragraph", '<w:spacing w:after="60"/><w:contextualSpacing/>', "") + vorlage("Quote", "Quote", '<w:pBdr><w:left w:val="single" w:sz="18" w:space="8" w:color="C9C6BD"/></w:pBdr><w:ind w:left="240"/>', '<w:i/><w:color w:val="555555"/>') + vorlage("Code", "Code", '<w:shd w:val="clear" w:color="auto" w:fill="F4F3EF"/><w:spacing w:after="120" w:line="240" w:lineRule="auto"/>', `<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/><w:noProof/>${g(0.9)}`, '<w:basedOn w:val="Normal"/><w:qFormat/>') + vorlage("Caption", "caption", '<w:spacing w:after="200"/>', `<w:i/><w:color w:val="666666"/>${g(0.85)}`) + '<w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont"><w:name w:val="Default Paragraph Font"/><w:uiPriority w:val="1"/><w:semiHidden/></w:style><w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:basedOn w:val="DefaultParagraphFont"/><w:rPr><w:color w:val="0B62A8"/><w:u w:val="single"/></w:rPr></w:style><w:style w:type="character" w:styleId="InlineCode"><w:name w:val="Inline Code"/><w:basedOn w:val="DefaultParagraphFont"/><w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/><w:noProof/><w:shd w:val="clear" w:color="auto" w:fill="F1F1EF"/></w:rPr></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:uiPriority w:val="99"/><w:semiHidden/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style><w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:basedOn w:val="TableNormal"/><w:pPr><w:spacing w:after="0"/></w:pPr><w:tblPr><w:tblBorders>' + ["top", "left", "bottom", "right", "insideH", "insideV"].map((k) => `<w:${k} w:val="single" w:sz="4" w:space="0" w:color="auto"/>`).join("") + "</w:tblBorders></w:tblPr></w:style></w:styles>";
+  const stile = `${KOPF2}<w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${f}" w:hAnsi="${f}" w:cs="${f}"/>${g(1)}</w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>` + vorlage("Heading1", "heading 1", '<w:keepNext/><w:spacing w:before="360" w:after="120"/><w:outlineLvl w:val="0"/>', `<w:b/>${g(1.7)}`) + vorlage("Heading2", "heading 2", '<w:keepNext/><w:spacing w:before="280" w:after="100"/><w:outlineLvl w:val="1"/>', `<w:b/>${g(1.4)}`) + vorlage("Heading3", "heading 3", '<w:keepNext/><w:spacing w:before="220" w:after="80"/><w:outlineLvl w:val="2"/>', `<w:b/>${g(1.15)}`) + vorlage("ListParagraph", "List Paragraph", '<w:spacing w:after="60"/><w:contextualSpacing/>', "") + vorlage("Quote", "Quote", '<w:pBdr><w:left w:val="single" w:sz="18" w:space="8" w:color="C9C6BD"/></w:pBdr><w:ind w:left="240"/>', '<w:i/><w:color w:val="555555"/>') + vorlage("Code", "Code", '<w:shd w:val="clear" w:color="auto" w:fill="F4F3EF"/><w:spacing w:after="120" w:line="240" w:lineRule="auto"/>', `<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/><w:noProof/>${g(0.9)}`, '<w:basedOn w:val="Normal"/><w:qFormat/>') + vorlage("Caption", "caption", '<w:spacing w:after="200"/>', `<w:i/><w:color w:val="666666"/>${g(0.85)}`) + '<w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont"><w:name w:val="Default Paragraph Font"/><w:uiPriority w:val="1"/><w:semiHidden/></w:style><w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:basedOn w:val="DefaultParagraphFont"/><w:rPr><w:color w:val="0B62A8"/><w:u w:val="single"/></w:rPr></w:style><w:style w:type="character" w:styleId="InlineCode"><w:name w:val="Inline Code"/><w:basedOn w:val="DefaultParagraphFont"/><w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/><w:noProof/><w:shd w:val="clear" w:color="auto" w:fill="F1F1EF"/></w:rPr></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:uiPriority w:val="99"/><w:semiHidden/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style><w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:basedOn w:val="TableNormal"/><w:pPr><w:spacing w:after="0"/></w:pPr><w:tblPr><w:tblBorders>' + ["top", "left", "bottom", "right", "insideH", "insideV"].map((k) => `<w:${k} w:val="single" w:sz="4" w:space="0" w:color="auto"/>`).join("") + "</w:tblBorders></w:tblPr></w:style></w:styles>";
   const stufen = (zeichenJe) => Array.from({ length: 9 }, (_, i) => `<w:lvl w:ilvl="${i}"><w:start w:val="1"/>${zeichenJe(i)}<w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${EINZUG * (i + 1)}" w:hanging="360"/></w:pPr></w:lvl>`).join("");
   const PUNKTE = ["\u2022", "\u25E6", "\u25AA"];
-  const nummerierung = `${KOPF}<w:numbering ${NS}><w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="hybridMultilevel"/>${stufen((i) => `<w:numFmt w:val="bullet"/><w:lvlText w:val="${PUNKTE[i % 3]}"/>`)}</w:abstractNum><w:abstractNum w:abstractNumId="1"><w:multiLevelType w:val="hybridMultilevel"/>${stufen((i) => `<w:numFmt w:val="decimal"/><w:lvlText w:val="%${i + 1}."/>`)}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>` + nummern.map((n) => `<w:num w:numId="${n.id}"><w:abstractNumId w:val="1"/>${Array.from({ length: 9 }, (_, i) => `<w:lvlOverride w:ilvl="${i}"><w:startOverride w:val="${i === n.ebene ? n.start : 1}"/></w:lvlOverride>`).join("")}</w:num>`).join("") + "</w:numbering>";
-  const einstellungen = `${KOPF}<w:settings ${NS}><w:defaultTabStop w:val="${EINZUG}"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`;
+  const nummerierung = `${KOPF2}<w:numbering ${NS}><w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="hybridMultilevel"/>${stufen((i) => `<w:numFmt w:val="bullet"/><w:lvlText w:val="${PUNKTE[i % 3]}"/>`)}</w:abstractNum><w:abstractNum w:abstractNumId="1"><w:multiLevelType w:val="hybridMultilevel"/>${stufen((i) => `<w:numFmt w:val="decimal"/><w:lvlText w:val="%${i + 1}."/>`)}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>` + nummern.map((n) => `<w:num w:numId="${n.id}"><w:abstractNumId w:val="1"/>${Array.from({ length: 9 }, (_, i) => `<w:lvlOverride w:ilvl="${i}"><w:startOverride w:val="${i === n.ebene ? n.start : 1}"/></w:lvlOverride>`).join("")}</w:num>`).join("") + "</w:numbering>";
+  const einstellungen = `${KOPF2}<w:settings ${NS}><w:defaultTabStop w:val="${EINZUG}"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`;
   const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-  const beziehungen = `${KOPF}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/styles" Target="styles.xml"/><Relationship Id="rId2" Type="${REL}/settings" Target="settings.xml"/>` + (hatListe ? `<Relationship Id="rId3" Type="${REL}/numbering" Target="numbering.xml"/>` : "") + `${bez.join("")}</Relationships>`;
+  const beziehungen = `${KOPF2}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/styles" Target="styles.xml"/><Relationship Id="rId2" Type="${REL}/settings" Target="settings.xml"/>` + (hatListe ? `<Relationship Id="rId3" Type="${REL}/numbering" Target="numbering.xml"/>` : "") + `${bez.join("")}</Relationships>`;
   const BILD_TYP = { png: "image/png", jpeg: "image/jpeg", gif: "image/gif", bmp: "image/bmp", webp: "image/webp", svg: "image/svg+xml", tiff: "image/tiff" };
   const W = "application/vnd.openxmlformats-officedocument.wordprocessingml";
-  const typen = `${KOPF}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>` + [...endungen].sort().map((e) => `<Default Extension="${e}" ContentType="${BILD_TYP[e]}"/>`).join("") + `<Override PartName="/word/document.xml" ContentType="${W}.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${W}.styles+xml"/><Override PartName="/word/settings.xml" ContentType="${W}.settings+xml"/>` + (hatListe ? `<Override PartName="/word/numbering.xml" ContentType="${W}.numbering+xml"/>` : "") + "</Types>";
-  const wurzel = `${KOPF}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="word/document.xml"/></Relationships>`;
+  const typen = `${KOPF2}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>` + [...endungen].sort().map((e) => `<Default Extension="${e}" ContentType="${BILD_TYP[e]}"/>`).join("") + `<Override PartName="/word/document.xml" ContentType="${W}.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${W}.styles+xml"/><Override PartName="/word/settings.xml" ContentType="${W}.settings+xml"/>` + (hatListe ? `<Override PartName="/word/numbering.xml" ContentType="${W}.numbering+xml"/>` : "") + "</Types>";
+  const wurzel = `${KOPF2}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="word/document.xml"/></Relationships>`;
   const enc = new TextEncoder();
   const teile = [
     { name: "[Content_Types].xml", daten: enc.encode(typen) },
@@ -43683,7 +43743,19 @@ async function quelleVon(n, fassung) {
   if (n.type === "htmlapp") return { grund: `den Quelltext einer HTML-App liefert pixinotes_board_lesen mit \u201Ekarte": \u201E${n.id}"` };
   return { grund: `eine Karte der Art \u201E${n.type ?? "?"}" tr\xE4gt keine Datei \u2013 ihren Inhalt liefert pixinotes_board_lesen. Abrufen lassen sich Datei-Karten, Bild-Karten und Notizen (als Word-Datei)` };
 }
-async function karteAbrufen(n, fassung, als, h) {
+async function mitInhalt(n, sp) {
+  const d = n.data ?? {};
+  for (const feld of ["src", "dataUrl"]) {
+    const k = verweisKennung(d[feld]);
+    if (!k) continue;
+    const t3 = await sp.inhaltLesen?.(k).catch(() => null) ?? null;
+    const gut = typeof t3 === "string" && t3.startsWith("data:") && kennungVon(t3) === k;
+    return { ...n, data: { ...d, [feld]: gut ? t3 : "" } };
+  }
+  return n;
+}
+async function karteAbrufen(n0, fassung, als, h) {
+  const n = await mitInhalt(n0, h.sp);
   const q = await quelleVon(n, fassung);
   if ("grund" in q) return q;
   if (q.art === "netz") return { text: `Das Bild \u201E${q.name}" ist von einer Internet-Adresse eingebunden \u2013 sein Inhalt liegt nicht in PixiNotes. Adresse: ${q.url}` };
