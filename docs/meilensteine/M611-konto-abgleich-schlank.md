@@ -1,5 +1,5 @@
 # M611 — Konto-Abgleich schlank: Bilder und Dateien liegen im Dateispeicher, im Board des Kontos ein Verweis
-PR: siehe Merge-Commit · Prüfreihe: `pruefungen/m611-konto-abgleich-schlank.mjs` · Datum: 2026-12-16
+PR: #319 · Prüfreihe: `pruefungen/m611-konto-abgleich-schlank.mjs` · Datum: 2026-12-16
 
 ## Warum
 Befund beim Betreiber (Supabase, nur Größen und Zähler erhoben): Das Platten-Budget wurde verbraucht.
