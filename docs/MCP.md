@@ -66,7 +66,7 @@ Schreibt die App (oder ein anderes Gerät) zwischen Lesen und Schreiben, liest d
 Seit M611 steht im Board des PixiNotes-Kontos für ein großes eingebettetes Bild (oder eine eingebettete Datei) nur
 ein Verweis; der Inhalt liegt als `inhalt-<Kennung>` im Dateispeicher (`docs/meilensteine/M611-konto-abgleich-schlank.md`).
 Der Server trägt Verweise beim Schreiben unverändert weiter, und `pixinotes_datei_abrufen` holt den Inhalt dazu
-(`mcp/abruf.ts`, `inhaltLesen` in `mcp/kontoSpeicher.ts`). Die Edge Function muss dafür einmal neu ausgerollt werden.
+(`mcp/abruf.ts`, `inhaltLesen` in `mcp/kontoSpeicher.ts`). Die Edge Function ist dafür am 18.12.2026 neu ausgerollt worden (Kern des Commits `9c1f0f9`).
 
 **„aktuell"** (M565): Wo ein Board anzugeben ist, genügt `aktuell` – gemeint ist das Board, an dem zuletzt gearbeitet
 wurde (im Konto: die zuletzt geschriebene Board-Zeile; sonst die jüngste inhaltliche Änderung einer Karte; ohne beides

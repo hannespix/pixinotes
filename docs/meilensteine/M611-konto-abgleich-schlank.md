@@ -112,7 +112,7 @@ Fassungen unbeschadet durchreichen. Gewählt ist der dritte: Der Verweis ist ein
   schreibt die Adressliste für Gäste ohne die `inhalt-`-Einträge (Gäste sehen dann Platzhalter, bis ein aktuelles Gerät
   des Besitzers wieder schreibt).
 
-### Realtime: Signal statt Zeilen-Mitschnitt (vorbereitet, nicht eingespielt)
+### Realtime: Signal statt Zeilen-Mitschnitt (Teil 1 eingespielt am 18.12.2026, Teil 2 vorbereitet)
 Die App nutzt vom Mitschnitt nur Tabelle, Zeilenname, Besitzer und Art der Änderung (`realtimeStarten`). Mit schlanken
 Zeilen kostet der Mitschnitt schon rund ein Tausendstel. Ganz aus dem Weg nimmt ihn:
 
@@ -181,3 +181,30 @@ der Zeile, also den Fall „Dateispeicher nimmt nichts"). Start-Paket 2 058 623 
 - **Live-Kanal**: trägt Patches in Store-Form zwischen den Geräten (bis 60 000 Zeichen) — das läuft nicht über die
   Datenbank und ist unverändert.
 - **Google Drive, OneDrive, Ordner, WebDAV**: unverändert eine Datei mit allem darin.
+
+## Nachtrag 18.12.2026: eingespielt und am echten Dienst gemessen
+
+Mit Freigabe des Eigentümers:
+
+- **Teil 1 der Migration** (`20261216100000_konto_signal.sql`) ist eingespielt. Geprüft: Auslöser `konto_dateien_signal`
+  hängt an `konto_dateien`, die Leseregel `pixinotes_konto_signal_lesen` steht an `realtime.messages`, die Funktion
+  dürfen nur `postgres` und `service_role` aufrufen. Eine Probe-Nachricht über `realtime.send` kam im Thema an und wurde
+  zurückgerollt. Ob die Geräte den privaten Themen beitreten, zeigt erst das nächste Schreiben eines Geräts
+  (`select count(*) from realtime.messages where topic like 'konto:%'`).
+- **Edge Function `pixinotes-mcp`** neu ausgerollt (Version 6) mit dem Kern des Commits `9c1f0f9`; der selbst gebaute
+  Kern und die Datei im Repository haben dieselbe Prüfsumme. Ohne Token antwortet sie mit 401, mit Anmeldung liefert
+  sie die Übersicht.
+- **Teil 2** (`konto_dateien` aus der Publikation) ist NICHT eingespielt. Er eilt nicht mehr: siehe Messung.
+
+Messung am echten Dienst (Zähler von `pg_stat_statements` seit dem Start der Datenbank am 15.12., nur Größen):
+
+| | bis M611 | zwei Tage danach |
+|---|---|---|
+| `board_aendern`: Schreibprotokoll je Aufruf | 133 Aufrufe, 650 MB (rund 4,9 MB je Aufruf) | 45 weitere Aufrufe, 1,3 MB (rund 29 KB je Aufruf) |
+| `board_aendern`: Zwischenspeicher auf der Platte | 2 708 MB | 0,4 MB dazu |
+| Realtime-Mitschnitt (`list_changes`): Zwischenspeicher | 6 085 MB | nichts dazu (bei 24 757 weiteren Abfragen) |
+| Dateispeicher | 0 Objekte | 16 Objekte, 1,2 MB |
+
+Vier Board-Zeilen sind noch größer als 1 MB (die größte 5,07 MB): Sie wurden seit dem Update nicht geschrieben und
+kosten in diesem Zustand nichts. Die erste Änderung an einer solchen Zeile kostet noch einmal ihre volle Größe, mit der
+zweiten Änderung derselben Sitzung wird sie schlank.
