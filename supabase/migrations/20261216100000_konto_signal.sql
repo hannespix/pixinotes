@@ -1,6 +1,7 @@
 -- M611 (Teil 1 von 2): Schlankes Signal statt Zeilen-Mitschnitt — „im Konto hat sich etwas geändert".
 --
--- VORBEREITET, NICHT EINGESPIELT. Diese Datei ändert auf dem Server nichts, solange sie niemand ausführt.
+-- EINGESPIELT am 18.12.2026 (Freigabe des Eigentümers), auf dem Server unter dem Namen `konto_signal`.
+-- Teil 2 ist weiter nur vorbereitet.
 --
 -- Befund (Dezember 2026): `public.konto_dateien` steht in der Publikation `supabase_realtime`. Für jede Änderung an
 -- einer Zeile liest der Realtime-Dienst den ganzen Datensatz aus dem Schreibprotokoll und rechnet ihn für jedes
