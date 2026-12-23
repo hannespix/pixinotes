@@ -7,7 +7,7 @@ import { CARD_WIDTHS, makeFile, makeFluessig, makeHtmlApp, makeHund, makeImage, 
 import { FLUESSIG_MAX, fluessigDaten, fluessigText } from '../src/lib/fluessigDaten';
 import { PIXI_FARBEN, pixiFarbe } from '../src/lib/pixiBild';
 import { wordVon } from '../src/lib/wordBezug';
-import { computeArrangement, type ArrangeMode } from '../src/lib/arrange';
+import { computeArrangement, type ArrangeMode } from '../src/lib/anordnen';
 import { uid, type AppNode } from '../src/types';
 import { standHolen, standSetzen, useBoard, type BoardDoc, type Space } from './storeShim';
 import { stempel, type Anhang } from './ablage';
@@ -566,7 +566,7 @@ export async function ausfuehren(stand: Stand, boardId: string, ops: AiOp[], hil
 /* ─────────────────────────── Aufräumen (M565) ─────────────────────────── */
 
 /**
- * Die Arten des Aufräumens — dieselben wie im Menü „Anordnen" der App (lib/arrange.ts rechnet, hier wird nur gewählt).
+ * Die Arten des Aufräumens — dieselben wie im Menü „Anordnen" der App (lib/anordnen.ts rechnet, hier wird nur gewählt).
  * Bewusst nicht dabei: Stapeln (überdeckt mit Absicht), Kreis-Bündel und Quadrant (legt Rahmen an).
  */
 export const AUFRAEUM_ARTEN = {
