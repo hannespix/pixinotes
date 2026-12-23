@@ -52,7 +52,7 @@ dieselbe freigegebene Skizze wie bei M613. Abspielen (M615) baut darauf auf.
 - „Weniger Bewegung": kein Licht, kein Überblenden. Ohne Farbe bleibt der Weg an Stärke und Zurücktreten erkennbar.
 
 ## Angepasst
-- `pruefungen/m564-einstellungen-runde2.mjs` A2 zählt die Zeilen des Bereichs „Board" auf; die neue Zeile gehört dazu.
+- `m314` B2, `m563` C0 und `m564` A2 zählen die Zeilen des Bereichs „Board" auf; die neue Zeile gehört dazu.
 
 ## Grenzen / offen
 - Bei mehr als 24 Linien laufen die Lichter auf den ersten 24 der Reihe nach; leuchten tun alle.

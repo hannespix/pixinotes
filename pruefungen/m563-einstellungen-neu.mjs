@@ -201,7 +201,7 @@ console.log('\n════ C: Jede Option ist da und wirkt ════');
   // M564: „Bewegung beim Ziehen" und „Pfeilschatten" sind entfallen, „Text in Bildern" + „Inhalte von Dokumenten" sind ein
   // Schalter; „Handschrift online erkennen" steht nur da, wenn der Browser Schrift nicht selbst erkennt (hier: nicht)
   const selbst = await P.evaluate(() => typeof navigator.createHandwritingRecognizer === 'function');
-  pruefe(`C0 Aussehen · Board · Schreiben & Stift · Suche: alle ${selbst ? 12 : 13} Zeilen`, alle.join('|') === ['Erscheinungsbild|Design|Akzentfarbe|Anzeigegröße|Besser lesbar|Sprache|Hintergrund|Einrasten|Rechtschreibung prüfen|Handschrift vorschlagen', ...(selbst ? [] : ['Handschrift online erkennen']), 'Gehirn|Bilder und Dokumente durchsuchen'].join('|'), alle.join('|'));
+  pruefe(`C0 Aussehen · Board · Schreiben & Stift · Suche: alle ${selbst ? 13 : 14} Zeilen (M614: „Weg hervorheben")`, alle.join('|') === ['Erscheinungsbild|Design|Akzentfarbe|Anzeigegröße|Besser lesbar|Sprache|Hintergrund|Einrasten|Weg hervorheben|Rechtschreibung prüfen|Handschrift vorschlagen', ...(selbst ? [] : ['Handschrift online erkennen']), 'Gehirn|Bilder und Dokumente durchsuchen'].join('|'), alle.join('|'));
   const html = (name) => P.evaluate((n) => document.documentElement.dataset[n], name);
 
   await P.locator('[data-taste="erscheinungsbild"] button', { hasText: 'Dunkel' }).click();
