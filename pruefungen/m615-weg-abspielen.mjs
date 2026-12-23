@@ -213,12 +213,12 @@ if (NUR.includes('A')) for (const dunkel of [false, true]) {
 /* ═══════════════ G: Der Beginn ═══════════════ */
 if (NUR.includes('G')) {
   console.log('\n════ G: Der Beginn nimmt nichts vorweg ════');
-  /** Bild für Bild ab dem Tastendruck: Deckkraft der späteren Karten, Leiste, Stufe, Zustand der Fläche */
+  /** Bild für Bild, unmittelbar vor dem Tastendruck gestartet: Deckkraft der späteren Karten, Leiste, Stufe, Zustand der Fläche */
   const film = (P, ids, ms) => P.evaluate(([ids, ms]) => { window.FILM = new Promise((res) => {
-    window.addEventListener('keydown', (e) => { if (e.key !== 'w') return; const t0 = performance.now(); const l = [];
+    const t0 = performance.now(); const l = [];
       const f = () => { const t = performance.now() - t0; const s = document.querySelector('[data-taste="weg-stand"]'); const rf = document.querySelector('.board-wrap .react-flow');
         l.push({ t, s: s ? Number(s.dataset.stufe) : 0, an: rf.getAttribute('data-weg-licht'), o: Math.max(...ids.map((i) => Number(getComputedStyle(document.querySelector(`.react-flow__node[data-id="${i}"]`)).opacity))), da: Number(getComputedStyle(document.querySelector('.react-flow__node[data-id="b"]')).opacity) });
-        if (t < ms) requestAnimationFrame(f); else res(l); }; requestAnimationFrame(f); }, { capture: true, once: true }); }); }, [ids, ms]);
+        if (t < ms) requestAnimationFrame(f); else res(l); }; requestAnimationFrame(f); }); }, [ids, ms]);
   const spaeter = ['c', 'd', 'ziel'];
   const lesen = (l) => { const ab = l.find((x) => x.s === 1); const zwei = l.find((x) => x.s === 2); const weg = l.find((x) => x.s && x.o === 0); return { leiste: Math.round(ab?.t ?? -1), weg: Math.round(weg?.t ?? -1), zwei: Math.round(zwei?.t ?? -1),
     wieder: l.some((x) => weg && x.t > weg.t && (!zwei || x.t < zwei.t) && x.o > 0), um400: l.find((x) => x.t >= 400)?.o, luecke: l.some((x) => ab && x.t >= ab.t && x.an !== 'an'), start: l.every((x) => x.da === 1) }; };

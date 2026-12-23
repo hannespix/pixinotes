@@ -145,7 +145,7 @@ export default function WegSpiel() {
       }
     }
     fahrtBis.current = performance.now() + ms;
-    zeichnen(erste || weiter, ms * 0.6);
+    zeichnen(!erste && weiter, ms * 0.6);      // Stufe 1: Die Karte am Anfang steht schon da, nur der Rest geht weg
     if (erste) wegIstDa();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [folge, st, breite > 0]);

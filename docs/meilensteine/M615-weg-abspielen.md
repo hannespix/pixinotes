@@ -24,6 +24,9 @@ ohne Bedienung, und das Board soll dabei bearbeitbar bleiben.
 - **Bearbeiten geht weiter:** Karten sind anfassbar, Tippen schreibt (dann gehören alle Tasten dem Text). Beim Ziehen
   zeigen sich die Pfeile des Boards und folgen der Karte. Neue Verbindungen gehören sofort zum Weg. Ist die Karte am
   Anfang weg, endet es.
+- **Der Beginn nimmt nichts vorweg:** Leiste („1 von n") und Stufe 1 erscheinen im selben Bild, der Rest blendet in 260 ms
+  aus, eine laufende Hervorhebung geht direkt über. Danach steht Stufe 1 volle 1,5 s. Lehre: `spielSetzen(true)` muss vor
+  dem Abwählen laufen, sonst gilt das als „lösen" und das ganze Board steht wieder da (Prüfpunkte G, Bild für Bild).
 - **Kamera:** Ist der ganze Weg lesbar im Bild, steht sie. Passt er lesbar (Zoom ab 0,55), fährt sie einmal. Sonst fährt
   sie je Stufe, aber nur, wenn eine neue Karte fehlt, und nimmt gleich mit, was danach kommt. Am Handy geht sie heran,
   bis man lesen kann. Danach ist die Ansicht von vorher wieder da, außer jemand hat sie selbst bewegt.
@@ -45,7 +48,7 @@ ohne Bedienung, und das Board soll dabei bearbeitbar bleiben.
 - `src/lib/wegAufbau.ts`: Vorschlag und Schreiben. Reine Ansicht bleibt alles andere: kein Store, kein Abgleich, kein Export.
 - „Weniger Bewegung": ohne Zeichnen, Kamera springt. Vorleseprogramme: `aria-live="polite"`, „Stufe 3 von 6: Programm, …".
 - **Platz im Start:** Das Anordnen (`lib/anordnen.ts`, `lib/rahmenAnordnen.ts`) lädt nach und liegt mit der Auswahl-Leiste im
-  Leerlauf bereit; `lib/arrange.ts` behält Maße, freie Plätze und Rahmen-Mitglieder. Start-JS 2 059 504 → 2 048 7xx B.
+  Leerlauf bereit; `lib/arrange.ts` behält Maße, freie Plätze und Rahmen-Mitglieder. Start-JS 2 059 504 → 2 049 3xx B.
 
 ## Grenzen / offen
 - Wer live zuschaut, sieht das Abspielen nicht (reine Ansicht). Dafür ist „Als Aufbau übernehmen" da: Den Aufbau sehen alle.
