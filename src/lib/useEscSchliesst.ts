@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from 'react';
+import { useLayoutEffect, type RefObject } from 'react';
 
 /**
  * M523: Esc schließt ein Menü oder einen Dialog — und nur das.
@@ -10,7 +10,7 @@ import { useEffect, type RefObject } from 'react';
  * zurück (der Auslöser), `wenn` kann das Schließen aussetzen (laufender Vorgang).
  */
 export function useEscSchliesst(aktiv: boolean, zu: () => void, knopf?: RefObject<HTMLElement | null>, wenn?: () => boolean): void {
-  useEffect(() => {
+  useLayoutEffect(() => {   // M616: vor dem Zeichnen, sonst geht ein schnelles Esc bei nachgeladenen Dialogen ins Leere
     if (!aktiv) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.isComposing) return;

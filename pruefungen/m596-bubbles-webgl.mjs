@@ -114,10 +114,17 @@ async function zoom(P, z) {
   const ist = () => P.evaluate(() => new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.react-flow__viewport')).transform).a);
   const b = await P.evaluate(() => { const r = document.querySelector('.bub-buehne').getBoundingClientRect(); return { x: r.left + r.width * 0.25, y: r.top + r.height * 0.4 }; });
   await P.mouse.move(b.x, b.y);
+  // M616: Der erste Dreh misst, wie viel ein Rad-Schritt zoomt, der nächste geht in einem Zug ans Ziel. Mit festen kleinen
+  // Schritten malte die Leinwand bei DPR 3 bis zu zwanzig Mal – auf dem GitHub-Rechner (kein Grafikchip) lief die Reihe
+  // damit ins Zeitlimit von 600 s.
+  let jeRad = 0; let rad = 0; let zuvor = 0;
   for (let i = 0; i < 60; i++) {
     const a = await ist();
-    if (Math.abs(Math.log(a / z)) < 0.03) break;
-    await P.keyboard.down('Control'); await P.mouse.wheel(0, a < z ? -40 : 40); await P.keyboard.up('Control');
+    if (rad && Math.abs(Math.log(a / zuvor)) > 0.005) jeRad = Math.abs(Math.log(a / zuvor)) / Math.abs(rad);
+    const fehlt = Math.log(a / z);
+    if (Math.abs(fehlt) < 0.03) break;
+    rad = Math.sign(fehlt) * (jeRad ? Math.min(400, Math.max(4, Math.abs(fehlt) / jeRad)) : 40); zuvor = a;
+    await P.keyboard.down('Control'); await P.mouse.wheel(0, rad); await P.keyboard.up('Control');
     await stabil(ist, { ruhe: 60, ms: 1500 });
   }
   // der Zoom ruht erst, wenn das Board ihn meldet (90 ms nach dem letzten Schritt) — und die Leinwand neu gemalt hat
@@ -170,7 +177,7 @@ const GLEICH = (v) => v.mittel < 1.5 && v.stark < 2.5;
 // ══ A  Bildgleichheit ═══════════════════════════════════════════════════
 if (will('A')) {
   console.log('A  Bildgleichheit WebGL ↔ Filter');
-  for (const [dunkel, dpr, z] of [[false, 1, 1], [true, 1, 1], [false, 1, 2], [false, 1, 0.5], [false, 3, 1], [true, 3, 2]]) {
+  for (const [dunkel, dpr, z] of [[false, 1, 1], [true, 1, 1], [false, 1, 2], [false, 1, 0.51], [false, 3, 1], [true, 3, 2]]) {
     const n = `${dunkel ? 'dunkel' : 'hell'}-dpr${dpr}-zoom${z}`;
     const { ctx, P } = await auf(karte(TEXTE, GRUPPEN), { dunkel, dpr });
     await ruhe(P);
@@ -190,18 +197,23 @@ if (will('A')) {
     const u = { x: (B.x - A.x) / Math.hypot(B.x - A.x, B.y - A.y), y: (B.y - A.y) / Math.hypot(B.x - A.x, B.y - A.y) };
     const stelle = (l) => ({ x: B.x - u.x * (B.r + A.r + l), y: B.y - u.y * (B.r + A.r + l) });
     await P.mouse.move(A.x, A.y); await P.mouse.down();
-    await zug(P, A, stelle(A.s * 120), 20);
-    await zug(P, stelle(A.s * 120), stelle(A.s * 8), 24);
+    // M616: bei DPR 3 halb so viele Schritte (ein Bild braucht auf dem GitHub-Rechner bis 0,3 s; Weg und Endlage sind gleich)
+    const t = dpr > 1 ? 2 : 1;
+    await zug(P, A, stelle(A.s * 120), 20 / t);
+    await zug(P, stelle(A.s * 120), stelle(A.s * 8), 24 / t);
     // gehalten: bis Hals, Gelee und Nachbarn stehen (die Physik rechnet weiter, ändert aber nichts mehr)
     await stabil(() => P.evaluate(() => [...document.querySelectorAll('.bub-hals, .bub-form')].map((e) => e.style.transform + e.style.width).join()), { ruhe: 600, ms: 12000 });
     const hals = await P.evaluate(() => [...document.querySelectorAll('.bub-hals')].filter((e) => parseFloat(e.style.width) > 1).length);
     const v = await gleich(P, `hals-${n}`);
     pruefe(`A2 Hals zwischen zwei Tropfen (${n}): gleiches Bild`, hals > 0 && GLEICH(v), { hals, ...v });
-    await zug(P, stelle(A.s * 8), stelle(A.s * 150), 30);
+    await zug(P, stelle(A.s * 8), stelle(A.s * 150), 30 / t);
     await stabil(() => P.evaluate(() => [...document.querySelectorAll('.bub-hals, .bub-form')].map((e) => e.style.transform + e.style.width).join()), { ruhe: 600, ms: 12000 });
     const halsWeg = await P.evaluate(() => [...document.querySelectorAll('.bub-hals')].filter((e) => parseFloat(e.style.width) > 1).length);
+    // M616: zwischen welchen beiden Blasen liegt ein Hals noch? (Mitte seiner Scheiben, Abstand zu den Rändern der Blasen)
+    const lagen = await P.evaluate(() => { const h = [...document.querySelectorAll('.bub-hals')].filter((e) => parseFloat(e.style.width) > 1).map((e) => e.getBoundingClientRect()); const mx = h.reduce((t, r) => t + r.left + r.width / 2, 0) / h.length; const my = h.reduce((t, r) => t + r.top + r.height / 2, 0) / h.length;
+      return [...document.querySelectorAll('.bub-blase')].map((e) => { const r = e.getBoundingClientRect(); return { t: e.querySelector('.bub-text')?.textContent, x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), r: Math.round(r.width / 2), rand: h.length ? Math.round(Math.hypot(r.left + r.width / 2 - mx, r.top + r.height / 2 - my) - r.width / 2) : null }; }); });
     const v2 = await gleich(P, `riss-${n}`);
-    pruefe(`A3 nach dem Riss (${n}): gleiches Bild, kein Hals`, halsWeg === 0 && GLEICH(v2), { halsWeg, ...v2 });
+    pruefe(`A3 nach dem Riss (${n}): gleiches Bild, kein Hals`, halsWeg === 0 && GLEICH(v2), { halsWeg, ...v2, lagen });
     await P.mouse.up();
     await ctx.close();
   }
@@ -231,13 +243,16 @@ if (will('B')) {
 // ══ C  Scharf in jeder Zoomstufe ════════════════════════════════════════
 if (will('C')) {
   console.log('C  Scharf in jeder Zoomstufe');
-  for (const [dpr, z] of [[1, 1], [1, 2.5], [1, 0.5], [3, 1], [3, 2]]) {
+  // M616: je DPR eine Seite, die nacheinander in ihre Zoomstufen geht (vorher fünf Seiten, jede mit eigenem Einschwingen)
+  for (const [dpr, stufen] of [[1, [1, 2.5, 0.5]], [3, [1, 2]]]) {
     const { ctx, P } = await auf(karte(TEXTE, GRUPPEN), { dpr });
     await ruhe(P);
-    const zi = z === 1 ? 1 : await zoom(P, z);
-    const m = await P.evaluate(() => { const c = document.querySelector('.bub-gl'); const r = c.getBoundingClientRect(); return { w: c.width, h: c.height, sw: r.width * devicePixelRatio, sh: r.height * devicePixelRatio }; });
-    const fein = Math.abs(m.w / m.sw - 1) < 0.03 && Math.abs(m.h / m.sh - 1) < 0.03;
-    pruefe(`C1 DPR ${dpr}, Zoom ${zi.toFixed(2)}: ein Bildpunkt der Leinwand je Bildpunkt des Schirms`, fein && m.w * m.h <= 16.1e6, m);
+    for (const z of stufen) {
+      const zi = z === 1 ? 1 : await zoom(P, z);
+      const m = await P.evaluate(() => { const c = document.querySelector('.bub-gl'); const r = c.getBoundingClientRect(); return { w: c.width, h: c.height, sw: r.width * devicePixelRatio, sh: r.height * devicePixelRatio }; });
+      const fein = Math.abs(m.w / m.sw - 1) < 0.03 && Math.abs(m.h / m.sh - 1) < 0.03;
+      pruefe(`C1 DPR ${dpr}, Zoom ${zi.toFixed(2)}: ein Bildpunkt der Leinwand je Bildpunkt des Schirms`, fein && m.w * m.h <= 16.1e6, m);
+    }
     await ctx.close();
   }
 }

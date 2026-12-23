@@ -107,7 +107,10 @@ console.log('\n════ B: Karte ════');
   await P.mouse.click(pt.x, pt.y, { button: 'right' }); await P.waitForTimeout(450);
   const gew = await P.evaluate(() => [...document.querySelectorAll('.react-flow__node.selected')].map((n) => n.dataset.id));
   const m = await rect('.sel-more-menu');
-  pruefe('B1 Rechtsklick wählt die Karte und öffnet ihr Menü am Zeiger', (await verhindert()) === true && gew.join() === 'n2' && !!m && Math.abs(m.left - pt.x) < 30 && Math.abs(m.top - pt.y) < 30, { gew, m, pt });
+  // M616: Mit „Weg hervorheben" (M614) ist das Menü höher als der Platz unter der Karte. Dann sitzt es am unteren Rand an
+  // (M347, `insBild`) und reicht über den Zeiger hinaus; sonst beginnt es wie bisher am Zeiger.
+  const amZeiger = !!m && Math.abs(m.left - pt.x) < 30 && (Math.abs(m.top - pt.y) < 30 || (pt.y + m.height > 900 - 8 && Math.abs(m.bottom - 892) < 2 && m.top < pt.y));
+  pruefe('B1 Rechtsklick wählt die Karte und öffnet ihr Menü am Zeiger', (await verhindert()) === true && gew.join() === 'n2' && amZeiger, { gew, m, pt });
   const texte = await P.evaluate(() => [...document.querySelectorAll('.sel-more-menu button')].map((b) => b.textContent.trim()));
   pruefe('B2 das Menü hat Öffnen, Duplizieren, Teilen und Löschen dazu', ['Öffnen', 'Duplizieren', 'Teilen', 'Löschen', 'Kommentar'].every((t) => texte.some((x) => x.startsWith(t))), texte);
   const sichtbar = await P.evaluate(() => { const m = document.querySelector('.sel-more-menu'); const r = m.getBoundingClientRect(); const l = [...m.querySelectorAll('button')].find((x) => x.textContent.includes('Löschen')).getBoundingClientRect(); return { innen: l.top >= r.top - 0.5 && l.bottom <= r.bottom + 0.5, imBild: r.bottom <= innerHeight && r.top >= 0, rollt: m.scrollHeight > m.clientHeight + 1 }; });

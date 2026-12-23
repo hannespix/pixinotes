@@ -1,5 +1,5 @@
 import { tagLokal } from '../lib/tag';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { mutedHistory, useBoard } from '../store';
 import { fensterDarueber } from '../lib/overlay';
 import { ticketsSetzen } from '../lib/kanbanLive';
@@ -235,7 +235,8 @@ export function TaskHub() {
     };
   }, [open]);
 
-  useEffect(() => {
+  // M616: beim Einhängen hören, nicht erst nach dem Zeichnen — nachgeladen verpasste das Fenster sonst ein schnelles Esc
+  useLayoutEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;

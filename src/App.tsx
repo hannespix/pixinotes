@@ -623,7 +623,8 @@ export default function App() {
       if (e.key !== 'pixinotes-board' || e.newValue === null) return;
       if (getWriterRole() === 'follower') {
         clearTimeout(adoptTimer);
-        adoptTimer = setTimeout(() => { adoptPersistedState(); }, 800);
+        // M616: … und nur, wenn wir dann noch mitlesen — nach „Hier weiterarbeiten" nähme es die erste eigene Änderung zurück
+        adoptTimer = setTimeout(() => { if (getWriterRole() === 'follower') void adoptPersistedState(); }, 800);
         return;
       }
       const now = Date.now();

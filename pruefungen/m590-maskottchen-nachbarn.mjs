@@ -299,8 +299,18 @@ console.log('H  Nichts in den Store, Tippen');
   }
   const k1 = (await zaehler(P)).karten;
   pruefe('H2 Tippen misst keine Karten', k1 === k0, { k0, k1 });
-  const nach = await warteBis(P, async () => { const z = await zaehler(P); return z.reaktionen > r0 ? z : null; }, 10000, 150);
-  pruefe('H3 nach der Ruhe schaut ein Maskottchen zur geänderten Karte', !!nach && nach.letzte?.karte === 'n2', nach?.letzte);
+  // M616: Neben n2 steht nur der Boxer. Spielt er gerade eine eigene Aktion (er fängt von sich aus an, wann er will), versucht
+  // es die App dreimal in rund fünf Sekunden und lässt es dann – mit Absicht (M599). Auf dem GitHub-Rechner traf das oft zu.
+  // Sagt der Zähler „besetzt", wird darum noch einmal getippt; bleibt der Hinschauer ohne diesen Grund aus, ist die Reihe rot.
+  let nach = null; const gruende = [];
+  for (let runde = 0; runde < 4 && !nach; runde++) {
+    await P.evaluate(() => { window.__pnKommentar.grund = ''; });
+    if (runde) await P.evaluate(() => document.querySelector('.react-flow__node[data-id="n2"]').dispatchEvent(new Event('input', { bubbles: true })));
+    nach = await warteBis(P, async () => { const z = await zaehler(P); return z.reaktionen > r0 ? z : null; }, 10000, 150);
+    if (!nach) { const g = (await zaehler(P)).grund; gruende.push(g); if (g !== 'besetzt') break; }
+  }
+  if (gruende.length) console.log(`    vorher vergeblich: ${gruende.join(', ')}`);
+  pruefe('H3 nach der Ruhe schaut ein Maskottchen zur geänderten Karte', !!nach && nach.letzte?.karte === 'n2', nach?.letzte ?? await zaehler(P));
   await ctx.close();
 }
 

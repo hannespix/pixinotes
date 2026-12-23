@@ -794,6 +794,9 @@ console.log('\n════ F: Telefon ════');
   await P.locator('[data-taste="dock-nur-board"]').tap();
   pruefe('F1 über ⋯ der Leiste ein', await warteAn(P, true));
   pruefe('F2 Kopfleiste und Leiste unten weg, Karten da', !(await sichtbar(P, '.app > .topbar')) && !(await sichtbar(P, '.app > .dock')) && (await sichtbar(P, '.react-flow__node .card-body')));
+  // M616: Er kommt ein paar Bilder NACH dem Einschalten (mit Beschriftung, blendet ein). Nur auf „nicht zu sehen" zu warten war
+  // auf dem GitHub-Rechner schon davor erfüllt; der Tipp unten traf dann den sichtbaren Knopf und schaltete zu Recht um.
+  await warteBis(P, async () => { const k = await knopf(P); return !!k && k.lang && k.op > 0.5; }, 2500);
   pruefe('F3 der Umschalter verblasst – ein Fingerwisch übers Board zeigt ihn nicht', await warteBis(P, async () => { const k = await knopf(P); return !!k && !k.lang && k.op < 0.05; }, 6000));
   await P.screenshot({ path: path.join(BILDER, 'm510-telefon-nachher.png') });
   const k = await knopf(P);

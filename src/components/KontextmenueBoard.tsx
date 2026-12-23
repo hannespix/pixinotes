@@ -1,7 +1,7 @@
 // M588: Das Rechtsklick-Menü für Fläche und Verbindung (M350) — nachgeladen.
 // Es erscheint erst beim ersten Rechtsklick; im Start-Paket steht nur die Hülle in Kontextmenue.tsx, die das Ziel
 // abonniert und diesen Teil einhängt, sobald es eines gibt. Im Leerlauf nach dem Start holt App.tsx ihn still nach.
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { useReactFlow } from '@xyflow/react';
 import { selectActiveBoard, useBoard } from '../store';
@@ -19,7 +19,9 @@ export function BoardKontextmenueInhalt() {
   const { screenToFlowPosition, fitView } = useReactFlow();
   const ref = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => { if (ziel) insBild(ref.current); }, [ziel]);
-  useEffect(() => {
+  // M616: Schon beim Einhängen hören, nicht erst nach dem Zeichnen — kommt der Inhalt nachgeladen (erster Rechtsklick),
+  // ging ein sofort gedrücktes Esc sonst ins Leere, und das Menü blieb stehen (GitHub-Rechner, m547)
+  useLayoutEffect(() => {
     if (!ziel) return;
     const zu = (e: Event) => {
       if (e instanceof KeyboardEvent) { if (e.key === 'Escape') { e.stopPropagation(); kontextSetzen(null); } return; }

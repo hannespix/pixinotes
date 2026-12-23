@@ -41,6 +41,7 @@ import path from 'node:path';
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
+import { stabil } from './warten.mjs';
 import { kontrastScan } from '../werkzeug/kontrast-pruefen.mjs';
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
@@ -121,6 +122,16 @@ async function ruhe(P, ms = 700, max = 12000) {
   return false;
 }
 /** Farbe eines Bildpunkts (Mittel über 3×3) — gezeichnet, wie es der Nutzer sieht */
+/** Farbe an mehreren Stellen (je 3×3 Punkte gemittelt) aus einer einzigen Aufnahme */
+async function pixelAlle(P, stellen) {
+  const b = await P.screenshot();
+  return P.evaluate(async ([b64, st]) => {
+    const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+    const c = new OffscreenCanvas(img.width, img.height); const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+    const k = img.width / window.innerWidth;
+    return st.map(({ x, y }) => { const d = g.getImageData(Math.round(x * k) - 1, Math.round(y * k) - 1, 3, 3).data; const s = [0, 0, 0]; for (let i = 0; i < 36; i += 4) { s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; } return s.map((v) => Math.round(v / 9)); });
+  }, [b.toString('base64'), stellen]);
+}
 async function pixel(P, x, y) {
   const b = await P.screenshot({ clip: { x: Math.round(x) - 1, y: Math.round(y) - 1, width: 3, height: 3 } });
   return P.evaluate(async (b64) => {
@@ -303,8 +314,12 @@ async function haelsTest({ dunkel = false, reduziert = false } = {}) {
   a1 = await blase(P, A.t); b1 = await blase(P, B.t); m = mitteZwischen(a1, b1);
   const nah = { px: await pixel(P, m.x, m.y), luecke: m.luecke, hals: await halsDa() };
   // Farbverlauf an der Naht: Punkte auf der Linie von A nach B (von der Mitte der einen bis zur Mitte der anderen)
-  const naht = [];
-  for (const f of [0.05, 0.3, 0.5, 0.7, 0.95]) naht.push(await pixel(P, a1.x + (b1.x - a1.x) * f + (b1.y - a1.y) / Math.hypot(b1.x - a1.x, b1.y - a1.y) * a1.r * 0.62, a1.y + (b1.y - a1.y) * f - (b1.x - a1.x) / Math.hypot(b1.x - a1.x, b1.y - a1.y) * a1.r * 0.62));
+  // M616: erst wenn Gelee und Hals stehen, und alle fünf Punkte aus EINEM Bild – fünf Aufnahmen nacheinander trafen auf dem
+  // GitHub-Rechner einen Tropfen, der sich dazwischen noch bewegte (ein Punkt lag dann auf dem Rand)
+  await stabil(() => P.evaluate(() => [...document.querySelectorAll('.bub-hals, .bub-form')].map((e) => e.style.transform + e.style.width).join()), { ruhe: 400, ms: 8000 });
+  a1 = await blase(P, A.t); b1 = await blase(P, B.t);
+  const lang = Math.hypot(b1.x - a1.x, b1.y - a1.y); const quer = { x: (b1.y - a1.y) / lang * a1.r * 0.62, y: -(b1.x - a1.x) / lang * a1.r * 0.62 };
+  const naht = await pixelAlle(P, [0.05, 0.3, 0.5, 0.7, 0.95].map((f) => ({ x: a1.x + (b1.x - a1.x) * f + quer.x, y: a1.y + (b1.y - a1.y) * f + quer.y })));
   const imZug = await P.evaluate(() => [...document.querySelectorAll('.bub-form')].some((e) => /scale\(/.test(e.style.transform)));
   if (BILDER) await P.screenshot({ path: path.join(BILDER, `m591-hals-${dunkel ? 'dunkel' : 'hell'}${reduziert ? '-ruhig' : ''}.png`) });
   // wieder weg — weit
@@ -694,7 +709,11 @@ if (will('N')) {
     const punkte = () => P.evaluate((t) => Number([...document.querySelectorAll('.bub-blase')].find((x) => x.querySelector('.bub-text')?.textContent === t)?.dataset.punkte), LANG);
     await P.mouse.click(b.x, b.y); await P.waitForTimeout(300);
     pruefe('N7 beim Abstimmen stimmt ein Klick weiter ab (ohne hervorzuheben)', (await punkte()) === 1 && !(await hervorStand(P, LANG)).an);
-    await P.mouse.move(b.x, b.y); await P.mouse.down(); await P.waitForTimeout(700); await P.mouse.up();
+    await P.mouse.move(b.x, b.y); await P.mouse.down();
+    // M616: gedrückt halten, bis sie sich hebt (450 ms in der Uhr der App) – nach festen 700 ms war auf dem GitHub-Rechner
+    // mitunter erst der Druck verarbeitet, das Loslassen machte einen kurzen Klick daraus
+    await P.waitForFunction(() => !!document.querySelector('.bub-blase.hervor'), null, { timeout: 5000 }).catch(() => {});
+    await P.mouse.up();
     await ruhe(P);
     const h = await hervorStand(P, LANG);
     pruefe('N8 … ein langer Druck hebt hervor, ohne abzustimmen', h.an && !h.ende && (await punkte()) === 1, h);

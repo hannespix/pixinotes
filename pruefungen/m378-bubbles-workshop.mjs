@@ -818,29 +818,52 @@ pruefe('C7 alles kommt zur Ruhe (kein Dauerlauf)', await ruhen(S1.P));
   };
   const Wu = await geraet2('W', standWurf);
   await ruhen(Wu.P);
-  const wurf = await von(Wu.P, 'Solo');
-  await Wu.P.mouse.move(wurf.sx, wurf.sy); await Wu.P.mouse.down();
-  // M518: Ein Wurf ist eine Frage des Tempos (die App wertet ihn nur, wenn der Zeiger in den letzten 90 ms noch
-  // lief). Vorher: sechs Schritte mit je 16 ms Pause und danach das Loslassen als eigener Aufruf – unter Last
-  // dauerte beides so lange, dass aus dem Wurf ein Ablegen wurde (C8 rot: 4 statt > 8 Punkte Flug). Jetzt folgt
-  // der Ort der Uhr (84 Punkte in 130 ms, egal wie viele Schritte die Maschine schafft), und der letzte Schritt
-  // geht zusammen mit dem Loslassen hinaus.
-  const WURF_MS = 130; const wurfAb = Date.now();
-  for (;;) {
-    const a = (Date.now() - wurfAb) / WURF_MS;
-    if (a >= 1) break;
-    await Wu.P.mouse.move(wurf.sx - a * 84, wurf.sy);
-  }
-  await Promise.all([Wu.P.mouse.move(wurf.sx - 84, wurf.sy), Wu.P.mouse.up()]);
-  const losX = wurf.x - 6 * 14;
-  // am weitesten Punkt messen (der Anker holt sie gleich zurück; wie schnell gerechnet wird, hängt vom Rechner ab)
-  let weit = losX;
-  for (let i = 0; i < 12; i++) { await Wu.P.waitForTimeout(30); weit = Math.min(weit, (await von(Wu.P, 'Solo')).x); }
-  console.log(`    Wurf: Mitte x=${Math.round(wurf.x)}, losgelassen bei x=${Math.round(losX)}, am weitesten x=${Math.round(weit)}`);
-  pruefe('C8 eine geworfene Blase fliegt nach dem Loslassen weiter (vom Anker weg)', losX - weit > 8, `${Math.round(weit)} gegen ${Math.round(losX)}`);
+  const werfen = async () => {
+    const wurf = await von(Wu.P, 'Solo');
+    await Wu.P.mouse.move(wurf.sx, wurf.sy); await Wu.P.mouse.down();
+    // M518: Ein Wurf ist eine Frage des Tempos (die App wertet ihn nur, wenn der Zeiger in den letzten 90 ms noch
+    // lief). Vorher: sechs Schritte mit je 16 ms Pause und danach das Loslassen als eigener Aufruf – unter Last
+    // dauerte beides so lange, dass aus dem Wurf ein Ablegen wurde (C8 rot: 4 statt > 8 Punkte Flug). Jetzt folgt
+    // der Ort der Uhr (84 Punkte in 130 ms, egal wie viele Schritte die Maschine schafft), und der letzte Schritt
+    // geht zusammen mit dem Loslassen hinaus.
+    // M616: losgelassen wird, wo der Zeiger beim Loslassen WAR – der letzte Schritt kann erst nach dem Loslassen ankommen
+    await Wu.P.evaluate(() => { window.__los = null; let x = null; const mit = (e) => { x = e.clientX; }; window.addEventListener('pointermove', mit, true); window.addEventListener('pointerup', () => { window.__los = x; window.removeEventListener('pointermove', mit, true); }, { capture: true, once: true }); });
+    const WURF_MS = 130; const wurfAb = Date.now();
+    for (;;) {
+      const a = (Date.now() - wurfAb) / WURF_MS;
+      if (a >= 1) break;
+      await Wu.P.mouse.move(wurf.sx - a * 84, wurf.sy);
+    }
+    await Promise.all([Wu.P.mouse.move(wurf.sx - 84, wurf.sy), Wu.P.mouse.up()]);
+    await Wu.P.waitForFunction(() => window.__los != null); const losX = wurf.x - wurf.sx + await Wu.P.evaluate(() => window.__los);
+    // am weitesten Punkt messen (der Anker holt sie gleich zurück; wie schnell gerechnet wird, hängt vom Rechner ab)
+    let weit = losX;
+    for (let i = 0; i < 12; i++) { await Wu.P.waitForTimeout(30); weit = Math.min(weit, (await von(Wu.P, 'Solo')).x); }
+    console.log(`    Wurf: Mitte x=${Math.round(wurf.x)}, losgelassen bei x=${Math.round(losX)}, am weitesten x=${Math.round(weit)}`);
+    return { weit, losX, wurf };
+  };
+  const w1 = await werfen();
+  pruefe('C8 eine geworfene Blase fliegt nach dem Loslassen weiter (vom Anker weg)', w1.losX - w1.weit > 8, `${Math.round(w1.weit)} gegen ${Math.round(w1.losX)}`);
+  // M616: Hängt das Gerät zwischen der letzten Bewegung und dem Loslassen kurz, bleibt es ein Wurf (die App las die Zeit
+  // erst beim Verarbeiten ab und hielt ihn für ein Ablegen – auf dem GitHub-Rechner C8 rot: 0 Punkte Flug)
+  await ruhen(Wu.P);
+  const w2 = await von(Wu.P, 'Solo');
+  await Wu.P.mouse.move(w2.sx, w2.sy); await Wu.P.mouse.down();
+  // Der Zug läuft in der Seite (alle 10 ms ein Schritt, 112 Punkte in 140 ms), damit er auf jedem Rechner gleich ist: Das
+  // Loslassen ist gleich nach dem letzten Schritt geschehen (Zeitstempel), kommt aber erst 150 ms später an
+  await Wu.P.evaluate(async ({ x, y }) => {
+    const ereignis = (art, dx) => new PointerEvent(art, { clientX: x - dx, clientY: y, pointerId: 1, pointerType: 'mouse', bubbles: true, buttons: art === 'pointerup' ? 0 : 1 });
+    for (let i = 1; i <= 14; i++) { await new Promise((r) => { setTimeout(r, 10); }); window.dispatchEvent(ereignis('pointermove', i * 8)); }
+    const los = ereignis('pointerup', 112); const t = performance.now(); while (performance.now() - t < 150);
+    window.dispatchEvent(los);
+  }, { x: w2.sx, y: w2.sy });
+  w2.losX = w2.x - 112; w2.weit = w2.losX;
+  for (let i = 0; i < 12; i++) { w2.weit = Math.min(w2.weit, (await von(Wu.P, 'Solo')).x); await Wu.P.waitForTimeout(20); }
+  await Wu.P.mouse.up();
+  pruefe('C8b … auch wenn das Gerät vor dem Loslassen 150 ms hängt', w2.losX - w2.weit > 8, `${Math.round(w2.weit)} gegen ${Math.round(w2.losX)}`);
   await ruhen(Wu.P);
   const zurueck = await von(Wu.P, 'Solo');
-  pruefe('C9 … und kommt danach zur Ruhe – zurück in der Mitte, in der Bühne', (await ruhen(Wu.P)) && Math.abs(zurueck.x - wurf.x) < 6 && Math.abs(zurueck.y - wurf.y) < 6 && Wu.P.fehler.length === 0, JSON.stringify([Math.round(zurueck.x), Math.round(wurf.x)]));
+  pruefe('C9 … und kommt danach zur Ruhe – zurück in der Mitte, in der Bühne', (await ruhen(Wu.P)) && Math.abs(zurueck.x - w1.wurf.x) < 6 && Math.abs(zurueck.y - w1.wurf.y) < 6 && Wu.P.fehler.length === 0, JSON.stringify([Math.round(zurueck.x), Math.round(w1.wurf.x)]));
   await Wu.ctx.close();
 }
 // aus der Gruppe heraus ins Freie
