@@ -1489,10 +1489,17 @@ function exklusiv<T>(fn: () => Promise<T>): Promise<T> {
 /** Aktuellen Stand ins Konto schreiben — nur Geändertes. Setzt Stempel, Basis, Kenntnis und Status. */
 export async function kontoWrite(): Promise<string> {
   const r = await exklusiv(() => kontoWriteRoh(true));
-  // M364: Gäste, die per Link (ohne Konto) dabei sind, erfahren es über den Live-Kanal (lib/gastSync.ts)
-  window.dispatchEvent(new CustomEvent('pixinotes:konto-geschrieben'));
+  geschriebenMelden();
   return r;
 }
+/**
+ * M364: Gäste, die per Link (ohne Konto) dabei sind, erfahren es über den Live-Kanal (lib/gastSync.ts).
+ * M612: Das gilt für JEDES Schreiben — auch für das, das die Zusammenführung selbst anstößt (kontoWeg().schreiben).
+ * Bis dahin meldete es nur kontoWrite: Kam die Änderung eines Gasts herein, während hier Eigenes offen war, ging
+ * beides zusammen ins Konto, das Merkzeichen „ungesichert" war danach weg — und niemand erfuhr davon. Der Gast sah
+ * die eigene Idee des Besitzers erst beim nächsten Kontrollblick, bis zu zwanzig Sekunden später (Prüfreihe m373 G2).
+ */
+function geschriebenMelden(): void { window.dispatchEvent(new CustomEvent('pixinotes:konto-geschrieben')); }
 /**
  * M532: Die Meldung, wenn ein Abgleich seinen Stand nicht speichern konnte — „voll" mit Ausweg, sonst ohne Raten.
  * (Vorher hieß es immer „Browser-Speicher voll?", auch wenn der Grund ein anderer war.)
@@ -1908,7 +1915,7 @@ const kontoWeg = (): SyncWeg => ({
   source: 'konto',
   stampKey: STAMP_KEY,
   dirtyKey: KONTO_DIRTY_KEY,
-  schreiben: () => kontoWriteRoh(true, true),
+  schreiben: async () => { const r = await kontoWriteRoh(true, true); geschriebenMelden(); return r; },
   uebernehmen: applyKonto,
   vereinen: true,
 });

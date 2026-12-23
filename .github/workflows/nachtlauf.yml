@@ -63,8 +63,9 @@ jobs:
           if [ -z "$BAHNEN" ]; then BAHNEN=$(( $(nproc) > 2 ? $(nproc) - 1 : 1 )); fi
           echo "Bahnen: $BAHNEN · Last vorher: $(cut -d' ' -f1-3 /proc/loadavg)"
           node werkzeug/alle-pruefungen.mjs $AUSWAHL --ohne-datenbank --bahnen "$BAHNEN" \
-            --bericht nachtlauf-bericht.txt --json nachtlauf-ergebnis.json
+            --bericht nachtlauf-bericht.txt --json nachtlauf-ergebnis.json --ablage nachtlauf-rot
       - name: Bericht ablegen
+        # nachtlauf-rot/: volle Ausgabe jedes roten Laufs (M612) – der Bericht selbst nennt nur die ersten Zeilen
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -72,6 +73,7 @@ jobs:
           path: |
             nachtlauf-bericht.txt
             nachtlauf-ergebnis.json
+            nachtlauf-rot/
           if-no-files-found: ignore
           retention-days: 14
       - name: Zusammenfassung und Issue
