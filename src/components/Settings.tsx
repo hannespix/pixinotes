@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { t } from '../lib/sprache';
 import { useBoard } from '../store';
 import { fensterDarueber } from '../lib/overlay';
@@ -106,7 +106,8 @@ export function Settings() {
   // Esc schließt — wie überall sonst (Suche, Aufgaben, Präsentation)
   const huelle = useRef<HTMLDivElement>(null);
   const koerper = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  // M616: beim Einhängen hören, nicht erst nach dem Zeichnen — nachgeladen verpasste das Fenster sonst ein schnelles Esc
+  useLayoutEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       // M523: nur, wenn kein anderes Fenster darüber liegt (Hilfe, Suche) — Esc schloss sonst beide auf einmal

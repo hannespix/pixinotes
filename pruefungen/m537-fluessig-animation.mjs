@@ -131,7 +131,10 @@ if (laufe('AB')) {
   pruefe('B2 … und jeder Takt rechnet genau einen Schritt (kein leerer Doppeltakt mit dt = 0)', t1.schritte <= t1.takte && t1.schritte >= t1.takte * 0.9, t1);
   // Bewegung sichtbar: lebendig zieht nach 4 s Ruhe eine unsichtbare Hand durch die Schrift
   await P.waitForTimeout(3000);
-  const leb = await bewegtSich(P, 'f1', 1600);
+  // M616: bis zu 12 s zusehen statt 1,6 s – die Hand kreist nach der Uhr, ein langsames Gerät (GitHub-Rechner) zeichnet sie in
+  // wenigen Bildern und kommt in 1,6 s kaum vom Fleck. Eine stehende Schrift bliebe auch nach 12 s dieselbe.
+  let leb = 0;
+  for (let i = 0; i < 6 && leb <= 3; i++) leb = Math.max(leb, await bewegtSich(P, 'f1', 2000));
   pruefe('B3 „lebendig" bewegt sich danach weiter (Pixel)', leb > 3, { leb });
 
   // B4: echter Weg – CPU stark drosseln, bis der Qualitätsregler umschaltet, dann wieder freigeben

@@ -136,7 +136,8 @@ export function HelpOverlay() {
     return () => clearTimeout(t);
   }, [open, helpSection]);
 
-  useEffect(() => {
+  // M616: beim Einhängen hören, nicht erst nach dem Zeichnen — nachgeladen verpasste das Fenster sonst ein schnelles Esc
+  useLayoutEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
@@ -175,6 +176,7 @@ export function HelpOverlay() {
             <section id="help-neu">
               <p>Die letzten Ausbaustufen in Kürze, neueste zuerst. Welche Fassung gerade läuft, steht am Fuß der Hilfe.</p>
               <ul><NeuesteZuerst>
+                <li><b>Zwei Fenster, ein Stand (M616):</b> Ist PixiNotes doppelt offen, schreibt weiterhin nur eines der Fenster. Jetzt gilt das von der ersten Sekunde an: Ein frisch geöffnetes Fenster kann nicht mehr überschreiben, was du im anderen eben geändert hast, und wer mit „Hier weiterarbeiten“ übernimmt oder das andere Fenster schließt, bekommt immer dessen letzten Stand.</li>
                 <li><b>Den ganzen Weg sehen (M614):</b> Tippe eine Karte an – alles, was zu ihr hin- und von ihr wegführt, leuchtet, der Rest tritt zurück, und ein Licht läuft den Weg entlang. Die Linien gehen von der Farbe des einen Bereichs in die des nächsten über, das Ziel bekommt einen goldenen Rand, eigene Pfeilfarben bleiben. Zeige mit der Maus auf eine Linie: Nur sie und ihre zwei Karten treten hervor. Läuft ein Pfeil unter einer Karte, scheint er dabei gestrichelt durch. Esc oder ein Tipp ins Leere löst es. Am Handy leuchtet der Weg, wenn du die Karte wieder schließt; überall auch unter „Mehr“ → „Weg hervorheben“. Abschalten: Einstellungen → Board.</li>
                 <li><b>Verbindungen finden ihren Weg (M613):</b> Liegt eine Karte im Weg, läuft der Pfeil jetzt um sie herum durch die Lücken, statt unter ihr zu verschwinden – auch als Winkel-Pfeil. Ist die nahe Seite zugestellt, dockt er an einer freien an. Beim Ziehen weichen die Linien der Karte aus und legen sich nach dem Ablegen ruhig hin. Nur wo gar keine Lücke bleibt, führt der Pfeil noch unter Karten hindurch.</li>
                 <li><b>Strichstärke in der Präsentation (M609):</b> Stift, Textmarker und Radierer haben auf der Folie dieselben drei Stufen wie auf dem Board. Die Wahl gilt an beiden Stellen; schon gezeichnete Striche bleiben, wie sie sind.</li>

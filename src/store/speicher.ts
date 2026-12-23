@@ -149,6 +149,14 @@ let writerRole: WriterRole = 'writer'; // Standard: einziges Fenster schreibt
 const LOCK_NAME = 'pixinotes-writer';
 const hasLocks = typeof navigator !== 'undefined' && 'locks' in navigator;
 
+/* M616: Bis der Browser antwortet, wem die Schreibrechte gehören, schreibt dieses Fenster NICHTS. Vorher galt es solange als
+   Schreiber: Kam die Antwort später als der gedrosselte Schreiber (400 ms — langsames Gerät, viele Boards) oder lagerte
+   es gleich beim Start Bilder aus, schrieb ein zweites Fenster seinen beim Laden gelesenen Stand über das, was das erste
+   inzwischen gesichert hatte (Prüfreihe m525 S10). Gezeichnet wird erst nach der Antwort (standBereit). */
+let wartet = false;
+let entschieden: Promise<unknown> = Promise.resolve();
+/** Der beim Start gelesene Text — bis zur Entscheidung aufgehoben */
+let gelesen: string | null | undefined;
 export const getWriterRole = (): WriterRole => writerRole;
 export const singleWriterSupported = (): boolean => hasLocks;
 
@@ -188,6 +196,7 @@ function setWriterRole(role: WriterRole): void {
  *  M525 `gruendlich` (Seite wird verlassen/verdeckt): Text ohne Gedächtnis, siehe speicherText. */
 export function flushPersist(gruendlich?: boolean): boolean {
   if (!pendingWrite) return true;
+  if (wartet) return false;   // M616: noch nicht unsere Entscheidung — initSingleWriter holt es nach
   let text = '';
   try {
     const wert = pendingWrite.wert;
@@ -264,6 +273,7 @@ export const speicherAblage = {
   getItem: (k: string): Gespeichert | null => {
     // (Puffer: der Stand im Arbeitsspeicher — ohne Verweise, M532)
     const roh = pendingWrite?.key === k ? JSON.stringify(pendingWrite.wert) : localStorage.getItem(k);
+    if (wartet) gelesen = roh;
     if (roh === null) return null;
     nachDemLaden(roh);   // (verträgt Unlesbares: das Nachgeladene fängt seinen Fehler selbst)
     try { return JSON.parse(roh) as Gespeichert; } catch {
@@ -315,21 +325,20 @@ function nachDemLaden(roh: string): void {
     bereit = ablageModul().then((m) => m.nachDemLaden(roh)).catch(() => { /* keine IndexedDB: nichts wird überschrieben */ });
   }
 }
-/** Auf die Inhalte des gespeicherten Stands warten (main.tsx: vor dem ersten Zeichnen) */
-export const standBereit = (): Promise<void> => bereit;
+/** Auf die Inhalte des gespeicherten Stands und (M616) die Antwort auf die Schreibrechte warten (main.tsx: vor dem ersten Zeichnen) */
+export const standBereit = (): Promise<unknown> => bereit.then(() => entschieden);
 
 
 /** Persistierten Stand aus localStorage in den laufenden Store übernehmen —
  *  Mitleser folgen so dem Schreiber; ein Nachfolger übernimmt vor dem ersten
  *  eigenen Write, was der alte Schreiber zuletzt gesichert hat. */
-export function adoptPersistedState(): boolean {
+export async function adoptPersistedState(): Promise<void> {
   // Der Text wird JETZT gelesen (ein Nachfolger schreibt gleich selbst) — Prüfen, Bilder einsetzen und Übernehmen laden
   // nach (ablageIdb.ts → uebernehmen; M532: hält das Start-Paket klein, Mitlesen ist nicht eilig)
-  let raw: string | null = null;
-  try { raw = localStorage.getItem('pixinotes-board'); } catch { /* gesperrt */ }
-  if (!raw) return false;
-  void ablageModul().then((m) => m.uebernehmen(raw!));
-  return true;
+  try {
+    const raw = localStorage.getItem('pixinotes-board');
+    if (raw) await (await ablageModul()).uebernehmen(raw);
+  } catch { /* gesperrt */ }
 }
 
 const holdForever = () => new Promise<never>(() => {});
@@ -342,8 +351,11 @@ function queueSuccession(): void {
   const ctl = new AbortController();
   succession = ctl;
   void navigator.locks
-    .request(LOCK_NAME, { signal: ctl.signal }, () => {
-      adoptPersistedState(); // der alte Schreiber kann Neueres hinterlassen haben
+    .request(LOCK_NAME, { signal: ctl.signal }, async () => {
+      // der alte Schreiber kann Neueres hinterlassen haben — M616: erst übernehmen, DANN schreiben dürfen (vorher ging mit
+      // dem Hinweis unten der eigene, womöglich ältere Stand hinaus, solange das Übernehmen noch lud)
+      await adoptPersistedState();
+      if (ctl.signal.aborted) return;
       setWriterRole('writer');
       useBoard.getState().showToast('Das andere Fenster ist zu – dieses Fenster speichert jetzt wieder selbst.');
       return holdForever();
@@ -358,7 +370,7 @@ function queueSuccession(): void {
 /** Wir haben die Schreibrechte verloren (anderes Fenster hat übernommen). */
 function demoted(): void {
   setWriterRole('follower');
-  adoptPersistedState();
+  void adoptPersistedState();
   useBoard.getState().showToast('Ein anderes Fenster hat die Bearbeitung übernommen – dieses Fenster liest nur noch mit.');
   queueSuccession();
 }
@@ -378,24 +390,40 @@ export function claimWriter(): void {
 /** „Hier weiterarbeiten"-Banner: letzten Speicherstand übernehmen, dann schreiben. */
 export function takeOverWriter(): void {
   if (writerRole === 'writer') return;
-  adoptPersistedState();
-  claimWriter();
+  void adoptPersistedState().then(claimWriter);   // M616: in dieser Reihenfolge (siehe queueSuccession)
 }
 
 function initSingleWriter(): void {
   if (!hasLocks || zuAlt) return; // sehr alte Browser: bisheriges Verhalten (nur Warn-Toast)
+  wartet = true;
+  let fertig: (v: unknown) => void;
+  entschieden = new Promise((r) => { fertig = r; });
+  const antwort = () => {
+    if (!wartet) return;
+    wartet = false;
+    // Hat das andere Fenster zwischen unserem Lesen und der Antwort noch geschrieben (oder sich mit einem letzten Schreiben
+    // geschlossen)? Dann gilt sein Stand, nicht der gelesene.
+    let anders = false;
+    try { anders = gelesen !== undefined && localStorage.getItem('pixinotes-board') !== gelesen; } catch { /* gesperrt */ }
+    gelesen = undefined;
+    if (anders) pendingWrite = null;
+    if (pendingWrite) writeTimer = setTimeout(flushPersist, 400);
+    fertig(anders && adoptPersistedState());
+  };
+  // Bleibt die Antwort ganz aus, wird lieber gespeichert als nie
+  setTimeout(antwort, 5000);
   void navigator.locks
     .request(LOCK_NAME, { ifAvailable: true }, (lock) => {
-      if (!lock) {
-        // Ein anderes Fenster schreibt bereits → mitlesen und Nachfolge anmelden
-        setWriterRole('follower');
-        queueSuccession();
-        return;
-      }
-      return holdForever();
+      // Ein anderes Fenster schreibt bereits → mitlesen und Nachfolge anmelden
+      if (!lock) setWriterRole('follower');
+      antwort();
+      if (lock) return holdForever();
+      queueSuccession();
+      return undefined;
     })
     .catch(() => {
-      if (writerRole === 'writer') demoted(); // Lock gestohlen („Hier weiterarbeiten" woanders)
+      if (wartet) antwort();   // keine Schreibrechte zu vergeben (gesperrt): schreiben wie ohne Web Locks
+      else if (writerRole === 'writer') demoted(); // Lock gestohlen („Hier weiterarbeiten" woanders)
     });
 }
 // M606: Das Referentenfenster (`?referent=…`, components/ReferentFenster.tsx) zeigt nur, was das Hauptfenster schickt —

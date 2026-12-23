@@ -195,13 +195,18 @@ console.log('════ B/C: Schrift und Formen ════');
   const menue = await warteBis(P, async () => P.evaluate(() => { const e = document.querySelector('.kontext-menue'); if (!e) return null; const s = getComputedStyle(e); return { r: s.borderRadius, sch: s.boxShadow, rand: s.borderColor }; }), 5000);
   pruefe('C Kontextmenü rund (16 px) mit weicher Wolke wie die Menüs in vave.log', menue?.r === '16px' && /60px/.test(menue?.sch ?? ''), menue);
   await foto(P, 'agency-hell-menue');
-  await P.keyboard.press('Escape'); await P.waitForTimeout(300);
+  await P.keyboard.press('Escape');
+  // M616: bis das Menü wirklich zu ist – sonst schließt es erst der Doppelklick unten, und niemand legt eine Notiz an
+  await warteBis(P, () => P.evaluate(() => !document.querySelector('.kontext-menue')), 5000); await P.waitForTimeout(300);
 
   // Hinweis (Toast): Doppelklick auf die leere Fläche legt eine Notiz an und meldet es
   await P.evaluate(() => { window.__toast = null; new MutationObserver(() => { const t = document.querySelector('.toast.show'); if (t && !window.__toast) { const s = getComputedStyle(t); window.__toast = { bg: s.backgroundColor, r: s.borderRadius, schrift: s.fontFamily }; } }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] }); });
+  const lage = () => P.evaluate(() => ({ dort: document.elementsFromPoint(1200, 900).slice(0, 3).map((e) => `${e.tagName}.${String(e.className?.baseVal ?? e.className).slice(0, 40)}`), karten: document.querySelectorAll('.react-flow__node').length, hinweis: document.querySelector('.toast')?.className, klicks: window.__klicks }));
+  await P.evaluate(() => { window.__klicks = []; for (const a of ['pointerdown', 'click', 'dblclick']) window.addEventListener(a, (e) => window.__klicks.push(`${a} ${Math.round(e.timeStamp)} ${e.detail} ${e.target.className?.baseVal ?? e.target.className}`), true); });
+  const davor = await lage();
   await P.mouse.dblclick(1200, 900);
   const toast = await warteBis(P, () => P.evaluate(() => window.__toast), 6000);
-  pruefe('C Hinweis warm-schwarz (#1b1b1b), 8 px rund, in Readex Pro', toast?.bg === 'rgb(27, 27, 27)' && toast?.r === '8px' && /PN Readex/.test(toast?.schrift ?? ''), toast);
+  pruefe('C Hinweis warm-schwarz (#1b1b1b), 8 px rund, in Readex Pro', toast?.bg === 'rgb(27, 27, 27)' && toast?.r === '8px' && /PN Readex/.test(toast?.schrift ?? ''), toast ?? { davor, danach: await lage() });
   await ctx.close();
 }
 {
