@@ -41419,16 +41419,12 @@ function wordVon(n) {
   return typeof b.name === "string" && b.name ? b : null;
 }
 
-// src/lib/arrange.ts
+// src/lib/anordnen.ts
 init_define_import_meta_env();
 init_tag();
-var GAP_X = 100;
-var ANNEX_GAP = 110;
-var GAP_Y = 56;
-var BLOCK_GAP = 170;
-var ROW_GAP = 190;
-var MARGIN_X = 80;
-var MARGIN_Y = 120;
+
+// src/lib/arrange.ts
+init_define_import_meta_env();
 var DEF_W = {
   note: 280,
   email: 320,
@@ -41455,13 +41451,22 @@ var DEF_H = {
   calendar: 350,
   pdf: 300
 };
-var TYPE_ORDER = ["note", "kanban", "gantt", "calendar", "mermaid", "shape", "email", "pdf", "image", "file", "portal"];
 function sizeOf(n) {
   return {
     w: n.measured?.width ?? (typeof n.width === "number" ? n.width : void 0) ?? DEF_W[n.type ?? ""] ?? 280,
     h: n.measured?.height ?? (typeof n.height === "number" ? n.height : void 0) ?? DEF_H[n.type ?? ""] ?? 170
   };
 }
+
+// src/lib/anordnen.ts
+var GAP_X = 100;
+var ANNEX_GAP = 110;
+var GAP_Y = 56;
+var BLOCK_GAP = 170;
+var ROW_GAP = 190;
+var MARGIN_X = 80;
+var MARGIN_Y = 120;
+var TYPE_ORDER = ["note", "kanban", "gantt", "calendar", "mermaid", "shape", "email", "pdf", "image", "file", "portal"];
 function components(nodes, edges) {
   const adj = new Map(nodes.map((n) => [n.id, []]));
   for (const e of edges) {
