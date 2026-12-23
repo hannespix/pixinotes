@@ -16,7 +16,7 @@ void import('../store/stricheLoesen').catch(() => null);
 import { kiBeispiel, kiBlaettern } from '../lib/kiVerlauf';
 import { KACHEL_TYPEN, STICKY_COLORS, type AppNode } from '../types';
 import { FARB_NAMEN } from '../lib/notiz';
-import { IArchive, IArchiveRestore, IArrange, IArrowUp, IBookmark, IDownload, IComment, ICompact, ICrop, IDuplicate, IFit, IFrame, IFlowH, IFlowV, IGlobe, IGridLayout, IImage, IMore, IMoveTo, IPalette, IPen, IPerson, IPlay, IShare, ITag, ITrash, IType, IUndo, IWand, IX, IMaximize } from './Icons';
+import { IArchive, IArchiveRestore, IArrange, IArrowUp, IBookmark, IDownload, IComment, ICompact, ICrop, IDuplicate, IFit, IFrame, IFlowH, IFlowV, IGlobe, IGridLayout, IImage, IMore, IMoveTo, INetz, IPalette, IPen, IPerson, IPlay, IShare, ITag, ITrash, IType, IUndo, IWand, IX, IMaximize } from './Icons';
 import { wurzelZoom } from '../lib/anzeige';
 // M267: Schrift-Stapel, Stufen und Beschriftungen kommen aus lib/typo.ts —
 // dieselbe Quelle wie für den markierten Text. Vorher lag hier eine zweite,
@@ -1075,6 +1075,13 @@ export function SelectionToolbar() {
                 {selected.some((n) => winkelVon(n)) && (
                   <button onClick={() => drehen('gerade')} title="Schräg liegende Karten wieder gerade stellen" data-taste="gerade-richten">
                     <IRaster size={14} /> Gerade richten
+                  </button>
+                )}
+                {/* M614: derselbe Weg wie beim Antippen — für Tastatur und Handy (dort öffnet ein Tipp die Karte) */}
+                {single && board.edges.some((e) => e.source === single.id || e.target === single.id) && (
+                  <button data-taste="weg-hervorheben" title="Alles hervorheben, was zu dieser Karte hin- und von ihr wegführt"
+                    onClick={() => { setMenu(null); void import('../lib/wegLicht').then((m) => m.zeigeWeg(single.id, 'frei')); }}>
+                    <INetz size={14} /> Weg hervorheben
                   </button>
                 )}
                 <div className="sel-attr-title">Weitergeben</div>

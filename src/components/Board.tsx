@@ -220,6 +220,8 @@ function Kommentare() {
   return kommentareEingehaengt ? <Suspense fallback={null}><KommentareSpaet /></Suspense> : null;
 }
 
+/** M614: hört ab dem Laden auf Tipps auf Karten */
+export const wegLichtLaden = () => import('../lib/wegLicht');
 export const auswahlLeisteLaden = () => import('./SelectionToolbar');
 const AuswahlLeisteSpaet = nachLazy(() => auswahlLeisteLaden().then((m) => ({ default: m.SelectionToolbar })));
 let auswahlLeisteEingehaengt = false;
@@ -231,7 +233,7 @@ const AuswahlLeiste = memo(function AuswahlLeiste() {
   // Die erste Berührung oder Taste kündigt eine Auswahl an — dann schon holen, nicht erst mit ihr (spart den Abruf)
   useEffect(() => {
     if (an) return;
-    const vorab = () => { void auswahlLeisteLaden().catch(() => null); };
+    const vorab = () => { void auswahlLeisteLaden().catch(() => null); void wegLichtLaden().catch(() => null); };
     window.addEventListener('pointerdown', vorab, { capture: true, once: true });
     window.addEventListener('keydown', vorab, { capture: true, once: true });
     return () => { window.removeEventListener('pointerdown', vorab, true); window.removeEventListener('keydown', vorab, true); };

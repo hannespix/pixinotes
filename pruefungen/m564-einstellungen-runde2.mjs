@@ -126,8 +126,8 @@ for (const [name, stand] of [['ohne KI', STAND], ['mit eingerichteter KI', { ...
   if (name === 'ohne KI') {
     const namen = [];
     for (const b of ['board', 'schreiben', 'suche']) namen.push(`${b}: ${(await zeilenNamen(P, b)).join(' · ')}`);
-    pruefe('A2 Board · Schreiben & Stift · Suche zeigen genau: Hintergrund, Einrasten | Rechtschreibung, Vorschlag, Online-Erkennung | Gehirn, Bilder und Dokumente',
-      namen.join(' | ') === 'board: Hintergrund · Einrasten | schreiben: Rechtschreibung prüfen · Handschrift vorschlagen · Handschrift online erkennen | suche: Gehirn · Bilder und Dokumente durchsuchen', namen.join(' | '));
+    pruefe('A2 Board · Schreiben & Stift · Suche zeigen genau: Hintergrund, Einrasten, (M614) Weg hervorheben | Rechtschreibung, Vorschlag, Online-Erkennung | Gehirn, Bilder und Dokumente',
+      namen.join(' | ') === 'board: Hintergrund · Einrasten · Weg hervorheben | schreiben: Rechtschreibung prüfen · Handschrift vorschlagen · Handschrift online erkennen | suche: Gehirn · Bilder und Dokumente durchsuchen', namen.join(' | '));
     const gefunden = [];
     for (const wort of ['Pfeilschatten', 'Bewegung', 'Text in Bildern', 'KI verbessert']) {
       await P.locator('[data-taste="einst-suche"]').fill(wort);

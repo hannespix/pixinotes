@@ -87,9 +87,9 @@ console.log('\n════ A: Bereiche ════');
   // M564: „Bewegung beim Ziehen" (folgt dem System) und „Pfeilschatten" (fest an) sind keine Schalter mehr; „Handschrift
   // online erkennen" steht nur da, wenn der Browser Schrift nicht selbst erkennt (dieser Prüf-Browser kann es nicht)
   const selbst = await P.evaluate(() => typeof navigator.createHandwritingRecognizer === 'function');
-  pruefe('B2 Aussehen sechs, Board zwei, Schreiben & Stift zwei oder drei Zeilen', JSON.stringify(z) === JSON.stringify([
+  pruefe('B2 Aussehen sechs, Board drei (M614: „Weg hervorheben"), Schreiben & Stift zwei oder drei Zeilen', JSON.stringify(z) === JSON.stringify([
     'Erscheinungsbild', 'Design', 'Akzentfarbe', 'Anzeigegröße', 'Besser lesbar', 'Sprache',
-    'Hintergrund', 'Einrasten',
+    'Hintergrund', 'Einrasten', 'Weg hervorheben',
     'Rechtschreibung prüfen', 'Handschrift vorschlagen', ...(selbst ? [] : ['Handschrift online erkennen'])]), JSON.stringify(z));
   pruefe('B3 keine Zeilen mehr für Milchglas, Navigation, Fokus, Physik, Klick-Zoom, Lebendige Fläche, Mausrad, Konfetti, Finger-Gesten, Eingang, Bewegung, Pfeilschatten',
     !z.some((t) => /Milchglas|Navigation|Fokus|Physik|Klick|Lebendig|Kontrast|lesbare Schrift|Mausrad|Konfetti|Finger|Eingang|Bewegung|Pfeilschatten|KI verbessert/.test(t)));
