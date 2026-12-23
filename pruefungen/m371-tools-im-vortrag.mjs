@@ -774,7 +774,15 @@ await A.P.keyboard.press('Escape'); await bisGilt(async () => (await imVortrag(A
 // ══ G ═══════════════════════════════════════════════════════════════
 console.log('\n════ G: Auf dem Board ════');
 // M431: Nach dem Beenden steht das Board auf der zuletzt gezeigten Karte — für die Schritte hier wieder alles ins Bild
-for (const P of [A.P, G.P]) { await heraus(P); await P.keyboard.press('f'); await ansichtRuhig(P); }
+// M616: … bis beide Tool-Karten wirklich im Bild sind. Ging das F verloren (die Präsentation war noch am Schließen), lag die
+// Webseiten-Karte außerhalb: „fern", ihr Knopf nicht zu sehen, und G5 brach nach 30 s ab.
+for (const P of [A.P, G.P]) {
+  await heraus(P);
+  for (let n = 0; n < 5; n++) {
+    await P.keyboard.press('f'); await ansichtRuhig(P);
+    if (await P.evaluate(() => ['h1', 'w1'].every((id) => { const r = document.querySelector(`.react-flow__node[data-id="${id}"]`)?.getBoundingClientRect(); return r && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }))) break;
+  }
+}
 // M387: Die Vorführung aus F begann in der Präsentation und endete mit ihr — Anna führt jetzt auf dem Board vor
 await gruppeAuf(A.P);
 await A.P.locator('[data-taste="vorfuehren"]').click();
@@ -800,7 +808,8 @@ await warteBis(G.P, async () => (await karteG.locator('iframe.happ-frame').count
 await karteG.locator('.happ-stopbtn').click(); await G.P.waitForTimeout(3200);   // M585 bewusst fest: es startet NICHT von allein wieder
 pruefe('G4 hält Gerd es selbst an, startet es nicht von allein wieder', (await karteG.locator('iframe').count()) === 0 && (await karteA.locator('iframe').count()) === 1);
 await karteA.locator('.happ-stopbtn').click(); await bisGilt(async () => (await karteA.locator('iframe').count()) === 0, { ms: 6000 });
-await A.P.locator('.react-flow__node[data-id="w1"] .happ-startbtn').click();
+const w1Start = A.P.locator('.react-flow__node[data-id="w1"] .happ-startbtn');
+await w1Start.click({ timeout: 8000 }).catch(async () => console.log('  (G5: Start-Knopf nicht zu treffen)', JSON.stringify(await A.P.evaluate(() => ({ sicht: document.querySelector('.react-flow__viewport').style.transform, karten: [...document.querySelectorAll('.react-flow__node')].map((n) => { const r = n.getBoundingClientRect(); return [n.dataset.id, Math.round(r.left), Math.round(r.top), Math.round(r.width), !!n.querySelector('[data-fern]')]; }) })))));
 await warteBis(G.P, async () => (await G.P.locator('.react-flow__node[data-id="w1"] iframe.happ-frame').count()) === 1, 8000);
 pruefe('G5 auch die Webseiten-Karte öffnet sich bei Gerd', (await G.P.locator('.react-flow__node[data-id="w1"] iframe.happ-frame').count()) === 1);
 pruefe('G6 keine Fehler der Seite auf beiden Geräten', A.P.fehler.length === 0 && G.P.fehler.length === 0, JSON.stringify([A.P.fehler, G.P.fehler]).slice(0, 300));
