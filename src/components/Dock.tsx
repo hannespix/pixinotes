@@ -19,7 +19,8 @@ import { kiBlaettern } from '../lib/kiVerlauf';
 import { versionenOeffnen, versionSichern } from '../lib/boardVersionen';
 import { selectActiveBoard } from '../store';
 import { uid, type AppNode, type ShapeKind } from '../types';
-import { arrangeQuadrantFull, computeArrangement, findFreeSpot, type ArrangeMode } from '../lib/arrange';
+import { findFreeSpot } from '../lib/arrange';
+import type { ArrangeMode } from '../lib/anordnen';
 import {
   IAppWindow, IArrange, IInstallieren, IBookmark, ICalendar, ICircles, ICompact, IDiagram, IDiamond, IDownload, IFileText, IEraser, IFlowH, IFlowV,
   IFolder, IFrame, IGantt, IGridLayout, IGridSnap, IHighlighter, IKanban, ILanes, IMinutes, IMore, IMousePointer, INote,
@@ -67,9 +68,10 @@ export function Dock() {
   const activeBoardId = useBoard((s) => s.activeId);
   const activeBoardBg = useBoard((s) => selectActiveBoard(s).bg);
 
-  const arrange = (mode: ArrangeMode) => {
+  const arrange = async (mode: ArrangeMode) => {
     setArrangeMenu(false);
     if (arranging) return;
+    const { arrangeQuadrantFull, computeArrangement } = await import('../lib/anordnen');   // M615: liegt meist schon bereit (Auswahl-Leiste im Leerlauf)
     const st = useBoard.getState();
     const board = selectActiveBoard(st);
     if (board.nodes.length < 2) { showToast('Zu wenig Karten zum Anordnen.'); return; }
@@ -738,15 +740,15 @@ export function Dock() {
         {arrangeMenu && (
           <div className="dock-menu dock-menu-arrange">
             <div className="dock-menu-label">Anordnungs-Modus</div>
-            <button onClick={() => arrange('flow')} title="Verbundene Karten als Prozess von links nach rechts, der Rest als Typ-Gruppen"><IFlowH size={15} /> Fluss horizontal</button>
-            <button onClick={() => arrange('flowV')} title="Verbundene Karten als Prozess von oben nach unten, der Rest als Typ-Gruppen"><IFlowV size={15} /> Fluss vertikal</button>
-            <button onClick={() => arrange('grid')} title="Alles in ein sauberes Raster, sortiert nach Modultyp"><IGridLayout size={15} /> Raster</button>
-            <button onClick={() => arrange('compact')} title="Minimale Fläche – dicht gepackt, ideal vor dem Bild-Export"><ICompact size={15} /> Kompakt packen</button>
-            <button onClick={() => arrange('lanes')} title="Eine Bahn pro Person (Eigenschaft wer/who oder Personen aus Tickets/Zeitplänen)"><ILanes size={15} /> Schwimmbahnen (Personen)</button>
-            <button onClick={() => arrange('timeline')} title="Karten mit Fristen chronologisch von links nach rechts, Undatiertes darunter"><ITimelineIcon size={15} /> Zeitstrahl (Fristen)</button>
-            <button onClick={() => arrange('quadrant')} title="Eisenhower: links oben wichtig+dringend · rechts oben wichtig · links unten dringend · rechts unten Rest"><IQuadrant size={15} /> Quadrant (wichtig/dringend)</button>
-            <button onClick={() => arrange('circles')} title="Zusammenhängendes und Typ-Gruppen jeweils als Kreis-Bündel"><ICircles size={15} /> Kreis-Bündel</button>
-            <button onClick={() => arrange('stack')} title="Karten pro Modultyp überlappend stapeln – Überschriften bleiben sichtbar"><IStack size={15} /> Stapeln (überlappend)</button>
+            <button onClick={() => void arrange('flow')} title="Verbundene Karten als Prozess von links nach rechts, der Rest als Typ-Gruppen"><IFlowH size={15} /> Fluss horizontal</button>
+            <button onClick={() => void arrange('flowV')} title="Verbundene Karten als Prozess von oben nach unten, der Rest als Typ-Gruppen"><IFlowV size={15} /> Fluss vertikal</button>
+            <button onClick={() => void arrange('grid')} title="Alles in ein sauberes Raster, sortiert nach Modultyp"><IGridLayout size={15} /> Raster</button>
+            <button onClick={() => void arrange('compact')} title="Minimale Fläche – dicht gepackt, ideal vor dem Bild-Export"><ICompact size={15} /> Kompakt packen</button>
+            <button onClick={() => void arrange('lanes')} title="Eine Bahn pro Person (Eigenschaft wer/who oder Personen aus Tickets/Zeitplänen)"><ILanes size={15} /> Schwimmbahnen (Personen)</button>
+            <button onClick={() => void arrange('timeline')} title="Karten mit Fristen chronologisch von links nach rechts, Undatiertes darunter"><ITimelineIcon size={15} /> Zeitstrahl (Fristen)</button>
+            <button onClick={() => void arrange('quadrant')} title="Eisenhower: links oben wichtig+dringend · rechts oben wichtig · links unten dringend · rechts unten Rest"><IQuadrant size={15} /> Quadrant (wichtig/dringend)</button>
+            <button onClick={() => void arrange('circles')} title="Zusammenhängendes und Typ-Gruppen jeweils als Kreis-Bündel"><ICircles size={15} /> Kreis-Bündel</button>
+            <button onClick={() => void arrange('stack')} title="Karten pro Modultyp überlappend stapeln – Überschriften bleiben sichtbar"><IStack size={15} /> Stapeln (überlappend)</button>
             <div className="dock-menu-label">Raster</div>
             <button
               className={gridSnap ? 'active' : ''}

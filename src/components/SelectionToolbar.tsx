@@ -34,8 +34,9 @@ import { bildBearbeitbar, bildBearbeiten } from './BildEditorHost';
 import { BildTextMenue } from './BildTextMenue';
 import { mutedHistory } from '../store';
 import { vorWann, zeitLang, zeitVon } from '../lib/kartenZeit';
-import { arrangeFrameInside, FRAME_COLORS, rahmenAnpassen, rahmenAuto, rahmenAutoSetzen } from '../lib/frameOps';
-import type { ArrangeMode } from '../lib/arrange';
+import { arrangeFrameInside } from '../lib/rahmenAnordnen';
+import { FRAME_COLORS, rahmenAnpassen, rahmenAuto, rahmenAutoSetzen } from '../lib/frameOps';
+import type { ArrangeMode } from '../lib/anordnen';
 import { KARTEN_EREIGNIS, kartenWunschNehmen } from '../lib/kontextmenue';
 import { zahlWort } from '../lib/sprache';
 import { aufbauModusSetzen, rahmenReiseStarten } from '../lib/rahmenReise';
@@ -1082,6 +1083,13 @@ export function SelectionToolbar() {
                   <button data-taste="weg-hervorheben" title="Alles hervorheben, was zu dieser Karte hin- und von ihr wegführt"
                     onClick={() => { setMenu(null); void import('../lib/wegLicht').then((m) => m.zeigeWeg(single.id, 'frei')); }}>
                     <INetz size={14} /> Weg hervorheben
+                  </button>
+                )}
+                {/* M615 */}
+                {single && board.edges.some((e) => e.source === single.id || e.target === single.id) && (
+                  <button data-taste="weg-abspielen" title="Der Weg baut sich ab dieser Karte Schritt für Schritt auf"
+                    onClick={() => { setMenu(null); void import('../lib/wegLicht').then((m) => m.spieleWeg(single.id)); }}>
+                    <IPlay size={14} /> Weg abspielen<kbd className="kontext-taste">W</kbd>
                   </button>
                 )}
                 <div className="sel-attr-title">Weitergeben</div>

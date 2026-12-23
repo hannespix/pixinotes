@@ -4,7 +4,7 @@
 // auswählen, nicht zur nächsten springen, nicht in den Text hinein und wieder heraus.
 // Die Kürzel stehen (wie alle) in lib/tasten.ts; hier werden sie ausgeführt, weil sie die Kamera brauchen.
 import { overlayOffen } from '../lib/overlay';
-import { reiseStand } from '../lib/rahmenReise';
+import { reiseStand, wegStand } from '../lib/rahmenReise';
 import { leseFolge } from '../lib/kartenFolge';
 import { zahlWort } from '../lib/sprache';
 import { fokusStufeLoesen, FOKUS_ANSICHT_EREIGNIS } from '../lib/fokusAnsicht';
@@ -41,6 +41,8 @@ export function useBoardTasten(kamera: Kamera, anzRef: MutableRefObject<number>)
       // „auf der Fläche": die Taste gilt dem Board, nicht einem Knopf oder Feld daneben
       const aufFlaeche = !t || t === document.body || !!t.classList?.contains('react-flow__node') || !!closest('.react-flow__pane');
       const strg = e.ctrlKey || e.metaKey;
+      // M615: Beim Abspielen eines Wegs gehören diese Tasten ihm (components/WegSpiel.tsx); wer schreibt, schreibt weiter
+      if (wegStand() && !strg && !e.altKey && !imText && !st.focusCard && /^(Arrow(Left|Right)|Page(Up|Down)|Home|End| |Escape|[pP])$/.test(e.key)) return;
       const board = selectActiveBoard(st);
       const sichtbar = board.nodes.filter((n) => (!n.archived || st.showArchived) && n.type !== 'frame');
       const gewaehlt = sichtbar.filter((n) => n.selected);

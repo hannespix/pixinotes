@@ -15,7 +15,8 @@ import { umkreis, wegVon, type Kasten, type Punkte } from './kantenWeg';
 import { farbeZuRgb, kontrast, rgbZuHex, tokenFarbe, type Rgb } from './lesbareSchrift';
 import { overlayOffen } from './overlay';
 import { mitteVon } from './wegSuche';
-import { wegUm, type Weg } from './wegStufen';
+import { wegSetzen } from './rahmenReise';
+import { abspielFolge, wegUm, type Weg } from './wegStufen';
 import { zugBeobachten, zugLaeuft } from './zugAnzeige';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -54,11 +55,17 @@ export interface Hervorhebung extends Pick<Weg, 'karten' | 'linien'> {
   leise?: boolean;
   /** Durchgänge des Lichts (Vorgabe 3, 0 = keines) */
   runden?: number;
+  /** M615, beim Abspielen: Was zum Weg gehört, aber noch nicht an der Reihe ist — es ist nicht zu sehen */
+  noch?: { karten: ReadonlySet<string>; linien: ReadonlySet<string> };
+  /** M615: Was mit dieser Stufe dazukommt — die Linien zeichnen sich (nach `ab` ms), dann erscheinen die Karten, dann `rueck` */
+  neu?: { linien: ReadonlySet<string>; karten: ReadonlySet<string>; rueck: ReadonlySet<string>; ab: number };
 }
+/** M615: So lange zeichnet sich eine Linie, so lange erscheint eine Karte (ms) */
+export const ZEICHNEN = 560; export const ERSCHEINEN = 420;
 /** So viele Lichter laufen höchstens zugleich — jedes ist eine eigene Ebene des Browsers */
 const LICHTER = 24;
 let jetzt: Hervorhebung | null = null;
-let markiert: Element[] = []; let laeufe: Animation[] = [];
+let spaeter = 0; let markiert = new Map<Element, string>(); let laeufe: Animation[] = [];
 let abgelegt = 0; let gezeichnet = '';
 
 const brett = () => document.querySelector<HTMLElement>('.board-wrap .react-flow');
@@ -108,12 +115,21 @@ function plaetzeHolen(): typeof plaetze {
 
 function raeumen(): void {
   clearTimeout(abgelegt); abgelegt = 0;
+  leeren(); markieren(new Map());
+  plaetze?.unten.host.removeAttribute('data-esc-zuerst');
+}
+/** Nur Geändertes anfassen: Nähme man alle Marken ab und setzte sie neu, liefen die Übergänge aller Karten noch einmal */
+function markieren(neue: Map<Element, string>): void {
+  for (const el of markiert.keys()) if (!neue.has(el)) el.removeAttribute('data-licht');
+  for (const [el, wert] of neue) if (el.getAttribute('data-licht') !== wert) el.setAttribute('data-licht', wert);
+  markiert = neue;
+}
+function leeren(): void {
+  clearTimeout(spaeter);
   for (const l of laeufe) l.cancel();
-  for (const m of markiert) m.removeAttribute('data-licht');
-  laeufe = []; markiert = [];
+  laeufe = [];
   if (!plaetze) return;
   for (const p of [plaetze.unten, plaetze.oben]) { p.svg.replaceChildren(); p.lichter.replaceChildren(); }
-  plaetze.unten.host.removeAttribute('data-esc-zuerst');
 }
 
 /** Die Teile eines Wegs, die unter einer Karte liegen — sie scheinen gestrichelt durch */
@@ -134,7 +150,7 @@ export function zeige(h: Hervorhebung): void {
   if (!rf || !orte) return;
   const b = selectActiveBoard(useBoard.getState());
   const frisch = jetzt !== h;
-  raeumen();
+  clearTimeout(abgelegt); abgelegt = 0; leeren();
   jetzt = h; gezeichnet = zeichenStand(h);
   const grund = tokenFarbe('--bg', '#f3f4f6'); const akzent = tokenFarbe('--accent', '#4f7cff'); const gold = tokenFarbe('--licht-ziel', '#a9720a');
   const flaeche = (n: AppNode) => (n.measured?.width ?? n.width ?? 0) * (n.measured?.height ?? n.height ?? 0);
@@ -143,18 +159,40 @@ export function zeige(h: Hervorhebung): void {
   const je = new Map(b.nodes.map((n) => [n.id, n]));
   const farbe = (id: string) => { const n = je.get(id); return (n && farbeVon(n, rahmen, grund)) ?? (h.ziele?.has(id) ? gold : akzent); };
 
-  // Leuchtet ein Rahmen, leuchtet auch, was darin liegt
-  const an = new Set(h.karten);
-  for (const id of h.karten) { const n = je.get(id); if (n?.type === 'frame') for (const m of frameMembers(n, b.nodes)) an.add(m.id); }
+  // Leuchtet ein Rahmen, leuchtet auch, was darin liegt (und fehlt er noch, fehlt es mit ihm)
+  const mitInhalt = (ids: ReadonlySet<string>) => {
+    const aus = new Set(ids);
+    for (const id of ids) { const n = je.get(id); if (n?.type === 'frame') for (const m of frameMembers(n, b.nodes)) aus.add(m.id); }
+    return aus;
+  };
+  const an = mitInhalt(h.karten); const noch = h.noch && mitInhalt(h.noch.karten); const neueKarten = h.neu && mitInhalt(h.neu.karten);
+  const marken = new Map<Element, string>(); const erscheinen: Element[] = [];
   for (const el of orte.unten.host.nextElementSibling?.children ?? []) {
     const id = el.getAttribute('data-id') ?? '';
-    if (an.has(id)) { el.setAttribute('data-licht', h.ziele?.has(id) ? 'ziel' : 'an'); markiert.push(el); }
+    if (an.has(id)) { marken.set(el, h.ziele?.has(id) ? 'ziel' : 'an'); if (neueKarten?.has(id)) erscheinen.push(el); } else if (noch?.has(id)) marken.set(el, 'noch');
   }
-  for (const el of orte.vp.querySelectorAll('.edge-label')) if (h.linien.has(el.getAttribute('data-edge-id') ?? '')) { el.setAttribute('data-licht', 'an'); markiert.push(el); }
+  // Auch ein zurückgenommener Pfeil bleibt weg, solange die Karte fehlt, auf die er zeigt
+  const ohne = new Set(h.noch?.linien);
+  if (noch) for (const e of b.edges) if (!h.linien.has(e.id) && (noch.has(e.source) || noch.has(e.target))) ohne.add(e.id);
+  const erstNachher = new Set<string>(); const warten: Element[] = [];
+  if (neueKarten) for (const e of b.edges) if (!h.linien.has(e.id) && !ohne.has(e.id) && (neueKarten.has(e.source) || neueKarten.has(e.target))) erstNachher.add(e.id);
+  for (const el of orte.vp.querySelectorAll('.edge-label')) {
+    const id = el.getAttribute('data-edge-id') ?? '';
+    if (h.linien.has(id)) marken.set(el, 'an'); else if (ohne.has(id)) marken.set(el, 'noch'); else if (erstNachher.has(id)) warten.push(el);
+  }
+  // Beim Abspielen zeichnet sich der Pfeil hier oben: Der des Boards darunter ist solange weg (sonst sähe man ihn schon blass liegen)
+  if (h.noch) for (const el of orte.vp.querySelectorAll('.react-flow__edge, .pn-kante-schatten')) {
+    const id = el.getAttribute('data-id') ?? el.getAttribute('data-kante') ?? '';
+    if (ohne.has(id)) marken.set(el, 'noch'); else if (h.linien.has(id)) marken.set(el, 'gedeckt'); else if (erstNachher.has(id)) warten.push(el);
+  }
+  // M615: Neue Karten kommen erst, wenn ihre Pfeile da sind. Bis dahin bleiben sie weg, statt als wartende Animation schon
+  // eine eigene Ebene zu belegen (und ein Klick dorthin träfe eine Karte, die man nicht sieht)
+  const bewegt = !!h.neu && !ruhig.matches;
+  markieren(bewegt ? new Map([...marken, ...[...erscheinen, ...warten].map((el) => [el, 'noch'] as const)]) : marken);
 
   // Unter den Karten die Linien und Lichter, über ihnen nur, was verdeckt ist
   const linien = orte.unten.svg; const oben = orte.oben.svg;
-  orte.unten.host.setAttribute('data-esc-zuerst', '');   // M608: Esc löst erst die Hervorhebung
+  if (!h.noch) orte.unten.host.setAttribute('data-esc-zuerst', '');   // M608: Esc löst erst die Hervorhebung (beim Abspielen hört WegSpiel selbst)
   const defs = neu('defs', {}, linien);
   const spitzen = new Map<string, string>();
   const spitze = (form: keyof typeof SPITZE, f: string) => {
@@ -169,6 +207,10 @@ export function zeige(h: Hervorhebung): void {
   let kaesten: Kasten[] | null = null;
   const lauf: { p: Punkte; um: boolean; stufe: number; oben: boolean }[] = [];
   let nr = 0;
+  // M615: Neues kommt der Reihe nach — Linien, dann ihre Karten, dann Pfeile zurück
+  const ab0 = h.neu?.ab ?? 0;
+  const abKarten = ab0 + (h.neu?.linien.size ? ZEICHNEN * 0.85 : 0); const abRueck = abKarten + (h.neu?.karten.size ? ERSCHEINEN * 0.7 : 0);
+  const rein = (el: Element, delay: number, duration: number) => { laeufe.push(el.animate([{ opacity: 0 }, { opacity: 1 }], { delay, duration, fill: 'backwards', easing: 'ease-out' })); };
   for (const e of b.edges) {
     const l = h.linien.get(e.id); const w = l && wegVon(e.id);
     if (!w) continue;
@@ -191,29 +233,52 @@ export function zeige(h: Hervorhebung): void {
     const kopf = typeof d.head === 'boolean' ? d.head : d.kind !== 'line';
     const ende = kopf ? spitze(form, nach) : undefined; const anfang = d.headStart === true ? spitze(form, von) : undefined;
     const stil = `--b:${breit}`;
-    neu('path', { d: w.d, class: 'schein', stroke: strich, style: stil }, linien);
-    neu('path', { d: w.d, class: 'linie', stroke: strich, style: stil, 'data-kante': e.id, 'marker-end': ende, 'marker-start': anfang, 'stroke-dasharray': d.kind === 'dashed' ? '7 7' : undefined }, linien);
+    const zuege = [neu('path', { d: w.d, class: 'schein', stroke: strich, style: stil }, linien),
+      neu('path', { d: w.d, class: 'linie', stroke: strich, style: stil, 'data-kante': e.id, 'marker-end': ende, 'marker-start': anfang, 'stroke-dasharray': d.kind === 'dashed' ? '7 7' : undefined }, linien)];
+    const rueck = !!h.neu?.rueck.has(e.id); const zeichnet = bewegt && (rueck || h.neu!.linien.has(e.id)); const abLinie = rueck ? abRueck : ab0;
+    if (zeichnet) {
+      // Die Spitze kommt mit dem Ende der Linie; Gestricheltes zeichnet sich über eine Maske (seine Striche bleiben stehen)
+      const linie = zuege[1]; const spitzen = ['marker-end', 'marker-start'].map((a) => [a, linie.getAttribute(a)] as const);
+      for (const [a] of spitzen) linie.removeAttribute(a);
+      let ziehen: SVGElement[] = zuege;
+      if (d.kind === 'dashed') {
+        const m = neu('mask', { id: `pn-licht-m${nr}`, maskUnits: 'userSpaceOnUse', x: -1e6, y: -1e6, width: 2e6, height: 2e6 }, defs);
+        ziehen = [zuege[0], neu('path', { d: w.d, fill: 'none', stroke: '#fff', 'stroke-width': 40 }, m)]; linie.setAttribute('mask', `url(#pn-licht-m${nr})`); nr += 1;
+      }
+      const seite = l.um ? -1 : 1;
+      for (const z of ziehen) { z.setAttribute('pathLength', '1'); laeufe.push(z.animate([{ strokeDasharray: '1 1', strokeDashoffset: seite }, { strokeDasharray: '1 1', strokeDashoffset: 0 }], { delay: abLinie, duration: ZEICHNEN, fill: 'backwards' })); }
+      laeufe[laeufe.length - 1].onfinish = () => { linie.removeAttribute('mask'); for (const [a, v] of spitzen) if (v) linie.setAttribute(a, v); };
+    }
     if (w.verdeckt) {
       kaesten ??= b.nodes.filter((n) => n.type !== 'frame' && !n.archived).map((n) => umkreis({ x: n.position.x, y: n.position.y, w: n.measured?.width ?? n.width ?? 0, h: n.measured?.height ?? n.height ?? 0, g: winkelVon(n), id: n.id }));
       const u = darunter(w.p, kaesten);
-      neu('path', { d: u, class: 'hof', style: stil }, oben);
-      neu('path', { d: u, class: 'durch', stroke: strich, style: stil, 'data-kante': e.id }, oben);
+      for (const t of [neu('path', { d: u, class: 'hof', style: stil }, oben), neu('path', { d: u, class: 'durch', stroke: strich, style: stil, 'data-kante': e.id }, oben)]) if (zeichnet) rein(t, abLinie + ZEICHNEN * 0.5, ZEICHNEN * 0.5);
     }
-    lauf.push({ p: w.p, um: l.um, stufe: l.stufe, oben: !!w.verdeckt });
+    if (zeichnet) for (const el of marken.keys()) if (el.getAttribute('data-edge-id') === e.id && !el.classList.contains('empty')) rein(el, abLinie + ZEICHNEN * 0.7, 260);
+    if (!h.neu || (zeichnet && !rueck)) lauf.push({ p: w.p, um: l.um, stufe: h.neu ? 0 : l.stufe, oben: !!w.verdeckt });
   }
   rf.setAttribute('data-weg-licht', h.leise ? 'leise' : 'an');
-  if (frisch && !ruhig.matches) {
+  if (bewegt) {
+    if (erscheinen.length) spaeter = window.setTimeout(() => {
+      markieren(marken);
+      for (const el of erscheinen) {
+        laeufe.push(el.animate([{ opacity: 0, scale: '0.94' }, { opacity: 1, scale: '1' }], { duration: ERSCHEINEN, easing: 'cubic-bezier(.2,.7,.2,1)' }));
+        if (marken.get(el) === 'ziel') laeufe.push(el.animate([{ scale: '1' }, { scale: '1.035' }, { scale: '1' }], { delay: ERSCHEINEN, duration: 520, easing: 'ease-in-out' }));
+      }
+    }, abKarten);
+    lichtLauf(lauf, 1, orte.unten.lichter, orte.oben.lichter, ZEICHNEN, ab0);
+  } else if (frisch && !h.noch && !ruhig.matches) {
     laeufe.push(...[orte.unten.host, orte.oben.host].map((t) => t.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' })));
     lichtLauf(lauf, h.runden ?? 3, orte.unten.lichter, orte.oben.lichter);
   }
 }
 
 /** Ein Licht je Linie, nach Stufen gestaffelt: Kommt es an einer Karte an, läuft es auf den nächsten Linien weiter */
-function lichtLauf(lauf: { p: Punkte; um: boolean; stufe: number; oben: boolean }[], runden: number, unten: Element, oben: Element): void {
+function lichtLauf(lauf: { p: Punkte; um: boolean; stufe: number; oben: boolean }[], runden: number, unten: Element, oben: Element, reise = 1100, warten = 180): void {
   if (!runden || !lauf.length) return;
   const reihe = [...lauf].sort((x, y) => x.stufe - y.stufe).slice(0, LICHTER);
   const letzte = reihe[reihe.length - 1].stufe;
-  const reise = 1100; const takt = Math.min(800, 5000 / (letzte + 1)); const ganz = letzte * takt + reise + 900;
+  const takt = Math.min(800, 5000 / (letzte + 1)); const ganz = letzte * takt + reise + 900;
   for (const { p, um, stufe, oben: o } of reihe) {
     const licht = document.createElement('i'); licht.appendChild(document.createElement('b'));
     (o ? oben : unten).appendChild(licht);
@@ -230,7 +295,7 @@ function lichtLauf(lauf: { p: Punkte; um: boolean; stufe: number; oben: boolean 
     });
     if (ab > 0) bilder.unshift({ ...bilder[0], offset: 0 });
     bilder.push({ ...bilder[bilder.length - 1], offset: 1 });
-    laeufe.push(licht.animate(bilder, { duration: ganz, delay: 180, iterations: runden, fill: 'backwards' }));
+    laeufe.push(licht.animate(bilder, { duration: ganz, delay: warten, iterations: runden, fill: 'backwards' }));
   }
   if (document.hidden) for (const l of laeufe) l.pause();
 }
@@ -245,6 +310,12 @@ export function aus(sofort = false): void {
   clearTimeout(abgelegt);
   abgelegt = window.setTimeout(() => { if (!jetzt) { rf.removeAttribute('data-weg-licht'); raeumen(); } }, ruhig.matches ? 0 : 280);
 }
+
+/** M615: Während der Weg abgespielt wird (components/WegSpiel.tsx), ruhen alle Auslöser hier — er stellt selbst ein, was leuchtet */
+let spielt = false;
+export function spielSetzen(an: boolean): void { spielt = an; clearTimeout(gleich); clearTimeout(zeiger); art = null; if (!an) aus(); }
+/** M615: Mitten im Zug liegen die leuchtenden Linien nicht mehr auf den Karten — so lange stehen die des Boards wieder da */
+export const zugZeigen = (an: boolean): void => { brett()?.toggleAttribute('data-weg-zug', an && !!jetzt); };
 
 /* ---------- Auslöser ---------- */
 /** `tipp`: an die Auswahl der Karte gebunden · `frei`: bis zur nächsten Handlung (Menü, Rückkehr aus der offenen Karte) · `linie`: Zeiger */
@@ -261,6 +332,12 @@ export function zeigeWeg(id: string, was: 'tipp' | 'frei' = 'frei'): boolean {
   zeige(w); art = { was, id };
   return true;
 }
+/** M615: Den Weg ab dieser Karte abspielen. false: Sie hat keine Verbindung */
+export function spieleWeg(id: string): boolean {
+  if (!abspielFolge(sichtbareKanten(), id)) return false;
+  wegSetzen({ boardId: useBoard.getState().activeId, karte: id });
+  return true;
+}
 /** Nur eine Linie und ihre zwei Karten */
 export function zeigeLinie(id: string): void {
   const e = sichtbareKanten().find((x) => x.id === id);
@@ -273,6 +350,7 @@ const schreibfeld = (t: EventTarget | null) => t instanceof Element && !!t.close
 const BEDIENUNG = 'button, a[href], input, textarea, select, label, summary, video, audio, iframe, [role="button"], [role="checkbox"], [role="tab"], [role="switch"], [role="slider"], .react-flow__handle, .react-flow__resize-control';
 /** Darf gerade etwas leuchten? Nur auf dem ruhigen Board mit dem Auswahl-Werkzeug */
 function darf(): boolean {
+  if (spielt) return false;
   const s = useBoard.getState(); const w = document.documentElement;
   return s.wegLicht && s.view === 'board' && !s.presenting && !s.focusCard && s.tool === 'select' && !zugLaeuft() && !overlayOffen()
     && !w.hasAttribute('data-aufbau-modus') && !w.hasAttribute('data-punkte-modus') && !!brett();
@@ -295,6 +373,7 @@ window.addEventListener('pointerup', (e) => {
   const d = druck; druck = null;
   if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5 || e.timeStamp - d.t > 500) return;
   // Ein Tipp in die leuchtende Karte (jetzt arbeitet man darin) oder ins Leere löst den Weg
+  if (spielt) return;
   if (jetzt && (!d.id || d.id === art?.id)) { aus(); return; }
   if (!d.id) return;
   // Knöpfe, Links und Felder tun ihre eigene Sache; in einer schon gewählten Karte setzt der Tipp die Schreibmarke
@@ -308,7 +387,7 @@ window.addEventListener('pointerup', (e) => {
 
 // Zeiger auf einer Linie (nur Maus und Stift): erst wenn er dort verweilt — wer das Board nur überquert, löst nichts aus
 window.addEventListener('pointerover', (e) => {
-  if (e.pointerType === 'touch' || e.buttons || zugLaeuft()) return;
+  if (spielt || e.pointerType === 'touch' || e.buttons || zugLaeuft()) return;
   const t = e.target as Element | null;
   const id = t?.closest?.('.board-wrap .react-flow__edge')?.getAttribute('data-id') ?? t?.closest?.('.board-wrap .edge-label')?.getAttribute('data-edge-id') ?? null;
   if (id === ueber) return;
@@ -321,13 +400,22 @@ window.addEventListener('pointerover', (e) => {
   }, art ? 60 : 160);
 }, { capture: true, passive: true });
 
-window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && jetzt && !overlayOffen()) aus(); }, true);
+window.addEventListener('keydown', (e) => {
+  if (spielt || overlayOffen()) return;
+  if (e.key === 'Escape' && jetzt) aus();
+  // M615: W spielt den Weg der gewählten Karte ab — auch mit ausgeblendeter Oberfläche und in der Rahmen-Reise
+  else if ((e.key === 'w' || e.key === 'W') && !e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.isComposing && !schreibfeld(e.target)
+    && !(e.target instanceof Element && e.target.closest('[role="menu"], [role="dialog"]'))) {
+    const s = useBoard.getState(); const id = art && art.was !== 'linie' ? art.id : gewaehlt().length === 1 ? gewaehlt()[0].id : null;
+    if (id && s.view === 'board' && !s.presenting && !s.focusCard && !s.tasksOpen && spieleWeg(id)) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }
+}, true);
 let geschrieben = false;
-window.addEventListener('beforeinput', () => { geschrieben = true; clearTimeout(gleich); if (jetzt) aus(); }, { capture: true, passive: true });
+window.addEventListener('beforeinput', () => { geschrieben = true; if (spielt) return; clearTimeout(gleich); if (jetzt) aus(); }, { capture: true, passive: true });
 // Beim Ziehen ist sofort Schluss; ausgehängt wird erst, wenn die Karte liegt
-zugBeobachten(() => { if (zugLaeuft()) { clearTimeout(gleich); clearTimeout(zeiger); aus(true); } else if (!jetzt) raeumen(); });
+zugBeobachten(() => { if (spielt) return; if (zugLaeuft()) { clearTimeout(gleich); clearTimeout(zeiger); aus(true); } else if (!jetzt) raeumen(); });
 document.addEventListener('visibilitychange', () => { for (const l of laeufe) { if (document.hidden) l.pause(); else if (l.playState === 'paused') l.play(); } });
-new MutationObserver(() => aus()).observe(document.documentElement, { attributeFilter: ['data-theme', 'data-design', 'data-accent'] });
+new MutationObserver(() => { if (!spielt) aus(); }).observe(document.documentElement, { attributeFilter: ['data-theme', 'data-design', 'data-accent'] });
 
 // Die Plätze gleich anlegen, solange niemand wartet (und nach einem Board-Wechsel wieder)
 let anlegen = 0;
@@ -336,6 +424,7 @@ vorbereiten();
 
 let blick = 0;
 useBoard.subscribe((s, v) => {
+  if (spielt) return;
   // Am Handy (und mit „Mit einem Klick öffnen") geht die Karte beim Tipp auf. Wer sie nur gelesen hat, sieht danach ihren Weg.
   if (s.focusCard !== v.focusCard) {
     if (s.focusCard) geschrieben = false;

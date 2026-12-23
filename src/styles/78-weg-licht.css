@@ -10,6 +10,11 @@
 .react-flow[data-weg-licht='leise'] .react-flow__node:not([data-licht], .react-flow__node-frame) { opacity: 0.62; }
 .react-flow[data-weg-licht='leise'] .react-flow__edges { opacity: 0.45; }
 .react-flow[data-weg-licht] .edge-label[data-licht] { z-index: 1; }
+/* M615, beim Abspielen: Was noch kommt, ist nicht da (auch nicht für den Zeiger) */
+html:not([data-alles-zeigen]) .react-flow[data-weg-licht='an'] [data-licht='noch'] { opacity: 0 !important; pointer-events: none !important; }
+html:not([data-alles-zeigen]) .react-flow[data-weg-licht='an']:not([data-weg-zug]) [data-licht='gedeckt'] { opacity: 0; }
+.react-flow[data-weg-zug] .pn-licht { display: none; }
+.react-flow[data-weg-zug] .react-flow__edges { opacity: 1; }
 /* Ziel des Wegs: goldener Rand (bei schräg liegenden Karten an der Karte selbst, M400) */
 .react-flow[data-weg-licht='an'] .react-flow__node[data-licht='ziel']:not(:has(> .card-shell[data-winkel])):not(:has(> .frame-wrap)),
 .react-flow[data-weg-licht='an'] .react-flow__node[data-licht='ziel'] > .card-shell[data-winkel],
@@ -29,3 +34,19 @@ html[data-alles-zeigen] .react-flow[data-weg-licht] .react-flow__node[data-licht
 @media (prefers-reduced-motion: reduce) {
   .react-flow[data-weg-licht] :is(.react-flow__node, .react-flow__edges), .react-flow[data-weg-licht] .pn-licht { transition: none; }
 }
+
+/* ---------- M615: Leiste beim Abspielen (components/WegSpiel.tsx) ----------
+   Dieselbe Leiste wie in der Rahmen-Reise (35-rahmen-reise.css). Mit Oberfläche steht sie über dem Dock; ist die
+   Oberfläche ausgeblendet, unten am Rand und nach kurzer Ruhe ganz weg — Zeiger, Tipp oder Taste holen sie. */
+.rahmen-reise-leiste.weg-leiste { bottom: calc(92px + var(--safe-bottom, 0px)); z-index: 71; }
+.rahmen-reise-leiste.weg-leiste[data-blass]:not(:hover, :focus-within) { opacity: .55; }
+html[data-nur-board] .rahmen-reise-leiste.weg-leiste { bottom: calc(14px + var(--safe-bottom, 0px)); }
+html[data-nur-board] .rahmen-reise-leiste.weg-leiste[data-blass]:not(:hover, :focus-within) { opacity: 0; }
+html[data-weg-spiel] .rahmen-reise-leiste:not(.weg-leiste) { visibility: hidden; }
+.rahmen-reise-leiste.weg-leiste .rr-ende { width: 44px; }
+.weg-leiste .rr-zahl { min-width: 7ch; text-align: center; }
+.weg-frage { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; padding: 6px 10px 6px 14px; font: 500 14px/1.4 var(--font-ui); max-width: 560px; }
+.rahmen-reise-leiste.weg-leiste:has(> .weg-frage) { border-radius: var(--r); }
+.rahmen-reise-leiste.weg-leiste .weg-frage button { width: auto; padding: 0 14px; font: 700 14px/1 var(--font-ui); border-radius: var(--r); }
+.rahmen-reise-leiste.weg-leiste .weg-frage button.haupt { background: var(--ink); color: var(--surface); }
+.weg-ansage { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

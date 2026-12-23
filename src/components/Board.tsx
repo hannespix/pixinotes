@@ -81,7 +81,7 @@ import { FingerGesten } from './FingerGesten';
 import { BoardKontextmenue } from './Kontextmenue';
 import { RahmenReiseHost } from './RahmenReiseHost';
 import { lageAbo, lageStand } from '../lib/aufbauLage';
-import { REISE_RUHT, reiseFliegt } from '../lib/rahmenReise';
+import { REISE_RUHT, reiseFliegt, wegStand } from '../lib/rahmenReise';
 import { fristenLaden } from '../lib/dates';
 import { rufnummernLaden } from '../lib/rufnummer';
 import { EINGANG_ZIEHEN, eingangHolen, eingangZielWeg } from '../lib/eingang';
@@ -221,7 +221,8 @@ function Kommentare() {
 }
 
 /** M614: hört ab dem Laden auf Tipps auf Karten */
-export const wegLichtLaden = () => import('../lib/wegLicht');
+// M615: Das Abspielen gleich mit — W soll auch beim ersten Mal sofort wirken
+export const wegLichtLaden = () => import('../lib/wegLicht').then((m) => { void import('./WegSpiel').catch(() => null); return m; });
 export const auswahlLeisteLaden = () => import('./SelectionToolbar');
 const AuswahlLeisteSpaet = nachLazy(() => auswahlLeisteLaden().then((m) => ({ default: m.SelectionToolbar })));
 let auswahlLeisteEingehaengt = false;
@@ -1839,6 +1840,7 @@ export function Board() {
 
   const createNoteAt = useCallback(
     (clientX: number, clientY: number) => {
+      if (wegStand()) return;      // M615: Schnelles Tippen heißt beim Abspielen „weiter, weiter"
       /**
        * M268: Der halbe Kartenversatz gehört in BOARD-Punkte, nicht in
        * Bildpunkte. Vorher wurden 130 Bildpunkte abgezogen und erst danach

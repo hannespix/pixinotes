@@ -28,7 +28,8 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useReactFlow, useStore as useRfStore, type Viewport } from '@xyflow/react';
 import { selectActiveBoard, useBoard } from '../store';
-import { rahmenReise, rahmenReiseBeenden, reiseAbo, reiseFlugSetzen, reiseLoesen, reiseRahmenSetzen, reiseStand } from '../lib/rahmenReise';
+import { rahmenReise, rahmenReiseBeenden, reiseAbo, reiseFlugSetzen, reiseLoesen, reiseRahmenSetzen, reiseStand, wegGezeigt, wegHaken, wegStand } from '../lib/rahmenReise';
+import { abspielFolge } from '../lib/wegStufen';
 import { escZuerst, overlayOffen } from '../lib/overlay';
 import { useEscImVollbild } from '../lib/escImVollbild';
 import { folgeIch, folgenSetzen, rahmenMelden, vorfuehrenMitVortrag, vortragZuEnde, werFuehrtVor } from '../lib/vorfuehren';
@@ -133,7 +134,13 @@ export default function RahmenReise() {
       .filter((k) => roh.has(k) && !freigelegt.has(k));
     if (an.length) setFreigelegt((f) => new Set([...f, ...an]));
   }, [nodes, edges, fokusKarte, roh, freigelegt]);
-  const verstecktSchluessel = [...roh].filter((k) => !freigelegt.has(k)).sort().join('|');
+  // M615: Läuft hier gerade ein Weg (WegSpiel.tsx), bestimmt er über seine Karten und Pfeile — danach gilt wieder die Stufe
+  const weg = useSyncExternalStore(reiseAbo, wegGezeigt);
+  const imWeg = useMemo(() => {
+    const f = weg && abspielFolge(edges, weg.karte);
+    return new Set(f ? f.stufen.flatMap((s) => [...s.karten.map((k) => `k:${k}`), ...[...s.linien, ...s.rueck].map((k) => `e:${k}`)]) : []);
+  }, [weg, edges]);
+  const verstecktSchluessel = [...roh].filter((k) => !freigelegt.has(k) && !imWeg.has(k)).sort().join('|');
   /* ---------- M604: Bewegen (Anzeige-Lage), Abdunkeln, Kamera — je Stufe gerechnet, gleich auf jedem Gerät ---------- */
   const eff = autoWartet ? -1 : stufe;
   const lage = useMemo(() => (stand && idx >= 0 ? reiseLage(reise, idx, eff, nodeMap, vorhanden) : new Map()), [stand, idx, reise, eff, nodeMap, vorhanden]);
@@ -144,7 +151,7 @@ export default function RahmenReise() {
     const mitglieder = aktuell.id === BOARD_RAHMEN ? nodes.filter((x) => !x.archived) : frameMembers(aktuell, nodes, true);
     return reiseDunkel(aktuell, liste, eff, mitglieder, edges, drawings, nodeMap, roh);
   }, [aktuell, liste, eff, nodes, edges, drawings, nodeMap, roh]);
-  const dunkelSchluessel = [...dunkel].sort().join('|');
+  const dunkelSchluessel = [...dunkel].filter((k) => !imWeg.has(k)).sort().join('|');
   const kamera = useMemo(() => {
     const a = aktuell ? kameraBei(liste, eff) : null;
     if (!a || !aktuell) return null;
@@ -351,7 +358,7 @@ export default function RahmenReise() {
   // nicht mitreden — außer jemand tippt gerade, ein Fenster liegt darüber oder eine Karte ist im Fokus.
   useEffect(() => {
     const taste = (e: KeyboardEvent) => {
-      if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing || wegStand()) return;      // M615: solange ein Weg läuft, gehören ihm die Tasten
       // M606: Bearbeiten — die Tasten gehören dem Board; nur Esc kehrt zur Präsentation zurück (nicht aus einem Feld)
       if (bearbeitenRef.current) {
         if (e.key !== 'Escape' || imFeld(e.target) || overlayOffen() || useBoard.getState().focusCard) return;
@@ -391,7 +398,7 @@ export default function RahmenReise() {
   useEffect(() => {
     let summe = 0; let zuletzt = 0; let sperre = 0;
     const rad = (e: WheelEvent) => {
-      if (bearbeitenRef.current) return;      // M606: im Bearbeiten-Modus schwenkt das Rad wie immer
+      if (bearbeitenRef.current || wegStand()) return;      // M606: im Bearbeiten-Modus schwenkt das Rad wie immer
       if (e.ctrlKey || Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.2) return;
       const t = e.target as HTMLElement | null;
       if (!t?.closest?.('.react-flow') || imFeld(t)) return;
@@ -408,7 +415,7 @@ export default function RahmenReise() {
     };
     let ab: { x: number; y: number; t: number; id: number } | null = null;
     const runter = (e: PointerEvent) => {
-      if (e.pointerType !== 'touch' || !e.isPrimary || bearbeitenRef.current) { ab = null; return; }
+      if (e.pointerType !== 'touch' || !e.isPrimary || bearbeitenRef.current || wegStand()) { ab = null; return; }
       const t = e.target as HTMLElement | null;
       if (!t?.closest?.('.react-flow') || imFeld(t) || t.closest('button, a, input')) { ab = null; return; }
       ab = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
@@ -460,7 +467,8 @@ export default function RahmenReise() {
   }, []);
   const befehl = (b: ReferentBefehl) => {
     if (!reiseStand()) return;
-    if (b.was === 'weiter') schritt(1);
+    if (wegHaken.schritt && (b.was === 'weiter' || b.was === 'zurueck')) wegHaken.schritt(b.was === 'weiter' ? 1 : -1);      // M615
+    else if (b.was === 'weiter') schritt(1);
     else if (b.was === 'zurueck') schritt(-1);
     else if (b.was === 'erster' || b.was === 'letzter') schritt(b.was);
     else if (b.was === 'ende') beenden();
