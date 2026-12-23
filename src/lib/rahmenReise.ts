@@ -144,7 +144,11 @@ let weg: { boardId: string; karte: string } | null = null;
 /** Wer sonst blättert (Referentenfenster), blättert solange im Weg */
 export const wegHaken: { schritt?: (d: number) => void } = {};
 export const wegStand = (): { boardId: string; karte: string } | null => weg;
-export function wegSetzen(neu: { boardId: string; karte: string } | null): void { if (weg !== neu) { weg = neu; melden(); } }
+export function wegSetzen(neu: { boardId: string; karte: string } | null): void { if (weg !== neu) { weg = neu; if (!neu) wegDa = false; melden(); } }
+/** Steht die erste Stufe schon im Bild? Erst dann gibt die Reise Karten frei, die ihr Aufbau noch versteckt (sonst blitzten sie auf) */
+let wegDa = false;
+export const wegGezeigt = (): { boardId: string; karte: string } | null => (wegDa ? weg : null);
+export function wegIstDa(): void { if (weg && !wegDa) { wegDa = true; melden(); } }
 /** Wer folgt und selbst blättert, reist ab hier allein weiter */
 export function reiseLoesen(): void {
   if (!stand?.gefolgt) return;

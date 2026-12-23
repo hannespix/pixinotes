@@ -122,6 +122,13 @@ const ruheNach = (spur) => {
   const alle = [...Object.values(spur.namen), ...Object.values(spur.blasen)];
   return (Math.max(...alle.map((p) => p.at(-1)[2])) - Math.min(...alle.map((p) => p[0][2]))) / 1000;
 };
+/** M616: dieselbe Dauer in der Uhr der App. Braucht ein Bild länger als 100 ms, läuft die Physik mit Absicht in Zeitlupe (wie bei
+ *  B1) — auch ihr Ausklingen: Nach der Rechner-Uhr abgeklungen, blieben die Blasen neben ihrer Ruhelage stehen (B2 rot) */
+const ruheApp = (spur) => {
+  const alle = [...Object.values(spur.namen), ...Object.values(spur.blasen)];
+  const T0 = Math.min(...alle.map((p) => p[0][2])); const Tn = Math.max(...alle.map((p) => p.at(-1)[2]));
+  return ([...appUhr(spur.bilder, T0)].reverse().find(([t]) => t <= Tn)?.[1] ?? 0) / 1000;
+};
 const median = (a) => { const b = [...a].sort((x, y) => x - y); return b[b.length >> 1] ?? 0; };
 const bildIntervall = (bilder) => median(bilder.slice(1).map((b, i) => b - bilder[i]));
 
@@ -151,9 +158,16 @@ for (const rate of STUFEN) {
     const abwLage = Math.max(...Object.keys(e1).map((k) => (er[k] ? Math.hypot(er[k][0] - e1[k][0], er[k][1] - e1[k][1]) : Infinity)));
     pruefe(`B2 ${rate}×: dieselbe Ruhelage wie bei 1× (jede Blase ≤ 12 Punkte daneben)`, abwLage <= 12, abwLage.toFixed(1));
     const sb = groessterSprung(sp.blasen, sp.bilder); const sb1 = groessterSprung(basis.blasen, basis.bilder);
+    // M616: Zeichnet der Rechner auch bei 1× nur alle 33–50 ms ein Bild (GitHub), mittelt der Vergleichslauf seine eigene Spitze
+    // weg (20 statt 28,5) und jeder andere Lauf gilt als zu schnell. Die Physik rechnet in festen Schritten, ihre Spitze ist
+    // auf jedem Rechner dieselbe: mindestens die an 16,7-ms-Bildern gemessene gilt.
+    sb1.max = Math.max(sb1.max, 28);
     pruefe(`B3 ${rate}×: Blasen je 16,7 ms nicht weiter als bei 1× (${sb.max.toFixed(1)} gegen ${sb1.max.toFixed(1)} Punkte, + 25 %)`, sb.max <= sb1.max * 1.25 + 1, sb.wo);
   }
-  for (const rate of STUFEN) pruefe(`B4 ${rate}×: nach dem Einschwingen steht alles (Ruhe nach ${ruheNach(laeufe[rate]).toFixed(1)} s ≤ 6 s)`, ruheNach(laeufe[rate]) <= 6);
+  for (const rate of STUFEN) {
+    const app = ruheApp(laeufe[rate]); const uhr = ruheNach(laeufe[rate]);
+    pruefe(`B4 ${rate}×: nach dem Einschwingen steht alles (Ruhe nach ${app.toFixed(1)} s App-Zeit ≤ 6 s, ${uhr.toFixed(1)} s auf der Uhr ≤ 12 s)`, app <= 6 && uhr <= 12);
+  }
 }
 
 console.log('\n════ C: Idee aus der Gruppe ziehen, 6× gedrosselt ════');
@@ -170,7 +184,7 @@ console.log('\n════ C: Idee aus der Gruppe ziehen, 6× gedrosselt ══
   const s = groessterSprung(spur.namen, spur.bilder);
   console.log(`  Bild-Intervall Median ${bildIntervall(spur.bilder).toFixed(0)} ms, Namen größter Weg ${s.max.toFixed(1)} je 16,7 ms (${s.wo})`);
   pruefe('C1 der Name gleitet nach dem Zug (≤ 6 Punkte je 16,7 ms)', s.max <= 6, s.max.toFixed(1) + ' · ' + s.wo);
-  pruefe('C2 und kommt wieder zur Ruhe', ruheNach(spur) <= 8, ruheNach(spur).toFixed(1));
+  pruefe('C2 und kommt wieder zur Ruhe (App-Zeit ≤ 8 s, Uhr ≤ 14 s)', ruheApp(spur) <= 8 && ruheNach(spur) <= 14, [ruheApp(spur).toFixed(1), ruheNach(spur).toFixed(1)]);
   await ctx.close();
 }
 

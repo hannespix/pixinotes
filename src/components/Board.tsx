@@ -221,7 +221,8 @@ function Kommentare() {
 }
 
 /** M614: hört ab dem Laden auf Tipps auf Karten */
-export const wegLichtLaden = () => import('../lib/wegLicht');
+// M615: Das Abspielen gleich mit — W soll auch beim ersten Mal sofort wirken
+export const wegLichtLaden = () => import('../lib/wegLicht').then((m) => { void import('./WegSpiel').catch(() => null); return m; });
 export const auswahlLeisteLaden = () => import('./SelectionToolbar');
 const AuswahlLeisteSpaet = nachLazy(() => auswahlLeisteLaden().then((m) => ({ default: m.SelectionToolbar })));
 let auswahlLeisteEingehaengt = false;

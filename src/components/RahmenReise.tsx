@@ -28,7 +28,7 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useReactFlow, useStore as useRfStore, type Viewport } from '@xyflow/react';
 import { selectActiveBoard, useBoard } from '../store';
-import { rahmenReise, rahmenReiseBeenden, reiseAbo, reiseFlugSetzen, reiseLoesen, reiseRahmenSetzen, reiseStand, wegHaken, wegStand } from '../lib/rahmenReise';
+import { rahmenReise, rahmenReiseBeenden, reiseAbo, reiseFlugSetzen, reiseLoesen, reiseRahmenSetzen, reiseStand, wegGezeigt, wegHaken, wegStand } from '../lib/rahmenReise';
 import { abspielFolge } from '../lib/wegStufen';
 import { escZuerst, overlayOffen } from '../lib/overlay';
 import { useEscImVollbild } from '../lib/escImVollbild';
@@ -135,7 +135,7 @@ export default function RahmenReise() {
     if (an.length) setFreigelegt((f) => new Set([...f, ...an]));
   }, [nodes, edges, fokusKarte, roh, freigelegt]);
   // M615: Läuft hier gerade ein Weg (WegSpiel.tsx), bestimmt er über seine Karten und Pfeile — danach gilt wieder die Stufe
-  const weg = useSyncExternalStore(reiseAbo, wegStand);
+  const weg = useSyncExternalStore(reiseAbo, wegGezeigt);
   const imWeg = useMemo(() => {
     const f = weg && abspielFolge(edges, weg.karte);
     return new Set(f ? f.stufen.flatMap((s) => [...s.karten.map((k) => `k:${k}`), ...[...s.linien, ...s.rueck].map((k) => `e:${k}`)]) : []);

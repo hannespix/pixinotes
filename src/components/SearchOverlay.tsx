@@ -1,5 +1,5 @@
 import { qrZeigen } from '../lib/qr';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import uFuzzy from '@leeoniya/ufuzzy';
 import { mutedHistory, useBoard } from '../store';
 import { makeKanban, makeNote } from '../lib/nodes';
@@ -219,7 +219,8 @@ export function SearchOverlay() {
     if (open && dokAn && !DOK.geladen) void import('../lib/dokumentSuche').then((m) => m.dokumentTexteLaden()).catch(() => {});
   }, [open, dokAn]);
 
-  useEffect(() => {
+  // M616: beim Einhängen hören, nicht erst nach dem Zeichnen — nachgeladen verpasste das Fenster sonst ein schnelles Esc
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();

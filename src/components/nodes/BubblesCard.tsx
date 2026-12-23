@@ -916,12 +916,16 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
 
   /* M429: Zeitpunkt des letzten Anstoßes (neue Idee, Ziehen, andere Größe). Danach klingt die Bewegung ab: Anziehung
      zum eigenen Feld, Abstoßung der Gruppen und das Auflösen von Überlappungen gleichen sich auf großer Bühne nie
-     ganz aus — die Gruppen drehten sich endlos langsam umeinander („ein stetiges Wabern"). */
+     ganz aus — die Gruppen drehten sich endlos langsam umeinander („ein stetiges Wabern").
+     M616: gezählt in GERECHNETER Zeit (`SCHRITT_MS` je Schritt, siehe bild), nicht mehr nach der Uhr: Braucht ein Bild
+     länger als SCHRITT_MAX_MS, läuft die Physik in Zeitlupe — die Kräfte waren dann nach der Uhr schon abgeklungen, bevor
+     die Blasen angekommen waren, und sie blieben unterwegs stehen (auf dem GitHub-Rechner 23 Punkte neben ihrer
+     Ruhelage). Solange kein Bild länger braucht, ist beides dasselbe; dauert es noch viel länger, zählt die halbe Uhr. */
   const alter = useRef(0);
   const schritt = useCallback((): number => {
     const { w, h } = mass.current;
-    const t0 = performance.now() - alter.current;
-    /* erst lebendig (1,5 s), dann klingen die Kräfte ab und sind nach 5 s aus — nach der Uhr, nicht nach Bildern: Ein
+    const t0 = alter.current;
+    /* erst lebendig (1,5 s), dann klingen die Kräfte ab und sind nach 5 s aus — nach der Zeit, nicht nach Bildern: Ein
        langsames Gerät zeichnet weniger Bilder je Sekunde und käme sonst viel später zur Ruhe. Nur die
        Geschwindigkeit zu dämpfen genügte nicht: Die Kräfte schoben Blase gegen Blase, das Auflösen der Überlappung
        schob zurück — und dabei rutschten sie seitlich aneinander vorbei, die Gruppen kreisten weiter. */
@@ -1088,7 +1092,7 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
   const fenster = useRef<{ n: number; lage: Map<string, [number, number]> }>({ n: 0, lage: new Map() });
   const wecken = useCallback(() => {
     ruhe.current = 0;
-    alter.current = performance.now();
+    alter.current = 0;
     fenster.current = { n: 0, lage: new Map() };
     if (ruhig) { for (let i = 0; i < 400; i++) if (schritt() < 0.002 && i > 30) break; zeichnen(true); return; }
     if (lauf.current != null) return;
@@ -1102,14 +1106,15 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
        Rest bleibt so zwischen −½ und +½ Schritt, und bei 60 Hz rechnet jedes Bild genau einen. */
     let letzt: number | null = null; let vorrat = 0;
     const bild = (jetzt: number) => {
-      const dt = letzt == null ? SCHRITT_MS : Math.min(SCHRITT_MAX_MS, Math.max(0, jetzt - letzt));
+      const echt = letzt == null ? SCHRITT_MS : Math.max(0, jetzt - letzt);
+      const dt = Math.min(SCHRITT_MAX_MS, echt);
       letzt = jetzt; vorrat += dt;
       const fe = fenster.current;
       const schritte = Math.round(vorrat / SCHRITT_MS);
       vorrat -= schritte * SCHRITT_MS;
       for (let n = 0; n < schritte; n++) {
         const vor = [...koerper.current.values()].map((k) => [k.x, k.y, k.r]);
-        const e = schritt();
+        const e = schritt(); alter.current += SCHRITT_MS;
         // M415: Ruhe auch dann, wenn sich je Schritt kaum noch etwas bewegt — vorher krochen die Blasen um
         // Hundertstel Punkte weiter (zwei Kräfte im Gleichgewicht), und die Rechnung lief endlos; im Tropfen-Look
         // zeichnete der Filter so jedes Bild neu
@@ -1125,17 +1130,19 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
           if (fe.n >= 60 && netto < 1 && !zug.current && namenRest.current < 0.3 && randRest.current === 0 && fluessigRuht()) ruhe.current = 46;
         }
       }
+      // M616: Zeitlupe höchstens auf das Doppelte — nach zehn Sekunden sind die Kräfte auch auf dem langsamsten Gerät aus
+      alter.current += Math.max(0, Math.min(1000, echt) / 2 - schritte * SCHRITT_MS);
       zeichnen(false, dt);
       /* M543: Wirbel — die Kräfte klingen nicht ab, die Bühne kommt nicht zur Ruhe, solange die KI rechnet. Liegt die
          Bühne außerhalb des Bilds, hält er an (kein Rechnen für niemanden); zurück im Bild läuft er weiter (wecken). */
       if (wirbelAb.current != null) {
-        alter.current = performance.now(); ruhe.current = 0;
+        alter.current = 0; ruhe.current = 0;
         lauf.current = imBild.current ? requestAnimationFrame(bild) : null;
         return;
       }
       // M429: Sind die Kräfte ausgeklungen (fünf Sekunden nach dem letzten Anstoß), steht alles — sofern gerade nichts
       // gezogen wird und kein Name mehr zu seinem Platz gleitet
-      if (performance.now() - alter.current > 5000 && !zug.current && namenRest.current < 0.3 && randRest.current === 0 && fluessigRuht()) ruhe.current = 46;
+      if (alter.current > 5000 && !zug.current && namenRest.current < 0.3 && randRest.current === 0 && fluessigRuht()) ruhe.current = 46;
       if (ruhe.current > 45) { lauf.current = null; return; }   // alles ruht: Schluss mit Rechnen
       lauf.current = requestAnimationFrame(bild);
     };
@@ -1424,7 +1431,7 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
     if (e.button !== 0) return;
     const k = koerper.current.get(b.id); if (!k) return;
     const p = punkt(e);
-    zug.current = { id: b.id, dx: k.x - p.x, dy: k.y - p.y, bewegt: false, vx: 0, vy: 0, px: p.x, py: p.y, pt: performance.now() };
+    zug.current = { id: b.id, dx: k.x - p.x, dy: k.y - p.y, bewegt: false, vx: 0, vy: 0, px: p.x, py: p.y, pt: e.timeStamp };
     const start = { x: e.clientX, y: e.clientY };
     const el = knoten.current.get(b.id);
     // M591: beim Abstimmen hebt ein langer Druck ohne Bewegung hervor (der kurze Klick bleibt die Stimme)
@@ -1437,7 +1444,7 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
       const q = punkt(ev); const kk = koerper.current.get(z.id);
       if (kk) { kk.x = q.x + z.dx; kk.y = q.y + z.dy; }
       // Schwung mitschreiben (geglättet) — beim Loslassen fliegt die Blase weiter
-      const jetzt0 = performance.now(); const dt = Math.max(8, jetzt0 - z.pt);
+      const jetzt0 = ev.timeStamp; const dt = Math.max(8, jetzt0 - z.pt);
       z.vx = z.vx * 0.6 + ((q.x - z.px) / dt) * 16 * 0.4; z.vy = z.vy * 0.6 + ((q.y - z.py) / dt) * 16 * 0.4;
       z.px = q.x; z.py = q.y; z.pt = jetzt0;
       if (!fest) zielZeigen(zielAn(q, z.id));
@@ -1451,8 +1458,9 @@ export function BubblesBody({ id, data: roh, gross = false }: { id: string; data
       if (!z) return;
       if (!z.bewegt) { if (!lang) tippen(b); return; }
       const kk = koerper.current.get(z.id);
-      // Wurf: nur, wenn der Zeiger bis zuletzt in Bewegung war
-      if (kk && performance.now() - z.pt < 90) { kk.vx = Math.max(-32, Math.min(32, z.vx * 1.3)); kk.vy = Math.max(-32, Math.min(32, z.vy * 1.3)); }
+      // Wurf: nur, wenn der Zeiger bis zuletzt in Bewegung war (M616: Zeit der Ereignisse, nicht der Verarbeitung — hängt das
+      // Gerät dazwischen kurz, wurde aus dem Wurf sonst ein Ablegen)
+      if (kk && ev.timeStamp - z.pt < 90) { kk.vx = Math.max(-32, Math.min(32, z.vx * 1.3)); kk.vy = Math.max(-32, Math.min(32, z.vy * 1.3)); }
       if (kk && !fest && ev.type !== 'pointercancel') {
         const ziel = zielAn(punkt(ev), z.id);
         if (ziel.blase) {

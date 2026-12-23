@@ -3,6 +3,7 @@
  *
  *   R  Rechnung (lib/wegStufen.ts `abspielFolge`): Reihenfolge, Abkürzung, Kreis, rückwärts, Karte am Ende, ohne Weg.
  *   A  Stufe für Stufe (hell und dunkel): Was kommt, ist vorher nicht da; erst der Pfeil, dann die Karte; Ziel zuletzt, golden.
+ *   G  Beginn, Bild für Bild: Stufe 1 sofort (auch beim ersten Laden), nichts Späteres blitzt auf, volle Schrittlänge.
  *   T  Tasten: → Leertaste Bild↓ / ← Umschalt+Leertaste Bild↑ / Pos1 Ende / P / Esc; beim Schreiben schreiben sie.
  *   L  Von selbst: eine Stufe alle 1,5 s, anhalten, noch einmal; ein Klick auf die Fläche geht weiter und legt nichts an.
  *   E  Bearbeiten beim Abspielen: Karte ziehen, neue Verbindung, Karte gelöscht.
@@ -25,7 +26,7 @@ const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
 const PORT = 5615 + Number(process.env.PN_PORT_VERSATZ || 0);
-const NUR = process.env.M615_NUR ?? 'RATLEKVUBHMXP';
+const NUR = process.env.M615_NUR ?? 'RAGTLEKVUBHMXP';
 let ok = 0; let bad = 0;
 const pruefe = (n, gut, info = '') => {
   if (gut) { ok += 1; console.log(`  ✓ ${n}`); } else { bad += 1; console.log(`  ✗ ${n} ${typeof info === 'string' ? info : JSON.stringify(info)}`); }
@@ -207,6 +208,47 @@ if (NUR.includes('A')) for (const dunkel of [false, true]) {
   const alles = await P.evaluate(() => ({ marken: document.querySelectorAll('[data-licht], [data-weg-spiel], [data-weg-licht], [data-weg-zug]').length, pfade: [...document.querySelectorAll('.pn-licht')].reduce((n, h) => n + h.shadowRoot.querySelectorAll('path').length, 0) }));
   pruefe('A8 Esc stellt alles wieder her: Karten, Pfeile, Kamera, keine Reste', aus && Object.values(await deckkraft(P)).every((v) => v === 1) && alles.marken === 0 && alles.pfade === 0 && gleichK(await kamera(P), k0) && (await linieDa(P, await bild(P), 'cz')) > 25, alles);
   await ctx.close();
+}
+
+/* ═══════════════ G: Der Beginn ═══════════════ */
+if (NUR.includes('G')) {
+  console.log('\n════ G: Der Beginn nimmt nichts vorweg ════');
+  /** Bild für Bild ab dem Tastendruck: Deckkraft der späteren Karten, Leiste, Stufe, Zustand der Fläche */
+  const film = (P, ids, ms) => P.evaluate(([ids, ms]) => { window.FILM = new Promise((res) => {
+    window.addEventListener('keydown', (e) => { if (e.key !== 'w') return; const t0 = performance.now(); const l = [];
+      const f = () => { const t = performance.now() - t0; const s = document.querySelector('[data-taste="weg-stand"]'); const rf = document.querySelector('.board-wrap .react-flow');
+        l.push({ t, s: s ? Number(s.dataset.stufe) : 0, an: rf.getAttribute('data-weg-licht'), o: Math.max(...ids.map((i) => Number(getComputedStyle(document.querySelector(`.react-flow__node[data-id="${i}"]`)).opacity))), da: Number(getComputedStyle(document.querySelector('.react-flow__node[data-id="b"]')).opacity) });
+        if (t < ms) requestAnimationFrame(f); else res(l); }; requestAnimationFrame(f); }, { capture: true, once: true }); }); }, [ids, ms]);
+  const spaeter = ['c', 'd', 'ziel'];
+  const lesen = (l) => { const ab = l.find((x) => x.s === 1); const zwei = l.find((x) => x.s === 2); const weg = l.find((x) => x.s && x.o === 0); return { leiste: Math.round(ab?.t ?? -1), weg: Math.round(weg?.t ?? -1), zwei: Math.round(zwei?.t ?? -1),
+    wieder: l.some((x) => weg && x.t > weg.t && (!zwei || x.t < zwei.t) && x.o > 0), um400: l.find((x) => x.t >= 400)?.o, luecke: l.some((x) => ab && x.t >= ab.t && x.an !== 'an'), start: l.every((x) => x.da === 1) }; };
+  const gut = (r) => r.leiste >= 0 && r.weg >= 0 && r.weg - r.leiste <= 300 && r.um400 === 0 && !r.wieder && !r.luecke && r.start;
+  { const { ctx, P } = await seite(WEG()); await tipp(P, 'b'); await film(P, spaeter, 2600); await P.keyboard.press('w'); const r = lesen(await P.evaluate(() => FILM));
+    pruefe('G1 beim allerersten Mal, gleich nach dem Antippen: nach 400 ms ist nur noch die erste Karte da, nichts kommt zurück', gut(r), r);
+    pruefe('G2 von selbst bleibt Stufe 1 danach eine volle Schrittlänge stehen (≥ 1,5 s)', r.zwei - r.weg >= 1480 && r.zwei - r.weg < 2400, r);
+    await P.keyboard.press('Escape'); await vorbei(P); await P.mouse.click(1300, 820);
+    await tipp(P, 'b'); await steht(P); await film(P, spaeter, 900); await P.keyboard.press('w'); const l = await P.evaluate(() => FILM); const h = lesen(l);
+    pruefe('G3 aus der Hervorhebung geht es ohne Zwischenstand in Stufe 1 über', gut(h) && l.every((x) => x.an === 'an'), h);
+    await P.keyboard.press('Escape'); await vorbei(P); await P.keyboard.press('Alt+b'); await P.waitForFunction(() => document.documentElement.hasAttribute('data-nur-board')); await P.mouse.click(1300, 700);
+    await tipp(P, 'b'); await film(P, spaeter, 900); await P.keyboard.press('w'); const v = lesen(await P.evaluate(() => FILM)); pruefe('G4 ohne Oberfläche ebenso', gut(v), v);
+    await ctx.close(); }
+  { // Das Paket kommt spät: Bis dahin bleibt es, wie es ist; Leiste und Stufe 1 erscheinen zusammen
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'de-DE' }); let frei; const tor = new Promise((x) => { frei = x; });
+    await ctx.route(/WegSpiel-.*\.js/, async (q) => { await tor; await q.continue(); });
+    await ctx.addInitScript((st) => { localStorage.setItem('pixinotes-onboarded', '1'); sessionStorage.setItem('pixinotes-hint-shown', '1'); localStorage.setItem('pixinotes-einstellungen', JSON.stringify({ schliff: 2, navLinks: false })); localStorage.setItem('pixinotes-board', JSON.stringify({ version: 5, state: st })); }, WEG());
+    const P = await ctx.newPage(); await P.goto(`http://localhost:${PORT}/`); await P.waitForFunction(() => document.querySelectorAll('.pn-licht').length === 2, null, { timeout: 15000 });
+    await tipp(P, 'b'); await steht(P); await film(P, spaeter, 2400); await P.keyboard.press('w'); await P.waitForTimeout(700); frei();   // M585 bewusst fest: so lange fehlt das Paket
+    const l = await P.evaluate(() => FILM); const r = lesen(l);
+    pruefe('G5 lädt es langsam, steht „1 von n" erst da, wenn das Bild dazu passt', r.leiste > 600 && r.weg - r.leiste <= 300 && !r.wieder && l.every((x) => x.an === 'an'), r);
+    await ctx.close(); }
+  { // In der Rahmen-Reise: „c" ist im Aufbau noch versteckt und darf beim Beginn nicht aufblitzen
+    const st = board([{ ...rahmen('r1', 0, 0, 1000, 560, '#dcedde'), data: { name: 'Eins', color: '#dcedde', aufbau: [{ id: 's1', ziel: { art: 'karte', id: 'c' }, effekt: 'einblenden', start: 'klick' }] } }, nz('b', 60, 80), nz('c', 400, 80), nz('d', 740, 80)], [kante('bc', 'b', 'c'), kante('cd', 'c', 'd')]);
+    const { ctx, P } = await seite(st); await P.locator('.react-flow__node[data-id="r1"] .frame-head').dblclick();
+    await P.waitForFunction(() => { if (!document.documentElement.hasAttribute('data-rahmen-reise') || document.querySelector('[data-reise-flug]')) return false; const v = document.querySelector('.react-flow__viewport').style.transform; if (window.V !== v) { window.V = v; window.VT = performance.now(); } return performance.now() - window.VT > 400; }, null, { timeout: 10000 });
+    await tipp(P, 'b'); await film(P, ['c'], 900); await P.keyboard.press('w'); const c = await P.evaluate(() => FILM);
+    pruefe('G6 in der Rahmen-Reise blitzt eine noch versteckte Karte nicht auf', c.every((x) => x.o === 0) && c.at(-1).s === 1, Math.max(...c.map((x) => x.o)));
+    await P.keyboard.press('Escape'); await vorbei(P); await tipp(P, 'b'); await film(P, ['d'], 900); await P.keyboard.press('w'); const d = lesen(await P.evaluate(() => FILM)); pruefe('G7 und die übrigen sind nach 400 ms weg', gut(d), d);
+    await ctx.close(); }
 }
 
 /* ═══════════════ T: Tasten · L: von selbst und Klicken · X ═══════════════ */

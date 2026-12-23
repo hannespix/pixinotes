@@ -9,10 +9,10 @@
 //
 // Bearbeiten geht weiter: Ein Klick auf eine Karte gehört der Karte (dann hält der Lauf an), ein Klick auf die freie
 // Fläche heißt „weiter". Ändert sich der Weg dabei, wird die Folge neu gerechnet; die Stufe bleibt.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useReactFlow, useStore as useRfStore, type Viewport } from '@xyflow/react';
 import { selectActiveBoard, selectNurLesen, useBoard } from '../store';
-import { aufbauModusSetzen, aufbauModusStand, reiseAbo, reiseFlugSetzen, reiseStand, wegHaken, wegSetzen, wegStand } from '../lib/rahmenReise';
+import { aufbauModusSetzen, aufbauModusStand, reiseAbo, reiseFlugSetzen, reiseStand, wegHaken, wegIstDa, wegSetzen, wegStand } from '../lib/rahmenReise';
 import { overlayOffen } from '../lib/overlay';
 import { istNurBoard } from '../lib/nurBoard';
 import { zahlWort } from '../lib/sprache';
@@ -95,6 +95,9 @@ export default function WegSpiel() {
   const passt = useCallback((k: { w: number; h: number }) => { const f = frei(); return Math.min(f.w / k.w, f.h / k.h); }, [frei]);
 
   /* ---------- Zeichnen: was bei dieser Stufe leuchtet, was noch fehlt, was dazukommt ---------- */
+  // Zuerst die Auslöser aus wegLicht.ts stilllegen: Sonst hielten sie das Abwählen unten für „lösen" und nähmen die erste
+  // Stufe gleich wieder weg — das ganze Board stand dann über eine Sekunde da, bevor es losging
+  useLayoutEffect(() => { spielSetzen(true); }, []);
   const gezeigt = useRef(0);
   const fahrtBis = useRef(0);
   const zeichnen = useCallback((neu: boolean, ab = 0) => {
@@ -107,7 +110,8 @@ export default function WegSpiel() {
       neu: neu ? { linien: new Set(hier.linien), karten: new Set(hier.karten), rueck: new Set(hier.rueck), ab } : undefined,
     });
   }, [folge, st]);
-  useEffect(() => {
+  // Vor dem ersten Bild: Leiste („1 von n") und Stufe 1 erscheinen zusammen
+  useLayoutEffect(() => {
     if (!folge || !breite) return;
     const erste = gezeigt.current === 0; const weiter = st === gezeigt.current + 1;
     gezeigt.current = st;
@@ -142,6 +146,7 @@ export default function WegSpiel() {
     }
     fahrtBis.current = performance.now() + ms;
     zeichnen(erste || weiter, ms * 0.6);
+    if (erste) wegIstDa();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [folge, st, breite > 0]);
   // Wer währenddessen etwas verschiebt oder schreibt: die Wege nachziehen, sobald Ruhe ist (ohne neue Bewegung)
@@ -169,7 +174,6 @@ export default function WegSpiel() {
     if (g.length) s.onNodesChange(g.map((x) => ({ id: x.id, type: 'select' as const, selected: false })));
     (document.activeElement as HTMLElement | null)?.blur?.();
     const zug = zugBeobachten(() => { zugZeigen(zugLaeuft()); if (!zugLaeuft()) window.setTimeout(() => zeichnenRef.current(false), 260); });
-    spielSetzen(true);
     // Festlegen und Abspielen schließen sich aus; wechselt die Reise den Rahmen, ist der Weg vorbei
     const r0 = reiseStand()?.rahmen;
     const reise = reiseAbo(() => { if (aufbauModusStand() || reiseStand()?.rahmen !== r0) wegSetzen(null); });
@@ -197,7 +201,7 @@ export default function WegSpiel() {
   useEffect(() => {
     if (!laeuft) return;
     if (st >= n || fokus || frage) { setLaeuft(false); return; }
-    const t = window.setTimeout(() => setStufe(st + 1), TAKT + Math.max(0, fahrtBis.current - performance.now()));
+    const t = window.setTimeout(() => setStufe(st + 1), TAKT + (st === 1 ? 300 : 0) + Math.max(0, fahrtBis.current - performance.now()));      // Stufe 1 steht erst, wenn alles andere ausgeblendet ist
     return () => clearTimeout(t);
   }, [laeuft, st, n, fokus, frage]);
   // Das Referentenfenster (M606) und die Reise steuern den Weg, solange er läuft

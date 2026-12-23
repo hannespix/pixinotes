@@ -95,7 +95,7 @@ const obenauf = (P, sel) => P.evaluate((s) => {
   });
 }, sel);
 /** Ein Abschnitt für sich: Bricht er ab (ein erwartetes Fenster kommt nicht), zählt das als Fehler — die übrigen laufen weiter */
-const teil = async (fn) => { try { await fn(); } catch (e) { bad += 1; console.log(`  ✗ Abschnitt abgebrochen: ${String(e.message).split('\n')[0].slice(0, 160)}`); for (const c of browser.contexts()) await c.close().catch(() => {}); } };
+const teil = async (fn) => { try { await fn(); } catch (e) { bad += 1; console.log(`  ✗ Abschnitt abgebrochen: ${String(e.message).replace(/\s+/g, ' ').slice(0, 700)} ${/m523[^)\s]*:\d+/.exec(String(e.stack))?.[0] ?? ''}`); for (const c of browser.contexts()) await c.close().catch(() => {}); } };
 const fokusIn = (P, sel) => P.evaluate((s) => !!document.activeElement?.closest(s), sel);
 
 // ══ A: Fenster übereinander ══════════════════════════════════════════════════════════════════════════════
@@ -272,6 +272,19 @@ await teil(async () => {
     const zu = await warteBis(P, () => !document.querySelector('.ebenen-menu'), 4000);
     pruefe(`${nr} Esc schließt das ⋯-Menü am ${was}, Fokus zurück auf ⋯`, zu && await P.evaluate(() => !!document.activeElement?.classList.contains('ebenen-menu-knopf')));
     if (!zu) { await P.mouse.click(900, 500); await P.waitForTimeout(300); }
+  }
+  // E5a–E5e (M616): Esc in dem Augenblick, in dem ein nachgeladenes Fenster zum ersten Mal erscheint. Auf dem GitHub-Rechner
+  // ging es ins Leere, weil Menü und Fenster erst nach dem Zeichnen auf Tasten hörten.
+  const sofortEsc = (sel) => P.evaluate((q) => { window.__da = false; new MutationObserver((_l, o) => { if (!document.querySelector(q)) return; o.disconnect(); window.__da = true; document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); }).observe(document.body, { childList: true, subtree: true }); }, sel);
+  const zuNach = async (sel) => await warteBis(P, () => window.__da, 8000) && await warteBis(P, (q) => !document.querySelector(q), 2000, sel);
+  const weg = async (sel) => { if (await P.locator(sel).count()) { await P.keyboard.press('Escape'); await P.waitForTimeout(300); } };
+  await sofortEsc('.kontext-menue');
+  const frei = await P.evaluate(() => { for (let y = 200; y < innerHeight - 160; y += 40) for (let x = 420; x < innerWidth - 120; x += 40) if (document.elementFromPoint(x, y)?.classList.contains('react-flow__pane')) return { x, y }; return null; });
+  await P.mouse.click(frei.x, frei.y, { button: 'right' });
+  pruefe('E5a Rechtsklick-Menü: auch ein sofort gedrücktes Esc schließt es', await zuNach('.kontext-menue')); await weg('.kontext-menue');
+  for (const [nr, was, taste, sel] of [['E5b', 'Hilfe', 'Alt+h', '.help-modal'], ['E5c', 'Einstellungen', 'Alt+e', '.modal[aria-label="Einstellungen"]'], ['E5d', 'Suche', 'Control+k', '.search-box'], ['E5e', 'Aufgaben', 'Alt+t', '.taskhub']]) {
+    await sofortEsc(sel); await P.keyboard.press(taste);
+    pruefe(`${nr} ${was}: ebenso`, await zuNach(sel)); await weg(sel);
   }
   // E6: Dock „+": Esc → Fokus auf dem Knopf
   await P.locator('.dock button[aria-label="Objekt hinzufügen"]').click(); await P.waitForSelector('.modul-palette');
