@@ -207,6 +207,13 @@ const tabelle = () => ({ id: 'sh', type: 'sheet', width: 520, height: 340, posit
   await zelle('C2').click(); await P.waitForSelector('.sheet-eingabe'); await P.keyboard.type('=B2+B3'); await P.keyboard.press('Enter');
   await warteBis(async () => (await zelle('C2').innerText()).trim() === '1.324,4', 4000);
   pruefe('D2 eine echte Eingabe rechnet (1.234,50 + 89,90 = 1.324,4) und ist ein Schritt', (await zelle('C2').innerText()).trim() === '1.324,4' && await undoAn(P), await zelle('C2').innerText());
+  // M612: Auf dem GitHub-Rechner wurde aus „=B2+B3" ein „B2+B3" (D2 über Wochen immer wieder rot): Die Zelle markierte ihren
+  // Inhalt erst ein Bild nach dem Öffnen – das erste Zeichen stand da schon drin und wurde überschrieben. Hier kommt das
+  // nächste Bild so spät wie auf einem langsamen Gerät: Das erste Zeichen ist vor ihm getippt.
+  await P.evaluate(() => { const roh = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (cb) => roh(() => setTimeout(() => cb(performance.now()), 120)); });
+  await zelle('D2').click(); await P.waitForSelector('.sheet-eingabe'); await P.keyboard.type('='); await P.waitForTimeout(300); await P.keyboard.type('B2+B3'); await P.keyboard.press('Enter');
+  await warteBis(async () => (await zelle('D2').innerText()).trim() === '1.324,4', 4000);
+  pruefe('D2b sofort lostippen auf einem langsamen Gerät: kein Zeichen geht verloren', (await zelle('D2').innerText()).trim() === '1.324,4', await zelle('D2').innerText());
   await h.ctx.close();
   // 26 Spalten (A bis Z) sind die Grenze: Der Knopf sagt es, statt nichts zu tun
   const t26 = tabelle(); t26.data.cols = 25;

@@ -1034,10 +1034,10 @@ if (will('B')) {
     hm?.gemalt > 1000 && hb?.gemalt > 1800 && hm.w === 56 && hm.h === 74 && hb.w === 72 && hb.h === 106 && hm.rasse === 'mops' && hb.rasse === 'boxer' && hm.label === 'Mops „Mopsi“' && hb.label === 'Boxer' && hm.breite > 20, [hm, hb]);
   await P.mouse.move(1380, 860);
   await ausloesen(P, 'wuff', mops);
-  const bilder = new Set(); const aktionen = new Set(); let blase = '';
-  for (let i = 0; i < 45; i += 1) { const z = await hundLage(P, mops); bilder.add(z.summe); if (z.aktion) aktionen.add(z.aktion); if (z.blase) blase = z.blase; await warte(100); }
+  const bilder = new Set(); const aktionen = new Set(); const blasen = new Set();   // M612: auch die Sprechblase – fing er etwas Neues an („Pup!"), stand am Ende dessen Wort da
+  for (let i = 0; i < 45; i += 1) { const z = await hundLage(P, mops); bilder.add(z.summe); if (z.aktion) aktionen.add(z.aktion); if (z.blase) blasen.add(z.blase); await warte(100); }
   pruefe(`B6 … und lebendig: Der Mops bellt auf Zuruf – die Aktion läuft, das Bild bewegt sich (${bilder.size} verschiedene Bilder in 4,5 s), die Sprechblase sagt „Wuff!"`, // die Aktion kann in 4,5 s schon vorbei sein und der Mops etwas Neues anfangen – gezählt wird, ob „wuff" lief
-    aktionen.has('wuff') && bilder.size >= 2 && blase === 'Wuff!', [[...aktionen], bilder.size, blase]);
+    aktionen.has('wuff') && bilder.size >= 2 && blasen.has('Wuff!'), [[...aktionen], bilder.size, [...blasen]]);
 
   // ── Flüssige Schrift ──
   await warteBis(async () => ['laeuft', 'ersatz'].includes((await flLage(P, fl))?.stand), 40000, 250);

@@ -55,8 +55,9 @@ const abbruch = fehlerKurz(['  ✓ C7 davor', '  ✗ C8 rot', 'node:internal/x',
 pruefe('A7 Abbruch: Meldung, worauf gewartet wurde, Zeile samt Quelltext, letzter Prüfpunkt – und die roten Punkte', /Timeout 30000ms exceeded/.test(abbruch) && /waiting for locator\('\.knopf'\)/.test(abbruch) && abbruch.includes(`m468-nachtlauf.mjs:${zeileHier}  const melden = require`) && /letzter Prüfpunkt davor: ✗ C8 rot/.test(abbruch) && /^ {2}✗ C8 rot$/m.test(abbruch), abbruch);
 pruefe('A8 vom Zeitlimit beendet: der letzte Prüfpunkt steht da', /ZEITLIMIT.*✓ D3 noch grün/.test(fehlerKurz('  ✓ D3 noch grün\n', '', { rc: 124 }).join('\n')));
 const reise = (tage) => knoten(['--import', new URL('../werkzeug/zeitreise-haken.mjs', import.meta.url).href, '-e', "const d = new Date(); console.log(`JETZT ${d.getTime()} ${Date.now()} ${new Date(2026, 0, 5).getDate()} ${d instanceof Date} ${new Date(0).getTime()}`)"], { PN_ZEITREISE: String(tage) }).stdout;
+const echtJetzt = Date.now() - Number(process.env.PN_ZEITREISE || 0) * 86_400_000;   // läuft die Reihe selbst auf Zeitreise
 const [, r1, r2, r3, r4, r5] = /JETZT (\d+) (\d+) (\d+) (\w+) (\d+)/.exec(reise(60)) ?? [];
-pruefe('A9 --zeitreise: „heute" liegt 60 Tage weiter, feste Daten bleiben, wie sie sind', Math.abs(Number(r1) - Date.now() - 60 * 86_400_000) < 60_000 && Math.abs(Number(r2) - Number(r1)) < 1000 && r3 === '5' && r4 === 'true' && r5 === '0', [r1, r2, r3, r4, r5]);
+pruefe('A9 --zeitreise: „heute" liegt 60 Tage weiter, feste Daten bleiben, wie sie sind', Math.abs(Number(r1) - echtJetzt - 60 * 86_400_000) < 60_000 && Math.abs(Number(r2) - Number(r1)) < 1000 && r3 === '5' && r4 === 'true' && r5 === '0', [r1, r2, r3, r4, r5]);
 
 // ---------- B Auswertung gegen ein nachgebautes GitHub ----------
 const require = createRequire(import.meta.url);

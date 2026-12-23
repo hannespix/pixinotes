@@ -204,7 +204,8 @@ console.log('\n════ T5: Doppelklick auf freie Fläche ════');
     zeile.dispatchEvent(ev);
     void svg;
   });
-  await P.waitForTimeout(600);
+  // M612: Auf das verzögerte Speichern warten statt fest 600 ms – unter Last kam es später, die Reihe war ein Wackler
+  await P.waitForFunction((n) => JSON.parse(localStorage.getItem('pixinotes-board')).state.boards[0].nodes[0].data.rows.length > n, vorher, { timeout: 5000 }).catch(() => {});
   const nachher = await P.evaluate(() => {
     const rows = JSON.parse(localStorage.getItem('pixinotes-board')).state.boards[0].nodes[0].data.rows;
     return { anzahl: rows.length, letzter: rows[rows.length - 1] };

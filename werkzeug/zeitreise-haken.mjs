@@ -3,7 +3,8 @@
 // Reihen mit festen Terminen („bis 15.12.2026") laufen grün, bis der Tag vorbei ist – dann wird der Nachtlauf rot, ohne
 // dass sich in der App etwas geändert hat (m465). Mit diesem Haken sieht man das vorher. Verschoben wird die Uhr in Node
 // (die Reihe und ihre nachgebauten Server) und in jeder Seite; Timer und performance.now laufen normal weiter. Reihen, die
-// ihre Uhr selbst feststellen, bleiben bei ihrer. Nicht verschoben: Worker und die Datei-Zeiten des Rechners.
+// ihre Uhr selbst feststellen, bleiben bei ihrer. Nicht verschoben: Worker, die Datei-Zeiten des Rechners und Programme,
+// die eine Reihe selbst startet – m463 C6 (MCP-Server) ist auf Zeitreise deshalb rot, ohne dass ein Termin abläuft.
 import { chromium } from 'playwright-core';
 
 const TAGE = Number(process.env.PN_ZEITREISE || 0);
