@@ -115,7 +115,12 @@ const stufe = (P, n) => P.locator('[data-taste="folien-dicke"]').nth(n).click().
 const nah = (a, b, t = 0.12) => Math.abs(a - b) <= t;
 /** Eine Welle (bleibt Freihand – eine gerade Linie würde eingerastet und als Linie gezeichnet) */
 const welle = (f, y, amp = 30) => Array.from({ length: 13 }, (_, i) => [f.l + f.w * (0.15 + i * 0.03), y + amp * Math.sin((Math.PI * i) / 12)]);
-/** Dicke eines gezeichneten (roten) Strichs am Bild: senkrecht durch seinen tiefsten Punkt die roten Bildpunkte zählen */
+/**
+ * Dicke eines gezeichneten (roten) Strichs am Bild: senkrecht durch seinen tiefsten Punkt die roten Bildpunkte zählen.
+ * M612: Nur das Rot des STRICHS (Grün und Blau gleich weit unten, auch an seinen weichen Rändern). Auf dem GitHub-Rechner
+ * glättet Chromium Schrift über die Farb-Teilpunkte; die orangen Säume der Buchstaben darunter zählten als „rot" mit
+ * (gemessen [3, 4.3] statt [0.9, 2.9] – die Bildpunkte des Strichs selbst sind auf beiden Rechnern dieselben).
+ */
 const dickeAmBild = async (P, x, y0) => {
   const png = await P.screenshot({ clip: { x: Math.round(x), y: Math.round(y0 - 10), width: 1, height: 70 } });
   return P.evaluate(async (b64) => {
@@ -123,7 +128,7 @@ const dickeAmBild = async (P, x, y0) => {
     const c = new OffscreenCanvas(img.width, img.height); const g = c.getContext('2d'); g.drawImage(img, 0, 0);
     const d = g.getImageData(0, 0, img.width, img.height).data;
     let n = 0; const spalte = [];
-    for (let i = 0; i < d.length; i += 4) { n += Math.max(0, Math.min(1, (d[i] - d[i + 1] - 20) / 120)); if (Math.abs(d[i] - d[i + 1]) > 8) spalte.push(`${i / 4}:${d[i]},${d[i + 1]},${d[i + 2]}`); }
+    for (let i = 0; i < d.length; i += 4) { if (d[i] > d[i + 1] && Math.abs(d[i + 1] - d[i + 2]) <= 20) n += Math.max(0, Math.min(1, (d[i] - d[i + 1] - 20) / 120)); if (Math.abs(d[i] - d[i + 1]) > 8) spalte.push(`${i / 4}:${d[i]},${d[i + 1]},${d[i + 2]}`); }
     window.__spalte = (window.__spalte ?? []).concat([spalte.join(' ')]);
     return Math.round(n * 10) / 10;
   }, png.toString('base64'));

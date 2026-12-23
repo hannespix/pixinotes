@@ -296,8 +296,11 @@ if (laufe('H')) {
   const punkte = [[0.2, 0.15], [0.5, 0.15], [0.85, 0.15], [0.2, 0.45], [0.5, 0.45], [0.8, 0.45], [0.3, 0.8], [0.7, 0.8]];
   for (const [name, karte] of Object.entries(karten)) {
     const auff = [];
-    for (const [fx, fy] of punkte) for (const pause of [90, 250]) for (let versuch = 0; versuch < 3; versuch++) {
-      const { ctx, P, fehler } = await seite([karte, fern], { viewport: { width: 390, height: 780 }, telefon: true });
+    // klein: eine zweite Karte weit weg, die Karte ist im weiten Zoom als Ganzes der Griff. Nicht klein (M612): allein auf dem
+    // Board, der Tipp trifft ihren Inhalt – an Stellen ohne Kästchen, denn einen Haken setzt der Tipp dort mit Absicht.
+    const faelle = [...punkte.flatMap((p) => [90, 250].map((pause) => ({ p, pause, klein: true }))), ...[[0.5, 0.15], [0.7, 0.8]].map((p) => ({ p, pause: 90, klein: false }))];
+    for (const { p: [fx, fy], pause, klein } of faelle) for (let versuch = 0; versuch < 3; versuch++) {
+      const { ctx, P, fehler } = await seite(klein ? [karte, fern] : [karte], { viewport: { width: 390, height: 780 }, telefon: true });
       // Zeiten mitschreiben: wann die Tipps ankamen und wann der erste Klick den Fokus öffnete (unter Last kommt der
       // zweite Tipp mitunter zu spät). Der Klick des ersten Tipps IST das Öffnen — die Kopfzeile erscheint erst danach.
       await P.evaluate(() => {
@@ -309,10 +312,17 @@ if (laufe('H')) {
       await P.evaluate(() => { window.__ausgeloest = []; document.addEventListener('click', (e) => { const a = e.target.closest?.('a[href]'); if (a && !e.defaultPrevented) { window.__ausgeloest.push(a.getAttribute('href')); e.preventDefault(); } }); });
       const geladen = []; P.on('download', (d) => geladen.push(d.suggestedFilename()));
       await knoten(P, 'k').waitFor({ state: 'visible', timeout: 20000 });
-      await warteBis(P, () => document.querySelectorAll('.react-flow__node').length === 2 && !!JSON.parse(localStorage.getItem('pixinotes-board') ?? '{}').state, 10000);
+      await warteBis(P, () => document.querySelectorAll('.react-flow__node').length > 0 && !!JSON.parse(localStorage.getItem('pixinotes-board') ?? '{}').state, 10000);
       const stand0 = () => P.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('pixinotes-board')).state.boards[0].nodes.map((k) => [k.id, k.data])));
       const vorher = await stand0();
-      const b = await knoten(P, 'k').boundingBox();
+      // M612: Erst tippen, wenn das Board steht (Kamera ruht, weiter Zoom gesetzt). Auf dem GitHub-Rechner kam der erste Tipp
+      // davor und traf das Kästchen der Notiz – es setzte den Haken, wie es soll, und die Reihe hielt das für den Doppeltipp.
+      let b = null; let gleich = 0; let steht = false;
+      for (let i = 0; i < 100 && !steht; i++) {
+        const n = await knoten(P, 'k').boundingBox(); gleich = b && n && Math.abs(n.x - b.x) + Math.abs(n.y - b.y) + Math.abs(n.width - b.width) < 0.5 ? gleich + 1 : 0; b = n;
+        steht = gleich >= 4 && (!klein || await P.evaluate(() => !!document.querySelector('[data-weit]'))); if (!steht) await P.waitForTimeout(60);
+      }
+      if (!steht) auff.push(`(${fx}, ${fy}) ${pause} ms: das Board kam nicht zur Ruhe${klein ? ' bzw. nicht in den weiten Zoom' : ''}`);
       const x = b.x + b.width * fx; const y = b.y + b.height * fy;
       // M612: Der zweite Tipp geht nach der UHR hinaus, nicht erst, wenn die Seite den ersten verarbeitet hat – so kommt er
       // vom Finger. Vorher wartete `tap` auf die Seite: Auf dem langsameren GitHub-Rechner lagen aus „90 ms" schnell über
@@ -325,7 +335,7 @@ if (laufe('H')) {
       const was = [];
       if (!offen || !z.fokus) was.push('Fokus nicht offen');
       if (await stand0() !== vorher) was.push('Inhalt geändert');
-      if (z.karten !== 2) was.push(`${z.karten} Karten`);
+      if (z.karten !== (klein ? 2 : 1)) was.push(`${z.karten} Karten`);
       if (z.fenster) was.push('Fenster offen');
       if (z.ausgeloest.length) was.push(`Verweis ${z.ausgeloest[0]}`);
       if (geladen.length) was.push(`Download ${geladen[0]}`);
@@ -337,10 +347,10 @@ if (laufe('H')) {
       // Kam der zweite Tipp erst lange nach dem Öffnen an (Rechner unter Last), war es kein Doppeltipp, sondern ein
       // gewöhnlicher Tipp in die offene Karte — der Fall wird wiederholt, nicht gewertet
       if (zeit.d.length >= 2 && zeit.f && zeit.d[1] - zeit.f > 400) { if (versuch === 2) console.log(`    (${fx}, ${fy}) ${pause} ms: zweiter Tipp dreimal zu spät – nicht gewertet`); continue; }
-      if (was.length) auff.push(`(${fx}, ${fy}) ${pause} ms: ${was.join(', ')} [Abstand ${Math.round((zeit.d[1] ?? 0) - zeit.f)} ms, Ziele ${zeit.z.join(' → ')}]`);
+      if (was.length) auff.push(`(${fx}, ${fy}) ${pause} ms${klein ? '' : ', Karte groß'}: ${was.join(', ')} [Abstand ${Math.round((zeit.d[1] ?? 0) - zeit.f)} ms, Ziele ${zeit.z.join(' → ')}]`);
       break;
     }
-    pruefe(`H ${name}: an ${punkte.length} Stellen, mit 90 und 250 ms Abstand – der Fokus ist offen, sonst ist nichts passiert`, auff.length === 0, auff.slice(0, 5));
+    pruefe(`H ${name}: an ${punkte.length} Stellen, mit 90 und 250 ms Abstand, dazu groß an 2 Stellen – der Fokus ist offen, sonst ist nichts passiert`, auff.length === 0, auff.slice(0, 5));
   }
   // M612: Ein einzelner Tipp genau auf einen Knopf der E-Mail-Karte (Anhang, Antworten, Frist): Die Karte geht auf, sonst
   // passiert nichts. Oben traf ein Tipp den Anhang nur je nach Stand der Kamerafahrt – auf dem GitHub-Rechner fast immer.

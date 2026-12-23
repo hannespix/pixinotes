@@ -59,7 +59,7 @@ async function seite(nodes, { uhr = false, dunkel = false, reduziert = false, to
       // Hunde den Zeiger-Beobachter, er liegt darum in einem eigenen Chunk „pixiZeiger-…"
       const orig = window.requestAnimationFrame.bind(window);
       window.__pixiRaf = 0;
-      window.requestAnimationFrame = (cb) => { if (/PixiCard|pixiZeiger/.test(new Error().stack ?? '')) window.__pixiRaf += 1; return orig(cb); };
+      window.requestAnimationFrame = (cb) => { const woher = new Error().stack ?? ''; if (/PixiCard|pixiZeiger/.test(woher)) { window.__pixiRaf += 1; (window.__pixiRafWoher ??= []).push(woher.split('\n').slice(2, 12).map((z) => z.trim().replace(/https?:\/\/[^/]+\/assets\//, '')).join(' < ')); } return orig(cb); };
     }
     try { if (window !== window.top || localStorage.getItem('pixinotes-board')) return; } catch { return; }
     localStorage.setItem('pixinotes-onboarded', '1');
@@ -190,7 +190,7 @@ console.log('A  Anlegen aus der Palette');
   await P.evaluate(() => { window.__ruheBewegt = []; window.addEventListener('pointermove', (e) => window.__ruheBewegt.push([Math.round(e.timeStamp), e.clientX, e.clientY, e.movementX, e.movementY]), true); });
   const r2 = await P.evaluate(() => window.__pixiRaf);
   await P.waitForTimeout(1500);
-  const ruhe = await P.evaluate((ab) => ({ bilder: window.__pixiRaf - ab, bewegungen: window.__ruheBewegt }), r2);
+  const ruhe = await P.evaluate((ab) => ({ bilder: window.__pixiRaf - ab, bewegungen: window.__ruheBewegt, woher: (window.__pixiRafWoher ?? []).slice(ab) }), r2);
   if (ruhe.bilder || ruhe.bewegungen.length) console.log(`    in 1,5 s Ruhe: ${ruhe.bilder} Bild(er), ${ruhe.bewegungen.length} vom Browser gemeldete Bewegung(en) ${JSON.stringify(ruhe.bewegungen.slice(0, 4))}`);
   pruefe('I2 ohne Bewegung: kein einziger rAF (keine Dauerschleife; höchstens einer je Bewegung, die der Browser selbst meldet)', ruhe.bilder <= ruhe.bewegungen.length && ruhe.bilder <= 3, ruhe);
   // aus dem Bild schieben
