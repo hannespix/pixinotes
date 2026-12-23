@@ -835,8 +835,11 @@ await idee(A.P, 'Anna 9', W);   // im selben Zug schreibt Anna weiter
 const ohne8 = [...alle.filter((t) => t !== 'Gerd 8'), 'Anna 9'].sort();
 // M377: Das muss über den Live-Kanal gehen, nicht erst über den Kontrollblick (~15 s). Annas Gerät hielt ihre eigene,
 // noch ungeschriebene Idee für „den anderen bekannt", sobald Gerds Löschung hereinkam — sie ging dann nie in den Kanal.
+// M612: Dasselbe Bild, andere Lücke: Kam Gerds Löschung herein, während Annas Idee noch offen war, schrieb das Einarbeiten sie
+// mit zum Konto, ohne es dem Live-Kanal zu melden (gemessen 15,9–19,3 s, seither 3,4–3,9 s). Grenze darum von 11 auf 8 s –
+// deutlich unter dem Kontrollblick (20 s), damit der Umweg darüber nie wieder als „binnen Sekunden" durchgeht.
 const tG2 = Date.now();
-await warteBis(A.P, async () => JSON.stringify(await texteDer(A.P, W)) === JSON.stringify(ohne8) && JSON.stringify(await texteDer(G.P, W)) === JSON.stringify(ohne8), 11000);
+await warteBis(A.P, async () => JSON.stringify(await texteDer(A.P, W)) === JSON.stringify(ohne8) && JSON.stringify(await texteDer(G.P, W)) === JSON.stringify(ohne8), 8000);
 console.log(`    beide gleich nach ${Date.now() - tG2} ms`);
 pruefe('G2 Gerd löscht eine Idee, Anna schreibt zugleich eine neue: beides gilt bei beiden – binnen Sekunden', JSON.stringify(await texteDer(A.P, W)) === JSON.stringify(ohne8) && JSON.stringify(await texteDer(G.P, W)) === JSON.stringify(ohne8), `${JSON.stringify(await texteDer(A.P, W))}`);
 await A.P.waitForTimeout(4000);   // M585 bewusst fest: Nachweis, dass die gelöschte NICHT wiederkommt
