@@ -301,8 +301,9 @@ if (laufe('H')) {
       // Zeiten mitschreiben: wann die Tipps ankamen und wann der erste Klick den Fokus öffnete (unter Last kommt der
       // zweite Tipp mitunter zu spät). Der Klick des ersten Tipps IST das Öffnen — die Kopfzeile erscheint erst danach.
       await P.evaluate(() => {
-        window.__druck = []; window.addEventListener('pointerdown', () => window.__druck.push(performance.now()), true);
-        window.addEventListener('click', () => { window.__offenAb ??= performance.now(); }, true);
+        // M612: Zeit des EREIGNISSES (e.timeStamp), wie die App sie misst – performance.now() im Lauscher zählt die Wartezeit in der Schlange mit
+        window.__druck = []; window.__ziele = []; window.addEventListener('pointerdown', (e) => { window.__druck.push(e.timeStamp); window.__ziele.push(`${e.target.tagName}.${String(e.target.className?.baseVal ?? e.target.className).slice(0, 24)}`); }, true);
+        window.addEventListener('click', (e) => { window.__offenAb ??= e.timeStamp; }, true);
       });
       // was der zweite Tipp auslösen könnte, mitschreiben statt ausführen: Verweise (tel:, mailto:, Web), Downloads
       await P.evaluate(() => { window.__ausgeloest = []; document.addEventListener('click', (e) => { const a = e.target.closest?.('a[href]'); if (a && !e.defaultPrevented) { window.__ausgeloest.push(a.getAttribute('href')); e.preventDefault(); } }); });
@@ -313,7 +314,10 @@ if (laufe('H')) {
       const vorher = await stand0();
       const b = await knoten(P, 'k').boundingBox();
       const x = b.x + b.width * fx; const y = b.y + b.height * fy;
-      await P.touchscreen.tap(x, y); await P.waitForTimeout(pause); await P.touchscreen.tap(x, y);
+      // M612: Der zweite Tipp geht nach der UHR hinaus, nicht erst, wenn die Seite den ersten verarbeitet hat – so kommt er
+      // vom Finger. Vorher wartete `tap` auf die Seite: Auf dem langsameren GitHub-Rechner lagen aus „90 ms" schnell über
+      // 500 ms zwischen beiden (gemessen mit gedrosseltem Browser: bis 490 ms), und die Schonfrist der App war zu Recht um.
+      const erster = P.touchscreen.tap(x, y); await new Promise((r) => { setTimeout(r, pause); }); await Promise.all([erster, P.touchscreen.tap(x, y)]);
       const offen = await warteBis(P, () => !!document.querySelector('.focus-head'), 5000);
       await P.waitForTimeout(1100);   // danach darf sich nichts mehr tun: der gespeicherte Stand (verzögert geschrieben) muss gleich bleiben
       const z = await P.evaluate(() => ({ fokus: !!document.querySelector('.focus-head'), fenster: document.querySelectorAll('[role=dialog], .pdf-viewer, .modal').length, ausgeloest: window.__ausgeloest, karten: document.querySelectorAll('.react-flow__node').length,
@@ -328,15 +332,41 @@ if (laufe('H')) {
       // (bei der Notiz setzt schon der ERSTE Tipp in den Text den Cursor — das gehört zum Antippen einer Notiz, nicht zum Doppeltipp)
       if (z.tippt && name !== 'notiz') was.push('Cursor im Text');
       if (fehler.length) was.push(fehler[0]);
-      const zeit = await P.evaluate(() => ({ d: window.__druck, f: window.__offenAb ?? 0 }));
+      const zeit = await P.evaluate(() => ({ d: window.__druck, f: window.__offenAb ?? 0, z: window.__ziele }));
       await ctx.close();
       // Kam der zweite Tipp erst lange nach dem Öffnen an (Rechner unter Last), war es kein Doppeltipp, sondern ein
       // gewöhnlicher Tipp in die offene Karte — der Fall wird wiederholt, nicht gewertet
       if (zeit.d.length >= 2 && zeit.f && zeit.d[1] - zeit.f > 400) { if (versuch === 2) console.log(`    (${fx}, ${fy}) ${pause} ms: zweiter Tipp dreimal zu spät – nicht gewertet`); continue; }
-      if (was.length) auff.push(`(${fx}, ${fy}) ${pause} ms: ${was.join(', ')}`);
+      if (was.length) auff.push(`(${fx}, ${fy}) ${pause} ms: ${was.join(', ')} [Abstand ${Math.round((zeit.d[1] ?? 0) - zeit.f)} ms, Ziele ${zeit.z.join(' → ')}]`);
       break;
     }
     pruefe(`H ${name}: an ${punkte.length} Stellen, mit 90 und 250 ms Abstand – der Fokus ist offen, sonst ist nichts passiert`, auff.length === 0, auff.slice(0, 5));
+  }
+  // M612: Ein einzelner Tipp genau auf einen Knopf der E-Mail-Karte (Anhang, Antworten, Frist): Die Karte geht auf, sonst
+  // passiert nichts. Oben traf ein Tipp den Anhang nur je nach Stand der Kamerafahrt – auf dem GitHub-Rechner fast immer.
+  {
+    const mail = { ...karten.mail, data: { ...karten.mail.data, text: 'Bitte bis morgen zurückrufen' } };
+    for (const [was, wahl] of [['Anhang', '.chips button'], ['Antworten', '.card-actions button'], ['Frist', '.due-chips button']]) {
+      const { ctx, P } = await seite([mail], { viewport: { width: 390, height: 780 }, telefon: true });   // allein auf dem Board: so groß, dass Knöpfe zu treffen sind
+      const geladen = []; P.on('download', (d) => geladen.push(d.suggestedFilename()));
+      await P.evaluate(() => { window.__mailto = []; window.addEventListener('click', (e) => { const a = e.target.closest?.('a[href]'); if (a) window.__mailto.push(a.getAttribute('href')); }, true); window.open = (u) => { window.__mailto.push(String(u)); return null; }; });
+      const knopf = knoten(P, 'k').locator(wahl).first();
+      const da = await knopf.waitFor({ state: 'visible', timeout: 15000 }).then(() => true, () => false);
+      let lage = null; let gleich = 0;   // bis die Kamera steht
+      for (let i = 0; da && i < 60 && gleich < 4; i++) { const b = await knopf.boundingBox(); gleich = lage && b && Math.abs(b.x - lage.x) + Math.abs(b.y - lage.y) < 0.5 ? gleich + 1 : 0; lage = b; await P.waitForTimeout(80); }
+      const getroffen = !!lage && await P.evaluate(([x, y, w]) => !!document.elementFromPoint(x, y)?.closest(w), [lage.x + lage.width / 2, lage.y + lage.height / 2, wahl]);
+      if (lage) await P.touchscreen.tap(lage.x + lage.width / 2, lage.y + lage.height / 2);
+      const offen = await warteBis(P, () => !!document.querySelector('.focus-head'), 5000);
+      await P.waitForTimeout(900);   // bewusst fest: Nachweis, dass sonst nichts geschieht
+      const extra = [...geladen, ...await P.evaluate(() => window.__mailto)];
+      pruefe(`H Mail, Tipp auf „${was}" der verkleinerten Karte: die Karte geht auf, sonst nichts`, getroffen && offen && extra.length === 0, { getroffen, offen, extra });
+      await P.waitForTimeout(600);   // Schonfrist vorbei
+      if (was === 'Anhang') {
+        await knopf.tap(); for (let i = 0; i < 60 && !geladen.length; i++) await P.waitForTimeout(50);
+        pruefe('H … in der offenen Karte lädt derselbe Tipp den Anhang', geladen.length === 1, geladen);
+      }
+      await ctx.close();
+    }
   }
   // … und danach ist die Karte ganz normal zu bedienen
   const { ctx, P } = await seite([karten.notiz, fern], { viewport: { width: 390, height: 780 }, telefon: true });

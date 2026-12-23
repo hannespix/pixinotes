@@ -399,9 +399,25 @@ const radien = (P, ideen) => P.evaluate((ts) => Object.fromEntries(Object.entrie
   const e = [...document.querySelectorAll('.bub-blase')].find((x) => x.querySelector('.bub-text')?.textContent === t);
   return [k, e ? e.getBoundingClientRect().width / 2 : null];
 })), ideen);
+/**
+ * M612: Ab jetzt vergehen für die Seite je gezeichnetem Bild genau 1/60 s (Bild-Uhr statt Rechner-Uhr). Die Bubbles rechnen
+ * nach der Uhr (M496): Braucht ein Bild auf dem GitHub-Rechner (kein Grafikchip) 90 ms, holt das nächste die ganze Zeit nach
+ * – richtig so, aber dann gibt es zwischen „klein" und „groß" kein Bild, an dem sich „weich" messen ließe, und das erste
+ * Bild nach Strg+Z liegt schon ein Stück weiter. Mit der Bild-Uhr zeigt jeder Rechner dieselbe Folge wie einer mit 60 Bildern
+ * je Sekunde; ein echter Sprung fiele genauso auf.
+ */
+const bildUhr = (P) => P.evaluate(() => {
+  if (window.__bildUhr) return;
+  const roh = window.requestAnimationFrame.bind(window); let t = performance.now();
+  window.__bildUhr = () => t;
+  const takt = () => { t += 1000 / 60; roh(takt); };
+  roh(takt);
+  performance.now = () => t;
+  window.requestAnimationFrame = (cb) => roh(() => cb(t));
+});
 /** Radius einer Blase Bild für Bild aufzeichnen (läuft, während der Test handelt) */
 const verlauf = (P, id, ms) => P.evaluate(async ([bid, dauer]) => {
-  const out = []; const t0 = performance.now();
+  const out = []; window.__spur = out; const t0 = performance.now();   // M612: __spur – der Test wartet, bis die Aufzeichnung läuft
   while (performance.now() - t0 < dauer) { await new Promise((r) => requestAnimationFrame(r)); const e = document.querySelector(`.bub-blase[data-id="${bid}"]`); if (e) out.push([performance.now() - t0, e.getBoundingClientRect().width / 2]); }
   return out;
 }, [id, ms]);
@@ -415,10 +431,11 @@ if (will('F')) {
     pruefe('F2 mit Obergrenze: 40 Punkte nicht größer als 7', r.c > r.a && r.d <= r.c * 1.04, r);
     const id = (await blase(P, 'Idee Berta')).id;
     await P.locator(`.bub-blase[data-id="${id}"]`).focus();
+    await bildUhr(P);   // M612
     const spur = verlauf(P, id, 1800);
+    await P.waitForFunction(() => (window.__spur?.length ?? 0) >= 2);
     await P.keyboard.press('Enter');
-    // Gemessen an der Zeit, nicht an Bildern: auf einem ausgelasteten Rechner fallen Bilder aus, die Feder läuft
-    // trotzdem ihre gut 100 ms. Weich heißt: vom letzten Bild unter 15 % bis zum ersten über 85 % vergehen ≥ 60 ms.
+    // Weich heißt: vom letzten Bild unter 15 % bis zum ersten über 85 % vergehen ≥ 60 ms (Bild-Uhr), mit Bildern dazwischen.
     const sp = await spur; const v = sp.map((x) => x[1]); const ende = v[v.length - 1]; const d = ende - r.b;
     const zwischen = v.filter((x) => x > r.b + d * 0.15 && x < r.b + d * 0.85).length;
     const bis = sp.findIndex((x) => x[1] >= r.b + d * 0.85); const von = sp.slice(0, Math.max(0, bis)).map((x) => x[1] <= r.b + d * 0.15).lastIndexOf(true);
@@ -494,8 +511,12 @@ if (will('K')) {
   for (const red of [false, true]) {
     const { ctx, P } = await auf(karte({ i1: ['Messestand'], i2: ['Lounge'], i3: ['Filz'] }), { reduziert: red });
     await ruhe(P);
+    const gewaehlt = await blase(P, 'Filz');
+    await P.locator(`.bub-blase[data-id="${gewaehlt.id}"]`).focus(); await P.keyboard.press('Enter');
+    await P.locator('[data-taste="bub-loeschen"]').waitFor(); await ruhe(P);
+    // M612: „alter Ort" ist, wo sie PLATZT – gemessen unmittelbar davor. Vorher galt die Lage vor dem Auswählen; beim
+    // Auswählen rückt sie aber noch.
     const vor = await blase(P, 'Filz');
-    await P.locator(`.bub-blase[data-id="${vor.id}"]`).focus(); await P.keyboard.press('Enter');
     await P.locator('[data-taste="bub-loeschen"]').click();
     const n0 = await P.evaluate(() => document.querySelector('.bub-effekte').childElementCount);
     if (red) { pruefe('K4 bei reduzierter Bewegung platzt nichts (keine Effekt-Stücke)', n0 === 0 && !(await blase(P, 'Filz')), n0); await ctx.close(); continue; }
@@ -503,6 +524,7 @@ if (will('K')) {
     pruefe('K1 Löschen: die Blase platzt – Ring und 6–10 Tröpfchen', n0 >= 7 && n0 <= 11, n0);
     pruefe('K2 … danach ist alles weg (Effekt-Stücke entfernt, Blase gelöscht)', leer && !(await blase(P, 'Filz')));
     await P.mouse.click(5, 5);
+    await bildUhr(P);   // M612
     const zurueck = P.evaluate(async () => {
       const t0 = performance.now(); let erst = null; let fx = 0;
       while (performance.now() - t0 < 2500) {

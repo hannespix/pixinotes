@@ -122,8 +122,9 @@ const dickeAmBild = async (P, x, y0) => {
     const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
     const c = new OffscreenCanvas(img.width, img.height); const g = c.getContext('2d'); g.drawImage(img, 0, 0);
     const d = g.getImageData(0, 0, img.width, img.height).data;
-    let n = 0;
-    for (let i = 0; i < d.length; i += 4) n += Math.max(0, Math.min(1, (d[i] - d[i + 1] - 20) / 120));
+    let n = 0; const spalte = [];
+    for (let i = 0; i < d.length; i += 4) { n += Math.max(0, Math.min(1, (d[i] - d[i + 1] - 20) / 120)); if (Math.abs(d[i] - d[i + 1]) > 8) spalte.push(`${i / 4}:${d[i]},${d[i + 1]},${d[i + 2]}`); }
+    window.__spalte = (window.__spalte ?? []).concat([spalte.join(' ')]);
     return Math.round(n * 10) / 10;
   }, png.toString('base64'));
 };
@@ -151,7 +152,7 @@ let k = 1; let fein = null; let dick = null;
   pruefe('A5 der nächste Strich ist 4 Schirmpunkte breit (gespeicherte Breite)', !!dick && nah(dick.width * k, 4), dick && { width: dick.width, schirm: dick.width * k });
   const mitte = f.l + f.w * (0.15 + 6 * 0.03);
   const breiten = [await dickeAmBild(P, mitte, f.t + 50), await dickeAmBild(P, mitte, f.t + 95)];
-  pruefe('A6 und steht dicker auf der Folie als der feine (gezeichnetes Bild, gemessen quer zum Strich)', breiten[0] > 0.4 && breiten[1] > breiten[0] * 1.8, breiten);
+  pruefe('A6 und steht dicker auf der Folie als der feine (gezeichnetes Bild, gemessen quer zum Strich)', breiten[0] > 0.4 && breiten[1] > breiten[0] * 1.8, { breiten, spalten: await P.evaluate(() => window.__spalte) });
   await P.keyboard.press('m'); await bild(P, 2);
   const mk = await P.evaluate(() => [...document.querySelectorAll('[data-taste="folien-dicke"]')].map((b) => `${b.getAttribute('aria-label')}:${b.getAttribute('aria-pressed')}`));
   pruefe('A7 Textmarker: Schmal / Mittel / Breit, „Mittel" vorgewählt', mk.join('|') === 'Markerbreite schmal:false|Markerbreite mittel:true|Markerbreite breit:false', mk);

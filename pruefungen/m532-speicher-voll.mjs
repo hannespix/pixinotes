@@ -78,6 +78,12 @@ const bilderBoard = (id, name, saat0, anzahl = 8) => board(id, name, Array.from(
 // (reducedMotion im Browser-Kontext: kein Heben, keine Feder); gezogen wird hier nicht. Das Einrasten bleibt abgeschaltet.
 const RUHIG = { fangLinien: false, gridSnap: false };
 
+// M612: Viel Text, aber in Wörtern. Vorher stand hier EIN Wort aus 560 000 „x": Chromium 149 (das playwright-core auf dem
+// GitHub-Rechner installiert) rechnet am Umbruch so eines Worts quadratisch lange – gemessen 2,5 s bei 20 000 Zeichen, 19 s
+// bei 80 000, darüber hängt die Seite –, Chromium 159 tut das nicht mehr. Die Reihe brach dort nach C8 mit einem Zeitlimit
+// ab, hier war sie grün. Geprüft werden soll der volle Speicher, nicht der Zeilenumbruch.
+const VIEL_TEXT = Array.from({ length: 40_000 }, (_, i) => `Absatz ${i % 97} steht hier`).join(' ').slice(0, 560_000);
+
 /** Ein Profil (Browser-Kontext) mit künstlich kleinem localStorage. `stand` wird nur beim allerersten Start gesetzt. */
 async function profil({ grenze, stand, konto, pruefbetrieb = true }) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, acceptDownloads: true, reducedMotion: 'reduce' });
@@ -474,7 +480,7 @@ if (will('D')) {
   console.log('\n════ D: Speicher wirklich voll (Text, kein Bild) ════');
   const GRENZE = 600_000;
   // ein Board mit viel Text, knapp unter der Grenze
-  const stand = { boards: [board('bt', 'Text', [notiz('nt', 'x'.repeat(560_000))])], spaces: [{ id: 'st', name: 'Arbeit', projects: [{ id: 'pt', name: 'Allgemein', boardIds: ['bt'] }] }], activeId: 'bt', view: 'board', ...RUHIG };
+  const stand = { boards: [board('bt', 'Text', [notiz('nt', VIEL_TEXT)])], spaces: [{ id: 'st', name: 'Arbeit', projects: [{ id: 'pt', name: 'Allgemein', boardIds: ['bt'] }] }], activeId: 'bt', view: 'board', ...RUHIG };
   const g = await profil({ grenze: GRENZE, stand, pruefbetrieb: false });
   // mehr Text dazu (über die Grenze): Notizen aus der Zwischenablage (je höchstens 20 000 Zeichen)
   await g.P.locator('.react-flow__pane').click({ position: { x: 900, y: 600 } });
@@ -495,7 +501,7 @@ if (will('D')) {
 if (will('E')) {
   console.log('\n════ E: Ersatzspeicher (IndexedDB), wenn der localStorage voll ist ════');
   const GRENZE = 600_000;
-  const stand = { boards: [board('br', 'Text', [notiz('ng', 'x'.repeat(560_000))])], spaces: [{ id: 'sr', name: 'Arbeit', projects: [{ id: 'pr', name: 'Allgemein', boardIds: ['br'] }] }], activeId: 'br', view: 'board', ...RUHIG };
+  const stand = { boards: [board('br', 'Text', [notiz('ng', VIEL_TEXT)])], spaces: [{ id: 'sr', name: 'Arbeit', projects: [{ id: 'pr', name: 'Allgemein', boardIds: ['br'] }] }], activeId: 'br', view: 'board', ...RUHIG };
   const g = await profil({ grenze: GRENZE, stand });
   await g.P.locator('.react-flow__pane').click({ position: { x: 900, y: 600 } });
   for (let i = 0; i < 4; i++) {

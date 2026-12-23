@@ -184,9 +184,15 @@ console.log('A  Anlegen aus der Palette');
   const r1 = await P.evaluate(() => window.__pixiRaf);
   pruefe('I1 Bewegung → Pixi rechnet je Bild (rAF)', r1 > r0, { r0, r1 });
   await P.waitForTimeout(1500);
+  // M612: Zeigerbewegungen in der Ruhe mitzählen. Bewegen kann sie niemand mehr – der Browser meldet aber von sich aus eine,
+  // wenn sich unter dem ruhenden Zeiger etwas verschiebt (Pixi hüpft). Jede plant genau EIN Bild, so soll es sein; auf dem
+  // GitHub-Rechner war die Reihe daran mal rot, mal grün. Eine Dauerschleife käme in 1,5 s auf Dutzende ohne eine Bewegung.
+  await P.evaluate(() => { window.__ruheBewegt = []; window.addEventListener('pointermove', (e) => window.__ruheBewegt.push([Math.round(e.timeStamp), e.clientX, e.clientY, e.movementX, e.movementY]), true); });
   const r2 = await P.evaluate(() => window.__pixiRaf);
   await P.waitForTimeout(1500);
-  pruefe('I2 ohne Bewegung: kein einziger rAF (keine Dauerschleife)', (await P.evaluate(() => window.__pixiRaf)) === r2, { r2 });
+  const ruhe = await P.evaluate((ab) => ({ bilder: window.__pixiRaf - ab, bewegungen: window.__ruheBewegt }), r2);
+  if (ruhe.bilder || ruhe.bewegungen.length) console.log(`    in 1,5 s Ruhe: ${ruhe.bilder} Bild(er), ${ruhe.bewegungen.length} vom Browser gemeldete Bewegung(en) ${JSON.stringify(ruhe.bewegungen.slice(0, 4))}`);
+  pruefe('I2 ohne Bewegung: kein einziger rAF (keine Dauerschleife; höchstens einer je Bewegung, die der Browser selbst meldet)', ruhe.bilder <= ruhe.bewegungen.length && ruhe.bilder <= 3, ruhe);
   // aus dem Bild schieben
   await P.mouse.move(640, 760);
   for (let i = 0; i < 6; i++) { await P.mouse.wheel(0, 900); await P.waitForTimeout(60); }

@@ -19,6 +19,8 @@
 //   node werkzeug/alle-pruefungen.mjs … --ablage ordner → volle Ausgabe jedes roten Laufs als Datei dorthin (M484)
 //   node werkzeug/alle-pruefungen.mjs m383 --wartezeiten → misst je Reihe die echten festen Pausen (waitForTimeout)
 //                                                       je Quelltextzeile (M585, werkzeug/wartezeiten-haken.mjs)
+//   node werkzeug/alle-pruefungen.mjs m465 --zeitreise 60 → als wäre heute in 60 Tagen: findet feste Termine in den
+//                                                       Reihen, die bald ablaufen (M612, werkzeug/zeitreise-haken.mjs)
 //
 // M518: Reihen mit Zeitmessung (sie binden werkzeug/maschinen-last.mjs ein) laufen allein, wenn sonst keine Bahn belegt
 // ist – meist am Ende. Die Schlusszeile und das JSON zählen die Prüfpunkte (Zeilen ✓/✗) über alle Reihen.
@@ -48,6 +50,7 @@ const nurZeigen = args.includes('--nur-zeigen');
 // unter Last (rot neben grün) statt im „beim zweiten Mal grün" unterzugehen.
 const wiederhole = Math.max(1, Number(wert('--wiederhole', 1)) || 1);
 const ablage = wert('--ablage', '');
+const zeitreise = Number(wert('--zeitreise', 0)) || 0;
 const mitWartezeiten = args.includes('--wartezeiten');
 if (ablage) mkdirSync(ablage, { recursive: true });
 const filter = args.filter((a) => !a.startsWith('--'));
@@ -218,7 +221,8 @@ const einmal = (name) => new Promise((fertig) => {
   let aus = '';
   // M585: --wartezeiten misst je Reihe die echten festen Pausen (werkzeug/wartezeiten-haken.mjs)
   const haken = mitWartezeiten ? ['--import', path.join(repo, 'werkzeug', 'wartezeiten-haken.mjs')] : [];
-  const kind = spawn('timeout', ['600', process.execPath, ...haken, path.join('pruefungen', name)], { cwd: repo, env: process.env });
+  if (zeitreise) haken.push('--import', path.join(repo, 'werkzeug', 'zeitreise-haken.mjs'));
+  const kind = spawn('timeout', ['600', process.execPath, ...haken, path.join('pruefungen', name)], { cwd: repo, env: { ...process.env, ...(zeitreise ? { PN_ZEITREISE: String(zeitreise) } : {}) } });
   kind.stdout.on('data', (d) => { aus += d; });
   kind.stderr.on('data', (d) => { aus += d; });
   kind.on('close', (rc) => fertig({ rc: rc ?? 1, sek: Math.round((Date.now() - t0) / 1000), aus }));

@@ -35,6 +35,7 @@ import { chromium } from 'playwright-core';
 import { einstBereich, syncWeg } from '../werkzeug/einstellungen-bedienen.mjs';
 import { KARTEN, karteBild, bewerten } from './daten/visitenkarten.mjs';
 import { kontrastScan } from '../werkzeug/kontrast-pruefen.mjs';
+import { kontoStand } from './konto-stand.mjs';   // M612
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
@@ -606,16 +607,21 @@ if (will('H')) {
   const angekommen = await warteBis(async () => (await gezeigtesBild(B.P, 'ks')) === jpeg, 30000);
   pruefe('H1 Gerät B zeigt den Kontakt mit derselben Visitenkarte (Zeichen für Zeichen)', angekommen, (await gezeigtesBild(B.P, 'ks')).length);
   pruefe('H2 bei B liegt das Bild im Datei-Speicher, nicht im localStorage', grosseDaten(await rohText(B.P)) === 0);
-  const server = JSON.parse(zeile(uid, 'board-bk.json')?.inhalt ?? '{}');
-  pruefe('H3 im Konto liegt das ganze Bild (keine geräteeigenen Verweise)', (server.nodes ?? []).some((n) => n.data?.karteVorne === jpeg) && !JSON.stringify(server).includes('pixinotes-ablage:'));
+  // M612: Seit M611 steht ein großes Bild im Konto als Verweis im Board und einmal als Objekt im Dateispeicher. Geprüft
+  // wird darum, was das Konto als Ganzes hält: jeden Verweis durch sein Objekt ersetzt, ohne Rest.
+  const imKonto = () => kontoStand(zeile(uid, 'board-bk.json')?.inhalt ?? '{}', (k) => sb.objekte.get(`${uid}/inhalt-${k}`)?.body.toString('utf8'));
+  const server = imKonto();
+  pruefe('H3 im Konto liegt das ganze Bild, Zeichen für Zeichen (im Board oder als Objekt im Dateispeicher; kein geräteeigener Verweis, keiner ohne Objekt)',
+    (server.board.nodes ?? []).some((n) => n.data?.karteVorne === jpeg) && server.ohneObjekt.length === 0 && !JSON.stringify(server.board).includes('pixinotes-ablage:'),
+    { karten: (server.board.nodes ?? []).map((n) => String(n.data?.karteVorne).slice(0, 40)), ohneObjekt: server.ohneObjekt, objekte: [...sb.objekte.keys()] });
   // A hängt eine Rückseite an — sie kommt bei B an
   await ziehen(A.P, 'ks', RUECK);
   await gelesen(A.P, 'ks', 'karteHinten');
   const hinten = await warteBis(async () => {
-    const s = JSON.parse(zeile(uid, 'board-bk.json')?.inhalt ?? '{}');
-    return (s.nodes ?? []).some((n) => typeof n.data?.karteHinten === 'string' && n.data.karteHinten.startsWith('data:image/jpeg'));
+    const s = imKonto();
+    return s.ohneObjekt.length === 0 && (s.board.nodes ?? []).some((n) => typeof n.data?.karteHinten === 'string' && n.data.karteHinten.startsWith('data:image/jpeg'));
   }, 30000);
-  pruefe('H4 die Rückseite von A geht ins Konto', hinten);
+  pruefe('H4 die Rückseite von A geht ins Konto (mit ihrem Inhalt)', hinten, imKonto().ohneObjekt);
   const beiB = await warteBis(async () => (await B.P.evaluate((s) => !!document.querySelector(`${s} [data-taste="vk-mini"]`) || !!document.querySelector(`${s} .kontakt-vk`), karteSel('ks'))) && JSON.parse(await rohText(B.P)).state.boards.find((b) => b.id === 'bk')?.nodes.find((n) => n.id === 'ks')?.data?.karteHinten, 30000);
   pruefe('H5 … und kommt bei B an', !!beiB);
   await A.ctx.close(); await B.ctx.close();
