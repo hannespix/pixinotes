@@ -1,5 +1,5 @@
 # M612 — Nachtlauf wieder grün: Live-Kanal meldet jedes Schreiben, ein Tipp öffnet nur die Karte
-PR: siehe Merge-Titel „… (M612)" · Prüfreihen: `m373`, `m390`, `m465`, `m468`, `m501`, `m519`, `m532`, `m545`, `m569`,
+PR: siehe Merge-Titel „… (M612)" · Prüfreihen: `m373`, `m390`, `m465`, `m468`, `m501`, `m519`, `m520`, `m532`, `m545`, `m569`,
 `m575`, `m591`, `m609` (keine eigene Reihe – jede Änderung wird dort geprüft, wo sie hingehört) · Datum: 2026-12-23
 
 ## Warum
@@ -16,15 +16,15 @@ veraltete oder ungenaue Erwartungen.
 | Reihe | Ursache | Lösung |
 |---|---|---|
 | m373 G2 | **App.** `checkKontoRemote` → `einarbeiten` schreibt über `kontoWeg().schreiben` selbst ins Konto, meldete es dem Live-Kanal aber nicht; das Merkzeichen „ungesichert" war danach weg. Gemessen: 15,9–19,3 s (4 von 6 Runden), seither 3,4–3,9 s | `geschriebenMelden()` in `lib/kontoSync.ts`, gerufen von `kontoWrite` **und** `kontoWeg().schreiben`. Grenze der Reihe geschärft: 11 → 8 s |
-| m519 H | **App und Reihe.** (a) Der Tipp, der die Karte öffnet, lief beim Anhang mit (`blob:`-Download) – örtlich traf die Reihe den Anhang je nach Kamerafahrt selten, auf dem GitHub-Rechner fast immer. (b) Der zweite Tipp ging erst hinaus, wenn die Seite den ersten verarbeitet hatte; auf dem langsamen Rechner lagen so über 500 ms dazwischen, die Schonfrist (M521) war zu Recht um | (a) `onTippVorab` in `Board.tsx` + `data-tipp-oeffnet`; (b) zweiter Tipp nach der Uhr, Abstand am `timeStamp` des Ereignisses gemessen (dieselbe Uhr wie die App). Neu: gezielter Tipp auf Anhang, Antworten, Frist |
+| m519 H | **App und Reihe.** (a) Der Tipp, der die Karte öffnet, lief beim Anhang mit (`blob:`-Download) – örtlich traf die Reihe den Anhang je nach Kamerafahrt selten, auf dem GitHub-Rechner fast immer. (b) Der zweite Tipp ging erst hinaus, wenn die Seite den ersten verarbeitet hatte; auf dem langsamen Rechner lagen so über 500 ms dazwischen, die Schonfrist (M521) war zu Recht um. (c) Der erste Tipp kam dort, bevor die Kamera stand, traf das Kästchen der Notiz und setzte – mit Absicht so – den Haken | (a) `onTippVorab` in `Board.tsx` + `data-tipp-oeffnet`; (b) zweiter Tipp nach der Uhr, Abstand am `timeStamp` des Ereignisses gemessen (dieselbe Uhr wie die App); (c) erst tippen, wenn das Board steht, dazu je Karte zwei Stellen in groß. Neu: gezielter Tipp auf Anhang, Antworten, Frist |
 | m569 H6/H10/I5, m575 H3/H4 | Folge von M611: Große Inhalte liegen als `inhalt-…` im Dateispeicher, im Board steht ein Verweis | siehe unten |
 | m465 A5 | fester Termin 15.12.2026 war vorbei; überfällige Fristen bekommen absichtlich keinen Chip | Frist = 15. des übernächsten Monats |
 | m390 | Reihe lädt Module in Node; die lesen seit kurzem `location` | `location` nachgestellt (dasselbe Objekt wie `window.location`) |
 | m545 D | Beim Umschalten auf „Nur Inhalt" steht oben rund 2,4 s der Hinweis „Bedienung einblenden F" (M426); die Messung nahm ihn als oberen Rand des Inhalts mit (dy −36). Kein Sprung der App | warten, bis der Hinweis da war **und** weg ist; beides ist jetzt selbst ein Prüfpunkt |
 | m532 | Ein Wort aus 560 000 „x": Chromium 149 (GitHub-Rechner) rechnet am Umbruch quadratisch lange (20 000 Zeichen 2,5 s, 80 000 Zeichen 19 s), Chromium 159 nicht. Reproduziert mit 149 | gleich viel Text in Wörtern |
 | m591 F3/K3 | Die Bubbles rechnen nach der Uhr (M496). Braucht ein Bild auf dem GitHub-Rechner 90 ms, holt das nächste alles nach: kein Zwischenbild, an dem „weich" messbar wäre | `bildUhr`: für die Seite vergehen je Bild genau 1/60 s; K3 misst den „alten Ort" unmittelbar vor dem Platzen (beim Auswählen rückt und wächst die Blase noch) |
-| m501 I2 | @@I2@@ | @@I2L@@ |
-| m609 A6 | @@A6@@ | @@A6L@@ |
+| m501 I2 | Sagt Pixi etwas zu einer Nachbarkarte (M590, zufälliger Takt), misst die Sprechblase einmal je Satz im nächsten Bild ihre Lage (M594). Fiel das in die 1,5 s Ruhe, zählte die Reihe ein Bild. Gezeigt am Aufrufer auf dem GitHub-Rechner (`blaseEinpasser.planen` ← `sagen` ← `reagieren`, 1 von 8 Läufen) | Sätze mitzählen: erlaubt ist höchstens ein Bild je Satz (und nie mehr als zwei); eine Dauerschleife käme auf Dutzende |
+| m609 A6 | Auf dem GitHub-Rechner glättet Chromium Schrift über Farb-Teilpunkte; die orangen Säume der Buchstaben unter dem Strich zählten als „rot" ([3, 4.3] statt [0.9, 2.9]). Die Bildpunkte des Strichs sind auf beiden Rechnern dieselben | nur das Rot des Strichs zählen (Grün und Blau gleich weit unten); Grenzen unverändert |
 
 ## Geänderte Erwartungen, begründet
 - **m569:** vorher „genau ein Objekt im Dateispeicher". Jetzt: `datei-<Karte>` genau einmal hochgeladen; daneben höchstens

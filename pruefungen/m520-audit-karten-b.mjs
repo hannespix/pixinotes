@@ -267,10 +267,12 @@ console.log('\n════ F: Wochenplan ════');
 
 // ══ G ═══════════════════════════════════════════════════════════════
 console.log('\n════ G: Protokoll ════');
+// M612: im laufenden Jahr – in einem anderen trägt der Reiter die Jahreszahl („18.11.26"), die Reihe wäre ab dem 1. Januar rot
+const JAHR = new Date().getFullYear();
 const t = (s) => [{ type: 'text', text: s, styles: {} }];
 const protokoll = () => ({ id: 'mi', type: 'minutes', width: 520, height: 520, position: { x: 80, y: 60 }, data: { title: 'Jour Fixe', color: 'white', agenda: [], rhythm: 'woche', carryOpen: true, current: 'e2', entries: [
-  { id: 'e1', date: '2026-11-10', attendees: 'Anna Berg', blocks: [{ id: 'p1', type: 'paragraph', props: {}, content: t('Erste Sitzung'), children: [] }], decisions: [] },
-  { id: 'e2', date: '2026-11-17', attendees: 'Anna Berg', blocks: [{ id: 'p2', type: 'paragraph', props: {}, content: t('Zweite Sitzung'), children: [] }], decisions: [] }] } });
+  { id: 'e1', date: `${JAHR}-11-10`, attendees: 'Anna Berg', blocks: [{ id: 'p1', type: 'paragraph', props: {}, content: t('Erste Sitzung'), children: [] }], decisions: [] },
+  { id: 'e2', date: `${JAHR}-11-17`, attendees: 'Anna Berg', blocks: [{ id: 'p2', type: 'paragraph', props: {}, content: t('Zweite Sitzung'), children: [] }], decisions: [] }] } });
 {
   const h = await profil(standMit([brett('b1', 'Protokoll', [protokoll()])]));
   const M = h.knoten('mi');
@@ -278,8 +280,8 @@ const protokoll = () => ({ id: 'mi', type: 'minutes', width: 520, height: 520, p
   await M.locator('.pr-datum').fill('');
   await h.P.waitForTimeout(300);
   const reiter = await M.locator('.pr-tag').allInnerTexts();
-  pruefe('G1 Datumsfeld geleert: Die Sitzung behält ihr Datum (vorher hieß sie „—" und rutschte ans Ende)', (await h.karte('mi')).data.entries.find((e) => e.id === 'e2').date === '2026-11-17' && !reiter.includes('—'), reiter);
-  await M.locator('.pr-datum').fill('2026-11-18');
+  pruefe('G1 Datumsfeld geleert: Die Sitzung behält ihr Datum (vorher hieß sie „—" und rutschte ans Ende)', (await h.karte('mi')).data.entries.find((e) => e.id === 'e2').date === `${JAHR}-11-17` && !reiter.includes('—'), reiter);
+  await M.locator('.pr-datum').fill(`${JAHR}-11-18`);
   pruefe('G2 ein neues Datum gilt', await warteBis(async () => (await M.locator('.pr-tag[aria-selected="true"]').innerText()) === '18.11.', 4000));
   await h.ctx.close();
 }
