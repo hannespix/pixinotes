@@ -20,13 +20,17 @@ on:
         description: 'Nur Reihen, deren Name so beginnt (z. B. "m44 m45"; leer = alle)'
         required: false
         default: ''
+      zeitreise:
+        description: 'Als wäre heute in so vielen Tagen (z. B. 60) – findet feste Termine in den Reihen, die bald ablaufen'
+        required: false
+        default: ''
 
 permissions:
   contents: read
   issues: write
 
 concurrency:
-  group: nachtlauf
+  group: nachtlauf-${{ github.ref }}   # M612: ein Lauf auf einem Arbeits-Branch wartet nicht auf den nächtlichen
   cancel-in-progress: false
 
 jobs:
@@ -58,13 +62,15 @@ jobs:
         env:
           BAHNEN: ${{ inputs.bahnen }}
           AUSWAHL: ${{ inputs.auswahl }}
+          ZEITREISE: ${{ inputs.zeitreise }}
         run: |
           # ubuntu-latest hat 4 Kerne: eine Bahn weniger, damit Takt- und Warte-Messungen nicht unter Eigenlast wackeln
           if [ -z "$BAHNEN" ]; then BAHNEN=$(( $(nproc) > 2 ? $(nproc) - 1 : 1 )); fi
           echo "Bahnen: $BAHNEN · Last vorher: $(cut -d' ' -f1-3 /proc/loadavg)"
-          node werkzeug/alle-pruefungen.mjs $AUSWAHL --ohne-datenbank --bahnen "$BAHNEN" \
-            --bericht nachtlauf-bericht.txt --json nachtlauf-ergebnis.json
+          node werkzeug/alle-pruefungen.mjs $AUSWAHL ${ZEITREISE:+--zeitreise "$ZEITREISE"} --ohne-datenbank --bahnen "$BAHNEN" \
+            --bericht nachtlauf-bericht.txt --json nachtlauf-ergebnis.json --ablage nachtlauf-rot
       - name: Bericht ablegen
+        # nachtlauf-rot/: volle Ausgabe jedes roten Laufs (M612) – der Bericht selbst nennt nur die ersten Zeilen
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -72,6 +78,7 @@ jobs:
           path: |
             nachtlauf-bericht.txt
             nachtlauf-ergebnis.json
+            nachtlauf-rot/
           if-no-files-found: ignore
           retention-days: 14
       - name: Zusammenfassung und Issue
@@ -80,9 +87,11 @@ jobs:
         env:
           BAU: ${{ steps.bauen.outcome }}
           LAUF: ${{ steps.pruefen.outcome }}
-          AUSWAHL: ${{ inputs.auswahl }}
+          # Das Issue gehört dem vollen Lauf des Hauptzweigs von heute: Eine Auswahl, eine Zeitreise oder ein anderer
+          # Zweig (M612) meldet nur in die Zusammenfassung
+          TEIL: ${{ inputs.auswahl || (inputs.zeitreise && format('Zeitreise +{0} Tage', inputs.zeitreise)) || (github.event_name == 'workflow_dispatch' && github.ref_name != github.event.repository.default_branch && format('Zweig {0}', github.ref_name)) || '' }}
         with:
           script: |
             const melden = require('./werkzeug/nachtlauf-melden.cjs');
             const laufUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
-            await melden({ github, context, core, datei: 'nachtlauf-ergebnis.json', bau: process.env.BAU, lauf: process.env.LAUF, laufUrl, teilauswahl: process.env.AUSWAHL ?? '' });
+            await melden({ github, context, core, datei: 'nachtlauf-ergebnis.json', bau: process.env.BAU, lauf: process.env.LAUF, laufUrl, teilauswahl: process.env.TEIL ?? '' });

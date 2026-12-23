@@ -815,6 +815,8 @@ await A.P.keyboard.press('0');
 await warteBis(G.P, async () => (await zoomVon(G.P))?.z === 1, 6000);
 await A.P.keyboard.press('b');
 await warteBis(G.P, async () => (await zoomVon(G.P))?.fest === true, 6000);
+// M612: … und bis bei beiden der weiche Übergang zu Ende ist – mitten darin gemessen (Anna 1170 von 1247 Punkten) war die Reihe ein Wackler
+await warteBis(G.P, async () => { const [x, y] = [await zoomVon(A.P), await zoomVon(G.P)]; return !!x && !!y && x.b > x.platz - 60 && y.b > y.platz - 60; }, 6000);
 const za = await zoomVon(A.P); const zg = await zoomVon(G.P);
 pruefe('C8 Anna wählt „Volle Breite" (B) → auch Gerd sieht die Notiz in voller Breite, seine eigene Wahl bleibt unberührt', za.fest && zg.fest && za.b > za.platz - 60 && zg.b > zg.platz - 60 && zg.eigen === null && za.eigen === 'breite', JSON.stringify([za, zg]));
 await A.P.keyboard.press('b');

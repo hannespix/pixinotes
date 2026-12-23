@@ -39,6 +39,7 @@ import { chromium } from 'playwright-core';
 import { build } from 'esbuild';
 import { einstBereich, syncWeg } from '../werkzeug/einstellungen-bedienen.mjs';
 import { umlenken } from '../werkzeug/mcp-gemeinsam.mjs';
+import { kennungVon } from './konto-stand.mjs';   // M612
 import * as WT from './warten.mjs';   // M585: auf Zustände warten
 
 const __repo = fileURLToPath(new URL('..', import.meta.url));
@@ -779,7 +780,19 @@ if (will('H') || will('I')) {
   await warte(9000);
   const geschrieben = protokoll.slice(marke).filter((e) => SCHREIBT.has(e.art));
   pruefe('H5 kein Kreisel: ansehen, markieren und herunterladen auf beiden Geräten – in 9 s schreibt keines etwas ins Konto', geschrieben.length === 0, geschrieben.map((e) => `${e.geraet} ${e.art} ${e.info}`));
-  pruefe('H6 … und eine errechnete Word-Datei ist nie hochgeladen worden (im Dateispeicher liegt nur das Original)', [...sb.objekte.keys()].filter((k) => k.includes(kid)).length === 1 && protokoll.filter((e) => e.art === 'datei-auf').length === 1, [...sb.objekte.keys()]);
+  // M612: Seit M611 liegt im Dateispeicher zweierlei: `datei-<Karte>` (das Original einer Karte) und `inhalt-<Kennung>`
+  // (ein großer Inhalt, der im Board selbst steckt). Eine frisch abgelegte kleine Datei trägt ihr Original zunächst IN der
+  // Karte – schreibt das Gerät genau dann, reist sie einmal als `inhalt-` (bis M611 im Board, dort hat es niemand
+  // gezählt). Erst als Notiz hängt das Original an der Karte. Erlaubt ist darum höchstens EIN solches Objekt, und nur mit
+  // genau dem Original darin; jeder andere Inhalt (eine errechnete Word-Datei) wäre einer, der nie reisen darf.
+  const originalUrl = (o) => { const m = /^data:[^,]*;base64,(.*)$/s.exec(o.body.toString('utf8')); return !!m && Buffer.from(m[1], 'base64').equals(EINFACH); };
+  const eingebettet = () => [...sb.objekte.entries()].filter(([k]) => k.includes('/inhalt-'));
+  const fremdes = () => [...sb.objekte.entries()].filter(([k, o]) => !(k.endsWith(`/datei-${kid}`) && o.body.equals(EINFACH))
+    && !(k.includes('/inhalt-') && originalUrl(o) && k.endsWith(`/inhalt-${kennungVon(o.body.toString('utf8'))}`))).map(([k]) => k);
+  const reisen = (art) => protokoll.filter((e) => e.art === 'datei-auf' && e.info.includes(`/${art}-`));
+  pruefe('H6 … und eine errechnete Word-Datei ist nie hochgeladen worden (im Dateispeicher liegt nichts als das Original)',
+    [...sb.objekte.keys()].filter((k) => k.includes(kid)).length === 1 && fremdes().length === 0 && eingebettet().length <= 1 && reisen('datei').length === 1 && reisen('inhalt').length <= 1,
+    { objekte: [...sb.objekte.keys()], fremdes: fremdes() });
   // B hat das Original nicht auf dem Gerät → „Original herunterladen" holt es aus dem Konto
   // Das Original kommt auf dem zweiten Gerät von selbst an (aus dem Konto geholt) — sonst holt es der Klick
   const vonSelbst = await warteBis(async () => (await ablageBytes(B.P, `file:${kid}`))?.equals(EINFACH) === true, 6000, 400);
@@ -798,7 +811,10 @@ if (will('H') || will('I')) {
   await serverRuhig(3500);
   const eA = await aktuelle(A.P, kid); const eB = await aktuelle(B.P, kid);
   pruefe('H9 Änderung auf dem zweiten Gerät kommt auf dem ersten an – wieder dieselben Bytes auf beiden, mit beiden Änderungen', zurueck && eA.bytes.equals(eB.bytes) && /KONTO-EINS[\s\S]*KONTO-ZWEI/.test(docxLesen(eA.bytes).klartext), [eA.bytes.length, eB.bytes.length]);
-  pruefe('H10 das Original ist dabei nie ein zweites Mal gereist und nie ersetzt worden', protokoll.filter((e) => e.art === 'datei-auf').length === 1 && [...sb.objekte.entries()].some(([k, o]) => k.endsWith(`datei-${kid}`) && o.body.equals(EINFACH)), protokoll.filter((e) => e.art === 'datei-auf').map((e) => `${e.geraet} ${e.info}`));
+  pruefe('H10 das Original ist dabei nie ein zweites Mal gereist und nie ersetzt worden (je Objekt genau ein Hochladen, Inhalt unverändert)',
+    reisen('datei').length === 1 && reisen('inhalt').length === eingebettet().length && eingebettet().length <= 1 && fremdes().length === 0
+      && protokoll.filter((e) => e.art === 'datei-auf').length === sb.objekte.size && [...sb.objekte.entries()].some(([k, o]) => k.endsWith(`datei-${kid}`) && o.body.equals(EINFACH)),
+    protokoll.filter((e) => e.art === 'datei-auf').map((e) => `${e.geraet} ${e.info}`));
 
   if (will('I')) {
     console.log('\n════ I: Beide Geräte ändern gleichzeitig – sie einigen sich auf EINEN Stand und errechnen dieselbe Datei ════');
@@ -844,7 +860,8 @@ if (will('H') || will('I')) {
     const fA = await aktuelle(A.P, kid); const fB = await aktuelle(B.P, kid);
     pruefe('I4 aus dem gemeinsamen Stand errechnen beide Byte für Byte dieselbe Word-Datei', fA.bytes.equals(fB.bytes), [fA.bytes.length, fB.bytes.length]);
     const w = (await karteVon(A.P, kid, 'bw')).data.word; const wB = (await karteVon(B.P, kid, 'bw')).data.word;
-    pruefe('I5 der Word-Bezug ist auf beiden derselbe, das Original im Konto unberührt', JSON.stringify(w) === JSON.stringify(wB) && protokoll.filter((e) => e.art === 'datei-auf').length === 1);
+    pruefe('I5 der Word-Bezug ist auf beiden derselbe, das Original im Konto unberührt', JSON.stringify(w) === JSON.stringify(wB) && reisen('datei').length === 1 && fremdes().length === 0 && protokoll.filter((e) => e.art === 'datei-auf').length === sb.objekte.size,
+      { gleich: JSON.stringify(w) === JSON.stringify(wB), auf: protokoll.filter((e) => e.art === 'datei-auf').map((e) => e.info), fremdes: fremdes() });
     await serverRuhig(4000);
     const marke2 = protokoll.length;
     await warte(8000);

@@ -115,15 +115,21 @@ const stufe = (P, n) => P.locator('[data-taste="folien-dicke"]').nth(n).click().
 const nah = (a, b, t = 0.12) => Math.abs(a - b) <= t;
 /** Eine Welle (bleibt Freihand – eine gerade Linie würde eingerastet und als Linie gezeichnet) */
 const welle = (f, y, amp = 30) => Array.from({ length: 13 }, (_, i) => [f.l + f.w * (0.15 + i * 0.03), y + amp * Math.sin((Math.PI * i) / 12)]);
-/** Dicke eines gezeichneten (roten) Strichs am Bild: senkrecht durch seinen tiefsten Punkt die roten Bildpunkte zählen */
+/**
+ * Dicke eines gezeichneten (roten) Strichs am Bild: senkrecht durch seinen tiefsten Punkt die roten Bildpunkte zählen.
+ * M612: Nur das Rot des STRICHS (Grün und Blau gleich weit unten, auch an seinen weichen Rändern). Auf dem GitHub-Rechner
+ * glättet Chromium Schrift über die Farb-Teilpunkte; die orangen Säume der Buchstaben darunter zählten als „rot" mit
+ * (gemessen [3, 4.3] statt [0.9, 2.9] – die Bildpunkte des Strichs selbst sind auf beiden Rechnern dieselben).
+ */
 const dickeAmBild = async (P, x, y0) => {
   const png = await P.screenshot({ clip: { x: Math.round(x), y: Math.round(y0 - 10), width: 1, height: 70 } });
   return P.evaluate(async (b64) => {
     const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
     const c = new OffscreenCanvas(img.width, img.height); const g = c.getContext('2d'); g.drawImage(img, 0, 0);
     const d = g.getImageData(0, 0, img.width, img.height).data;
-    let n = 0;
-    for (let i = 0; i < d.length; i += 4) n += Math.max(0, Math.min(1, (d[i] - d[i + 1] - 20) / 120));
+    let n = 0; const spalte = [];
+    for (let i = 0; i < d.length; i += 4) { if (d[i] > d[i + 1] && Math.abs(d[i + 1] - d[i + 2]) <= 20) n += Math.max(0, Math.min(1, (d[i] - d[i + 1] - 20) / 120)); if (Math.abs(d[i] - d[i + 1]) > 8) spalte.push(`${i / 4}:${d[i]},${d[i + 1]},${d[i + 2]}`); }
+    window.__spalte = (window.__spalte ?? []).concat([spalte.join(' ')]);
     return Math.round(n * 10) / 10;
   }, png.toString('base64'));
 };
@@ -151,7 +157,7 @@ let k = 1; let fein = null; let dick = null;
   pruefe('A5 der nächste Strich ist 4 Schirmpunkte breit (gespeicherte Breite)', !!dick && nah(dick.width * k, 4), dick && { width: dick.width, schirm: dick.width * k });
   const mitte = f.l + f.w * (0.15 + 6 * 0.03);
   const breiten = [await dickeAmBild(P, mitte, f.t + 50), await dickeAmBild(P, mitte, f.t + 95)];
-  pruefe('A6 und steht dicker auf der Folie als der feine (gezeichnetes Bild, gemessen quer zum Strich)', breiten[0] > 0.4 && breiten[1] > breiten[0] * 1.8, breiten);
+  pruefe('A6 und steht dicker auf der Folie als der feine (gezeichnetes Bild, gemessen quer zum Strich)', breiten[0] > 0.4 && breiten[1] > breiten[0] * 1.8, { breiten, spalten: await P.evaluate(() => window.__spalte) });
   await P.keyboard.press('m'); await bild(P, 2);
   const mk = await P.evaluate(() => [...document.querySelectorAll('[data-taste="folien-dicke"]')].map((b) => `${b.getAttribute('aria-label')}:${b.getAttribute('aria-pressed')}`));
   pruefe('A7 Textmarker: Schmal / Mittel / Breit, „Mittel" vorgewählt', mk.join('|') === 'Markerbreite schmal:false|Markerbreite mittel:true|Markerbreite breit:false', mk);

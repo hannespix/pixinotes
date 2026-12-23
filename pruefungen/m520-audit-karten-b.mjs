@@ -207,6 +207,13 @@ const tabelle = () => ({ id: 'sh', type: 'sheet', width: 520, height: 340, posit
   await zelle('C2').click(); await P.waitForSelector('.sheet-eingabe'); await P.keyboard.type('=B2+B3'); await P.keyboard.press('Enter');
   await warteBis(async () => (await zelle('C2').innerText()).trim() === '1.324,4', 4000);
   pruefe('D2 eine echte Eingabe rechnet (1.234,50 + 89,90 = 1.324,4) und ist ein Schritt', (await zelle('C2').innerText()).trim() === '1.324,4' && await undoAn(P), await zelle('C2').innerText());
+  // M612: Auf dem GitHub-Rechner wurde aus „=B2+B3" ein „B2+B3" (D2 über Wochen immer wieder rot): Die Zelle markierte ihren
+  // Inhalt erst ein Bild nach dem Öffnen – das erste Zeichen stand da schon drin und wurde überschrieben. Hier kommt das
+  // nächste Bild so spät wie auf einem langsamen Gerät: Das erste Zeichen ist vor ihm getippt.
+  await P.evaluate(() => { const roh = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (cb) => roh(() => setTimeout(() => cb(performance.now()), 120)); });
+  await zelle('D2').click(); await P.waitForSelector('.sheet-eingabe'); await P.keyboard.type('='); await P.waitForTimeout(300); await P.keyboard.type('B2+B3'); await P.keyboard.press('Enter');
+  await warteBis(async () => (await zelle('D2').innerText()).trim() === '1.324,4', 4000);
+  pruefe('D2b sofort lostippen auf einem langsamen Gerät: kein Zeichen geht verloren', (await zelle('D2').innerText()).trim() === '1.324,4', await zelle('D2').innerText());
   await h.ctx.close();
   // 26 Spalten (A bis Z) sind die Grenze: Der Knopf sagt es, statt nichts zu tun
   const t26 = tabelle(); t26.data.cols = 25;
@@ -267,10 +274,12 @@ console.log('\n════ F: Wochenplan ════');
 
 // ══ G ═══════════════════════════════════════════════════════════════
 console.log('\n════ G: Protokoll ════');
+// M612: im laufenden Jahr – in einem anderen trägt der Reiter die Jahreszahl („18.11.26"), die Reihe wäre ab dem 1. Januar rot
+const JAHR = new Date().getFullYear();
 const t = (s) => [{ type: 'text', text: s, styles: {} }];
 const protokoll = () => ({ id: 'mi', type: 'minutes', width: 520, height: 520, position: { x: 80, y: 60 }, data: { title: 'Jour Fixe', color: 'white', agenda: [], rhythm: 'woche', carryOpen: true, current: 'e2', entries: [
-  { id: 'e1', date: '2026-11-10', attendees: 'Anna Berg', blocks: [{ id: 'p1', type: 'paragraph', props: {}, content: t('Erste Sitzung'), children: [] }], decisions: [] },
-  { id: 'e2', date: '2026-11-17', attendees: 'Anna Berg', blocks: [{ id: 'p2', type: 'paragraph', props: {}, content: t('Zweite Sitzung'), children: [] }], decisions: [] }] } });
+  { id: 'e1', date: `${JAHR}-11-10`, attendees: 'Anna Berg', blocks: [{ id: 'p1', type: 'paragraph', props: {}, content: t('Erste Sitzung'), children: [] }], decisions: [] },
+  { id: 'e2', date: `${JAHR}-11-17`, attendees: 'Anna Berg', blocks: [{ id: 'p2', type: 'paragraph', props: {}, content: t('Zweite Sitzung'), children: [] }], decisions: [] }] } });
 {
   const h = await profil(standMit([brett('b1', 'Protokoll', [protokoll()])]));
   const M = h.knoten('mi');
@@ -278,8 +287,8 @@ const protokoll = () => ({ id: 'mi', type: 'minutes', width: 520, height: 520, p
   await M.locator('.pr-datum').fill('');
   await h.P.waitForTimeout(300);
   const reiter = await M.locator('.pr-tag').allInnerTexts();
-  pruefe('G1 Datumsfeld geleert: Die Sitzung behält ihr Datum (vorher hieß sie „—" und rutschte ans Ende)', (await h.karte('mi')).data.entries.find((e) => e.id === 'e2').date === '2026-11-17' && !reiter.includes('—'), reiter);
-  await M.locator('.pr-datum').fill('2026-11-18');
+  pruefe('G1 Datumsfeld geleert: Die Sitzung behält ihr Datum (vorher hieß sie „—" und rutschte ans Ende)', (await h.karte('mi')).data.entries.find((e) => e.id === 'e2').date === `${JAHR}-11-17` && !reiter.includes('—'), reiter);
+  await M.locator('.pr-datum').fill(`${JAHR}-11-18`);
   pruefe('G2 ein neues Datum gilt', await warteBis(async () => (await M.locator('.pr-tag[aria-selected="true"]').innerText()) === '18.11.', 4000));
   await h.ctx.close();
 }

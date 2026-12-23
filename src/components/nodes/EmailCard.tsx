@@ -146,8 +146,9 @@ export function EmailCard({ id, data, selected, positionAbsoluteX, positionAbsol
           </button>
         )}
       </p>
+      {/* data-tipp-oeffnet (M612): Der Tipp, der die Karte am Telefon öffnet, löst diese Knöpfe nicht mit aus (Board.tsx) */}
       {email.attachments.length > 0 && (
-        <div className="chips">
+        <div className="chips" data-tipp-oeffnet="">
           {email.attachments.map((att, i) => (
             <button
               key={i}
@@ -169,7 +170,7 @@ export function EmailCard({ id, data, selected, positionAbsoluteX, positionAbsol
         </div>
       )}
       <DueChips text={email.text} context={email.subject} />
-      <div className="card-actions">
+      <div className="card-actions" data-tipp-oeffnet="">
         <button className="nodrag" onClick={reply}>↩ Antworten</button>
         {aiReady(ai) && (
           <button className="nodrag ai-btn" onClick={destillieren} disabled={aiBusy} title="KI destilliert den Verlauf: Kernaussage, offene Fragen, Aufgaben, Termine und Zahlen – als Notiz daneben">
@@ -178,7 +179,7 @@ export function EmailCard({ id, data, selected, positionAbsoluteX, positionAbsol
         )}
       </div>
       {aufgabenOffen && (
-        <div className="card-actions email-aufgaben">
+        <div className="card-actions email-aufgaben" data-tipp-oeffnet="">
           <span className="email-aufgaben-label">Aufgaben übernehmen:</span>
           <button className="nodrag" data-taste="destillat-checkliste" onClick={() => void uebernehmen('checkliste')} title="Die Aufgaben-Punkte im Destillat werden abhakbar">
             <ICheck size={13} /> Als Checkliste
@@ -189,7 +190,7 @@ export function EmailCard({ id, data, selected, positionAbsoluteX, positionAbsol
         </div>
       )}
       {kontaktAngeboten && (
-        <div className="card-actions email-aufgaben">
+        <div className="card-actions email-aufgaben" data-tipp-oeffnet="">
           <button className="nodrag" data-taste="kontakt-nach-destillat" disabled={aiBusy} onClick={() => void alsKontakt()} title="Rufnummern, E-Mail und Anschrift aus der Signatur als Kontakt-Karte – ein vorhandener Kontakt wird ergänzt">
             <IPerson size={13} /> Absender als Kontakt
           </button>
