@@ -15,6 +15,8 @@ let stand = 0;
 export const anzeigeSetzen = (id: string, a?: Anzeige): void => { stand += 1; if (a) lage.set(id, a); else lage.delete(id); };
 /** M486: zählt jede Änderung — Kanten rechnen ihre Hindernisse nur bei neuem Stand neu */
 export const anzeigeStand = (): number => stand;
+/** M613: Keine Karte zeigt sich gerade anders als im Stand (weder gehoben noch ausweichend noch landend) */
+export const anzeigeRuht = (): boolean => !lage.size;
 /** Kanten neu zeichnen lassen — einmal je Bild, nicht je Karte */
 export const anzeigeMelden = (): void => hoerer.forEach((f) => f());
 

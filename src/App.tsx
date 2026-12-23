@@ -1,6 +1,7 @@
 import { QR_EREIGNIS } from './lib/qr';
 import { lazy, Suspense, useEffect, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
 import { nachLazy } from './lib/nachLazy';
+import { sucheLaden } from './lib/kantenWeg';
 import { ausserhalbZug } from './lib/zugAnzeige';
 import { wurzelAttr } from './lib/anzeige';
 import { ReactFlowProvider } from '@xyflow/react';
@@ -301,6 +302,7 @@ function imLeerlaufVorladen() {
     void kontextmenueLaden().catch(() => null);
     void navKartenLaden().catch(() => null);
     void ebenenMenuLaden().catch(() => null);   // M604: Inhalt der ⋯-Menüs an Board, Projekt und Bereich
+    sucheLaden(); void import('./components/KantenOptionen').catch(() => null);   // M613: Wegesuche und Optionen der Verbindungen
     void import('./lib/aufbau').catch(() => null);   // M604: Beginn der Reise per Kürzel (Tastatur.tsx)
     void backlinksLaden().catch(() => null);   // M538: verwaiste Bilder der Geräte-Ablage (eine Minute später, im Leerlauf)
     // M523: Einstellungen, Hilfe und die Dialoge der Leisten fehlten hier — ohne Netz ließ sich nach dem Start keines
