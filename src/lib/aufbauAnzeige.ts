@@ -9,6 +9,8 @@ import type { AufbauSchritt } from '../types';
 import type { Stroke } from '../store/typen';
 import { AUSTRITT, BEWEGEN, EINTRITT, HERVORHEBEN, KAMERA, aufbauZeitplan, zielSchluessel } from './aufbau';
 import { lageSetzen, lageStand, type AnzeigeVersatz } from './aufbauLage';
+import { wegVon } from './kantenWeg';
+import { angleichen } from './wegSuche';
 import { teilLauf, teilLaeufeEnde, teilVersteckSetzen } from './aufbauTeilStand';
 
 const STIL_ID = 'pn-aufbau-versteckt';
@@ -263,6 +265,7 @@ export function lageWechseln(neu: ReadonlyMap<string, AnzeigeVersatz> | null, gl
       }
     }
     for (const [k, g] of kantenPlan) {
+      const w0 = wegVon(k)?.p;
       for (const p of document.querySelectorAll<SVGPathElement>(`.react-flow__edge[data-id="${css(k)}"] path, .pn-kante-schatten[data-kante="${css(k)}"]`)) {
         const d0 = p.getAttribute('d');
         if (!d0) continue;
@@ -270,7 +273,13 @@ export function lageWechseln(neu: ReadonlyMap<string, AnzeigeVersatz> | null, gl
           const d1 = p.getAttribute('d');
           if (!d1 || d1 === d0) return false;
           if (ruhig) merken(p.animate([{ opacity: 0 }, { opacity: 1 }], { delay: g.ab, duration: g.ms, fill: 'backwards' }));
-          else merken(p.animate([{ d: `path("${d0}")` }, { d: `path("${d1}")` }] as Keyframe[], { delay: g.ab, duration: g.ms, easing: WEICH, fill: 'backwards' }));
+          else {
+            // M613: Bogen und gesuchter Weg haben verschieden viele Strecken — der Browser blendet nur gleich gebaute Pfade
+            const w1 = wegVon(k)?.p;
+            const bau = (d: string) => d.replace(/[^A-Z]/g, '');
+            const [a, b] = w0 && w1 && bau(d0) !== bau(d1) ? angleichen(w0, w1) : [`path("${d0}")`, `path("${d1}")`];
+            merken(p.animate([{ d: a }, { d: b }] as Keyframe[], { delay: g.ab, duration: g.ms, easing: WEICH, fill: 'backwards' }));
+          }
           return true;
         });
       }
