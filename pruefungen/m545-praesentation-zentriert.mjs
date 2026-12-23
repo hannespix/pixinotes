@@ -229,7 +229,12 @@ for (const art of ['mermaid', 'mermaidLR', 'mermaidHoch']) {
   if (art === 'mermaid') {
     await P.keyboard.press('f');
     await warteBis(P, () => P.evaluate(() => !!document.querySelector('.presenter.rein')));
-    await P.waitForTimeout(400);
+    // M612: Beim Umschalten steht oben für gut zwei Sekunden der Hinweis „Bedienung einblenden F" (M426). Die Messung nahm
+    // ihn als oberen Rand des Inhalts mit (dy −36, der Rest stimmte auf den Punkt) – erst messen, wenn er da war und weg ist
+    // (er kommt ein Bild NACH dem Umschalten: nur auf „weg" zu warten, wäre sofort erfüllt).
+    const hinweisDa = await warteBis(P, () => P.evaluate(() => { const h = document.querySelector('.rein-rand.da .rein-zurueck'); return !!h && Number(getComputedStyle(h).opacity) > 0.9; }));
+    const hinweisWeg = await warteBis(P, () => P.evaluate(() => { const h = document.querySelector('.rein-zurueck'); return !document.querySelector('.rein-rand.da') && (!h || Number(getComputedStyle(h).opacity) < 0.01); }));
+    pruefe(`D ${art}: der Hinweis „Bedienung einblenden" kommt und geht von selbst wieder weg`, !!hinweisDa && !!hinweisWeg);
     const a = await ruhigMessen(P, H);
     pruefe(`D ${art}: „Nur Inhalt" mittig (dx ${a?.dx}, dy ${a?.dy})`, !!a?.m && Math.abs(a.dx) <= GRENZE && Math.abs(a.dy) <= GRENZE, a);
     if (BILDER) await P.screenshot({ path: path.join(BILDER, 'D-mermaid-rein.png') });

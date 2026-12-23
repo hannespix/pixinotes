@@ -1740,6 +1740,20 @@ export function Board() {
     for (const a of arten) window.addEventListener(a, stopp, true);
   }, [oeffneFokus]);
 
+  // M612: dasselbe für Knöpfe, die beim öffnenden Tipp mitliefen: Traf er in der verkleinerten E-Mail-Karte einen Anhang,
+  // „Antworten" oder eine Frist, ging die Karte auf UND die Datei wurde geladen (bzw. das Mail-Programm sprang an). Ein
+  // Verweis lässt sich hinterher noch aufhalten (M519, oben) – die Handlung eines Knopfs ist dann schon geschehen. Bereiche
+  // mit data-tipp-oeffnet bekommen den Tipp darum gar nicht erst; die offene Karte und die Maus sind unberührt.
+  const onTippVorab = useCallback((e: React.MouseEvent) => {
+    const el = e.target as HTMLElement | null;
+    if (!el?.closest?.('[data-tipp-oeffnet] button') || useBoard.getState().focusCard) return;
+    const id = el.closest('.react-flow__node')?.getAttribute('data-id');
+    const node = id ? getInternalNode(id)?.internals.userNode : undefined;
+    if (!node) return;
+    onNodeClick(e, node);
+    if (useBoard.getState().focusCard) e.stopPropagation();
+  }, [onNodeClick, getInternalNode]);
+
   /**
    * M227: Nach dem Fokus die Karte GANZ ins Bild holen.
    *
@@ -2060,6 +2074,7 @@ export function Board() {
         }}
         onNodeDragStart={onNodeDragStart}
         onNodeClick={onNodeClick}
+        onClickCapture={onTippVorab}
         onNodeDoubleClick={onNodeDoubleClick}
         onNodeDrag={onNodeDrag}
         onNodeDragStop={onNodeDragStop}

@@ -145,7 +145,18 @@ je gemeinsame Ursache) eine Aufgabe, bevor neue Meilensteine starten. Bericht
 und `nachtlauf-ergebnis.json` liegen als Artefakt am Lauf; die Zusammenfassung
 des Laufs zeigt grün/rot je Reihe mit Dauer. Von Hand starten: Workflow
 „Nachtlauf" → *Run workflow* (`auswahl` = nur einige Reihen, ein solcher Lauf
-fasst das Issue nicht an).
+fasst das Issue nicht an – ebenso wenig ein Lauf auf einem anderen Zweig).
+
+Rote Reihen nachgehen (M612): Bricht eine Reihe ab, nennt der Bericht die Zeile
+und den letzten Prüfpunkt; die **volle** Ausgabe liegt im Artefakt unter
+`nachtlauf-rot/`. „Nur nachts rot" heißt meist eins von zweien: Der Runner nutzt
+das Chromium von playwright-core (älter als das lokale unter
+`/opt/pw-browsers`; nachstellen mit `npx playwright-core install chromium` in
+einen eigenen `PLAYWRIGHT_BROWSERS_PATH` und `PW_CHROMIUM=…`), oder er ist
+langsamer und zeichnet ohne Grafikchip (Zeiten am Ereignis messen, nicht an der
+Rechner-Uhr der Prüfung). **Feste Termine** in Reihen laufen ab: Zieldaten
+relativ zu heute bilden; `node werkzeug/alle-pruefungen.mjs … --zeitreise 60`
+(oder die Eingabe `zeitreise` des Workflows) zeigt, was in 60 Tagen rot würde.
 
 ## Token sparen
 - Agenten lesen gezielt (`grep -n`, `sed -n a,bp`), nie ganze 8 000-Zeilen-

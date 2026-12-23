@@ -22,7 +22,7 @@ export function DueChips({ text, context, fristen }: { text: string; context: st
   if (dates.length === 0) return null;
 
   return (
-    <div className="due-chips">
+    <div className="due-chips" data-tipp-oeffnet="">
       {dates.map((d, i) => (
         <button
           key={i}

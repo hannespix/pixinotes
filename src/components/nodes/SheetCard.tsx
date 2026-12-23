@@ -167,19 +167,25 @@ export function SheetBody({ id, data: daten }: { id: string; data: SheetData }) 
   /** Esc im Bearbeiten verwirft — das Verlassen des Felds darf dann nichts übernehmen */
   const verwerfen = useRef(false);
 
+  /** Wurde die Zelle durch Lostippen geöffnet (dann steht das erste Zeichen schon drin)? */
+  const angefangen = useRef(false);
   const oeffne = (adr: string, anfang?: string) => {
     setEdit(adr);
     setEntwurf(anfang ?? cells[adr] ?? '');
     setLinkEntwurf(data.links?.[adr] ?? '');
     const p = adresseZuIndex(adr);
     if (p) setAuswahl({ a: [p.spalte, p.zeile], b: [p.spalte, p.zeile] });
-    requestAnimationFrame(() => {
-      const el = eingabe.current;
-      if (!el) return;
-      // M528: Wer in der Auswahl lostippt, ersetzt den Inhalt (wie Excel) — der Cursor steht hinter dem Getippten
-      if (anfang !== undefined) el.setSelectionRange(el.value.length, el.value.length); else el.select();
-    });
+    angefangen.current = anfang !== undefined;
   };
+  /* M612: Der Inhalt wird mit dem Öffnen markiert, noch bevor die nächste Taste ankommt. Vorher geschah das ein Bild
+     später: Wer sofort lostippte, verlor auf einem langsamen Gerät das erste Zeichen („=B2+B3" wurde zu „B2+B3"), weil es
+     gleich wieder markiert und vom zweiten überschrieben wurde. */
+  useLayoutEffect(() => {
+    const el = edit ? eingabe.current : null;
+    if (!el) return;
+    // M528: Wer in der Auswahl lostippt, ersetzt den Inhalt (wie Excel) — der Cursor steht hinter dem Getippten
+    if (angefangen.current) el.setSelectionRange(el.value.length, el.value.length); else el.select();
+  }, [edit]);
 
   const uebernimm = (weiter?: 'runter' | 'rechts') => {
     if (!edit) return;

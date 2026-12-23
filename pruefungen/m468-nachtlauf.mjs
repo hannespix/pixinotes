@@ -4,6 +4,7 @@
  * Ohne Browser und ohne Port: geprüft wird das Werkzeug, das der Lauf benutzt.
  *   A  Läufer: --ohne-datenbank lässt genau die Reihen an der lokalen Datenbank aus und nennt sie,
  *      --nur-zeigen startet nichts, ohne die Option bleiben die Datenbank-Reihen in der Auswahl.
+ *      Bricht eine Reihe ab, sagt der Bericht wo (M612, werkzeug/fehler-kurz.mjs); --zeitreise verschiebt „heute".
  *   B  Auswertung (werkzeug/nachtlauf-melden.cjs) gegen ein nachgebautes GitHub: rot → EIN Issue „Nachtlauf rot"
  *      mit Label und den roten Reihen, wieder rot → dasselbe Issue erneuert, grün → geschlossen, Build kaputt →
  *      rot ohne Ergebnisdatei, Teilauswahl → Issue unberührt; Zusammenfassung nennt grün/rot je Reihe und Dauer.
@@ -45,6 +46,18 @@ pruefe('A5 die ausgelassenen Reihen werden genannt', mitDb.every((n) => new RegE
 const mit = knoten(['werkzeug/alle-pruefungen.mjs', '--nur-zeigen']);
 const gelistetMit = [...mit.stdout.matchAll(/^ {2}(m\S+)/gm)].map((m) => m[1]);
 pruefe('A6 ohne die Option bleiben die Datenbank-Reihen in der Auswahl', mitDb.every((n) => gelistetMit.includes(n)) && gelistetMit.length === alle.length, gelistetMit.length);
+
+// M612: Bei m532 stand wochenlang nur „name: 'TimeoutError'" im Bericht
+const { fehlerKurz } = await import('../werkzeug/fehler-kurz.mjs');
+const selbst = readFileSync(fileURLToPath(import.meta.url), 'utf-8').split('\n');
+const zeileHier = selbst.findIndex((z) => z.startsWith('const melden = require')) + 1;
+const abbruch = fehlerKurz(['  ✓ C7 davor', '  ✗ C8 rot', 'node:internal/x', "locator.click: Timeout 30000ms exceeded.", 'Call log:', "\u001b[2m  - waiting for locator('.knopf')\u001b[22m", '', `    at file:///x/pruefungen/m468-nachtlauf.mjs:${zeileHier}:5 {`, "  name: 'TimeoutError'", '}'].join('\n'), __repo).join('\n');
+pruefe('A7 Abbruch: Meldung, worauf gewartet wurde, Zeile samt Quelltext, letzter Prüfpunkt – und die roten Punkte', /Timeout 30000ms exceeded/.test(abbruch) && /waiting for locator\('\.knopf'\)/.test(abbruch) && abbruch.includes(`m468-nachtlauf.mjs:${zeileHier}  const melden = require`) && /letzter Prüfpunkt davor: ✗ C8 rot/.test(abbruch) && /^ {2}✗ C8 rot$/m.test(abbruch), abbruch);
+pruefe('A8 vom Zeitlimit beendet: der letzte Prüfpunkt steht da', /ZEITLIMIT.*✓ D3 noch grün/.test(fehlerKurz('  ✓ D3 noch grün\n', '', { rc: 124 }).join('\n')));
+const reise = (tage) => knoten(['--import', new URL('../werkzeug/zeitreise-haken.mjs', import.meta.url).href, '-e', "const d = new Date(); console.log(`JETZT ${d.getTime()} ${Date.now()} ${new Date(2026, 0, 5).getDate()} ${d instanceof Date} ${new Date(0).getTime()}`)"], { PN_ZEITREISE: String(tage) }).stdout;
+const echtJetzt = Date.now() - Number(process.env.PN_ZEITREISE || 0) * 86_400_000;   // läuft die Reihe selbst auf Zeitreise
+const [, r1, r2, r3, r4, r5] = /JETZT (\d+) (\d+) (\d+) (\w+) (\d+)/.exec(reise(60)) ?? [];
+pruefe('A9 --zeitreise: „heute" liegt 60 Tage weiter, feste Daten bleiben, wie sie sind', Math.abs(Number(r1) - echtJetzt - 60 * 86_400_000) < 60_000 && Math.abs(Number(r2) - Number(r1)) < 1000 && r3 === '5' && r4 === 'true' && r5 === '0', [r1, r2, r3, r4, r5]);
 
 // ---------- B Auswertung gegen ein nachgebautes GitHub ----------
 const require = createRequire(import.meta.url);
@@ -112,6 +125,8 @@ pruefe('D3 alle Reihen ohne Datenbank, mit Bericht und JSON', /alle-pruefungen\.
 pruefe('D4 Laufzeit begrenzt (Job und Prüfschritt)', (wf.match(/timeout-minutes: \d+/g) ?? []).length >= 2);
 pruefe('D5 Chromium installiert, PW_CHROMIUM aus dem Hilfsskript', /playwright-core install[^\n]*chromium/.test(wf) && /PW_CHROMIUM=\$\(node werkzeug\/chromium-pfad\.mjs\)/.test(wf));
 pruefe('D6 Bericht als Artefakt und Auswertung laufen auch nach Rot', /upload-artifact[\s\S]*nachtlauf-bericht\.txt/.test(wf) && (wf.match(/if: always\(\)/g) ?? []).length >= 2 && /nachtlauf-melden\.cjs/.test(wf));
+
+pruefe('D7 volle Ausgabe der roten Reihen liegt am Lauf; Auswahl, Zeitreise und fremder Zweig fassen das Issue nicht an (M612)', /--ablage nachtlauf-rot/.test(wf) && /\n\s+nachtlauf-rot\//.test(wf) && /TEIL:.*inputs\.auswahl.*inputs\.zeitreise.*workflow_dispatch.*ref_name != .*default_branch/.test(wf) && /teilauswahl: process\.env\.TEIL/.test(wf));
 
 rmSync(tmp, { recursive: true, force: true });
 console.log(`\n  m468-nachtlauf: ${ok} bestanden, ${bad} fehlgeschlagen`);

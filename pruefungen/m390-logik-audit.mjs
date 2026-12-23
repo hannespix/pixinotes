@@ -51,7 +51,10 @@ console.log('\n════ A: Rechnen und Lesen ════');
   ].join('\n'));
   const aus = path.join(SD, 'm390-bündel.mjs');
   await build({ entryPoints: [einstieg], bundle: true, format: 'esm', platform: 'node', outfile: aus, logLevel: 'silent' });
-  globalThis.window = { location: { href: 'https://app.example/pixinotes/', origin: 'https://app.example', pathname: '/pixinotes/' }, addEventListener() {}, dispatchEvent() {} };
+  // M612: `location` gibt es im Browser zweimal – als window.location und als globalen Namen. Der Speicher (store/speicher.ts)
+  // fragt seit M606 beim Laden den globalen (?testmitte): Ohne ihn brach die Reihe vor ihrem ersten Punkt ab.
+  globalThis.location = { href: 'https://app.example/pixinotes/', origin: 'https://app.example', pathname: '/pixinotes/', search: '', hash: '' };
+  globalThis.window = { location: globalThis.location, addEventListener() {}, dispatchEvent() {} };
   globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
   // Zwei der Bibliotheken ziehen den Store nach — der braucht beim Laden ein (leeres) Dokument
   globalThis.document = { addEventListener() {}, removeEventListener() {}, querySelector: () => null, querySelectorAll: () => [], documentElement: { style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {} }, createElement: () => ({ style: {}, setAttribute() {}, appendChild() {} }), body: { appendChild() {}, classList: { add() {}, remove() {}, toggle() {} } }, hidden: false, visibilityState: 'visible' };

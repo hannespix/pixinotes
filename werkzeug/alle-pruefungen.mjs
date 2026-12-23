@@ -19,6 +19,8 @@
 //   node werkzeug/alle-pruefungen.mjs … --ablage ordner → volle Ausgabe jedes roten Laufs als Datei dorthin (M484)
 //   node werkzeug/alle-pruefungen.mjs m383 --wartezeiten → misst je Reihe die echten festen Pausen (waitForTimeout)
 //                                                       je Quelltextzeile (M585, werkzeug/wartezeiten-haken.mjs)
+//   node werkzeug/alle-pruefungen.mjs m465 --zeitreise 60 → als wäre heute in 60 Tagen: findet feste Termine in den
+//                                                       Reihen, die bald ablaufen (M612, werkzeug/zeitreise-haken.mjs)
 //
 // M518: Reihen mit Zeitmessung (sie binden werkzeug/maschinen-last.mjs ein) laufen allein, wenn sonst keine Bahn belegt
 // ist – meist am Ende. Die Schlusszeile und das JSON zählen die Prüfpunkte (Zeilen ✓/✗) über alle Reihen.
@@ -32,6 +34,7 @@ import { readdirSync, readFileSync, appendFileSync, writeFileSync, mkdirSync, rm
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { fehlerKurz } from './fehler-kurz.mjs';   // M612: auch bei einem Abbruch steht die Stelle im Bericht
 
 const repo = fileURLToPath(new URL('..', import.meta.url));
 const args = process.argv.slice(2);
@@ -47,6 +50,7 @@ const nurZeigen = args.includes('--nur-zeigen');
 // unter Last (rot neben grün) statt im „beim zweiten Mal grün" unterzugehen.
 const wiederhole = Math.max(1, Number(wert('--wiederhole', 1)) || 1);
 const ablage = wert('--ablage', '');
+const zeitreise = Number(wert('--zeitreise', 0)) || 0;
 const mitWartezeiten = args.includes('--wartezeiten');
 if (ablage) mkdirSync(ablage, { recursive: true });
 const filter = args.filter((a) => !a.startsWith('--'));
@@ -200,7 +204,7 @@ const jsonSchreiben = () => { if (jsonDatei) writeFileSync(jsonDatei, `${JSON.st
 const merkeJson = (name, r, zweiter) => {
   const reihe = name.replace(/\.mjs$/, '');
   const summe = (r.aus.match(/^.*\d+ bestanden.*$/gm) ?? []).pop()?.trim() ?? '';
-  const fehler = r.rc === 0 ? [] : r.aus.split('\n').filter((z) => /✗|Error|error/.test(z)).slice(0, 8).map((z) => z.slice(0, 300));
+  const fehler = r.rc === 0 ? [] : fehlerKurz(r.aus, repo, { zeilen: 8, breite: 300, rc: r.rc });
   // M518: Prüfpunkte zählen – an den Zeilen ✓/✗ der Reihe, nicht an ihrer Schlusszeile (die heißt je nach Reihe
   // „bestanden", „ok", „grün" oder „✓"; zwölf Reihen hatten deshalb keine Summe und fehlten in jeder Gesamtzahl)
   const gut = (r.aus.match(/^\s*✓/gm) ?? []).length; const schlecht = (r.aus.match(/^\s*✗/gm) ?? []).length;
@@ -217,7 +221,8 @@ const einmal = (name) => new Promise((fertig) => {
   let aus = '';
   // M585: --wartezeiten misst je Reihe die echten festen Pausen (werkzeug/wartezeiten-haken.mjs)
   const haken = mitWartezeiten ? ['--import', path.join(repo, 'werkzeug', 'wartezeiten-haken.mjs')] : [];
-  const kind = spawn('timeout', ['600', process.execPath, ...haken, path.join('pruefungen', name)], { cwd: repo, env: process.env });
+  if (zeitreise) haken.push('--import', path.join(repo, 'werkzeug', 'zeitreise-haken.mjs'));
+  const kind = spawn('timeout', ['600', process.execPath, ...haken, path.join('pruefungen', name)], { cwd: repo, env: { ...process.env, ...(zeitreise ? { PN_ZEITREISE: String(zeitreise) } : {}) } });
   kind.stdout.on('data', (d) => { aus += d; });
   kind.stderr.on('data', (d) => { aus += d; });
   kind.on('close', (rc) => fertig({ rc: rc ?? 1, sek: Math.round((Date.now() - t0) / 1000), aus }));
@@ -240,7 +245,7 @@ const zeile = (name, r, zusatz = '') => {
   if (mitWartezeiten) console.log(r.aus.split('\n').filter((z) => z.startsWith('[wartezeiten]')).map((z) => `    ${z.slice(14)}`).join('\n'));
   if (bericht) {
     appendFileSync(bericht, `${kurz}\n`);
-    if (r.rc !== 0) appendFileSync(bericht, `${r.aus.split('\n').filter((z) => /✗|Error|error/.test(z)).slice(0, 12).map((z) => z.slice(0, 400)).join('\n')}\n`);
+    if (r.rc !== 0) appendFileSync(bericht, `${fehlerKurz(r.aus, repo, { rc: r.rc }).join('\n')}\n`);
   }
 };
 
@@ -261,7 +266,7 @@ await new Promise((alleFertig) => {
         if (ablage && r.rc !== 0) writeFileSync(path.join(ablage, `${d.name.replace(/\.mjs$/, '')}-${d.durchgang}.txt`), r.aus);
         if (wiederhole > 1) {
           zeile(d.name, r, ` | Durchgang ${d.durchgang}/${wiederhole}${r.rc === 0 ? '' : ' | ROT'}`);
-          if (r.rc !== 0 && !bericht) console.log(r.aus.split('\n').filter((z) => /✗|Error/.test(z)).slice(0, 8).map((z) => `    ${z.slice(0, 300)}`).join('\n'));
+          if (r.rc !== 0 && !bericht) console.log(fehlerKurz(r.aus, repo, { zeilen: 8, breite: 300, rc: r.rc }).map((z) => `    ${z}`).join('\n'));
         } else {
           ergebnis.set(d.name, r);
           merkeJson(d.name, r, false);
@@ -306,8 +311,9 @@ for (const name of rot) {
   const r = await lauf(name);
   sp.forEach((s) => { belegt.delete(s); freigeben(s); });
   zeile(name, r, r.rc === 0 ? ' | allein wiederholt: grün' : ' | auch allein rot');
+  if (ablage && r.rc !== 0) writeFileSync(path.join(ablage, `${name.replace(/\.mjs$/, '')}-allein.txt`), r.aus);
   merkeJson(name, r, true);
-  if (r.rc !== 0) { bleibtRot.push(name); if (!bericht) console.log(r.aus.split('\n').filter((z) => /✗|Error/.test(z)).slice(0, 12).join('\n')); }
+  if (r.rc !== 0) { bleibtRot.push(name); if (!bericht) console.log(fehlerKurz(r.aus, repo, { rc: r.rc }).join('\n')); }
 }
 const minuten = ((Date.now() - start) / 60000).toFixed(1);
 const punkte = Object.values(jsonStand.reihen).reduce((a, x) => [a[0] + (x.gut ?? 0), a[1] + (x.schlecht ?? 0)], [0, 0]);

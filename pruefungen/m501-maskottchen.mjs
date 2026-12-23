@@ -59,7 +59,7 @@ async function seite(nodes, { uhr = false, dunkel = false, reduziert = false, to
       // Hunde den Zeiger-Beobachter, er liegt darum in einem eigenen Chunk „pixiZeiger-…"
       const orig = window.requestAnimationFrame.bind(window);
       window.__pixiRaf = 0;
-      window.requestAnimationFrame = (cb) => { if (/PixiCard|pixiZeiger/.test(new Error().stack ?? '')) window.__pixiRaf += 1; return orig(cb); };
+      window.requestAnimationFrame = (cb) => { const woher = new Error().stack ?? ''; if (/PixiCard|pixiZeiger/.test(woher)) { window.__pixiRaf += 1; (window.__pixiRafWoher ??= []).push(woher.split('\n').slice(2, 12).map((z) => z.trim().replace(/https?:\/\/[^/]+\/assets\//, '')).join(' < ')); } return orig(cb); };
     }
     try { if (window !== window.top || localStorage.getItem('pixinotes-board')) return; } catch { return; }
     localStorage.setItem('pixinotes-onboarded', '1');
@@ -184,9 +184,19 @@ console.log('A  Anlegen aus der Palette');
   const r1 = await P.evaluate(() => window.__pixiRaf);
   pruefe('I1 Bewegung → Pixi rechnet je Bild (rAF)', r1 > r0, { r0, r1 });
   await P.waitForTimeout(1500);
+  // M612: Sagt Pixi in diesen 1,5 s etwas zu einer Nachbarkarte (M590, zufälliger Takt), misst die Sprechblase EINMAL je Satz
+  // im nächsten Bild ihre Lage (M594) – das ist keine Schleife. Auf dem GitHub-Rechner fiel das immer wieder ins Fenster
+  // (M612 gezeigt am Aufrufer), örtlich nie. Darum mitzählen, wie oft die Blase einen Satz bekam: Mehr Bilder als Sätze
+  // sind weiter ein Fehler; eine Dauerschleife käme auf Dutzende.
+  await P.evaluate(() => {
+    window.__saetze = 0;
+    new MutationObserver((l) => { for (const m of l) if (m.target.dataset.an !== undefined) window.__saetze += 1; }).observe(document.querySelector('.react-flow__node-pixi .pixi-blase'), { attributes: true, attributeFilter: ['data-an'] });
+  });
   const r2 = await P.evaluate(() => window.__pixiRaf);
   await P.waitForTimeout(1500);
-  pruefe('I2 ohne Bewegung: kein einziger rAF (keine Dauerschleife)', (await P.evaluate(() => window.__pixiRaf)) === r2, { r2 });
+  const ruhe = await P.evaluate((ab) => ({ bilder: window.__pixiRaf - ab, saetze: window.__saetze, woher: (window.__pixiRafWoher ?? []).slice(ab) }), r2);
+  if (ruhe.bilder) console.log(`    in 1,5 s Ruhe: ${JSON.stringify(ruhe)}`);
+  pruefe('I2 ohne Bewegung: kein rAF (keine Dauerschleife) – außer einem je Satz, den Pixi gerade sagt', ruhe.bilder <= ruhe.saetze && ruhe.bilder <= 2, ruhe);
   // aus dem Bild schieben
   await P.mouse.move(640, 760);
   for (let i = 0; i < 6; i++) { await P.mouse.wheel(0, 900); await P.waitForTimeout(60); }
