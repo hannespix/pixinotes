@@ -44,6 +44,7 @@ const FELDER = [
   'spalteBreite',    // M308: Breite der linken Spalte (am Griff gezogen)
   'cardFocus',
   'fokusEinKlick',
+  'wegLicht',        // M614
   'fokusVollbild',
   'stiftZeichnet',
   'handschriftOnline', // M320: Handschrift online erkennen (Opt-in)

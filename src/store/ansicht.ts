@@ -133,6 +133,7 @@ export function ansichtScheibe(set: Setzen, get: Holen) {
     // M235: beide AUS voreingestellt — am PC bleibt alles, wie es war,
     // bis jemand es ausdrücklich anders will
     fokusEinKlick: false,
+    wegLicht: true,
     setFokusEinKlick: (on) => set({ fokusEinKlick: on }),
     fokusVollbild: false,
     setFokusVollbild: (on) => set({ fokusVollbild: on }),

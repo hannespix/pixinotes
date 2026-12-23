@@ -299,6 +299,8 @@ export interface BoardState {
    * verschiedene Fragen sind (womit öffne ich? wie groß wird es?).
    */
   fokusEinKlick: boolean;
+  /** M614: Karte antippen hebt ihren ganzen Weg hervor (lib/wegLicht.ts) */
+  wegLicht: boolean;
   setFokusEinKlick: (on: boolean) => void;
   fokusVollbild: boolean;
   setFokusVollbild: (on: boolean) => void;

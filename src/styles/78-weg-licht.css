@@ -1,0 +1,31 @@
+/* ---------- M614: Weg hervorheben (lib/wegLicht.ts) ----------
+   Alles hängt am Attribut der Fläche — ohne es ist nichts davon da. `aus` blendet zurück und verschwindet dann.
+   Karten und Linien-Ebene treten über ihre Deckkraft zurück, die leuchtenden Linien liegen als eigene Zeichnung darüber.
+   Stärke: in Ruhe 2, hier 3,8 Flächenpunkte (eigene Stärke +1,8); im weiten Zoom wie die Linien über `--pn-kante` (M401). */
+.react-flow[data-weg-licht] .react-flow__node { transition: box-shadow 0.25s ease, opacity 0.26s ease; }
+.react-flow[data-weg-licht] .react-flow__edges { transition: opacity 0.26s ease; }
+.react-flow[data-weg-licht='an'] .react-flow__node:not([data-licht], .react-flow__node-frame) { opacity: 0.34; }
+.react-flow[data-weg-licht='an'] .react-flow__edges { opacity: 0.22; }
+.react-flow[data-weg-licht='an'] .edge-label:not(.empty, [data-licht]) { opacity: 0.35; }
+.react-flow[data-weg-licht='leise'] .react-flow__node:not([data-licht], .react-flow__node-frame) { opacity: 0.62; }
+.react-flow[data-weg-licht='leise'] .react-flow__edges { opacity: 0.45; }
+.react-flow[data-weg-licht] .edge-label[data-licht] { z-index: 1; }
+/* Ziel des Wegs: goldener Rand (bei schräg liegenden Karten an der Karte selbst, M400) */
+.react-flow[data-weg-licht='an'] .react-flow__node[data-licht='ziel']:not(:has(> .card-shell[data-winkel])):not(:has(> .frame-wrap)),
+.react-flow[data-weg-licht='an'] .react-flow__node[data-licht='ziel'] > .card-shell[data-winkel],
+.react-flow[data-weg-licht='an'] .react-flow__node[data-licht='ziel'] > .frame-wrap > .frame-body {
+  box-shadow: 0 0 0 2.5px var(--licht-ziel), 0 0 30px 2px var(--licht-ziel-schein) !important;
+}
+/* Die zwei festen Plätze der Zeichnung (Schatten-Bäume; ihr Stil steht in lib/wegLicht.ts) */
+.pn-licht { --weit: 0; position: absolute; left: 0; top: 0; width: 1px; height: 1px; pointer-events: none; }
+[data-weit] .pn-licht { --weit: 1; }
+.pn-licht-oben { z-index: 2147482000; }
+.react-flow[data-weg-licht='aus'] .pn-licht { opacity: 0; transition: opacity 0.2s ease; }
+/* beim Ziehen ist sofort Schluss — aufgeräumt wird erst nach dem Ablegen (M491) */
+.react-flow:not([data-weg-licht]) .pn-licht, html[data-alles-zeigen] .pn-licht { display: none; }
+/* Aufnahmen (Bild, PDF) zeigen das Board, wie es ist */
+html[data-alles-zeigen] .react-flow[data-weg-licht] :is(.react-flow__node:not(.archived-card), .react-flow__edges, .edge-label:not(.empty)) { opacity: 1; transition: none; }
+html[data-alles-zeigen] .react-flow[data-weg-licht] .react-flow__node[data-licht='ziel']:not(#pn) { box-shadow: var(--card-shadow) !important; }
+@media (prefers-reduced-motion: reduce) {
+  .react-flow[data-weg-licht] :is(.react-flow__node, .react-flow__edges), .react-flow[data-weg-licht] .pn-licht { transition: none; }
+}

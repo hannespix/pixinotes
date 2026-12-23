@@ -141,6 +141,10 @@
   --pop-shadow: 0 2px 6px rgba(22, 25, 30, 0.08), 0 14px 36px rgba(22, 25, 30, 0.16);    /* Menüs, Fenster */
   --edge: rgba(70, 76, 88, 0.55);     /* Verbindungs-Linie */
   --edge-head: #8e949e;               /* Pfeilspitze: deckend = --edge über --bg gemischt */
+  /* M614: Weg hervorheben — goldener Rand der Karte, an der ein Weg endet (3,5:1 auf --bg), sein Schein, und das Licht */
+  --licht-ziel: #b57a05;
+  --licht-ziel-schein: rgba(201, 138, 8, 0.28);
+  --licht-punkt: #ffffff;
   /* M189 Kopf-Freiraum: Kopf- und Tab-Leiste schweben fixiert über allem.
      Jede Vollbild-Ansicht muss darunter beginnen — die Zahl hier ist die
      EINZIGE Wahrheit dafür, damit sie nicht je Ansicht auseinanderläuft.
@@ -256,6 +260,8 @@
   --pop-shadow: 0 2px 6px rgba(0, 0, 0, 0.4), 0 14px 36px rgba(0, 0, 0, 0.5);
   --edge: rgba(225, 229, 236, 0.5);
   --edge-head: #7c8390;
+  --licht-ziel: #f3cf6b;            /* M614: 12:1 auf --bg */
+  --licht-ziel-schein: rgba(243, 207, 107, 0.24);
   /* M389: Akzent ALS SCHRIFT auf dunklem Grund braucht eine hellere Stufe (der Akzent selbst: 4,4:1 auf
      Flächen, 3,7:1 auf getönten Flächen — zu wenig für 12-px-Schrift). */
   --accent-strong: #8eabff;
