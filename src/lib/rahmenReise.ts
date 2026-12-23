@@ -139,6 +139,12 @@ export function aufbauModusSetzen(boardId: string | null, rahmen?: string): void
   if (aufbau) stand = null;      // festlegen und vorführen schließen sich aus
   melden();
 }
+/* ---------- M615: Weg abspielen (components/WegSpiel.tsx, nachgeladen) — auf dem Board und mitten in der Reise ---------- */
+let weg: { boardId: string; karte: string } | null = null;
+/** Wer sonst blättert (Referentenfenster), blättert solange im Weg */
+export const wegHaken: { schritt?: (d: number) => void } = {};
+export const wegStand = (): { boardId: string; karte: string } | null => weg;
+export function wegSetzen(neu: { boardId: string; karte: string } | null): void { if (weg !== neu) { weg = neu; melden(); } }
 /** Wer folgt und selbst blättert, reist ab hier allein weiter */
 export function reiseLoesen(): void {
   if (!stand?.gefolgt) return;

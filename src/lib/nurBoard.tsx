@@ -100,6 +100,7 @@ export function NurBoard({ moeglich }: { moeglich: boolean }) {
       if (tippt(e.target) || overlayOffen() || document.querySelector('[role="menu"]')) return;
       // M514: In der Rahmen-Reise beendet Esc die Reise (components/RahmenReise.tsx) — sie stellt den Modus danach zurück
       if (document.documentElement.hasAttribute('data-rahmen-reise')) return;
+      if (document.documentElement.hasAttribute('data-weg-spiel')) return;      // M615: erst endet das Abspielen des Wegs
       e.preventDefault(); e.stopImmediatePropagation();
       nurBoardSetzen(false);
     };

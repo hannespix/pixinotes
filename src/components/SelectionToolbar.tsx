@@ -1085,6 +1085,13 @@ export function SelectionToolbar() {
                     <INetz size={14} /> Weg hervorheben
                   </button>
                 )}
+                {/* M615 */}
+                {single && board.edges.some((e) => e.source === single.id || e.target === single.id) && (
+                  <button data-taste="weg-abspielen" title="Der Weg baut sich ab dieser Karte Schritt für Schritt auf"
+                    onClick={() => { setMenu(null); void import('../lib/wegLicht').then((m) => m.spieleWeg(single.id)); }}>
+                    <IPlay size={14} /> Weg abspielen<kbd className="kontext-taste">W</kbd>
+                  </button>
+                )}
                 <div className="sel-attr-title">Weitergeben</div>
                 {/* M503: „Präsentieren" bei einer Karte heißt: ab GENAU dieser Karte – auch per Rechtsklick (Vorführen = Weitergeben) */}
                 {single && (

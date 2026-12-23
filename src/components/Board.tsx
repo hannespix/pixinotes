@@ -81,7 +81,7 @@ import { FingerGesten } from './FingerGesten';
 import { BoardKontextmenue } from './Kontextmenue';
 import { RahmenReiseHost } from './RahmenReiseHost';
 import { lageAbo, lageStand } from '../lib/aufbauLage';
-import { REISE_RUHT, reiseFliegt } from '../lib/rahmenReise';
+import { REISE_RUHT, reiseFliegt, wegStand } from '../lib/rahmenReise';
 import { fristenLaden } from '../lib/dates';
 import { rufnummernLaden } from '../lib/rufnummer';
 import { EINGANG_ZIEHEN, eingangHolen, eingangZielWeg } from '../lib/eingang';
@@ -1839,6 +1839,7 @@ export function Board() {
 
   const createNoteAt = useCallback(
     (clientX: number, clientY: number) => {
+      if (wegStand()) return;      // M615: Schnelles Tippen heißt beim Abspielen „weiter, weiter"
       /**
        * M268: Der halbe Kartenversatz gehört in BOARD-Punkte, nicht in
        * Bildpunkte. Vorher wurden 130 Bildpunkte abgezogen und erst danach

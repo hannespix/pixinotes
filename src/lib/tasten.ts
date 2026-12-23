@@ -76,6 +76,7 @@ export const KUERZEL: Kuerzel[] = [
   { id: 'karteRichtung', taste: 'Strg+Pfeiltaste', was: 'zur Karte in dieser Richtung springen', gruppe: 'Karten', fremd: true },
   { id: 'karteRand', taste: 'Pos1 / Ende', was: 'erste / letzte Karte des Boards auswählen', gruppe: 'Karten', fremd: true },
   { id: 'rahmenUmbenennen', taste: 'F2', was: 'gewählten Rahmen umbenennen', gruppe: 'Karten', fremd: true },
+  { id: 'wegAbspielen', taste: 'W', was: 'den Weg ab der gewählten Karte abspielen (→ / ←: Stufe weiter / zurück, P: anhalten, Esc: beenden)', gruppe: 'Karten', fremd: true },
   { id: 'auswahlDazu', taste: 'Strg+Umschalt+Pfeiltaste', was: 'Auswahl um die Karte in dieser Richtung erweitern', gruppe: 'Karten', fremd: true },
   { id: 'karteOeffnen', taste: 'Enter', was: 'in die gewählte Karte: Notiz schreiben, Modul im Fokus öffnen', gruppe: 'Karten', fremd: true },
   { id: 'karteVerlassen', taste: 'Esc', was: 'aus dem Notiz-Text zurück zur Karte (sie bleibt gewählt)', gruppe: 'Karten', fremd: true },
