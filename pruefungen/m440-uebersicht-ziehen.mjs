@@ -104,7 +104,11 @@ pruefe('B1 beim schnellen Zug nach rechts neigt sie sich in Zugrichtung', maxWin
 
 console.log('C  Verdrängung');
 await P.waitForTimeout(650);
-const winkelRuhe = await P.evaluate(() => { const t = document.querySelector('.react-flow__node-ovBoard.dragging .ovc-tile'); const m = new DOMMatrix(getComputedStyle(t).transform); return Math.abs(Math.atan2(m.b, m.a) * 180 / Math.PI); });
+const winkelJetzt = () => P.evaluate(() => { const t = document.querySelector('.react-flow__node-ovBoard.dragging .ovc-tile'); const m = new DOMMatrix(getComputedStyle(t).transform); return Math.abs(Math.atan2(m.b, m.a) * 180 / Math.PI); });
+// M616: Die Feder rechnet je Bild – auf dem GitHub-Rechner stand sie nach 650 ms noch bei 0,69°. Ausschwingen darf sie, stehen
+// bleiben nicht: bis zu 3 s zusehen, Grenze unverändert.
+let winkelRuhe = await winkelJetzt();
+for (let i = 0; i < 24 && winkelRuhe >= 0.6; i++) { await P.waitForTimeout(100); winkelRuhe = await winkelJetzt(); }
 pruefe('B2 im Stillstand schwingt die Neigung aus', winkelRuhe < 0.6, winkelRuhe);
 const d1 = await rahmen('Delta'); const f1 = await rahmen('Zeta'); const p21 = await projekt('p2');
 const markiert = await P.evaluate(() => !!document.querySelector('.ov-canvas .react-flow__node.ovc-ziel[data-id="p-p2"]'));

@@ -55,11 +55,14 @@ halbe Uhr mit: Nach zehn Sekunden sind die Kräfte überall aus.
 | m591 N8 | Nach festen 700 ms war der Druck mitunter gerade erst verarbeitet | halten, bis die Idee sich hebt |
 | m596 | Lief ins Zeitlimit von 600 s: Der Zoom in kleinen Schritten malte die Leinwand bei DPR 3 bis zu zwanzig Mal | Zoom geht nach dem ersten Schritt in einem Zug ans Ziel, C1 nimmt je DPR eine Seite, bei DPR 3 halb so viele Zugschritte; alle 34 Punkte bleiben (örtlich 400 → 285 s) |
 | m350 B1 | Mit „Weg hervorheben" (M614) ist das Karten-Menü höher als der Platz unter der Karte und sitzt richtig am unteren Rand an | **geänderte Erwartung:** am Zeiger oder, wenn darunter kein Platz ist, bündig am unteren Rand über den Zeiger hinweg |
+| m371 G5 (Nachlauf) | Das F zum Einpassen nach der Präsentation ging mitunter verloren; die Webseiten-Karte lag dann außerhalb des Bildes, ihr Knopf war nicht zu treffen | einpassen, bis beide Karten im Bild sind. GitHub: vorher 3 von 6 rot, danach 8 von 8 grün |
+| m440 B2 (Nachlauf) | Die Neigung stand nach festen 650 ms noch bei 0,69° | bis zu 3 s zusehen, Grenze unverändert |
 
 ## Grenzen / offen
+- Im vollen Lauf mit diesem Stand noch rot bzw. erst beim zweiten Mal grün, danach nicht wieder aufgetreten und nicht geklärt:
+  m419 C1b (30 bzw. 35 statt 40 Bilder beim Ziehen im Netz; danach 14 von 14 grün), m485 K2 und m527 D2 (beide Kanten).
 - Drückt jemand „Hier weiterarbeiten", während das andere Fenster gerade eine Änderung noch nicht gesichert hat (höchstens
   400 ms), fehlt diese eine. Wie bisher.
 - Antwortet der Browser 5 s lang nicht auf die Frage nach den Schreibrechten, speichert das Fenster trotzdem: Lieber das als
   gar nicht speichern.
 - Andere, seltener gebrauchte nachgeladene Dialoge (Vorlagen, Versionen, Freigabe …) hören weiter erst nach dem Zeichnen auf Esc.
-- Start-JS 2 059 896 B, 104 B unter der Grenze (m588).
