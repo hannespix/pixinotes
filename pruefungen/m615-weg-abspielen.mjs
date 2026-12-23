@@ -190,10 +190,10 @@ if (NUR.includes('A')) for (const dunkel of [false, true]) {
     if (!al.length) { requestAnimationFrame(f); return; }
     window.AL = al; const o = (i) => Number(getComputedStyle(document.querySelector(`.react-flow__node[data-id="${i}"]`)).opacity);
     for (const a of AL) { a.pause(); a.currentTime = 280; }
-    res({ linien: al.length, c: o('c'), d: o('d') });
+    res({ linien: al.length, c: o('c'), d: o('d'), fd: getComputedStyle(document.querySelector('.react-flow__edge[data-id="fd"]')).opacity });
   }; f(); }));
-  B = await bild(P); const h = [await linieDa(P, B, 'bc', 0.3), await linieDa(P, B, 'bc', 0.8)];
-  pruefe('A4 der Pfeil zeichnet sich von der Quelle zum Ziel; die Karte wartet so lange', h[0] > 90 && h[1] < 9 && halb.c === 0 && halb.d === 0, { h, halb });
+  B = await bild(P); const h = [await linieDa(P, B, 'bc', 0.3), await linieDa(P, B, 'bc', 0.8)]; const fremd = halb.fd;
+  pruefe('A4 der Pfeil zeichnet sich von der Quelle zum Ziel; die Karte wartet so lange', h[0] > 90 && h[1] < 9 && halb.c === 0 && halb.d === 0 && fremd === '0', { h, halb });
   await P.evaluate(() => { for (const a of AL) a.play(); });
   await P.waitForFunction(() => getComputedStyle(document.querySelector('.react-flow__node[data-id="c"]')).opacity === '1'); await stufe(P, 2); B = await bild(P);
   pruefe('A5 danach stehen Pfeil und Karten da, das Ziel fehlt noch', (await sicht(P)) === AUFGEBAUT[1] && (await linieDa(P, B, 'bc', 0.8)) > 90 && (await linieDa(P, B, 'cz')) < 9, await sicht(P));

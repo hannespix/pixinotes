@@ -174,19 +174,21 @@ export function zeige(h: Hervorhebung): void {
   // Auch ein zurückgenommener Pfeil bleibt weg, solange die Karte fehlt, auf die er zeigt
   const ohne = new Set(h.noch?.linien);
   if (noch) for (const e of b.edges) if (!h.linien.has(e.id) && (noch.has(e.source) || noch.has(e.target))) ohne.add(e.id);
+  const erstNachher = new Set<string>(); const warten: Element[] = [];
+  if (neueKarten) for (const e of b.edges) if (!h.linien.has(e.id) && !ohne.has(e.id) && (neueKarten.has(e.source) || neueKarten.has(e.target))) erstNachher.add(e.id);
   for (const el of orte.vp.querySelectorAll('.edge-label')) {
     const id = el.getAttribute('data-edge-id') ?? '';
-    if (h.linien.has(id)) marken.set(el, 'an'); else if (ohne.has(id)) marken.set(el, 'noch');
+    if (h.linien.has(id)) marken.set(el, 'an'); else if (ohne.has(id)) marken.set(el, 'noch'); else if (erstNachher.has(id)) warten.push(el);
   }
   // Beim Abspielen zeichnet sich der Pfeil hier oben: Der des Boards darunter ist solange weg (sonst sähe man ihn schon blass liegen)
   if (h.noch) for (const el of orte.vp.querySelectorAll('.react-flow__edge, .pn-kante-schatten')) {
     const id = el.getAttribute('data-id') ?? el.getAttribute('data-kante') ?? '';
-    if (ohne.has(id)) marken.set(el, 'noch'); else if (h.linien.has(id)) marken.set(el, 'gedeckt');
+    if (ohne.has(id)) marken.set(el, 'noch'); else if (h.linien.has(id)) marken.set(el, 'gedeckt'); else if (erstNachher.has(id)) warten.push(el);
   }
   // M615: Neue Karten kommen erst, wenn ihre Pfeile da sind. Bis dahin bleiben sie weg, statt als wartende Animation schon
   // eine eigene Ebene zu belegen (und ein Klick dorthin träfe eine Karte, die man nicht sieht)
   const bewegt = !!h.neu && !ruhig.matches;
-  markieren(bewegt ? new Map([...marken].map(([el, w]) => [el, erscheinen.includes(el) ? 'noch' : w])) : marken);
+  markieren(bewegt ? new Map([...marken, ...[...erscheinen, ...warten].map((el) => [el, 'noch'] as const)]) : marken);
 
   // Unter den Karten die Linien und Lichter, über ihnen nur, was verdeckt ist
   const linien = orte.unten.svg; const oben = orte.oben.svg;
