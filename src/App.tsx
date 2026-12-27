@@ -63,7 +63,7 @@ import { EINGANG_OEFFNEN, eingangWaechter } from './lib/eingang';
 import { importLaden } from './lib/importSpaet';
 import { seitenBreitenReparieren } from './lib/seitenBreiten'; // M355: zu dick gespeicherte Seitenstriche (M354-Fehler) einmal richten
 import { wordVon } from './lib/wordBezug';
-import { suchVorab, vorabSammeln } from './lib/suchVorab';
+import { vorabSammeln } from './lib/suchVorab';
 import { useBoardPdfOffen } from './lib/boardPdfOffen';   // M607
 
 /**
@@ -255,7 +255,7 @@ function Suche() {
   const offen = useBoard((s) => s.searchOpen);
   const [geladen, setGeladen] = useState(false);
   useEffect(() => { if (offen) { setGeladen(true); verlaufLaden(); } }, [offen]);
-  useLayoutEffect(() => { if (offen && !suchVorab.da) return vorabSammeln(() => useBoard.getState().setSearchOpen(false)); }, [offen]);   // M617
+  useLayoutEffect(() => { if (offen) return vorabSammeln(() => useBoard.getState().setSearchOpen(false)); }, [offen]);   // M617
   useEffect(() => {
     if (geladen) return;   // ab jetzt fängt SearchOverlay die Taste selbst
     const onKey = (e: KeyboardEvent) => {

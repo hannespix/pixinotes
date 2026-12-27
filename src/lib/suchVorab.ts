@@ -1,17 +1,19 @@
-// M617: Was man tippt, bevor das Fenster der Suche geladen ist (Strg+K und gleich los), kommt in ihr Feld — vorher ging es
-// verloren oder traf das Board („n" legte eine Notiz an). `da`: das Fenster steht und nimmt die Tasten selbst.
-export const suchVorab = { da: false, text: '' };
+// M617: Strg+K und gleich lostippen. Bis das Feld der Suche den Fokus hat (beim ersten Mal lädt erst ihre Datei, danach dauert
+// es ein paar Bilder), gingen Tasten verloren oder an die Stelle, an der man war: „n" legte eine Notiz an, eine Tabellen-Zelle
+// bekam den Rest des Worts. Jetzt werden sie gesammelt und kommen ins Suchfeld.
+export const suchVorab = { /** Das Feld hat den Fokus sicher */ da: false, text: '' };
 
-/** Tasten sammeln, bis die Suche da ist; gibt den Aufräumer zurück */
+/** Ab dem Öffnen: Tasten sammeln, bis die Suche sie selbst nimmt; gibt den Aufräumer zurück */
 export function vorabSammeln(schliessen: () => void): () => void {
+  suchVorab.da = false; suchVorab.text = '';
   const auf = (e: KeyboardEvent) => {
-    if (suchVorab.da || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (suchVorab.da || e.ctrlKey || e.metaKey || e.altKey || e.key.length > 1 && !/^(Backspace|Escape|Enter|Arrow)/.test(e.key)) return;
+    if (document.activeElement?.closest('.search-box')) return;
     if (e.key.length === 1) suchVorab.text += e.key;
     else if (e.key === 'Backspace') suchVorab.text = suchVorab.text.slice(0, -1);
-    else if (e.key === 'Escape') { suchVorab.text = ''; schliessen(); }
-    else return;
+    else if (e.key === 'Escape') schliessen();
     e.preventDefault(); e.stopImmediatePropagation();
   };
   window.addEventListener('keydown', auf, true);
-  return () => window.removeEventListener('keydown', auf, true);
+  return () => { window.removeEventListener('keydown', auf, true); suchVorab.da = false; suchVorab.text = ''; };
 }

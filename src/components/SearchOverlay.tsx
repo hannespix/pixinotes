@@ -274,8 +274,7 @@ export function SearchOverlay() {
   const setView = useBoard((s) => s.setView);
   const open = useBoard((s) => s.searchOpen);
   const setOpen = useBoard((s) => s.setSearchOpen);
-  const [query, setQuery] = useState(() => suchVorab.text);
-  useLayoutEffect(() => { suchVorab.da = true; suchVorab.text = ''; }, []);
+  const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
   // M453: Treffer nach „zuletzt geändert" ordnen statt nach Relevanz; ohne Eingabe: die zuletzt geänderten Karten
   const [nachZeit, setNachZeit] = useState(false);
@@ -305,13 +304,14 @@ export function SearchOverlay() {
     return () => window.removeEventListener('keydown', onKey);
   }, [setOpen]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return;
     // Fokus hart erzwingen — auch wenn gerade ein anderes Eingabefeld fokussiert war
-    const grab = () => inputRef.current?.focus();
+    // M617: und was bis dahin getippt wurde, ins Feld holen (lib/suchVorab.ts)
+    const grab = () => { inputRef.current?.focus(); const t = suchVorab.text; if (t) { suchVorab.text = ''; setQuery((q) => q + t); } };
     grab();
     const raf = requestAnimationFrame(grab);
-    const t = setTimeout(grab, 80);
+    const t = setTimeout(() => { grab(); suchVorab.da = true; }, 80);
     return () => { cancelAnimationFrame(raf); clearTimeout(t); };
   }, [open]);
 

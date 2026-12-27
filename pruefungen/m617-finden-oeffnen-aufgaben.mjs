@@ -246,6 +246,23 @@ if (NUR.includes('S')) {
     await c3.close(); sucheSpaet = 0;
   }
   {
+    // … und aus einer Tabelle heraus: Zelle ausgewählt bzw. in Bearbeitung (Nachtlauf m382 E3, „emplate" stand in der Zelle)
+    const mitTabelle = stand(); mitTabelle.boards[0].nodes.push({ id: 'tab', type: 'sheet', width: 420, height: 260, position: { x: 320, y: 340 }, data: { title: 'Zahlen', cols: 4, rows: 6, cells: { A1: 'x' } } });
+    const { ctx: c5, P: Q } = await seite(mitTabelle); await ruhig(Q, 'tab');
+    const erg = [];
+    for (const bearbeiten of [false, true, false, true]) {
+      await Q.locator('.sheet-zelle').nth(6).click(); await Q.waitForSelector('.sheet-eingabe');
+      if (!bearbeiten) { await Q.keyboard.press('Escape'); await Q.waitForSelector('.sheet-eingabe', { state: 'detached' }); }
+      await Q.keyboard.press('Control+k'); await Q.keyboard.type('template');
+      await Q.waitForSelector('.search-box input', { timeout: 5000 }).catch(() => {}); await Q.waitForTimeout(150);
+      erg.push(await Q.locator('.search-box input').inputValue({ timeout: 500 }).catch(() => 'keine Suche'));
+      await Q.keyboard.press('Escape'); await Q.waitForSelector('.search-box', { state: 'detached' }).catch(() => {});
+    }
+    const zellen = await Q.locator('.sheet-zelle').allInnerTexts();
+    pruefe('S16 Strg+K und lostippen aus einer Tabellen-Zelle: alles steht in der Suche, nichts in der Tabelle', erg.every((x) => x === 'template') && !zellen.some((x) => /[templa]{2}/.test(x)), { erg, zellen: zellen.filter(Boolean) });
+    await c5.close();
+  }
+  {
     const { ctx: c4, P: Q } = await seite(stand(), { sprache: 'en' }); await ruhig(Q, 's1');
     await suche(Q, 'settings'); const e = await zeilen(Q); const t = await Q.locator('.search-box').innerText();
     pruefe('S15 englische Oberfläche: „settings" oben, Überschriften und Fußzeile englisch', /Settings/.test(e[0]?.titel ?? '') && !/Befehle|wählen|schließt|Zuletzt/.test(t), t.slice(0, 200));

@@ -17,7 +17,7 @@ Reihen im Nachtlauf (Issue #327).
 - **Suche:** Reihenfolge über alle Arten: gleich > fängt so an > ein Wort im Titel fängt so an > steht im Titel > Schlagwort
   eines Befehls > Text > Umfeld > ähnlich. Oben steht und gewählt ist der beste Treffer, Enter öffnet genau ihn. Der ruhende
   Zeiger nimmt die Vorwahl nicht an sich. Fußzeile in einer Zeile, am Handy ohne Tasten.
-- **Strg+K und gleich lostippen:** Was getippt wird, bevor das Fenster geladen ist, landet im Suchfeld (vorher verloren, oder
+- **Strg+K und gleich lostippen:** Alles landet im Suchfeld, auch aus einer Tabellen-Zelle heraus (vorher verloren, in der Zelle, oder
   „n" legte eine Notiz an).
 - **Aufgaben:** mittig auf dem freien Platz neben der Spalte; zwei Zeilen Filter: oben *woraus* (dieses Board | Alle Boards, beide
   mit Zahl, anderes Board, Suche), unten *was davon*. „Alle zeigen" am Ende der Liste. Die Wahl bleibt. Aus der Übersicht
@@ -33,7 +33,7 @@ Reihen im Nachtlauf (Issue #327).
 | m563 E4 | **App.** `useEffect` setzte den Wunsch-Bereich erst nach dem ersten Bild | `useLayoutEffect` in `Settings.tsx` |
 | m614 H2 | **App.** Die Doppeltipp-Sperre (M521) schluckte 500 ms lang jeden Tipp, auch den auf ✕ | nur noch Tipps nahe am ersten (48 px) |
 | m615 E1 | **Messung.** Die Pfeile blenden im Zug weich zurück; gemessen wurde mittendrin (0,90–0,93) | warten, bis der Übergang steht |
-| m382 E3 | **App.** Suche noch nicht geladen → Getipptes weg | `lib/suchVorab.ts`; die Reihe tippt jetzt ohne Pause |
+| m382 E3 | **App.** War eine Tabellen-Zelle ausgewählt, nahm die Tabelle Strg+K und alles Weitere an sich; dazu gingen Zeichen verloren, bis das Suchfeld den Fokus hatte | `SheetCard.tsx` `ablageTaste` lässt Strg+K durch; `lib/suchVorab.ts`; die Reihe tippt jetzt ohne Pause |
 | m373 G1 | **App.** Drei Lücken im Live-Abgleich, siehe unten. Nachgestellt mit einer Schleife (abstimmen, auswerten, zurücksetzen; alter Stand: 5 von rund 40 Runden über 9 s, bis 26 s; jetzt 60 Runden, höchstens 7 s) | `gastSync.ts` `holen` und `kontoAenderungenSenden`; neue Prüfpunkte G6 und G7 in m373 mit steuerbarem Server |
 
 ## Wie (Architektur)
@@ -45,7 +45,8 @@ Reihen im Nachtlauf (Issue #327).
   dem Board nur, wenn beide Klicks dort unten waren.
 - `lib/suchRang.ts` (`RANG`, `titelRang`); `SearchOverlay.tsx`: eine flache Liste `zeilen` über alle Abschnitte, `wahl`,
   `ausfuehren`; Muster combobox → listbox → group → option mit `aria-activedescendant`.
-- `lib/suchVorab.ts`: sammelt Tasten, bis `SearchOverlay` steht (`Suche()` in `App.tsx`).
+- `lib/suchVorab.ts`: sammelt bei jedem Öffnen Tasten, bis das Suchfeld den Fokus hat (`Suche()` in `App.tsx`, `grab` in
+  `SearchOverlay.tsx`).
 - `gastSync.ts` `holen`: Was während des Lesens über den Kanal kommt, wird nicht mehr mit dem gelesenen Stand verworfen
   (`ohneVersion` trägt den Zeitpunkt `am`, `wartend` behält neuere Nummern).
 - `gastSync.ts` `kontoAenderungenSenden`: Bekannt ist den anderen nur, was wirklich geschrieben wurde (`konto-geschrieben` trägt
