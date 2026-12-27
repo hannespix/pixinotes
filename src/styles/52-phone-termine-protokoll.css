@@ -120,6 +120,13 @@
 /* Ein Menü statt zwei (User-Screenshot): Anordnen + Tönung + Umbenennen leben
    im „Rahmen"-Popover der Auswahl-Leiste; der Rahmenkopf trägt keine eigenen
    Werkzeuge mehr. Tönungs-Punkte zum direkten Probieren (Menü bleibt offen). */
+/* M618: Form und Farbe der Prozess-Formen */
+.sel-form-menu .sel-farben { flex-wrap: wrap; }
+.sel-form-menu > button { display: flex; align-items: center; gap: 8px; }
+.sel-form-menu .sel-farbe.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+.sel-form-eigen { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 13px; color: var(--ink); cursor: pointer; }
+.sel-form-eigen.on { font-weight: 600; }
+@media (pointer: coarse) { .sel-form-eigen { min-height: 44px; } }
 .sel-frame-tints { display: flex; align-items: center; gap: 6px; padding: 4px 8px 6px; }
 .sel-frame-tints .tint-dot {
   width: 22px; height: 22px; flex: 0 0 auto; border-radius: 50%; cursor: pointer; padding: 0;

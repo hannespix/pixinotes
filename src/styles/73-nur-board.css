@@ -28,7 +28,7 @@ html[data-nur-board] .react-flow__node.selected > .card-shell[data-winkel],
 html[data-nur-board] [data-weit] .react-flow__node:hover { outline: none !important; }
 html[data-nur-board] :is(
     .react-flow__resize-control, .pn-handle, .card-grip, .dreh-knopf, .color-dot, .note-farben, .fit-hint, .note-spur,
-    .note-mehr.oben, .shape-toolbar, .shape-handle, .react-flow__nodesselection, .react-flow__selection,
+    .note-mehr.oben, .shape-handle, .react-flow__nodesselection, .react-flow__selection,
     .react-flow__edgeupdater, .live-sperre
 ) { visibility: hidden !important; }
 /* Bedienung, die M421 an der Karte stehen lässt: Menüs (⋯), Spalten anlegen und löschen, Ticket-Knöpfe */

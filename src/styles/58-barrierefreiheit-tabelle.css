@@ -57,8 +57,7 @@
   }
 
   /* Karten-interne Kleinschalter: sichtbar größer … */
-  .kanban-col-x, .kanban-count, .kanban-addcol,
-  .kanban-item-actions button {
+  .kanban-col-x, .kanban-count, .kanban-addcol {
     min-width: 28px; min-height: 28px; position: relative;
   }
   /* M338: Der Farbpunkt bleibt in der Kartenecke — `position: relative` holte ihn in den Textfluss,
@@ -66,13 +65,17 @@
   .color-dot { min-width: 28px; min-height: 28px; }
   /* … plus unsichtbare Fangfläche. `inset` statt fester Größe, damit sich die
      Zonen benachbarter Schalter nicht gegenseitig zudecken. */
-  .kanban-col-x::after, .kanban-count::after, .kanban-addcol::after,
-  .kanban-item-actions button::after, .color-dot::after {
+  .kanban-col-x::after, .kanban-count::after, .kanban-addcol::after, .color-dot::after {
     content: ''; position: absolute; inset: -7px; border-radius: var(--r);
   }
   /* Der Zähler ist kein Ziel zum Treffen, sondern eine Anzeige — er darf die
      Nachbarn nicht überdecken. */
   .kanban-count::after { inset: -3px; }
+  /* M618: Spaltenkopf ruhig — das Namensfeld braucht 16 px (iOS-Zoom, oben), aber nicht dazu Versalien und Sperrung */
+  .kanban-col-name { text-transform: none; letter-spacing: 0; font-weight: 600; }
+  .kanban-count { background: none; font-size: 13px; }
+  .kanban-add input::placeholder { font-size: 13px; }
+  .kanban-col-tun .kanban-col-x { min-width: 32px; min-height: 32px; }
 }
 
 /* ---- 3. Schrift-Untergrenze auf Touch-Geräten ----

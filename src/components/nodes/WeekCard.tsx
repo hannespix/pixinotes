@@ -1,3 +1,4 @@
+import { trennbar } from '../../lib/silben';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { NodeProps } from '@xyflow/react';
@@ -300,7 +301,7 @@ export function WeekBody({ id, data, selected, folie }: { id: string; data: Week
                         {axis === 'time' ? fmtTime(en.start) : ''}
                         {en.who && <span className="week-entry-who" translate="no">{en.who}</span>}
                       </span>
-                      <span className="week-entry-text" translate="no">{en.text || '…'}</span>
+                      <span className="week-entry-text" translate="no">{trennbar(en.text) || '…'}</span>
                     </button>
                   );
                 })}

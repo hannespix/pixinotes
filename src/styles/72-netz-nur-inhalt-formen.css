@@ -103,20 +103,9 @@ html[data-rein] .react-flow__node .happ-head { display: none !important; }
    Namen auf wenige Buchstaben („TO", „DC") oder ganz weg. Jetzt bricht die Leiste innerhalb des Tickets um, und der
    Name behält seinen Platz: Was im Kopf nicht daneben passt, rückt in eine zweite Zeile. */
 .kanban-item > .kanban-item-actions { max-width: calc(100% - 12px); flex-wrap: wrap; justify-content: flex-end; }
-@media (pointer: coarse) { .kanban-item > .kanban-item-actions { max-width: 100%; } }
 .kanban-col-head { flex-wrap: wrap; justify-content: flex-end; row-gap: 3px; }
 .kanban-col-head > .kanban-col-name { flex: 1 1 5em; min-width: min(100%, 5em); width: auto; }
-/* Ist das Ticket schmal, stehen die Knöpfe als ordentliches Raster (zwei je Zeile, gleich breit) unter dem Text,
-   statt einzeln untereinander oder über den Rand hinaus */
 .kanban-item { container-type: inline-size; }
-/* Finger: Die Leiste steht im Ticket (in den Fluss) — schmal als Raster */
-@media (pointer: coarse) {
-  @container (max-width: 170px) {
-    .kanban-item-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
-    .kanban-item-actions button { min-width: 0; width: 100%; }
-    .kanban-item > .kanban-item-actions { justify-self: stretch; }
-  }
-}
 /* Maus: Die Leiste ist eine kleine Pille rechts unten, die nur beim Zeigen erscheint — schmal werden ihre Knöpfe
    kompakter (sie darf nie über den Text wachsen, sonst fängt sie dort die Klicks ab), und unsichtbar nimmt sie keine */
 @media (pointer: fine) {

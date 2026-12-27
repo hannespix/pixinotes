@@ -12,7 +12,7 @@
  *   A  Hell: ohne Schema und in allen fünf Schemata — jeder Balken, jede Linie, jedes Tortenstück ≥ 3:1 zum Grund;
  *      Prozentzahl auf dem Stück ≥ 4,5:1; Titel und Achsenbeschriftung ≥ 4,5:1; Reihen untereinander unterscheidbar.
  *   B  Dunkel: dasselbe.
- *   C  Andere Diagrammarten bleiben, wie sie waren (Flussdiagramm: Kasten #eee im Hellen; Zeitstrahl: Linien ≥ 3:1).
+ *   C  Andere Diagrammarten: Flussdiagramm im Akzentton (seit M618, vorher #eee); Zeitstrahl: Linien ≥ 3:1.
  *   D  Keine Seitenfehler.
  *
  * Bilder: M582_BILDER=<ordner> legt Bildschirmfotos (Pixelverhältnis 2) ab.
@@ -227,8 +227,8 @@ async function lauf(dunkel) {
 
   console.log(`\nC  ${name}: andere Diagrammarten`);
   const flow = await P.evaluate(() => { const r = document.querySelector('.react-flow__node[data-id="flow"] .mermaid-svg g.node rect, .react-flow__node[data-id="flow"] .mermaid-svg g.node polygon'); return r ? getComputedStyle(r).fill : null; });
-  // Flussdiagramm bleibt im neutralen bzw. dunklen Thema wie bisher (M582 setzt nur Kreis und xychart)
-  pruefe(`Flussdiagramm unverändert (Kasten ${flow})`, dunkel ? flow === 'rgb(31, 32, 32)' || /rgb\(/.test(flow ?? '') : flow === 'rgb(238, 238, 238)', flow);
+  // M618: Das Flussdiagramm trägt jetzt Akzentton und Schrift der App statt Mermaids Grau (#eee / #1f2020)
+  { const c = rgb(flow); pruefe(`Flussdiagramm im Akzentton, nicht grau (Kasten ${flow})`, !!c && Math.max(...c) - Math.min(...c) >= 8, flow); }
   {
     const el = P.locator('.react-flow__node[data-id="zeit"] .mermaid-preview');
     const pkt = await P.evaluate(() => [...document.querySelectorAll('.react-flow__node[data-id="zeit"] .mermaid-svg .lineWrapper line')]

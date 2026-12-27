@@ -196,6 +196,9 @@ export function TimeBody({ id, data: daten }: { id: string; data: TimeData }) {
     return m;
   };
 
+  /** M618: letzter Tag mit erfasster Zeit (vor dem gezeigten, sonst überhaupt) */
+  const letzterTag = segs.reduce((m, s) => (s.kind !== 'pause' && s.date < day && s.date > m ? s.date : m), '') || segs.reduce((m, s) => (s.kind !== 'pause' && s.date > m ? s.date : m), '');
+
   const monday = mondayOf(day);
   const sunday = addDaysIso(monday, 6);
   const month = day.slice(0, 7);
@@ -356,7 +359,15 @@ export function TimeBody({ id, data: daten }: { id: string; data: TimeData }) {
         {view === 'tag' && (
           /* Tages-Liste: alle Zeilen direkt editierbar = Nacherfassen & Korrigieren */
           <div className="time-rows nodrag">
-            {rows.length === 0 && <div className="time-empty">Noch nichts erfasst – oben starten oder „＋ Eintrag" für die Nacherfassung.</div>}
+            {/* M618: Ein Tag ohne Einträge zeigte in Ruhe nur leeres Papier — der Satz gehörte zur Bedienung (M421) und war mit ihr
+                ausgeblendet. Jetzt steht der Stand immer da, mit dem letzten Tag, an dem etwas erfasst wurde. */}
+            {rows.length === 0 && (
+              <div className="time-ruhe">
+                <b>{!segs.length ? 'Noch keine Zeiten' : day === todayIso() ? 'Heute noch keine Zeiten' : 'Keine Zeiten an diesem Tag'}</b>
+                {letzterTag && <button className="time-zuletzt" title="Diesen Tag zeigen" onClick={() => setDay(letzterTag)}>Zuletzt: <span>{fmtDay(letzterTag)}</span> · <span>{fmtDur(workIn(letzterTag, letzterTag))}</span></button>}
+                <span className="time-empty">Oben starten oder über „Eintrag" nachtragen.</span>
+              </div>
+            )}
             {rows.map((s) => (
               <div className="time-row" key={s.id} style={{ borderLeftColor: kindColor(s.kind) }}>
                 <select value={s.kind} onChange={(e) => patchSeg(s.id, { kind: e.target.value as TimeSeg['kind'] })}>

@@ -13,7 +13,7 @@ import { linkedNeighborIds } from '../../lib/links';
 import { fmtHM, linkedOfType, timeSums } from '../../lib/moduleFeeds';
 import { nodeToText } from '../../lib/serialize';
 import { AUTO_ARCHIV_STANDARD_TAGE, archiviere, autoArchivLauf, holeZurueck } from '../../lib/ticketArchiv';
-import { IArchive, IArchiveRestore, ICalendar, IChevronL, IChevronR, ICompact, IDownload, IFolder, IMore, IPlus, IRedo, ISearch, ISettings, IX, ILock, ILink, ITimer, IPerson, IGriff } from '../Icons';
+import { IArchive, IArchiveRestore, ICalendar, IChevronL, IChevronR, ICompact, IDownload, IFolder, IMore, IPlus, IRedo, ISearch, ISettings, IX, ILock, ILink, ITimer, ITrash, IPerson, IGriff } from '../Icons';
 import { arbeitMelden } from '../../lib/arbeitsEreignis';
 import { CardShell } from './CardShell';
 import { insBild } from '../EbenenMenu';
@@ -23,6 +23,7 @@ import { KartenSymbol } from '../KartenSymbol';
 import { t, zahlWort } from '../../lib/sprache';
 import { tageSeit, zeitLang } from '../../lib/kartenZeit';
 import { useNutzerBoards } from '../../lib/eingang';
+import { trennbar } from '../../lib/silben';
 import { liveVerbunden } from '../../lib/liveStand';
 import { ticketsSetzen, useKanbanLive } from '../../lib/kanbanLive';
 
@@ -146,6 +147,7 @@ export function KanbanBody({ id, data }: { id: string; data: KanbanData }) {
   // als barrierefreier Weg ohne Ziehen erhalten.
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropAt, setDropAt] = useState<DropTarget | null>(null);
+  const gezogen = useRef(false);
   const dragOverCol = dropAt?.col ?? null;
   // WIP-Limit-Inline-Editor (M119): Spaltenindex mit offenem Zahlenfeld
   const [wipEdit, setWipEdit] = useState<number | null>(null);
@@ -170,9 +172,9 @@ export function KanbanBody({ id, data }: { id: string; data: KanbanData }) {
           if (!from || !to) continue;
           const f = from.getBoundingClientRect();
           const t = to.getBoundingClientRect();
-          const x1 = (f.right - rect.left) / scale;
+          const x1 = (f.right - rect.left) / scale + host.scrollLeft;   // M618: am Telefon rollen die Spalten waagerecht
           const y1 = (f.top + f.height / 2 - rect.top) / scale;
-          const x2 = (t.left - rect.left) / scale;
+          const x2 = (t.left - rect.left) / scale + host.scrollLeft;
           const y2 = (t.top + t.height / 2 - rect.top) / scale;
           const dep = kanban.items.find((x) => x.id === depId);
           const open = !!dep && dep.col < doneIdx;
@@ -407,10 +409,18 @@ export function KanbanBody({ id, data }: { id: string; data: KanbanData }) {
     ].filter(Boolean).join(', ');
     if (announce) {
       showToast(`${zahlWort(fresh.length, 'Aufgabe', 'Aufgaben')} eingesammelt${parts ? ` (${parts})` : ''}.`);
-    } else {
-      showToast(`⟳ Auto-Abgleich: ${fresh.length} neu${parts ? `, ${parts}` : ''}`);
+    } else if (!stillAbgleich.current) {
+      showToast(fresh.length
+        ? `${zahlWort(fresh.length, 'Aufgabe', 'Aufgaben')} ins Kanban übernommen${parts ? ` (${parts})` : ''}.`
+        : `Kanban abgeglichen: ${parts}.`);
     }
   };
+  /**
+   * M618: Der erste Abgleich nach dem Öffnen läuft still. Die Meldung (M68) sagte „⟳ Auto-Abgleich: 4 neu", sobald man
+   * ein Board nur aufschlug — Technikdeutsch über dem Inhalt, ohne dass jemand etwas getan hätte. Ändert sich danach
+   * etwas an den Quellen, während das Kanban offen ist, sagt sie es in einem Satz.
+   */
+  const stillAbgleich = useRef(true);
 
   // Auto-Einsammeln: solange der ⟳-Schalter aktiv ist, hält sich das Kanban
   // selbst aktuell. Debounced; loop-sicher, weil ein Lauf ohne Änderungen
@@ -428,7 +438,7 @@ export function KanbanBody({ id, data }: { id: string; data: KanbanData }) {
     // runDerived: Auto-Einsammeln ist aus den Boards rekonstruierbar und darf
     // deshalb nicht als „eigene Bearbeitung" zählen — sonst würde es direkt
     // beim Start das automatische Übernehmen eines neueren Sync-Stands blocken
-    const t = setTimeout(() => runDerived(() => syncFromBoards(false, !kanban.autoCollect)), 900);
+    const t = setTimeout(() => runDerived(() => { syncFromBoards(false, !kanban.autoCollect); stillAbgleich.current = false; }), 900);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [boards, kanban]);
@@ -441,26 +451,26 @@ export function KanbanBody({ id, data }: { id: string; data: KanbanData }) {
    */
   /** Ticket in Spalte `target` legen — optional an Position `at` innerhalb der
    *  Spalte (M215: Ziehen sortiert jetzt auch INNERHALB einer Spalte um) */
-  const tryMoveTo = (item: KanbanItem, target: number, position?: number) => {
+  const tryMoveTo = (item: KanbanItem, target: number, position?: number): boolean => {
     const col = Math.max(0, Math.min(done, target));
     // M295: Die Erledigt-Spalte ordnet nach Zeit — eine Zielposition gibt es dort nicht
     const at = col === done ? undefined : position;
-    if (col === item.col && at === undefined) return;
-    if (col === item.col && at !== undefined) { reorderInCol(item, col, at); return; }
+    if (col === item.col && at === undefined) return false;
+    if (col === item.col && at !== undefined) { reorderInCol(item, col, at); return true; }
     if (col > item.col) {
       const blockers = ticketBlockers(item, kanban);
       if (blockers.length > 0) {
         showToast(`Erst erledigen: ${blockers.join(' · ')}`);
-        return;
+        return false;
       }
       if (col === done && openSubs(item) > 0) {
         showToast(`☑ Noch ${zahlWort(openSubs(item), 'Checklisten-Punkt', 'Checklisten-Punkte')} offen.`);
-        return;
+        return false;
       }
     }
     if (wipFull(kanban, col)) {
       showToast(`WIP-Limit: „${cols[col]}" fasst höchstens ${zahlWort(wipLimitOf(kanban, col) ?? 0, 'Ticket', 'Tickets')}.`);
-      return;
+      return false;
     }
     // Beim Spaltenwechsel zusätzlich an die gewünschte Stelle einsortieren —
     // mitSpalte pflegt dabei den Erledigt-Stempel (Uhr der Auto-Archivierung, M293)
@@ -479,6 +489,7 @@ export function KanbanBody({ id, data }: { id: string; data: KanbanData }) {
     // M574: Geschafft — Mops, Boxer und Pixi freuen sich mit. Nur hier, wo der Nutzer das Ticket selbst nach „Erledigt"
     // bringt (Ziehen, Pfeil, Auswahl im Ticket); Abgleich, Live-Team und Rückgängig kommen hier nicht vorbei.
     if (col === done && item.col < done) arbeitMelden('erledigt');
+    return true;
   };
 
   /** Reihenfolge innerhalb EINER Spalte ändern (kein Spaltenwechsel, keine
@@ -839,15 +850,24 @@ export function KanbanBody({ id, data }: { id: string; data: KanbanData }) {
     // doppelt. Bleibt nach dem Entfernen nichts übrig, zeigt der Text den Tag.
     const anzeige = tags.length > 0 ? (it.text.replace(TAG_RE, '').replace(/\s{2,}/g, ' ').trim() || it.text) : it.text;
     return (
+    /* M618: Das ganze Ticket öffnet sein Fenster, nicht nur der Text — am Finger ist das der eine Weg zur Bedienung.
+       Auf dem Board gehört der Finger-Tipp der Karte (sie geht auf), erst in der offenen Karte dem Ticket. */
     <div
+      onClick={(e) => {
+        const el = e.target as HTMLElement;
+        if (gezogen.current || el.closest('button, input, a')) return;
+        if (el.closest('.react-flow__node:not(.pn-focused)') && window.matchMedia('(pointer: coarse)').matches) return;
+        setDetailId(it.id);
+      }}
       className={`kanban-item nodrag ${colIdx === done ? 'col-done' : colIdx === 0 ? 'col-first' : 'col-mid'} ${dragId === it.id ? 'dragging' : ''}`}
       key={it.id}
       data-kid={it.id}
       data-teil={it.id}
       onPointerDown={makeTicketDrag(() => colsRef.current, {
-        onStart: () => setDragId(it.id),
+        onStart: () => { gezogen.current = true; setDragId(it.id); },
         onMove: (target) => setDropAt(target),
         onDrop: (target) => {
+          setTimeout(() => { gezogen.current = false; }, 0);   // der Klick nach dem Loslassen öffnet nichts
           setDragId(null);
           setDropAt(null);
           if (target) tryMoveTo(it, target.col, target.index);
@@ -858,14 +878,16 @@ export function KanbanBody({ id, data }: { id: string; data: KanbanData }) {
         className={`kanban-item-text ${colIdx === done ? 'done-text' : ''}`}
         translate="no"
         title="Ticket öffnen (Details, Person, Verknüpfung)"
-        onClick={() => setDetailId(it.id)}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); setDetailId(it.id); } }}
       >
         {it.prio && colIdx < done && (
           <b className={`k-prio prio-${it.prio}`} title={`Priorität ${it.prio === 1 ? 'hoch' : it.prio === 2 ? 'mittel' : 'niedrig'}`}>
             {'!'.repeat(4 - it.prio)}{' '}
           </b>
         )}
-        {anzeige}
+        {trennbar(anzeige)}
       </span>
       <span className="kanban-item-actions">
         {colIdx > 0 && (
@@ -901,21 +923,19 @@ export function KanbanBody({ id, data }: { id: string; data: KanbanData }) {
             <em
               className={`k-subs ${openSubs(it) === 0 ? 'done' : ''}`}
               title={`Checkliste: ${it.subs!.filter((s) => s.done).length}/${it.subs!.length} erledigt – Ticket öffnen`}
-              onClick={() => setDetailId(it.id)}
             >☑ {it.subs!.filter((s) => s.done).length}/{it.subs!.length}</em>
           )}
           {colIdx < done && ticketBlockers(it, kanban).length > 0 && (
             <em
               className="k-blocked"
               title={`Blockiert durch: ${ticketBlockers(it, kanban).join(' · ')}`}
-              onClick={() => setDetailId(it.id)}
             ><ILock size={11} /></em>
           )}
           {(it.links?.length ?? 0) > 0 && (
-            <em className="k-links" title={`${zahlWort(it.links!.length, 'verknüpfte Karte', 'verknüpfte Karten')} – Ticket öffnen`} onClick={() => setDetailId(it.id)}><ILink size={11} />{it.links!.length}</em>
+            <em className="k-links" title={`${zahlWort(it.links!.length, 'verknüpfte Karte', 'verknüpfte Karten')} – Ticket öffnen`}><ILink size={11} />{it.links!.length}</em>
           )}
           {it.who && <em className="k-who" translate="no" title={it.who}>{it.who.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()}</em>}
-          {it.note && <em className="k-note" title="Hat Beschreibung – Ticket öffnen" onClick={() => setDetailId(it.id)}>≡</em>}
+          {it.note && <em className="k-note" title="Hat Beschreibung – Ticket öffnen">≡</em>}
           {it.link && (() => {
             const state = linkState(it.link!);
             return state === 'ok' ? (
@@ -1191,7 +1211,7 @@ export function KanbanBody({ id, data }: { id: string; data: KanbanData }) {
                 <input
                   className="kanban-col-name nodrag"
                   value={colName}
-                  title="Spalte umbenennen"
+                  title={`„${colName}“ – Spalte umbenennen`}
                   onChange={(e) => renameCol(colIdx, e.target.value)}
                 />
                 {wipEdit === colIdx ? (
@@ -1221,6 +1241,10 @@ export function KanbanBody({ id, data }: { id: string; data: KanbanData }) {
                     {filtering ? colItems.length : realCount}{lim ? `/${lim}` : ''}
                   </button>
                 )}
+                {/* M618: Archivieren und Löschen der Spalte erst, wenn der Zeiger auf dem Kopf steht oder der Name bearbeitet
+                    wird — als Pille über dem Namen, ohne ihm in Ruhe Platz zu nehmen. preventDefault: Der Tipp auf den
+                    Knopf nimmt dem Namensfeld nicht den Fokus, sonst verschwände er unter dem Finger. */}
+                <span className="kanban-col-tun nodrag" onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()}>
                 {colIdx === done && erledigteZumArchivieren.length > 0 && (
                   /* M293: die ganze Erledigt-Spalte auf einmal ins Archiv */
                   <button
@@ -1240,6 +1264,7 @@ export function KanbanBody({ id, data }: { id: string; data: KanbanData }) {
                     <IX size={10} />
                   </button>
                 )}
+                </span>
               </div>
               {colIdx === done && !grouped
                 ? renderDoneGroups(colItems)
@@ -1267,17 +1292,20 @@ export function KanbanBody({ id, data }: { id: string; data: KanbanData }) {
                         ...items.map((it) => renderItem(it, colIdx)),
                       ]);
                   })()}
+              {/* M618: Die Eingabe steht am Fuß der Spalte, in die sie einträgt — die Spalten reichen bis zum Kartenboden */}
+              {colIdx === 0 && (
+                <div className="kanban-add nodrag">
+                  <input
+                    placeholder="+ Neues Ticket…"
+                    value={newText}
+                    onChange={(e) => setNewText(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && addItem()}
+                  />
+                </div>
+              )}
             </div>
           );
         })}
-      </div>
-      <div className="kanban-add nodrag">
-        <input
-          placeholder="+ Neues Ticket…"
-          value={newText}
-          onChange={(e) => setNewText(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && addItem()}
-        />
       </div>
       {collectOpen && createPortal(
         /* M295: als Fenster über der App, wie das Ticket-Fenster — das Panel
@@ -1718,6 +1746,12 @@ export function KanbanBody({ id, data }: { id: string; data: KanbanData }) {
                 </div>
               </div>
 
+              {/* M618: Was die Knöpfe am Ticket tun, steht auch hier — am Finger ist es der einzige Ort dafür */}
+              <div className="ticket-tun">
+                {it.col > 0 && <button onClick={() => { if (tryMoveTo(it, Math.min(it.col, done) - 1)) setDetailId(null); }}><IChevronL size={14} /> <span translate="no">{cols[Math.min(it.col, done) - 1]}</span></button>}
+                {it.col < done && <button onClick={() => { if (tryMoveTo(it, it.col + 1)) setDetailId(null); }}><span translate="no">{cols[it.col + 1]}</span> <IChevronR size={14} /></button>}
+                <button className="ticket-weg" onClick={() => { remove(it); setDetailId(null); }}><ITrash size={14} /> Löschen</button>
+              </div>
               <div className="ticket-detail-foot">
                 Änderungen werden sofort gespeichert · Esc schließt
               </div>

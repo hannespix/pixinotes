@@ -217,6 +217,7 @@
 
 /* Fälligkeit am Kanban-Ticket */
 .kanban-due {
+  text-wrap: balance;   /* M618: bricht schmal in „Di., 05.01. ·" und „in 9 T.", nicht hinter der Zahl */
   flex-basis: 100%; border: none; background: var(--surface-dim); cursor: pointer;
   font-family: inherit; font-size: 10px; color: var(--muted); border-radius: var(--r-sm);
   padding: 2px 6px; text-align: left; margin-top: 2px;
