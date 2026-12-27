@@ -113,9 +113,6 @@
 @media (pointer: coarse) {
   /* Form-Anschlüsse NICHT dauerhaft einblenden — wie überall gilt seit
      M112: sichtbar erst bei Auswahl bzw. während des Verbindens */
-  /* feste Chip-Größe — Android rendert Emojis sonst übergroß und die
-     Buttons wachsen ineinander */
-  .shape-toolbar button { width: 34px; height: 32px; font-size: 15px; }
 
 }
 

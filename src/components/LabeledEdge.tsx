@@ -273,14 +273,14 @@ export function LabeledEdge({
       {/* Marker-Defs einmalig (React Flow eigene Marker sind fummelig bei Farbe) */}
       {labels && createPortal(<>
         <div
-          className={`edge-label nodrag nopan ${label || rahmenpfeil ? '' : 'empty'} ${selected ? 'selected' : ''}${rahmenpfeil ? ' rahmenpfeil' : ''}`}
+          className={`edge-label nodrag nopan ${label || rahmenpfeil || editing ? '' : 'empty'} ${selected ? 'selected' : ''}${rahmenpfeil ? ' rahmenpfeil' : ''}`}
           data-edge-id={id}
           data-reise-nr={rahmenpfeil ? reiseNr : undefined}
           style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
         >
           {editing ? (
             <input
-              autoFocus className="edge-label-input" value={draft} placeholder="Beziehung…"
+              autoFocus className="edge-label-input" value={draft} placeholder="Beziehung…" size={Math.max(8, draft.length)}
               onChange={(e) => setDraft(e.target.value)} onBlur={commit}
               onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') setEditing(false); }}
             />
@@ -296,6 +296,9 @@ export function LabeledEdge({
               <span className={`edge-label-text${rahmenpfeil && !label ? ' rp-leer' : ''}`} translate="no" onClick={() => { setDraft(label); setEditing(true); }} title="Klick: Beziehung benennen">
                 {label || '+'}
               </span>
+              {/* M618: Stil und Löschen hängen als eigene Pille am Kasten — er ist damit genau so breit wie sein Text, in
+                  Ruhe wie beim Zeigen; vorher hielt das unsichtbare ✕ rechts seinen Platz frei */}
+              <span className="edge-label-tun">
               <button
                 className="edge-kind-btn"
                 title={`Stil: ${KIND_LABEL[kind]} (klicken zum Wechseln)`}
@@ -304,6 +307,7 @@ export function LabeledEdge({
                 {KIND_LABEL[kind][0]}
               </button>
               <button className="edge-label-x" title="Verbindung löschen" onClick={() => removeEdge(id)}>✕</button>
+              </span>
             </>
           )}
         </div>

@@ -5,7 +5,6 @@
 /* In Ruhe nur die runde Marke — Chip, Stil-Knopf und ✕ erst beim Überfahren oder gewählt */
 .edge-label.rahmenpfeil { padding: 2px; gap: 4px; }
 .edge-label.rahmenpfeil:not(:hover):not(.selected) { background: none; border-color: transparent; box-shadow: none; padding: 0; }
-.edge-label.rahmenpfeil:not(:hover):not(.selected) .edge-label-x { display: none; }
 .edge-label.rahmenpfeil:is(:hover, .selected) { padding-right: 4px; }
 .rahmenpfeil-nr {
   min-width: 22px; height: 22px; padding: 0 6px; border-radius: var(--r-pill);

@@ -316,8 +316,9 @@ console.log('\n════ F: Board nur zum Lesen ════');
   };
   const n = await pruefKarte('no', ['.react-flow__node[data-id="no"] .color-dot'], []);
   pruefe('F1 Notiz: kein Farbpunkt', n.weg.length === 0, n);
-  const f = await pruefKarte('fo', ['.react-flow__node[data-id="fo"] .shape-toolbar'], [], 20, 20);
-  pruefe('F2 Form: keine Form-Leiste (Form, Farbe)', f.weg.length === 0, f);
+  // M618: Form und Farbe stehen in der Auswahl-Leiste statt unter der Form
+  const f = await pruefKarte('fo', ['[data-taste="form-menue"]', '.sel-form-menu'], [], 20, 20);
+  pruefe('F2 Form: kein „Form und Farbe"', f.weg.length === 0, f);
   const d = await pruefKarte('di', ['.react-flow__node-toolbar.mm-toolbar', '.mm-toolbar'], []);
   pruefe('F3 Diagramm: keine Leiste „＋ Schritt" unter der Karte', d.weg.length === 0, d);
   const z = await pruefKarte('ti', ['.react-flow__node[data-id="ti"] .time-rec', '.react-flow__node[data-id="ti"] .time-add'], ['.react-flow__node[data-id="ti"] .time-views', '.react-flow__node[data-id="ti"] .time-nav button[title="Weiter"]']);

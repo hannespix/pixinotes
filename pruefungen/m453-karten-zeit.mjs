@@ -4,7 +4,7 @@
  *   A  Anlage setzt angelegt/geaendert; Verschieben (Pfeiltasten) ändert den Zeitpunkt nicht, Text schon;
  *      Strg+Z stellt Text UND Zeitpunkt zurück; Neuladen erhält die Zeitpunkte; alte Karten ohne Zeitpunkt
  *      bekommen kein erfundenes Datum.
- *   B  Fokus: „Geändert vor 10 Tagen" unter dem Titel, genaue Zeit im Tooltip; ohne Zeitpunkt „Änderung unbekannt".
+ *   B  Fokus: „Geändert vor 10 Tagen" unter dem Titel, genaue Zeit im Tooltip; ohne Zeitpunkt steht dort nichts (M618).
  *   C  Suche (Strg+K): Alter am Treffer; „Zuletzt geändert zuerst" ordnet neueste zuerst, Unbekanntes ans Ende;
  *      ohne Suchwort die zuletzt geänderten Karten.
  *   D  Board-Briefing (ohne KI): „Lange unberührt" nennt die seit 40 Tagen unveränderte Karte und die E-Mail ohne
@@ -142,7 +142,8 @@ const fokusZeile = async (karte) => {
 const f1 = await fokusZeile('e1');
 pruefe('B1 E-Mail von vor 10 Tagen: „Geändert vor 10 Tagen", genaue Zeit im Tooltip', /Geändert vor 10 Tagen/.test(f1.zeile) && /Zuletzt geändert: \d/.test(f1.tipp) && f1.datum.startsWith('2026-10-2'), f1);
 const f3 = await fokusZeile('e3');
-pruefe('B2 ohne Zeitpunkt: „Änderung unbekannt" (kein Datum)', /Änderung unbekannt/.test(f3.zeile) && !/Geändert vor/.test(f3.zeile), f3);
+// M618: „Änderung unbekannt" sagte im Kopf nichts, was hilft — das ⋯-Menü nennt es weiter (m463 C3)
+pruefe('B2 ohne Zeitpunkt: Der Kopf sagt nichts zur Änderung (kein Datum)', !/unbekannt|Geändert vor/.test(f3.zeile), f3);
 
 // ---------- C: Suche ----------
 console.log('C  Strg+K: Alter am Treffer, nach Änderung ordnen');

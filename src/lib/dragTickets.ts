@@ -87,17 +87,31 @@ export function makeTicketDrag(rootOf: () => HTMLElement | null, opts: Options) 
      * hört auf touchmove; der Zug selbst arbeitet mit Zeiger-Ereignissen. Ab dem Greifen kommen die touchmove
      * deshalb nicht mehr beim Board an.
      */
-    const keinSchwenk = (ev: TouchEvent) => { ev.stopPropagation(); };
+    // M618: … und die Spalten rollen nicht weg: Am Telefon lassen sie sich waagerecht rollen, der Finger gehört ab dem
+    // Greifen aber dem Ticket. Der Hörer hängt deshalb schon ab dem Aufsetzen (nicht passiv), wirkt aber erst im Zug.
+    const keinSchwenk = (ev: TouchEvent) => { if (!dragging) return; ev.stopPropagation(); if (ev.cancelable) ev.preventDefault(); };
+    /** M618: Am Rand der rollenden Spalten geht es von selbst weiter — so erreicht der Finger auch die Spalte daneben */
+    let rand = 0; let lx = startX; let ly = startY;
+    const amRand = () => {
+      const w = rootOf();
+      if (!dragging || !w || w.scrollWidth <= w.clientWidth + 2) { rand = 0; return; }
+      const r = w.getBoundingClientRect();
+      const v = lx > r.right - 40 ? 1 : lx < r.left + 40 ? -1 : 0;
+      const vor = w.scrollLeft;
+      if (v) w.scrollLeft += v * 9;
+      if (w.scrollLeft !== vor) opts.onMove(targetAt(lx, ly, w), lx, ly);
+      rand = requestAnimationFrame(amRand);
+    };
 
     const begin = () => {
       if (dragging) return;
       dragging = true;
       window.clearTimeout(holdTimer);
-      if (touch) window.addEventListener('touchmove', keinSchwenk, { capture: true, passive: true });
       try { node.setPointerCapture(e.pointerId); } catch { /* Zeiger schon weg */ }
       // Kurzes Rütteln als Rückmeldung, dass der Zug greift (nur wo vorhanden)
       navigator.vibrate?.(12);
       opts.onStart();
+      rand = requestAnimationFrame(amRand);
     };
 
     const onMove = (ev: PointerEvent) => {
@@ -112,6 +126,7 @@ export function makeTicketDrag(rootOf: () => HTMLElement | null, opts: Options) 
         begin();
       }
       ev.preventDefault(); // kein Textmarkieren/Scrollen während des Zugs
+      lx = ev.clientX; ly = ev.clientY;
       opts.onMove(targetAt(ev.clientX, ev.clientY, rootOf()), ev.clientX, ev.clientY);
     };
 
@@ -132,6 +147,7 @@ export function makeTicketDrag(rootOf: () => HTMLElement | null, opts: Options) 
 
     function cleanup() {
       dragging = false;
+      cancelAnimationFrame(rand);
       window.clearTimeout(holdTimer);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
@@ -143,6 +159,9 @@ export function makeTicketDrag(rootOf: () => HTMLElement | null, opts: Options) 
     window.addEventListener('pointermove', onMove, { passive: false });
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onCancel);
-    if (touch) holdTimer = window.setTimeout(begin, HOLD_MS);
+    if (touch) {
+      window.addEventListener('touchmove', keinSchwenk, { capture: true, passive: false });
+      holdTimer = window.setTimeout(begin, HOLD_MS);
+    }
   };
 }
