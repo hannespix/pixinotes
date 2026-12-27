@@ -5,6 +5,7 @@ import { KUERZEL, taste } from '../lib/tasten';
 import { MailLink } from './MailLink';
 import { sprache } from '../lib/sprache';
 import { NeuesteZuerst } from './NeuesteZuerst';
+import { IArrange, ILink, INote, IPlus, ISearch, IUndo } from './Icons';
 
 /**
  * Die Hilfe (Fragezeichen im Dock): sechs Abschnitte in Alltagssprache, dazu Impressum
@@ -80,6 +81,7 @@ export function HelpOverlay() {
   const setOpen = useBoard((s) => s.setHelpOpen);
   const helpSection = useBoard((s) => s.helpSection);
   const bodyRef = useRef<HTMLDivElement | null>(null);
+  const finger = window.matchMedia('(pointer: coarse)').matches;   // M619: erster Abschnitt je Eingabeart
   const [active, setActive] = useState<string>('start');
   // Zwei Seiten in einem Fenster: die Hilfe selbst und „Was ist neu"
   const [seite, setSeite] = useState<'hilfe' | 'neu'>('hilfe');
@@ -94,6 +96,8 @@ export function HelpOverlay() {
     const q = query.trim().toLowerCase();
     const body = bodyRef.current;
     if (!body) return;
+    // M619: Was die Suche aufgeklappt hat, klappt sie auch wieder zu; von Hand Geöffnetes bleibt
+    for (const d of body.querySelectorAll<HTMLDetailsElement>('details[data-suche]')) { d.open = false; delete d.dataset.suche; }
     if (!q) {
       setHits(null);
       body.classList.remove('help-filtering');
@@ -116,6 +120,12 @@ export function HelpOverlay() {
       }
       if (all && total > 0) res[s.id] = total;
       el?.classList.toggle('help-hit', all && total > 0);
+      // M619: Treffer in einem zugeklappten Teil sichtbar machen — sonst zählt die Suche etwas, das man nicht sieht
+      if (all) for (const d of el?.querySelectorAll('details') ?? []) {
+        const inhalt = (d.textContent ?? '').toLowerCase();
+        const w = inhalt.split(/[^\p{L}\p{N}#+@-]+/u).filter((x) => x.length > 1);
+        if (!d.open && tokens.some((t) => tokenHits(t, inhalt, w) > 0)) { d.open = true; d.dataset.suche = 'an'; }
+      }
     }
     body.classList.add('help-filtering');
     setHits(res);
@@ -176,6 +186,7 @@ export function HelpOverlay() {
             <section id="help-neu">
               <p>Die letzten Ausbaustufen in Kürze, neueste zuerst. Welche Fassung gerade läuft, steht am Fuß der Hilfe.</p>
               <ul><NeuesteZuerst>
+                <li><b>Aus einem Guss (M619):</b> Das <b>⋯ der Leiste unten</b> ist geordnet wie jedes andere Menü – erst tun, dann <b>Weitergeben</b>, dann <b>Aufräumen</b>, die Tastenkürzel stehen rechts. „Als App installieren“ liegt jetzt unter Einstellungen → Aussehen. In der Spalte ist nur noch der Ort markiert, an dem du gerade bist, alle Zahlen stehen auf einer Kante, <b>Impressum und Datenschutz</b> sitzen an ihrem Fuß. Begrüßung und Hinweise nennen am Handy Gesten statt Tasten. Tagesnotiz, App von URL und Boxer haben eigene Symbole. Die <b>Übersicht</b> ist lesbar: Projekte brechen in Zeilen um, die Vorschau füllt ihre Kachel, weiter unten rollst du hin. Und die Hilfe beginnt mit sechs kurzen Punkten.</li>
                 <li><b>Zwei Fenster, ein Stand (M616):</b> Ist PixiNotes doppelt offen, schreibt weiterhin nur eines der Fenster. Jetzt gilt das von der ersten Sekunde an: Ein frisch geöffnetes Fenster kann nicht mehr überschreiben, was du im anderen eben geändert hast, und wer mit „Hier weiterarbeiten“ übernimmt oder das andere Fenster schließt, bekommt immer dessen letzten Stand.</li>
                 <li><b>Weg abspielen (M615):</b> Erzähle, was zusammengehört: Karte antippen und <b>W</b> drücken (oder „Mehr“ → „Weg abspielen“) – der Weg baut sich Schritt für Schritt auf. Erst zeichnen sich die Pfeile, dann erscheinen ihre Karten, das Ziel mit goldenem Rand zuletzt. Auf dem Board läuft er von selbst, beim Vorführen (Oberfläche ausgeblendet oder Rahmen-Reise) wartet er auf dich: → oder Leertaste oder ein Tipp auf die freie Fläche geht weiter, ← zurück, P hält an, Esc beendet. Karten bleiben dabei bearbeitbar. Ist der Weg größer als das Bild, fährt die Ansicht mit. „Als Aufbau übernehmen“ in der kleinen Leiste macht aus ihm gewöhnliche Aufbau-Schritte, die du danach ändern kannst.</li>
                 <li><b>Den ganzen Weg sehen (M614):</b> Tippe eine Karte an – alles, was zu ihr hin- und von ihr wegführt, leuchtet, der Rest tritt zurück, und ein Licht läuft den Weg entlang. Die Linien gehen von der Farbe des einen Bereichs in die des nächsten über, das Ziel bekommt einen goldenen Rand, eigene Pfeilfarben bleiben. Zeige mit der Maus auf eine Linie: Nur sie und ihre zwei Karten treten hervor. Läuft ein Pfeil unter einer Karte, scheint er dabei gestrichelt durch. Esc oder ein Tipp ins Leere löst es. Am Handy leuchtet der Weg, wenn du die Karte wieder schließt; überall auch unter „Mehr“ → „Weg hervorheben“. Abschalten: Einstellungen → Board.</li>
@@ -543,14 +554,26 @@ export function HelpOverlay() {
 
             <section id="help-start">
               <h3>Erste Schritte</h3>
-              <p>PixiNotes ist ein Whiteboard: eine Fläche voller Karten. Alles bleibt <b>lokal in deinem Browser</b> – kein Konto, kein Server.</p>
-              <h4>Karten anlegen</h4>
+              {/* M619: das Nötigste in unter einer Minute — sechs Punkte, am Finger ohne Tasten. Alles Weitere klappt darunter auf. */}
+              <p>Eine unendliche Fläche voller Karten. Alles bleibt <b>in diesem Browser</b> – kein Konto, kein Server.</p>
+              <ul className="help-kurz">
+                <li><INote size={18} /><span><b>Notiz anlegen:</b> {finger ? 'Doppeltipp' : 'Doppelklick'} auf die freie Fläche, dann losschreiben.</span></li>
+                <li><IPlus size={18} /><span><b>Mehr als Notizen:</b> ＋ unten zeigt Kanban, Tabelle, Kalender und alles andere.{finger ? '' : ' Dateien ziehst du einfach aufs Board.'}</span></li>
+                <li><IArrange size={18} /><span><b>Bewegen:</b> {finger ? 'Ein Finger schiebt die Fläche, zwei zoomen.' : 'Mausrad schiebt die Fläche, mit Strg zoomt es.'} Karten ziehst du an der Oberkante.</span></li>
+                <li><ILink size={18} /><span><b>Verbinden:</b> {finger ? 'Karte antippen' : 'Auf eine Karte zeigen'}, dann von einem Punkt am Rand zur nächsten Karte ziehen.</span></li>
+                <li><ISearch size={18} /><span><b>Finden:</b> {finger ? 'Die Lupe oben' : 'Strg+K'} durchsucht alles und führt Befehle aus.</span></li>
+                <li><IUndo size={18} /><span><b>Ausprobieren:</b> Der Pfeil oben macht jeden Schritt rückgängig{finger ? '' : ' (Strg+Z)'}. Gespeichert wird von selbst.</span></li>
+              </ul>
+              <details className="help-mehr">
+              <summary><h4>Karten anlegen</h4></summary>
               <ul>
                 <li><b>Doppelklick</b> auf die Fläche legt eine Notiz an.</li>
                 <li><b>＋</b> im Dock öffnet die Modul-Palette: alle Module als Kacheln in fünf Gruppen (Notieren &amp; Rechnen · Planen · Ablauf · Einfügen · Ordnen), darunter deine Vorlagen. Oben suchen („excel", „gantt" …), Enter legt den ersten Treffer an.</li>
                 <li><b>Strg+V</b> fügt Bilder und Screenshots ein. E-Mails, PDFs, Bilder und Dateien einfach aufs Board ziehen. Ist eine Notiz im Fokus geöffnet, landet Eingefügtes am Ende ihres Texts; Strg+D dupliziert erst nach Esc.</li>
               </ul>
-              <h4>Bewegen, Größe, Zoom</h4>
+              </details>
+              <details className="help-mehr">
+              <summary><h4>Bewegen, Größe, Zoom</h4></summary>
               <ul>
                 <li>Karten am <b>Griff</b> über der Oberkante oder an der Titelzeile ziehen, am Rand die Größe ändern.</li>
                 <li>Karten wachsen mit ihrem Inhalt. Wer selbst zieht, bestimmt die Größe; läuft der Inhalt über, bietet ein <b>⤢-Chip</b> einmaliges Anpassen an.</li>
@@ -558,22 +581,27 @@ export function HelpOverlay() {
                 <li>Zoomen mit <b>Strg+Rad</b> oder Pinch; das Rad allein verschiebt. <b>F</b> passt die Auswahl ein, <b>0</b> stellt 100 % ein (im Fokus: die Karte wieder eingepasst), <b>Esc</b> beendet den Fokus.</li>
                 <li>Die <b>Minimap</b> erscheint ab zehn Karten; ein Klick darauf springt an die Stelle.</li>
               </ul>
-              <h4>Auswahl-Leiste</h4>
+              </details>
+              <details className="help-mehr">
+              <summary><h4>Auswahl-Leiste</h4></summary>
               <ul>
                 <li>Karte anklicken → die Leiste sitzt an der Karte: <b>Duplizieren · Teilen · ⋯ · Löschen</b>.</li>
                 <li>Im <b>⋯</b>: Kommentar, Eigenschaften, In Board verschieben, Schrift &amp; Größe, KI, Ausrichten &amp; Verteilen, Als Kachel zeigen, Auto-Größe, Nachschlagen, Als Vorlage speichern, Archivieren. „Formatiert kopieren" steht im Teilen-Dialog.</li>
                 <li>Bei einem Rahmen kommt <b>„Rahmen"</b> dazu: Umbenennen, Tönung, Inhalt anordnen, Duplizieren und In Board verschieben (samt Inhalt), bei mehreren Rahmenpfeilen die Reihenfolge der Ausgänge.</li>
               </ul>
-              <h4>Board</h4>
+              </details>
+              <details className="help-mehr">
+              <summary><h4>Board</h4></summary>
               <ul>
                 <li>Im Dock unter <b>⋯ → „Anordnen &amp; Hintergrund“</b> sortierst du Karten mit „Fluss horizontal“, „Raster“, „Kompakt packen“ und weiteren Anordnungen. Strg+Z nimmt die Anordnung zurück. Dort findest du auch den Raster-Fang und die Tönung für das aktuelle Board.</li>
-                <li>Unter <b>Einstellungen → Board → Hintergrund</b> wählst du <b>Clean</b> für eine glatte Fläche, <b>Dots</b> für Punkte, <b>Linien</b> oder <b>Kreuze</b>. Die Wahl gilt für alle Boards auf diesem Gerät und ist unabhängig vom Einrasten. Bis zur ersten Auswahl siehst du wie gewohnt Punkte und bei aktivem Raster-Fang Linien.</li>
+                <li>Unter <b>Einstellungen → Board → Hintergrund</b> wählst du <b>Glatt</b>, <b>Punktiert</b>, <b>Linien</b> oder <b>Kreuze</b>. Die Wahl gilt für alle Boards auf diesem Gerät und ist unabhängig vom Einrasten. Bis zur ersten Auswahl siehst du wie gewohnt Punkte und bei aktivem Raster-Fang Linien.</li>
                 <li><b>Strg+K</b> sucht überall – auch Personen, Eigenschaften und #Tags, im Text von Bildern und im Inhalt von PDFs und Dokumenten (mit Seitenzahl), ohne Umlaute („strasse“ findet „Straße“) und mit Tippfehlern. <b>Strg+Z / Strg+Y</b> machen rückgängig und wiederholen. Die <b>Zurück-Taste</b> des Browsers führt zum vorigen Board, zurück aus Übersicht, Fokus und Fenstern.</li>
                 <li><b>Archivieren:</b> Karte → ⋯ → „Archivieren". Dock ⋯ → „Archiv einblenden" zeigt Archiviertes gedimmt; dort „Zurückholen".</li>
                 <li><b>Übereinander legen:</b> Beim Ziehen weichen andere Karten aus – auch in Rahmen, dort bleiben sie in ihrem Rahmen (M567); ist ein Rahmen voll, rücken sie auf oder tauschen den Platz (M572). Kurz über einer Karte <b>stillhalten</b> legt die gezogene darauf (Stapel); mit gedrückter <b>Alt</b>-Taste weicht nichts aus und die Karte landet frei.</li>
                 <li>Unter <b>Einstellungen → Board → Einrasten</b> richten <b>Fanglinien</b> gezogene Karten an anderen Karten aus. <b>Raster</b> lässt sie an festen Rasterpunkten einrasten (Alt+R). Mit <b>Aus</b> oder mit Strg beim Ziehen legst du Karten frei ab.</li>
                 <li>Du startest mit einem leeren Board. Beispiele zum Ausprobieren: ＋ Neu am Fuß der Navigation → „Beispiel-Umgebung hinzufügen".</li>
               </ul>
+              </details>
             </section>
 
             <section id="help-ordnung">
@@ -702,7 +730,7 @@ export function HelpOverlay() {
               </ul>
               <h4>Als App installieren</h4>
               <ul>
-                <li><b>⋯ der Leiste unten → „Als App installieren …“</b> oder Strg+K „Als App installieren“: PixiNotes bekommt ein eigenes Fenster, einen Eintrag im Startmenü bzw. auf dem Home-Bildschirm und läuft offline.</li>
+                <li><b>Einstellungen → Aussehen → „Als App installieren“</b> oder Strg+K „Als App installieren“: PixiNotes bekommt ein eigenes Fenster, einen Eintrag im Startmenü bzw. auf dem Home-Bildschirm und läuft offline.</li>
                 <li>Bietet der Browser es nicht an, zeigt das Fenster den Grund und den Weg im Menü: <b>Chrome</b> ⋮ → „Speichern und teilen“ → „Seite als App installieren …“ · <b>Edge</b> … → „Apps“ → „Diese Website als App installieren“ · <b>Safari (Mac)</b> Ablage → „Zum Dock hinzufügen“ · <b>iPhone/iPad</b> Teilen → „Zum Home-Bildschirm“ · <b>Android</b> ⋮ → „App installieren“.</li>
                 <li><b>Firefox:</b> Neuere Fassungen unter Windows bieten „Zur Taskleiste hinzufügen“ (eigenes Fenster). Auf Mac und Linux installiert Firefox keine Web-Apps.</li>
                 <li><b>Schon installiert?</b> Dann bietet der Browser „In App öffnen“ statt „Installieren“; alle Apps unter chrome://apps bzw. edge://apps.</li>

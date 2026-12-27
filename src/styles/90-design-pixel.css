@@ -19,7 +19,7 @@
    so behalten Titel ihre Größe und Zeilenhöhe, ohne dass jede Stelle eine eigene Größe braucht. Fett gibt es in
    einer Pixelschrift nicht (ein künstlich verdicktes Pixel verschmiert) — die Rangordnung trägt die Form. */
 html[data-design='pixel']:not([data-lesbar='an']) :is(
-  .logo, .modal-head h2, .help-body h3, .ovc-space-name, .focus-title b, .bub-leer b,
+  .logo, .modal-head h2, .nav-head > b, .taskhub-head h2, .onb h2, .leer-titel, .help-body h3, .ovc-space-name, .focus-title b, .bub-leer b,
   .drag-title, .kanban-title, .minutes-title, .week-title, .time-title,
   .presenter-slide h3, .slide-bubbles-titel,
   .bn-block-content[data-content-type='heading']

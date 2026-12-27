@@ -22,7 +22,7 @@ import { uid, type AppNode, type ShapeKind } from '../types';
 import { findFreeSpot } from '../lib/arrange';
 import type { ArrangeMode } from '../lib/anordnen';
 import {
-  IAppWindow, IArrange, IInstallieren, IBookmark, ICalendar, ICircles, ICompact, IDiagram, IDiamond, IDownload, IFileText, IEraser, IFlowH, IFlowV,
+  IAppWeb, IAppWindow, IArrange, IAugeZu, IBoxer, IFit, ITagesnotiz, IBookmark, ICalendar, ICircles, ICompact, IDiagram, IDiamond, IDownload, IFileText, IEraser, IFlowH, IFlowV,
   IFolder, IFrame, IGantt, IGridLayout, IGridSnap, IHighlighter, IKanban, ILanes, IMinutes, IMore, IMousePointer, INote,
   ICopy, IImage, IMail, IPaperclip, IPen, IPill, IPlay, IPlus, IQuadrant, ISearch, ISigma, ISquare, IStack, ITimelineIcon, ITimer, IWand, IWeek, IX,
  IBubbles , IUsers, IArchive, IFolien, IUhr, IPerson, IFluessig, IPixi, IHund
@@ -32,7 +32,6 @@ import { ablageNehmen, ablageVerwerfen } from '../lib/kontextmenue';
 import { t, zahlWort } from '../lib/sprache';
 import { taste } from '../lib/tasten';
 import { nurBoardSetzen } from '../lib/nurBoard';
-import { appInstallieren } from '../lib/appInstallieren';
 
 /**
  * Das Werkzeug-Dock — drei Knöpfe: ＋ öffnet die Modul-Palette (M316: alle
@@ -390,7 +389,7 @@ export function Dock() {
     { id: 'notiz', gruppe: 'Notieren & Rechnen', name: 'Notiz', suchwort: 'text schreiben markdown checkliste', icon: <INote size={18} />, tun: () => add(() => makeNote(centerPos())) },
     {
       id: 'tagesnotiz', gruppe: 'Notieren & Rechnen', name: 'Tagesnotiz', hinweis: 'Notiz mit dem heutigen Datum als Überschrift', suchwort: 'heute datum journal tagebuch',
-      icon: <ICalendar size={18} />,
+      icon: <ITagesnotiz size={18} />,
       tun: () => add(() => {
         const heading = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
         return makeNote(centerPos(), {
@@ -428,7 +427,7 @@ export function Dock() {
     { id: 'foto', gruppe: 'Einfügen', name: 'Foto', hinweis: 'Foto aufnehmen oder aus der Mediathek wählen (iPhone/iPad)', suchwort: 'kamera mediathek bild aufnehmen', icon: <IImage size={18} />, tun: () => fotoRef.current?.click() },
     { id: 'zwischenablage', gruppe: 'Einfügen', name: 'Zwischen\u00adablage', hinweis: 'Bild aus der Zwischenablage einfügen (am PC: Strg+V)', suchwort: 'einfügen paste screenshot kopiert', icon: <ICopy size={18} />, tun: () => void ausZwischenablage() },
     { id: 'app', gruppe: 'Einfügen', name: 'Eigene App', hinweis: 'Eine HTML-Datei als lauffähige App-Karte', suchwort: 'html widget programm', icon: <IAppWindow size={18} />, tun: () => happFileRef.current?.click() },
-    { id: 'appurl', gruppe: 'Einfügen', name: 'App von URL', hinweis: 'HTML-App von einer Internet-Adresse', suchwort: 'link einbetten web adresse', icon: <IAppWindow size={18} />, tun: () => void addHtmlAppUrl() },
+    { id: 'appurl', gruppe: 'Einfügen', name: 'App von URL', hinweis: 'HTML-App von einer Internet-Adresse', suchwort: 'link einbetten web adresse', icon: <IAppWeb size={18} />, tun: () => void addHtmlAppUrl() },
     // M466: Mails aus Microsoft 365 holen — das Fenster lädt erst beim Klick
     { id: 'outlook', gruppe: 'Einfügen', name: 'Outlook', hinweis: 'Mails aus Microsoft 365 als E-Mail-Karte aufs Board holen', suchwort: 'mail mails e-mail email postfach posteingang microsoft 365 exchange', icon: <IMail size={18} />, tun: () => { setAddMenu(false); window.dispatchEvent(new CustomEvent('pixinotes:outlook')); } },
     { id: 'rahmen', gruppe: 'Ordnen', name: 'Rahmen', hinweis: 'Benannter Rahmen auf dem Board, nimmt seine Karten mit – nicht der Bereich in der Übersicht', suchwort: 'gruppe bereich zusammenfassen', icon: <IFrame size={18} />, tun: () => add(() => makeFrame(centerPos(640, 420))) },
@@ -440,7 +439,7 @@ export function Dock() {
     // M501: Pixi, das Maskottchen — es ordnet nichts, es hält gute Laune auf dem Board (seit M570 eigene Gruppe)
     { id: 'pixi', gruppe: 'Gute Laune', name: 'Pixi', hinweis: 'Kleines Maskottchen: schaut dem Zeiger nach und hat immer etwas vor', suchwort: 'maskottchen figur pixel freund augen gute laune spass spaß fun deko', icon: <IPixi size={18} />, tun: () => add(() => makePixi(centerPos(192, 192))) },
     { id: 'mops', gruppe: 'Gute Laune', name: 'Mops', hinweis: 'Pixel-Mops: schielt, niest, bettelt, folgt dem Zeiger mit den Augen und schnarcht nach langer Ruhe', suchwort: 'hund mops maskottchen figur pixel tier augen gute laune spass spaß fun deko', icon: <IHund size={18} />, tun: () => add(() => makeHund(centerPos(168, 222), 'mops')) },
-    { id: 'boxer', gruppe: 'Gute Laune', name: 'Boxer', hinweis: 'Pixel-Boxer: boxt, sabbert, wackelt, folgt dem Zeiger mit den Augen und schnarcht nach langer Ruhe', suchwort: 'hund boxer maskottchen figur pixel tier augen gute laune spass spaß fun deko', icon: <IHund size={18} />, tun: () => add(() => makeHund(centerPos(216, 318), 'boxer')) },
+    { id: 'boxer', gruppe: 'Gute Laune', name: 'Boxer', hinweis: 'Pixel-Boxer: boxt, sabbert, wackelt, folgt dem Zeiger mit den Augen und schnarcht nach langer Ruhe', suchwort: 'hund boxer maskottchen figur pixel tier augen gute laune spass spaß fun deko', icon: <IBoxer size={18} />, tun: () => add(() => makeHund(centerPos(216, 318), 'boxer')) },
     // M500: Flüssige Schrift (Liquid Type) — ein Blickfang, der nichts ordnet; seit M570 bei „Gute Laune“
     { id: 'fluessig', gruppe: 'Gute Laune', name: 'Flüssige Schrift', hinweis: 'Ein kurzer Text als Flüssigkeit – mit der Maus schubsen, gedrückt halten lässt sie platzen', suchwort: 'liquid type flüssig tropfen schrift überschrift titel animation blickfang gute laune spass spaß fun deko', icon: <IFluessig size={18} />, tun: () => add(() => makeFluessig(centerPos(440, 220))) },
   ];
@@ -457,6 +456,8 @@ export function Dock() {
     anhaengeMitnehmen([t.node], new Map([[t.node.id, neu.id]]));   // M390: Datei/Tool der Vorlage mitnehmen
     return neu;
   });
+  /** M619: Kürzel rechts am Eintrag, dieselbe Gestalt wie im Rechtsklick-Menü (am Finger ausgeblendet) */
+  const kuerzel = (id: string) => <kbd className="kontext-taste">{taste(id)}</kbd>;
   const grobeZeiger = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
 
   return (
@@ -527,7 +528,7 @@ export function Dock() {
           {treffer.length === 0 && vorlagenTreffer.length === 0 && (
             <div className="modul-leer">Nichts gefunden. Dateien lassen sich auch direkt aufs Board ziehen.</div>
           )}
-          <div className="dock-menu-foot">Dateien und E-Mails einfach aufs Board ziehen · Strg+V für Screenshots</div>
+          {!grobeZeiger && <div className="dock-menu-foot">Dateien und E-Mails einfach aufs Board ziehen · Strg+V für Screenshots</div>}
         </div>
       )}
       <div className="dock-add-wrap">
@@ -570,6 +571,8 @@ export function Dock() {
           Anordnen) öffnen als eigene Flyouts am selben Anker — maximal zwei Ebenen. */}
       <div className="dock-add-wrap">
         {moreMenu && (
+          /* M619: Gruppen wie jedes ⋯-Menü (UMBAU §2): Tun · Weitergeben · Aufräumen; Kürzel rechts wie im Rechtsklick-Menü.
+             „Als App installieren" gehört zur App, nicht zum Board: Einstellungen → Aussehen und Strg+K. */
           <div className="dock-menu dock-menu-more">
             <button
               onClick={() => { setMoreMenu(false); setAiMenu(true); }}
@@ -578,25 +581,13 @@ export function Dock() {
             >
               <IWand size={16} /> KI-Assistent …
             </button>
-            {/* Die neun Anordnungen, Gitter und Hintergrund liegen in einem Flyout;
-                die Voreinstellung (Fluss horizontal) steht dort an erster Stelle. */}
             <button
-              onClick={() => { setMoreMenu(false); setArrangeMenu(true); }}
-              disabled={arranging}
-              title="Anordnung wählen, Gitter, Hintergrund"
-              aria-label="Anordnen"
+              onClick={() => { setMoreMenu(false); setPresenting(true); }}
+              data-taste="praesentieren"
+              title="Präsentationsmodus (Karten als Folien)"
+              aria-label="Präsentieren"
             >
-              <IArrange size={16} /> Anordnen &amp; Hintergrund …
-            </button>
-            <div className="dock-menu-label">Board</div>
-            {/* M391: Der Weg zur Zusammenarbeit steht auch am Board selbst — am Telefon gibt es die linke Spalte nicht */}
-            <button
-              onClick={() => { setMoreMenu(false); window.dispatchEvent(new CustomEvent('pixinotes:freigabe-oeffnen', { detail: {} })); }}
-              data-taste="dock-gemeinsam"
-              title="Andere per Link einladen – live im selben Board"
-              aria-label="Gemeinsam bearbeiten"
-            >
-              <IUsers size={16} /> {alsGast ? 'Gemeinsames Board …' : 'Gemeinsam bearbeiten …'}
+              <IPlay size={16} /> Präsentieren{kuerzel('praesentation')}
             </button>
             {/* M377: Punkte kleben — Karten antippen, jede Person einen Punkt je Karte */}
             <button
@@ -608,12 +599,11 @@ export function Dock() {
               <ICircles size={16} /> Punkte vergeben
             </button>
             <button
-              onClick={() => { setMoreMenu(false); setPresenting(true); }}
-              data-taste="praesentieren"
-              title="Präsentationsmodus (Karten als Folien)"
-              aria-label="Präsentieren"
+              onClick={() => { setMoreMenu(false); void fitView({ padding: 0.2, duration: 350 }); }}
+              title="Alle Karten ins Bild holen"
+              aria-label="Alles einpassen"
             >
-              <IPlay size={16} /> Präsentieren
+              <IFit size={16} /> Alles einpassen{kuerzel('einpassen')}
             </button>
             {/* M510: nur das Board zeigen – für das Teilen des Bildschirms; Alt+B oder Esc holt die Oberfläche zurück */}
             <button
@@ -622,7 +612,17 @@ export function Dock() {
               title={`Menüs, Leisten, Rahmen und Anfasser ausblenden – nur das Board (${taste('nurBoard')}, Esc holt sie zurück)`}
               aria-label="Oberfläche ausblenden"
             >
-              <IAppWindow size={16} /> Oberfläche ausblenden
+              <IAugeZu size={16} /> Oberfläche ausblenden{kuerzel('nurBoard')}
+            </button>
+            <div className="dock-menu-label">Weitergeben</div>
+            {/* M391: Der Weg zur Zusammenarbeit steht auch am Board selbst — am Telefon gibt es die linke Spalte nicht */}
+            <button
+              onClick={() => { setMoreMenu(false); window.dispatchEvent(new CustomEvent('pixinotes:freigabe-oeffnen', { detail: {} })); }}
+              data-taste="dock-gemeinsam"
+              title="Andere per Link einladen – live im selben Board"
+              aria-label="Gemeinsam bearbeiten"
+            >
+              <IUsers size={16} /> {alsGast ? 'Gemeinsames Board …' : 'Gemeinsam bearbeiten …'}
             </button>
             {/* M300: Der Bild-Export gehört zum Board, nicht in die Einstellungen —
                 er braucht das Board auf dem Schirm (er fotografiert die Fläche). */}
@@ -642,12 +642,16 @@ export function Dock() {
             >
               <IFileText size={16} /> Board als PDF …
             </button>
+            <div className="dock-menu-label">Aufräumen</div>
+            {/* Die neun Anordnungen, Gitter und Hintergrund liegen in einem Flyout;
+                die Voreinstellung (Fluss horizontal) steht dort an erster Stelle. */}
             <button
-              onClick={() => { setMoreMenu(false); void fitView({ padding: 0.2, duration: 350 }); }}
-              title="Alle Karten ins Bild holen (Taste F)"
-              aria-label="Alles einpassen"
+              onClick={() => { setMoreMenu(false); setArrangeMenu(true); }}
+              disabled={arranging}
+              title="Anordnung wählen, Gitter, Hintergrund"
+              aria-label="Anordnen"
             >
-              <ICompact size={16} /> Alles einpassen
+              <IArrange size={16} /> Anordnen &amp; Hintergrund …
             </button>
             {/* M449: frühere Stände des Boards ansehen und zurückholen */}
             <button
@@ -668,15 +672,6 @@ export function Dock() {
                 <IArchive size={16} /> {showArchived ? 'Archiv ausblenden' : `Archiv einblenden (${archivZahl})`}
               </button>
             )}
-            {/* M516: Installieren als Eintrag statt eigener Knopf — ruft den Dialog des Browsers oder erklärt, warum er fehlt */}
-            <button
-              onClick={() => { setMoreMenu(false); void appInstallieren(); }}
-              data-taste="dock-app-installieren"
-              title="PixiNotes als App installieren – eigenes Fenster, offline, im Startmenü"
-              aria-label="Als App installieren"
-            >
-              <IInstallieren size={16} /> Als App installieren …
-            </button>
           </div>
         )}
         {aiMenu && (

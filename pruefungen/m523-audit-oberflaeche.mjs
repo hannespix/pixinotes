@@ -456,7 +456,8 @@ await teil(async () => {
 // ══ I: Kontrast ══════════════════════════════════════════════════════════════════════════════════════════
 console.log('\n════ I: Kontrast der Bereichsnamen ════');
 await teil(async () => {
-  const { P, ctx } = await seite({ breite: 1440 });
+  // M619: Die Übersicht öffnet lesbar groß statt alles einzupassen — ein hoher Schirm, damit alle Bereiche im Bild sind
+  const { P, ctx } = await seite({ breite: 1440, hoehe: 2400 });
   await P.emulateMedia({ colorScheme: 'light' });
   await P.locator('[data-taste="uebersicht"]').click(); await P.waitForSelector('.ovc-space-name');
   for (const [nr, design, knopf] of [['I1', 'klassisch', 'Klassisch'], ['I2', 'pix·el', 'pix']]) {

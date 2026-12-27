@@ -8,7 +8,7 @@ import { ReactFlowProvider } from '@xyflow/react';
 import { auswahlLeisteLaden, Board, kartenVorladen, kommentareLaden, wegLichtLaden } from './components/Board';
 import { Dock } from './components/Dock';
 import { Tabs } from './components/Tabs';
-import { TopActions } from './components/TopActions';
+import { Rechtliches, TopActions } from './components/TopActions';
 import {
   adoptPersistedState, claimWriter, getWriterRole, hinweisKnopfDruecken, hinweisMitKnopf, reassertPersist,
   selectActiveBoard, selectNurLesen, singleWriterSupported, takeOverWriter, useBoard, type WriterRole,
@@ -725,13 +725,7 @@ export default function App() {
         {/* §5 DDG: Impressum muss leicht erkennbar und unmittelbar erreichbar
             sein — darum dauerhaft sichtbare, klar beschriftete Links (1 Klick),
             nicht nur versteckt in Hilfe/Einstellungen */}
-        {!presenting && (
-          <div className="legal-corner">
-            <button className="link-btn" onClick={() => useBoard.getState().setHelpOpen(true, 'impressum')}>Impressum</button>
-            <span aria-hidden="true">·</span>
-            <button className="link-btn" onClick={() => useBoard.getState().setHelpOpen(true, 'datenschutz')}>Datenschutz</button>
-          </div>
-        )}
+        {!presenting && <Rechtliches klasse="legal-ecke" />}
         {/* M364: Gruppenarbeit — wer ist gerade im Board */}
         {view === 'board' && !presenting && !focusCard && !tasksOpen && <LiveLeiste />}
         {/* M376: aufsteigende Reaktionen — über Board und Präsentation */}

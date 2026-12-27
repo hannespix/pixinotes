@@ -4,7 +4,7 @@ import { useBoard } from '../../store';
 import { sichtbaresBoardMuster } from '../../lib/boardMuster';
 import { SchalterZeile, SegmentZeile } from './bausteine';
 
-export const MUSTER = [['clean', 'Clean'], ['dots', 'Dots'], ['linien', 'Linien'], ['kreuze', 'Kreuze']] as const;
+export const MUSTER = [['clean', 'Glatt'], ['dots', 'Punktiert'], ['linien', 'Linien'], ['kreuze', 'Kreuze']] as const;
 export const EINRASTEN = [['aus', 'Aus'], ['fang', 'Fanglinien'], ['raster', 'Raster']] as const;
 
 export default function BoardBereich() {

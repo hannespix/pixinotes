@@ -1,7 +1,6 @@
 /* ---------- Suche (Strg+K) ---------- */
 .search-backdrop {
   position: fixed; inset: 0; z-index: 80;
-  background: rgba(22, 25, 30, 0.25);
   display: flex; justify-content: center; align-items: flex-start; padding-top: 14vh;
 }
 .search-box {
@@ -219,6 +218,9 @@ html[data-kopf-eng='an'] .hint { display: none; }
   .app.nav-links .tabs-foot { justify-content: flex-start; gap: 4px; padding-top: 4px; border-top: 1px solid var(--border-soft); }
   /* Oben wird keine zweite Zeile mehr freigehalten — die Boards stehen links */
   .app.nav-links { --head-space: calc(74px + var(--safe-top) + var(--app-rand)); }
+  /* M619: Mit der Spalte sitzt die Kopfleiste in ihr — rechts oben ist nichts, dem der Umschalter der Übersicht
+     ausweichen müsste. Er steht auf Höhe der Kopfleiste, die Kacheln beginnen 60 Punkte weiter oben. */
+  .app.nav-links :is(.ov-mode, .ov-graph-toggles) { top: calc(16px + var(--safe-top) + var(--app-rand)); }
   /* Was unten mittig steht, steht mittig über der FLÄCHE, nicht über dem Fenster.
      `--nav-offen` misst Tabs.tsx (rechte Kante der Spalte). */
   .app.nav-links .dock, .app.nav-links .toast, .app.nav-links .draw-palette,

@@ -139,7 +139,8 @@ console.log('\n════ B: Spalte ════');
   pruefe('B14 „Neues Projekt" legt eines an', projekte === 3, `Projekte: ${projekte}`);
   // ＋ Neu
   const fuss = await beschriftung(P, '.tabs.spalte .tabs-foot button');
-  pruefe('B15 Fuß der Spalte: ＋ Neu, Hilfe (seit M412) und ‹ – kein Teilen', JSON.stringify(fuss) === JSON.stringify(['Neu', 'Hilfe', 'Spalte ausblenden']), JSON.stringify(fuss));
+  // M619: Impressum und Datenschutz stehen am Fuß der Spalte (vorher in der Ecke der Fläche, siehe D3)
+  pruefe('B15 Fuß der Spalte: ＋ Neu, Hilfe (seit M412), Impressum, Datenschutz und ‹ – kein Teilen', JSON.stringify(fuss) === JSON.stringify(['Neu', 'Hilfe', 'Impressum', 'Datenschutz', 'Spalte ausblenden']), JSON.stringify(fuss));
   await P.locator('.tabs-foot .tab-add').click();
   await P.waitForTimeout(300);
   const neu = (await P.locator('.neu-menu [role="menuitem"]').allTextContents()).map((t) => t.trim());
@@ -169,7 +170,8 @@ console.log('\n════ C: Dock ════');
   await P.waitForTimeout(300);
   const mehr = await beschriftung(P, '.dock-menu-more button');
   // M377: „Punkte vergeben" kam dazu (Abstimmen auf dem Board) · M391: „Gemeinsam bearbeiten" (der Weg zur Zusammenarbeit vom Board aus)
-  pruefe('C2 ⋯: KI-Assistent, Anordnen, Gemeinsam bearbeiten, Punkte vergeben, Präsentieren, Oberfläche ausblenden (M510), Als Bild exportieren, Board als PDF (M607), Alles einpassen, Versionen (M449), Als App installieren (M516)', JSON.stringify(mehr) === JSON.stringify(['KI-Assistent', 'Anordnen', 'Gemeinsam bearbeiten', 'Punkte vergeben', 'Präsentieren', 'Oberfläche ausblenden', 'Als Bild exportieren', 'Board als PDF', 'Alles einpassen', 'Versionen', 'Als App installieren']), JSON.stringify(mehr));
+  // M619: Reihenfolge nach den Gruppen Tun · Weitergeben · Aufräumen; „Als App installieren" (M516) steht in den Einstellungen
+  pruefe('C2 ⋯: Tun (KI, Präsentieren, Punkte, Einpassen, Oberfläche), Weitergeben (Gemeinsam, Bild, PDF), Aufräumen (Anordnen, Versionen)', JSON.stringify(mehr) === JSON.stringify(['KI-Assistent', 'Präsentieren', 'Punkte vergeben', 'Alles einpassen', 'Oberfläche ausblenden', 'Gemeinsam bearbeiten', 'Als Bild exportieren', 'Board als PDF', 'Anordnen', 'Versionen']), JSON.stringify(mehr));
   pruefe('C3 kein zweites „Aufräumen", kein Archiv-Eintrag im Dock', !mehr.some((m) => /aufräumen|Archiv/i.test(m)));
   await P.locator('.dock-menu-more [aria-label="Alles einpassen"]').click();
   await P.waitForTimeout(600);
@@ -192,7 +194,7 @@ console.log('\n════ D: Fläche ════');
   pruefe('D2 kein ✕ an den Karten', (await P.locator('.card-x').count()) === 0);
   const frei = await beschriftung(P, 'button');
   const rahmenlos = await P.evaluate(() => [...document.querySelectorAll('button')].filter((b) => !b.closest('.tabs, .topbar, .dock, .react-flow__node') && b.getBoundingClientRect().width > 0).map((b) => b.textContent.trim()));
-  pruefe('D3 außer Impressum/Datenschutz liegt nichts Festes auf der Fläche', JSON.stringify(rahmenlos) === JSON.stringify(['Impressum', 'Datenschutz']), JSON.stringify(rahmenlos));
+  pruefe('D3 mit der Spalte liegt nichts Festes auf der Fläche (M619: auch Impressum/Datenschutz nicht mehr)', rahmenlos.length === 0, JSON.stringify(rahmenlos));
   pruefe('D4 Löschen über die Auswahl-Leiste bleibt', frei.length > 0);
   await P.locator('.react-flow__node').first().click({ position: { x: 6, y: 6 } });
   await P.waitForTimeout(400);

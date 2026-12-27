@@ -44,7 +44,7 @@ interface BereichDef {
 }
 
 const BEREICHE: BereichDef[] = [
-  { id: 'aussehen', titel: 'Aussehen', Inhalt: Aussehen, worte: ['Erscheinungsbild', 'Hell', 'Dunkel', 'Design', 'Akzentfarbe', 'Anzeigegröße', 'Besser lesbar', 'Sprache'] },
+  { id: 'aussehen', titel: 'Aussehen', Inhalt: Aussehen, worte: ['Erscheinungsbild', 'Hell', 'Dunkel', 'Design', 'Akzentfarbe', 'Anzeigegröße', 'Besser lesbar', 'Sprache', 'Als App installieren'] },
   { id: 'board', titel: 'Board', Inhalt: BoardBereich, worte: ['Hintergrund', 'Einrasten', 'Fanglinien', 'Raster', 'Weg hervorheben', 'Verbindungen'] },
   { id: 'schreiben', titel: 'Schreiben & Stift', Inhalt: Schreiben, worte: ['Rechtschreibung prüfen', 'Handschrift vorschlagen', ...(browserErkenntHandschrift() ? [] : ['Handschrift online erkennen'])] },
   { id: 'suche', titel: 'Suche', Inhalt: Suche, worte: ['Gehirn', 'Bilder und Dokumente durchsuchen', 'Index'] },

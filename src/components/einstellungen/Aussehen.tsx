@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { useBoard } from '../../store';
 import { sprache, spracheSetzen } from '../../lib/sprache';
 import { eigenerLook, eigenerLookSetzen, lookAusRoh, lookRohVon, lookWort } from '../../lib/boardLook';
-import { AuswahlZeile, Knopf, SchalterZeile, SegmentZeile, Zeile } from './bausteine';
+import { appInstallieren } from '../../lib/appInstallieren';
+import { AuswahlZeile, Knopf, SchalterZeile, SegmentZeile, Zeile, type BereichProps } from './bausteine';
 
 const FARBEN = [
   ['blau', '#4f7cff', 'Blau'],
@@ -17,7 +18,7 @@ const GROESSEN = [[1, '100 %'], [1.15, '115 %'], [1.3, '130 %'], [1.5, '150 %'],
 export const THEMEN = [['system', 'System'], ['light', 'Hell'], ['dark', 'Dunkel']] as const;
 export const DESIGNS = [['klassisch', 'Klassisch'], ['pixel', 'pix·el'], ['agency', 'Agency']] as const;
 
-export default function Aussehen() {
+export default function Aussehen({ schliessen }: BereichProps) {
   const ui = useBoard((s) => s.ui);
   const setUiTheme = useBoard((s) => s.setUiTheme);
   const setUiAccent = useBoard((s) => s.setUiAccent);
@@ -71,6 +72,10 @@ export default function Aussehen() {
       />
       {/* M381: Deutsch und Englisch — je Gerät; der Wechsel lädt die Seite neu */}
       <SegmentZeile name="Sprache" wert={sprache()} wahl={[['de', 'Deutsch'], ['en', 'English']] as const} onWahl={spracheSetzen} taste="sprache" attr="data-sprache-wahl" sprachen />
+      {/* M516/M619: Installieren gehört zur App, nicht zum Board — vorher im ⋯ des Docks (Strg+K kennt es weiterhin) */}
+      <Zeile name="Als App installieren">
+        <Knopf taste="einst-app-installieren" onClick={() => { schliessen(); void appInstallieren(); }}>Installieren</Knopf>
+      </Zeile>
     </>
   );
 }

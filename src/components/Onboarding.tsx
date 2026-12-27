@@ -37,19 +37,27 @@ export function Onboarding() {
   };
 
   if (!open) return null;
+  // M619: Am Finger gibt es weder Mausrad noch Strg — jede Eingabeart liest nur ihre eigenen Gesten
+  const finger = window.matchMedia('(pointer: coarse)').matches;
 
   return (
     <div className="onb-backdrop" onClick={close}>
       <div className="onb" role="dialog" aria-modal="true" aria-label="Willkommen bei PixiNotes" onClick={(e) => e.stopPropagation()}>
-        <h2>Willkommen bei Pixi<span>Notes</span></h2>
+        <h2>Willkommen bei PixiNotes</h2>
         <p className="onb-lead">
           Eine unendliche Fläche für Notizen, Aufgaben und Pläne. <b>Alles bleibt in
           diesem Browser</b> – kein Konto, kein Server, keine Anmeldung.
         </p>
         <ul className="onb-steps">
-          <li><b>Doppelklick</b> auf die Fläche legt eine Notiz an – <b>＋</b> unten alle anderen Module.</li>
-          <li><b>Zwei Finger</b> (oder Mausrad) schieben und zoomen die Fläche.</li>
-          <li><b>Strg+K</b> durchsucht alles und führt Befehle aus.</li>
+          {finger ? <>
+            <li><b>Doppeltipp</b> auf die Fläche legt eine Notiz an – <b>＋</b> unten alle anderen Module.</li>
+            <li><b>Ein Finger</b> schiebt die Fläche, <b>zwei Finger</b> zoomen.</li>
+            <li><b>Die Lupe</b> oben durchsucht alles und führt Befehle aus.</li>
+          </> : <>
+            <li><b>Doppelklick</b> auf die Fläche legt eine Notiz an – <b>＋</b> unten alle anderen Module.</li>
+            <li><b>Mausrad</b> schiebt die Fläche, mit <b>Strg</b> zoomt es.</li>
+            <li><b>Strg+K</b> durchsucht alles und führt Befehle aus.</li>
+          </>}
         </ul>
         <div className="onb-acts">
           <button className="onb-primary" onClick={close}>Loslegen</button>
@@ -61,8 +69,9 @@ export function Onboarding() {
         </div>
         {/* M312: zwei Knöpfe statt drei. M523: Die Hilfe hängt seit M412 am Fragezeichen, das Logo führt zur Übersicht */}
         <p className="onb-foot">
-          Du startest mit einem leeren Board. Die Einführung erscheint nur einmal; alles Weitere
-          steht in der Hilfe: das Fragezeichen am Fuß der Navigation oder oben in der Leiste (Alt+H).
+          {finger
+            ? 'Du startest mit einem leeren Board. Alles Weitere steht in der Hilfe: das Fragezeichen oben.'
+            : 'Du startest mit einem leeren Board. Alles Weitere steht in der Hilfe: das Fragezeichen am Fuß der Navigation oder oben in der Leiste (Alt+H).'}
         </p>
       </div>
     </div>

@@ -1,6 +1,6 @@
 /* ---------- Präsentationsmodus ---------- */
 .presenter {
-  position: fixed; inset: 0; z-index: 95; background: #1a1814;
+  position: fixed; inset: 0; z-index: 95; background: #16191d;
   display: flex; flex-direction: column; color: #e9ebee;
 }
 .presenter-head {

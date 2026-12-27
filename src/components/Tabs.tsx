@@ -10,6 +10,7 @@ import { collectTasks } from '../lib/tasks';
 import { useFristenStand } from '../lib/dates';
 import { InlineName } from './InlineName';
 import { NavTree } from './Navigation';
+import { Rechtliches } from './TopActions';
 import { IChevronL, IChevronR, IEingang, IHelp, IHome, IPanelLeft, IPlus, ITasks, IVorlage, IX } from './Icons';
 import { eingangOeffnen, eingangZahl } from '../lib/eingang';
 import { zahlWort } from '../lib/sprache';
@@ -340,6 +341,7 @@ export function Tabs() {
       {spalte && (
       <button
         className={`tab-home ${view === 'overview' ? 'active' : ''}`}
+        aria-current={view === 'overview' ? 'page' : undefined}
         title="Übersicht"
         aria-label="Übersicht"
         onClick={() => { setOverviewMode('hierarchie'); setTasksOpen(false); setView('overview'); }}
@@ -497,6 +499,9 @@ export function Tabs() {
           <IHelp size={15} />
         </button>
       )}
+      {/* M619: Impressum und Datenschutz (§ 5 DDG: ein Klick, immer sichtbar) stehen in der Spalte an ihrem Fuß —
+          ohne Spalte unten rechts in der Ecke (App.tsx), am Telefon in der Hilfe (M296) */}
+      {spalte && <Rechtliches />}
       {spalte && (
         <button
           className="tab-spalte-zu"
