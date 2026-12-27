@@ -23,7 +23,7 @@ import { KartenSymbol } from '../KartenSymbol';
 import { t, zahlWort } from '../../lib/sprache';
 import { tageSeit, zeitLang } from '../../lib/kartenZeit';
 import { useNutzerBoards } from '../../lib/eingang';
-import { trennbar } from '../../lib/silben';
+import { textSprache, trennbar } from '../../lib/silben';
 import { liveVerbunden } from '../../lib/liveStand';
 import { ticketsSetzen, useKanbanLive } from '../../lib/kanbanLive';
 
@@ -879,6 +879,7 @@ export function KanbanBody({ id, data }: { id: string; data: KanbanData }) {
         translate="no"
         title="Ticket öffnen (Details, Person, Verknüpfung)"
         role="button"
+        lang={textSprache(anzeige)}
         tabIndex={0}
         onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); setDetailId(it.id); } }}
       >

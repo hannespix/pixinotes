@@ -44,24 +44,32 @@ function wortTrennen(wort: string): string {
   return aus + wort.slice(zuletzt);
 }
 
-let wbuch: boolean | null = null;
-/** Trennt dieser Browser von selbst? Einmal gemessen: ein langes Wort in einem schmalen Kasten bricht um — oder nicht. */
-function hatWoerterbuch(): boolean {
-  if (wbuch !== null) return wbuch;
+const wbuch: Record<string, boolean> = {};
+/** Trennt dieser Browser die Sprache von selbst? Einmal gemessen: ein langes Wort in einem schmalen Kasten bricht um — oder nicht. */
+function hatWoerterbuch(sprache: string): boolean {
+  if (sprache in wbuch) return wbuch[sprache];
   if (typeof document === 'undefined' || !document.body) return false;
   const e = document.createElement('div');
+  e.lang = sprache;
   e.style.cssText = 'position:absolute;visibility:hidden;width:60px;font:12px/12px sans-serif;hyphens:auto;-webkit-hyphens:auto';
-  e.textContent = document.documentElement.lang === 'en' ? 'internationalization' : 'Dienstbesprechungen';
+  e.textContent = sprache === 'en' ? 'internationalization' : 'Dienstbesprechungen';
   document.body.appendChild(e);
-  wbuch = e.offsetHeight > 18;
+  wbuch[sprache] = e.offsetHeight > 18;
   e.remove();
-  return wbuch;
+  return wbuch[sprache];
 }
+
+const DEUTSCH = /[äöüß]|sch|ung|heit|keit|lich|pf|tz|zt|ieren|haft|wort|arbeit/i;
+/**
+ * `lang` für einen Kartentext: In der englischen Oberfläche sind die Karten oft trotzdem deutsch, und der Browser trennt
+ * nach der Sprache des Elements. Sonst undefined — dann gilt die Sprache der Seite.
+ */
+export const textSprache = (text: string): 'de' | undefined => (document.documentElement.lang === 'en' && DEUTSCH.test(text) ? 'de' : undefined);
 
 /** Text mit weichen Trennstellen in langen Wörtern — nur zum Anzeigen, nie zum Speichern oder Vergleichen */
 export function trennbar(text: string): string {
   // „E-Akte", „S-Bahn": nach einem einzelnen Buchstaben nicht umbrechen (U+2060, unsichtbar)
   if (/\p{L}-\p{L}/u.test(text)) text = text.replace(/(?<![\p{L}\d-])\p{L}-(?=\p{L})/gu, (m) => `${m}\u2060`);
-  if (!/\p{L}{10}/u.test(text) || hatWoerterbuch()) return text;
+  if (!/\p{L}{10}/u.test(text) || hatWoerterbuch(textSprache(text) ?? document.documentElement.lang ?? 'de')) return text;
   return text.replace(/(?<![\p{L}\d@./_-])\p{L}{10,}(?![\p{L}\d@/_])/gu, wortTrennen);
 }

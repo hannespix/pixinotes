@@ -163,10 +163,22 @@ export function SelectionToolbar() {
     // Zu wenig Platz über der Leiste (Kopf-/Tab-Leiste)? Dann nach unten öffnen
     const down = inLayout(top) < 340;
     const breite = inLayout(window.innerWidth);
-    // M618: „Form und Farbe" steht neben der Form, nicht auf ihr — sonst sieht man nicht, was man gerade wählt
-    const neben = kind === 'form' && down ? inLayout(Math.max(...selected.map((n) => document.querySelector(`.react-flow__node[data-id="${CSS.escape(n.id)}"]`)?.getBoundingClientRect().right ?? 0))) + 14 : 0;
+    if (kind === 'form') {
+      // M618: Das Menü steht neben der Form, nicht auf ihr — sonst sieht man nicht, was man gerade wählt. Rechts, sonst links,
+      // sonst wie die anderen; bei der Leiste am unteren Rand (Handy) darüber.
+      const finger = window.matchMedia('(pointer: coarse)').matches;
+      const h = finger ? 390 : 260; const w = finger ? 330 : 240;
+      const k = selected.map((n) => document.querySelector(`.react-flow__node[data-id="${CSS.escape(n.id)}"]`)?.getBoundingClientRect()).filter((x): x is DOMRect => !!x);
+      const rechts = inLayout(Math.max(...k.map((x) => x.right))) + 14; const links = inLayout(Math.min(...k.map((x) => x.left))) - w - 14;
+      const x = rechts + w < breite ? rechts : links > 0 ? links : null;
+      if (!barRect && x !== null) {
+        setMenuPos({ x, y: Math.max(8, Math.min(inLayout(bottom) + 10, inLayout(window.innerHeight) - h)), down: true });
+        setMenu(kind);
+        return;
+      }
+    }
     setMenuPos({
-      x: neben && neben < breite - 230 ? neben : Math.min(Math.max(8, inLayout(r.right) - 210), breite - 218),
+      x: Math.min(Math.max(8, inLayout(r.right) - 210), breite - 218),
       y: inLayout(down ? bottom + 10 : top - 10),
       down,
     });

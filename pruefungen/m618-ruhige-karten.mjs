@@ -49,17 +49,18 @@ const LANG = [['Schulungsunterlagen aktualisieren', 0], ['Dienstbesprechung vorb
 const kanban = (id, x, y, w, h, extra = {}) => ({ id, type: 'kanban', position: { x, y }, width: w, height: h, data: { title: 'Reisen', cols: ['Beantragt', 'Gebucht', 'Abgerechnet'], items: LANG.map(([text, col], i) => ({ id: `t${i}`, text, col, due: i === 0 ? '2099-01-05' : undefined })), ...extra } });
 const form = (id, x, y, text) => ({ id, type: 'shape', position: { x, y }, width: 170, height: 64, data: { shape: 'process', color: '#eef2ff', text } });
 const dia = (id, x, code) => ({ id, type: 'mermaid', position: { x, y: 0 }, width: 420, height: 320, data: { code } });
-const oeffnen = async (nodes, { edges = [], ui = {}, geraet = {}, weitere = [] } = {}) => {
+const oeffnen = async (nodes, { edges = [], ui = {}, geraet = {}, weitere = [], sprache = '' } = {}) => {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'de-DE', ...geraet });
   const boards = [{ id: 'b0', name: 'Eins', nodes, edges, drawings: [], comments: [] }, ...weitere];
   const state = { boards, spaces: [{ id: 's1', name: 'Arbeit', projects: [{ id: 'p1', name: 'Allgemein', boardIds: boards.map((b) => b.id) }] }], activeId: 'b0', view: 'board' };
-  await ctx.addInitScript(([s, u]) => {
+  await ctx.addInitScript(([s, u, sp]) => {
     if (window !== window.top) return;
     localStorage.setItem('pixinotes-onboarded', '1');
+    if (sp) localStorage.setItem('pixinotes-sprache', sp);
     if (localStorage.getItem('pixinotes-board')) return;
     localStorage.setItem('pixinotes-einstellungen', JSON.stringify({ theme: 'light', ...u }));
     localStorage.setItem('pixinotes-board', JSON.stringify({ version: 5, state: { ...s, ui: { theme: 'light', ...u } } }));
-  }, [state, ui]);
+  }, [state, ui, sprache]);
   const P = await ctx.newPage();
   P.on('pageerror', (e) => fehler.push(e.message));
   await P.goto(`http://localhost:${PORT}/`, { waitUntil: 'load' });
@@ -122,7 +123,12 @@ console.log('A  Telefon');
   await warte(() => P.evaluate(() => document.documentElement.dataset.rein === 'fokus')); await P.waitForTimeout(700);
   const cb2 = await P.locator('.pn-focused .kanban-cols').boundingBox();
   await P.evaluate(() => { document.querySelector('.pn-focused .kanban-cols').scrollLeft = 9999; });
-  await zug([330, cb2.y + cb2.height - 20], [70, cb2.y + cb2.height - 18]);
+  // Ein Wisch zählt nur, wenn er unter 650 ms bleibt (M441) — unter Last dauert er hier länger, dann noch einmal
+  for (let v = 0; v < 5 && (await P.evaluate(() => document.querySelector('.pn-focused')?.dataset.id)) === 'k'; v += 1) {
+    await t('touchStart', [330, cb2.y + cb2.height - 20]);
+    for (const x of [250, 160, 70]) await t('touchMove', [x, cb2.y + cb2.height - 19]);
+    await t('touchEnd'); await P.waitForTimeout(900);
+  }
   pruefe('A12 am Ende der Spalten wechselt das Wischen im Vollbild zur Nachbarkarte', await warte(() => P.evaluate(() => document.querySelector('.pn-focused')?.dataset.id === 'n'), 5000), await P.evaluate(() => document.querySelector('.pn-focused')?.dataset.id));
   await ctx.close();
 }
@@ -153,11 +159,12 @@ console.log('B  Kanban am Rechner');
   pruefe('B4 die Spalten reichen bis zum Kartenboden (≤ 20 Punkte)', boden.every((b) => b >= 0 && b <= 20), boden);
   // Zeilen eines Textes über die Zeichen-Kästen: Endet eine Zeile mitten im Wort, dann an einer Trennstelle, und nie
   // steht dahinter weniger als drei Buchstaben
-  const zeilen = (sel) => P.evaluate((s) => [...document.querySelectorAll(s)].map((el) => {
+  const zeilenVon = (Q, sel) => Q.evaluate((s) => [...document.querySelectorAll(s)].map((el) => {
     const n = el.firstChild; const aus = ['']; let y = null;
     for (let i = 0; i < n.length; i += 1) { const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + 1); const b = r.getClientRects()[0]; if (!b || !b.width) { aus[aus.length - 1] += n.data[i] === '\u00ad' ? '|' : ''; continue; } if (y !== null && b.top > y + 3) aus.push(''); y = b.top; aus[aus.length - 1] += n.data[i]; }
     return aus;
   }), sel);
+  const zeilen = (sel) => zeilenVon(P, sel);
   // hat der Browser ein Wörterbuch, trennt er selbst; sonst stehen unsere Trennstellen im Text
   const wb = await P.evaluate(() => { const d = document.createElement('div'); d.lang = 'de'; d.style.cssText = 'position:absolute;visibility:hidden;width:60px;font:16px sans-serif;hyphens:auto'; d.textContent = 'Dienstbesprechung'; document.body.append(d); const h = d.offsetHeight; d.remove(); return h > 30; });
   const pruefZeilen = (z) => z.every((ls) => ls.every((l, i) => { if (i === ls.length - 1) return true; const roh = l.replace(/\|/g, ''); const mitten = /\p{L}$/u.test(roh) && /^\p{L}/u.test(ls[i + 1].replace(/\|/g, '')); const rest = /^\p{L}*/u.exec(ls[i + 1].replace(/\|/g, ''))[0].length; return !mitten || ((wb || /\|$/.test(l) || /-$/.test(roh)) && rest >= 3); }));
@@ -165,6 +172,11 @@ console.log('B  Kanban am Rechner');
   pruefe('B5 Tickets: lange Wörter brechen an einer Trennstelle, nie bleibt ein Buchstabe allein', zt.some((l) => l.length > 1) && pruefZeilen(zt), zt);
   pruefe('B6 Wochenplan ebenso („Fußballtraining")', pruefZeilen(zw), zw);
   await ctx.close();
+  // Englische Oberfläche, deutsche Tickets: Der Browser trennt dort höchstens englisch
+  const en = await oeffnen([kanban('k', 0, 0, 420, 420)], { sprache: 'en' });
+  const ze = await zeilenVon(en.P, '.kanban-item-text');
+  pruefe('B7 auch in der englischen Oberfläche', (await en.P.evaluate(() => document.documentElement.lang)) === 'en' && pruefZeilen(ze), ze);
+  await en.ctx.close();
 }
 
 console.log('C  Pfeil-Beschriftung');
