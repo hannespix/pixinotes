@@ -85,7 +85,8 @@ console.log('════ B: ⋯-Menü des Docks ════');
   const { ctx, P } = await seite({ karten: 4 });
   await P.locator('.dock [aria-label="Mehr"]').click();
   await P.waitForTimeout(300);
-  const text = await P.locator('.dock-menu-more').textContent();
+  // M619: „Aufräumen" steht als Überschrift einer Gruppe (UMBAU §2) — gemeint ist hier: kein zweiter EINTRAG dieses Namens
+  const text = (await P.locator('.dock-menu-more button').allTextContents()).join(' ');
   pruefe('B1 kein zweites „Aufräumen" neben „Anordnen" (M312)', (await P.locator('.dock-menu-more [aria-label="Board aufräumen"]').count()) === 0 && !/Aufräumen/.test(text), text);
   pruefe('B2 die Varianten liegen hinter „Anordnen & Hintergrund"', /Anordnen & Hintergrund/.test(text), text);
   pruefe('B3 kein Physik-Schalter mehr im Dock', !/Physik/.test(text), text);

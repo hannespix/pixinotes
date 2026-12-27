@@ -25,13 +25,17 @@
 }
 .dock-menu button {
   width: 100%; text-align: left; border: none; background: none; font-family: inherit;
-  font-size: 13px; padding: 7px 10px; border-radius: var(--r); cursor: pointer; color: var(--ink);
+  /* M619: Zeilen wie in jedem anderen Menü (.ebenen-menu) statt der 42 Punkte eines Dock-Knopfs; am Finger 44 (54-…) */
+  font-size: 13px; height: auto; padding: 8px 10px; border-radius: var(--r); cursor: pointer; color: var(--ink);
   /* M144: strikt linksbündig mit Icon-Spalte — kein Zentrierungs-Eindruck mehr */
   display: flex; align-items: center; justify-content: flex-start; gap: 9px;
 }
 .dock-menu button svg { flex: 0 0 auto; color: var(--muted); }
 .dock-menu button:hover { background: var(--surface-2); }
-.dock-menu-label { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 6px 10px 2px; }
+.dock-menu-label { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 7px 10px 2px; }
+/* M619: das ⋯-Menü des Boards — eine Zeile je Eintrag, Kürzel rechts */
+.dock-menu-more { width: 272px; }
+.dock-menu-more button { white-space: nowrap; }
 
 /* ---------- Frames: benannte Rahmen-Bereiche (M149) ---------- */
 /* Rahmen liegen IMMER hinter den Karten — auch ausgewählt (React Flow setzt

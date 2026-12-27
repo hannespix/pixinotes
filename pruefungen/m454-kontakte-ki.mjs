@@ -184,8 +184,9 @@ console.log('C  Mehrere Kontakte als eine .vcf');
   const alleGelesen = vc.vcardLesen(text2);
   pruefe('C5 alle drei Kontakte in einer Datei, wieder einlesbar', alleGelesen.length === 3 && alleGelesen.map((k) => k.name).join() === 'Anna Müller,Jürgen Weiß,Björn Kessler' && dl2.suggestedFilename() === 'Buero - 3 Kontakte.vcf', { n: alleGelesen.map((k) => k.name), f: dl2.suggestedFilename() });
   await P.keyboard.press('Escape'); await P.waitForTimeout(250);
-  await P.locator('.ov-board', { hasText: 'Büro' }).first().dblclick(); await P.waitForTimeout(1500);
-  if (!(await P.locator('.react-flow__node[data-id="n1"]').count())) { await P.locator('.ov-board', { hasText: 'Büro' }).first().click(); await P.waitForTimeout(1500); }
+  // M619: Die Vorschau füllt jetzt die Kachel — ein Klick in ihre Mitte trifft eine Mini-Karte und zeigt diese (M561).
+  // Hier soll das Board aufgehen: Klick auf die Zeile unter dem Namen.
+  await P.locator('.ov-board', { hasText: 'Büro' }).first().locator('.ov-board-meta').click(); await P.waitForTimeout(1500);
   // Nur eine Notiz gewählt: kein Kontakt-Eintrag
   await P.locator('.react-flow__node[data-id="n1"]').click({ button: 'right', position: { x: 30, y: 12 } }); await P.waitForTimeout(400);
   pruefe('C6 ohne Kontakt in der Auswahl kein vCard-Eintrag', (await P.locator('.sel-more-menu').count()) === 1 && (await P.locator('.sel-more-menu [data-taste="kontakte-vcard"]').count()) === 0);

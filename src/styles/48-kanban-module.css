@@ -174,10 +174,10 @@ body:has(.dock-menu) .toast { bottom: auto; top: calc(16px + var(--safe-top, 0px
 }
 
 /* Immer sichtbare Legal-Links (§5 DDG: leicht erkennbar, unmittelbar erreichbar).
-   Sitzt im schmalen Streifen UNTER der Minimap; dezent, aber klar beschriftet. */
+   M619: In der Spalte steht die Zeile an deren Fuß, neben der Hilfe. Ohne Spalte (eingeklappt, Tablet) sitzt sie sauber
+   in der Ecke unten rechts; am Telefon führt die Hilfe hin (M296). Vorher klebte sie 104 px vom Rand entfernt auf der
+   untersten Pixelzeile — der Abstand galt einer Beschriftung von React Flow, die dort längst nicht mehr steht. */
 .legal-corner {
-  /* right: 104px lässt der „React Flow"-Attribution ihren Platz */
-  position: fixed; right: 104px; bottom: 1px; z-index: 45;
   display: flex; align-items: center; gap: 5px;
   /* M447: volle Deckung auch im Hellen — mit 0,8 stand die Zeile bei 3,7:1 statt 4,5:1 (dezent bleibt sie
      durch Größe und Farbe) */
@@ -187,6 +187,9 @@ body:has(.dock-menu) .toast { bottom: auto; top: calc(16px + var(--safe-top, 0px
 [data-theme='dark'] .legal-corner { opacity: 1; }
 .legal-corner .link-btn { font-size: 10.5px; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
 .legal-corner .link-btn:hover { color: var(--accent-strong); }
+.legal-corner.legal-ecke { position: fixed; right: calc(14px + var(--safe-right)); bottom: calc(6px + var(--safe-bottom)); z-index: 45; padding: 1px 8px; border-radius: var(--r); background: color-mix(in srgb, var(--bg) 88%, transparent); }
+.tabs-foot .legal-corner { margin-left: auto; min-width: 0; gap: 4px; }
+@media (min-width: 861px) { .app.nav-links > .legal-ecke { display: none; } }
 .help-body h4 { margin: 0.9em 0 0.3em; font-size: 13px; }
 
 /* Tooltips dürfen mehrzeilig sein (Netz-Hover-Vorschau, M76) */
@@ -383,7 +386,7 @@ button.link-dead:disabled { opacity: 0.45; }
 
 /* ---------- Nachschlagen (M168) ---------- */
 .lookup-backdrop {
-  position: fixed; inset: 0; z-index: 80; background: rgba(22, 25, 30, 0.35);
+  position: fixed; inset: 0; z-index: 80;
   display: flex; align-items: flex-start; justify-content: center; padding: 9vh 16px 16px;
 }
 .lookup-panel {

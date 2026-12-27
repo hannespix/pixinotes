@@ -46,3 +46,15 @@ export function TopActions() {
     </div>
   );
 }
+
+/** Impressum und Datenschutz: in der Spalte an deren Fuß, sonst unten rechts in der Ecke (M619) */
+export function Rechtliches({ klasse = '' }: { klasse?: string }) {
+  const auf = (wohin: string) => () => useBoard.getState().setHelpOpen(true, wohin);
+  return (
+    <div className={`legal-corner ${klasse}`}>
+      <button className="link-btn" onClick={auf('impressum')}>Impressum</button>
+      <span aria-hidden="true">·</span>
+      <button className="link-btn" onClick={auf('datenschutz')}>Datenschutz</button>
+    </div>
+  );
+}

@@ -35,6 +35,15 @@
 .help-body p { font-size: 13px; line-height: 1.55; color: var(--ink); margin: 6px 0; }
 .help-body ul { margin: 6px 0; padding-left: 20px; }
 .help-body li { font-size: 12.5px; line-height: 1.6; color: var(--ink); margin: 4px 0; }
+/* M619: Erste Schritte — sechs Punkte mit Symbol, der Rest klappt auf */
+.help-body .help-kurz { list-style: none; padding: 0; margin: 10px 0 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px 22px; }
+.help-body .help-kurz li { display: flex; gap: 10px; margin: 0; font-size: 13px; line-height: 1.5; }
+.help-kurz svg { flex: none; margin-top: 1px; color: var(--accent-strong); }
+.help-mehr { border-top: 1px solid var(--border-soft); }
+.help-mehr > summary { cursor: pointer; padding: 9px 2px; color: var(--ink); font-size: 12px; }
+.help-mehr > summary h4 { display: inline; margin: 0 0 0 4px; }
+.help-mehr > summary:hover h4 { color: var(--accent-strong); }
+@media (pointer: coarse) { .help-mehr > summary { padding: 13px 2px; } }
 .help-keys { border-collapse: collapse; font-size: 12.5px; margin-top: 6px; }
 .help-keys td { padding: 5px 14px 5px 0; border-bottom: 1px solid var(--border-soft); }
 .help-keys kbd {
@@ -64,13 +73,13 @@
 /* ---------- Tooltip-System (ersetzt native title-Tooltips) ---------- */
 .tipbox {
   position: fixed; z-index: 300; transform: translate(-50%, -100%);
-  background: #26241f; color: #f4f0e6; font-size: 12px; line-height: 1.45;
+  background: #23262b; color: #f1f3f5; font-size: 12px; line-height: 1.45;
   padding: 7px 11px; border-radius: var(--r); max-width: 300px; text-align: center;
   box-shadow: var(--pop-shadow); pointer-events: none;
   animation: tip-in 0.12s ease-out;
 }
 .tipbox.below { transform: translate(-50%, 0); }
-[data-theme='dark'] .tipbox { background: #46423a; color: #f4f0e6; }
+[data-theme='dark'] .tipbox { background: #3e434b; color: #f1f3f5; }
 /* M251: Das Tastenkürzel in der Sprechblase — als Taste gezeichnet, damit man
    auf einen Blick sieht, dass es zum Drücken und nicht zum Lesen ist */
 .tipbox .tip-taste {
@@ -194,8 +203,8 @@
 
 /* ---------- Dark-Mode-Nachzügler ---------- */
 [data-theme='dark'] .react-flow__minimap { background: var(--surface); }
-[data-theme='dark'] .react-flow__minimap-mask { fill: rgba(20, 19, 16, 0.65); }
-[data-theme='dark'] .react-flow__minimap-node { fill: #4a463d; }
+[data-theme='dark'] .react-flow__minimap-mask { fill: rgba(16, 18, 21, 0.65); }
+[data-theme='dark'] .react-flow__minimap-node { fill: #474d57; }
 [data-theme='dark'] .portal-card { background: var(--surface-2); color: var(--ink); }
 [data-theme='dark'] .react-flow__controls button { background: var(--surface); fill: var(--ink); color: var(--ink); border-bottom-color: var(--border-soft); }
 [data-theme='dark'] .react-flow__controls button:hover { background: var(--surface-2); }
