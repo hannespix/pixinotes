@@ -117,15 +117,17 @@ export function Settings() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open, setOpen]);
 
-  // Ein Verweis von außen klappt genau seinen Bereich auf und rollt dorthin
-  useEffect(() => {
+  // Ein Verweis von außen klappt genau seinen Bereich auf und rollt dorthin.
+  // M617: vor dem ersten Bild, nicht danach — sonst stand das Fenster kurz mit dem zuletzt offenen Bereich da und sprang um
+  // (Nachtlauf m563 E4: der Status-Chip öffnete für ein Bild „Daten" statt „Synchronisation").
+  useLayoutEffect(() => {
     if (!open) { setSuch(''); return; }
     const ziel = wunsch ? ZIEL[wunsch] : undefined;
     if (!ziel) return;
     setOffen(() => { const s = new Set<BereichId>([ziel]); merken(s); return s; });
     setSprung((v) => ({ id: ziel, n: (v?.n ?? 0) + 1 }));
   }, [open, wunsch]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open || !sprung || !koerper.current) return;
     const kopf = koerper.current.querySelector<HTMLElement>(`[data-bereich="${sprung.id}"]`);
     if (!kopf) return;

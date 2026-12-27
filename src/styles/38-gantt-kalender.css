@@ -233,6 +233,27 @@
   font-family: inherit; font-size: 12px; color: var(--muted); box-shadow: var(--chrome-shadow);
 }
 .th-chip.on { background: var(--accent-fill); color: #fff; }
+/* M617: zwei ruhige Zeilen, alles gleich hoch */
+.taskhub-filters > :is(.th-chip, .th-board, .th-search, .th-umfang) { height: 34px; box-sizing: border-box; flex: none; }
+.th-luecke { flex: 1; }
+.th-umfang { display: inline-flex; gap: 2px; padding: 3px; background: var(--surface); border-radius: var(--r); box-shadow: var(--chrome-shadow); min-width: 0; }
+.th-umfang button {
+  display: inline-flex; align-items: center; gap: 7px; min-width: 0; padding: 0 11px; border: none; background: none; cursor: pointer;
+  border-radius: var(--r-sm); font: inherit; font-size: 12.5px; color: var(--muted);
+}
+.th-umfang button:hover { color: var(--ink); }
+.th-umfang button.on { background: var(--accent-soft); color: var(--accent-strong); font-weight: 600; }
+.th-umfang-name { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.th-umfang b { font-weight: 600; font-variant-numeric: tabular-nums; font-size: 11.5px; }
+.th-umfang-zeile .th-search { flex: 0 1 230px; margin-left: auto; }
+.th-umfang-zeile .th-search input { width: 100%; min-width: 0; }
+.taskhub-filters .th-board { margin-left: 0; max-width: 170px; color: var(--muted); cursor: pointer; }
+.taskhub-filters .th-board.on { color: var(--accent-strong); font-weight: 600; }
+.th-alle-zeigen {
+  margin-top: 14px; min-height: 36px; padding: 6px 14px; border: 1px solid var(--border); border-radius: var(--r); background: none;
+  font: inherit; font-size: 12.5px; color: var(--accent-strong); cursor: pointer;
+}
+.th-alle-zeigen:hover { background: var(--accent-soft); }
 .th-board {
   margin-left: auto; font-family: inherit; font-size: 12px; border: none; background: var(--surface);
   border-radius: var(--r); padding: 5px 8px; box-shadow: var(--chrome-shadow); color: var(--ink);
@@ -259,20 +280,16 @@
      Geräten darf die Zeile umbrechen statt die Chips zu quetschen. */
   .taskhub-filters { flex-wrap: wrap; }
   .th-funnel { display: inline-flex; }
-  /* Zugeklappt: alles Seltenere weg. `.th-searchrow` ist die ganze zweite
-     Zeile (Suche + #tags) und verschwindet als Block. */
-  .taskhub .th-adv,
-  .taskhub .th-searchrow { display: none; }
-  /* Aufgeklappt: exakt der Zustand von vorher — `inline-block` ist die
-     Voreinstellung von <select> UND <button>, hier steht sie nur explizit,
-     weil `display: none` sie überschrieben hat. */
-  .taskhub.filters-open .th-adv { display: inline-block; }
-  .taskhub.filters-open .th-searchrow { display: flex; }
-  /* Ohne die Zeit-Chips davor gehört das erste Auswahlfeld nach LINKS —
-     `margin-left: auto` schöbe es sonst allein an den rechten Rand. */
-  .taskhub.filters-open .th-board { margin-left: 0; }
-  .th-search { flex: 1; }
-  .th-search input { width: 100%; min-width: 0; }
+  /* Zugeklappt: alles Seltenere weg — Umfang und Zeit bleiben (zwei Zeilen) */
+  .taskhub .th-adv, .taskhub .th-luecke { display: none; }
+  .taskhub.filters-open .th-adv { display: inline-flex; align-items: center; justify-content: center; }
+  /* M617: Umfang über die ganze Breite; die Auswahl teilt sich die Zeile darunter */
+  .th-umfang { width: 100%; }
+  .th-umfang button { flex: 1 1 0; justify-content: center; }
+  .taskhub-filters > .th-chip:not(.th-funnel, .th-adv) { padding: 5px 11px; }
+  .taskhub-filters > .th-funnel { margin-left: auto; }
+  .taskhub-filters > .th-board.th-adv { flex: 1 1 40%; min-width: 0; max-width: none; }
+  .th-umfang-zeile .th-search { flex: 1 1 50%; min-width: 0; margin-left: 0; }
   /* Der Hinweistext der Schnell-Eingabe passt bei 390 px NIE ganz hinein — er
      nennt vier Kniffe. Es geht also nur darum, wie viel davon ankommt: vorher
      brach er nach „— verst" ab, jetzt nach „— versteht „bis F". Bezahlt wird

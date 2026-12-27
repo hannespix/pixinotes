@@ -164,7 +164,9 @@ await P.reload({ waitUntil: 'networkidle' }); await P.waitForTimeout(2800);
 z = await zustand(P);
 pruefe('E0 nach dem Neuladen ist wieder Seite 2 offen (M358)', z.seiteNr === '2', String(z.seiteNr));
 const lageNachher = relativ(z);
-pruefe('E1 nach dem Verbreitern sitzt der Strich an derselben Stelle der Seite', z.canvas.w > 600 && lageNachher && Math.abs(lageNachher.x - lageVorher.x) < 0.02 && Math.abs(lageNachher.y - lageVorher.y) < 0.02 && Math.abs(lageNachher.w - lageVorher.w) < 0.02, JSON.stringify({ vorher: lageVorher, nachher: lageNachher, breite: z.canvas.w }));
+// M617: Ein frisch geladenes Board passt sich noch einmal ein, wenn die PDF-Karte mit ihrer Seite wächst — die Breite der Seite also in Board-Punkten messen
+const zoomNach = await P.evaluate(() => new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.react-flow__viewport')).transform).a);
+pruefe('E1 nach dem Verbreitern sitzt der Strich an derselben Stelle der Seite', z.canvas.w / zoomNach > 600 && lageNachher && Math.abs(lageNachher.x - lageVorher.x) < 0.02 && Math.abs(lageNachher.y - lageVorher.y) < 0.02 && Math.abs(lageNachher.w - lageVorher.w) < 0.02, JSON.stringify({ vorher: lageVorher, nachher: lageNachher, breite: z.canvas.w }));
 
 console.log('\n════ F: Kommentar an eine Stelle ════');
 await P.locator('[data-taste="pdf-kommentar"]').click();
@@ -233,7 +235,8 @@ pruefe('J8 auf Seite 1: „Keine Kommentare auf dieser Seite" und „Weitere auf
 await P.locator('[data-taste="pdf-kommentar-seite"]').click(); await P.waitForTimeout(700);
 z = await zustand(P);
 pruefe('J9 der Sprung öffnet Seite 2 mit beiden Pins', z.seiteNr === '2' && z.pins.filter((p) => p.seite).length === 2, JSON.stringify({ nr: z.seiteNr, pins: z.pins.length }));
-await P.locator('[data-taste="pdf-kommentar-eintrag"]').nth(1).click(); await P.waitForTimeout(400);
+// M617: Die Karte steht jetzt ganz im Bild, die Mitte des Eintrags unter der Auswahl-Leiste — vorn auf den Eintrag klicken
+await P.locator('[data-taste="pdf-kommentar-eintrag"]').nth(1).click({ position: { x: 40, y: 8 } }); await P.waitForTimeout(400);
 const offen = await P.evaluate(() => ({ kopf: document.querySelector('.comment-panel-head')?.textContent ?? '', text: document.querySelector('.comment-msgs')?.textContent ?? '' }));
 pruefe('J10 ein Listeneintrag öffnet das Gespräch mit „Seite 2"', /Seite 2/.test(offen.kopf) && /Zweiter Punkt/.test(offen.text), JSON.stringify(offen));
 await P.keyboard.press('Escape'); await P.waitForTimeout(200);

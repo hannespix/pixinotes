@@ -217,6 +217,8 @@ html[data-alles-zeigen] [data-weit] .react-flow__node { outline: none !important
   .help-nav button { min-height: 36px; }
   .taskhub-actions button, .th-chip { min-height: 36px; }
   .taskhub select, .th-group-head { min-height: 36px; }
+  .taskhub-filters > :is(.th-chip, .th-board, .th-search, .th-umfang) { height: 44px; }   /* M617 */
+  .th-umfang { padding: 0; }   /* die Knöpfe selbst sind 44 hoch */
 }
 
 /* Telefon: Aufgaben-Schnelleingabe untereinander statt abgeschnitten nebeneinander */

@@ -305,6 +305,9 @@ if (/[EM]/.test(NUR)) {
   const c = await ort(P, 'c'); await P.mouse.move(c.x, c.y); await P.mouse.down(); await P.mouse.move(c.x + 30, c.y + 30, { steps: 5 });
   await P.waitForFunction(() => document.querySelector('.board-wrap .react-flow').hasAttribute('data-weg-zug'), null, { timeout: 1500 }).catch(() => null);
   await P.mouse.move(c.x + 40, c.y + 120, { steps: 6 });
+  // M617: Die Pfeile des Boards blenden im Zug WIEDER EIN (Übergang) – sofort gemessen standen sie auf GitHub bei 0,90 bzw.
+  // 0,93 statt über 0,95. Also warten, bis sie da sind; die Maus hält die Karte dabei weiter fest.
+  await P.waitForFunction(() => Number(getComputedStyle(document.querySelector('.react-flow__edge[data-id="bc"]').closest('.react-flow__edges')).opacity) > 0.99, null, { timeout: 3000 }).catch(() => null);
   const zug = await P.evaluate(() => ({ licht: [...document.querySelectorAll('.pn-licht')].some((h) => getComputedStyle(h).display !== 'none'), kante: getComputedStyle(document.querySelector('.react-flow__edge[data-id="bc"]').closest('.react-flow__edges')).opacity, ziel: getComputedStyle(document.querySelector('.react-flow__node[data-id="ziel"]')).opacity }));
   await P.mouse.up();
   pruefe('E1 beim Ziehen bleiben Stufe und Unsichtbares, der Pfeil des Boards folgt der Karte', !zug.licht && Number(zug.kante) > 0.95 && zug.ziel === '0' && (await stand(P)).join() === '2,3', zug);

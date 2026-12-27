@@ -99,7 +99,8 @@ export function ansichtScheibe(set: Setzen, get: Holen) {
     tasksOpen: false,
     // M523: Die Zentrale liegt in der Board-Ansicht. Aus der Übersicht geöffnet (Alt+T, Strg+K) blieb sie unsichtbar
     // und sprang erst beim nächsten Board-Wechsel auf — sie holt sich ihre Ansicht jetzt selbst.
-    setTasksOpen: (open) => set(open ? { tasksOpen: true, view: 'board' } : { tasksOpen: false }),
+    setTasksOpen: (open) => set(open ? { tasksOpen: true, view: 'board', tasksAusUebersicht: get().view === 'overview' } : { tasksOpen: false }),
+    tasksAusUebersicht: false,
     shareCards: null,
     setShareCards: (ids) => set({ shareCards: ids }),
 

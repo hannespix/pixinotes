@@ -1498,8 +1498,18 @@ export async function kontoWrite(): Promise<string> {
  * Bis dahin meldete es nur kontoWrite: Kam die Änderung eines Gasts herein, während hier Eigenes offen war, ging
  * beides zusammen ins Konto, das Merkzeichen „ungesichert" war danach weg — und niemand erfuhr davon. Der Gast sah
  * die eigene Idee des Besitzers erst beim nächsten Kontrollblick, bis zu zwanzig Sekunden später (Prüfreihe m373 G2).
+ * M617: Mit dem Stand, der wirklich hinausging (gastSync kontoAenderungenSenden): Was während des Schreibens dazukam, hat
+ * der Server noch nicht (Prüfreihe m373 G1: einmal in rund zwanzig Runden 19 bis 26 s statt einer).
  */
-function geschriebenMelden(): void { window.dispatchEvent(new CustomEvent('pixinotes:konto-geschrieben')); }
+export interface Geschrieben {
+  boards: BoardDoc[]; am: number;
+  /** Schrieb die Zusammenführung: der gelesene Stand davor. Nur ihn kennen die anderen — hatte dort das Schreiben eines Gasts
+   *  Eigenes überschrieben und heilt es dieses Schreiben, erfuhr es sonst niemand (es war ja schon einmal gemeldet) */
+  gegen?: BoardDoc[];
+}
+let zuletztGeschrieben: Geschrieben | null = null;
+let gelesenDavor: BoardDoc[] | undefined;
+function geschriebenMelden(): void { window.dispatchEvent(new CustomEvent<Geschrieben | null>('pixinotes:konto-geschrieben', { detail: zuletztGeschrieben })); }
 /**
  * M532: Die Meldung, wenn ein Abgleich seinen Stand nicht speichern konnte — „voll" mit Ausweg, sonst ohne Raten.
  * (Vorher hieß es immer „Browser-Speicher voll?", auch wenn der Grund ein anderer war.)
@@ -1534,9 +1544,11 @@ async function kontoWriteRoh(nochmal: boolean, nachMerge = false): Promise<strin
   const sitz = loadKonto();
   // M329: Beim PixiNotes-Konto reisen nur NEUE Anhänge (bis 50 MB) — bekannte liegen schon im Dateispeicher
   const bekanntVorab = new Set(kenn.dateien);
+  const am = performance.now();
   const payload = sitz?.anbieter === 'supabase'
     ? await buildSyncPayloadMitDateien(Math.max(s.syncDateienMb ?? DATEI_BUDGET_MB, 256), (id) => !bekanntVorab.has(id))
     : await buildSyncPayloadMitDateien(s.syncDateienMb ?? DATEI_BUDGET_MB);
+  zuletztGeschrieben = { boards: payload.boards, am, ...(nachMerge && gelesenDavor ? { gegen: gelesenDavor } : {}) };   // gemeldet wird erst, wenn das Schreiben gelang
   // M330: Geteilte Boards gehören einem anderen Konto — sie gehen über freigabe_schreiben, nicht in die eigene Umgebung
   const eigene = payload.boards.filter((b) => !b.geteiltVon);
   // M360: nur lesend geteilte Boards reisen nie zurück — sie ändern sich hier nicht
@@ -1936,7 +1948,8 @@ class SpaeterFehler extends Error { constructor() { super('Der Nutzer tippt gera
  */
 let angewandt: string | null = null;
 async function einarbeiten(p: SyncPayload, nebenkopie = false): Promise<EinarbeitenErgebnis> {
-  const e = await fremdStandEinarbeiten(p, kontoWeg(), nebenkopie);
+  gelesenDavor = p.boards;
+  const e = await fremdStandEinarbeiten(p, kontoWeg(), nebenkopie).finally(() => { gelesenDavor = undefined; });
   if (e !== 'spaeter') nachgeloest = false;   // M611: der neu gelesene Stand (mit den nachgeholten Inhalten) ist verarbeitet
   if (e === 'gleich' || e === 'uebernommen' || e === 'zusammengefuehrt' || e === 'geschrieben') {
     const k = await kennLesen();
