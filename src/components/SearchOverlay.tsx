@@ -636,7 +636,7 @@ export function SearchOverlay() {
                   <button
                     key={z.id} id={zeilenId(z)} type="button" role="option" aria-selected={z === wahl} tabIndex={-1}
                     className={`${z.art === 'karte' || z.art === 'sinn' ? 'search-hit' : 'search-cmd'}${z === wahl ? ' active' : ''}`}
-                    title={z.art === 'befehl' ? z.c.hint : z.art === 'board' ? 'Board öffnen' : undefined}
+                    title={z.art === 'befehl' ? z.c.hint : undefined} data-taste={z.art === 'board' ? 'suche-board' : undefined}
                     // M617: erst bei Bewegung — lag der ruhende Zeiger über der Liste, nahm er beim Tippen die Vorwahl an sich
                     onMouseMove={() => { if (z !== wahl) setCursor(zeilen.indexOf(z)); }}
                     onClick={() => ausfuehren(z)}

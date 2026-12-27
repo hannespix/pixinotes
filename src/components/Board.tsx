@@ -433,7 +433,7 @@ export function Board() {
         const z = getViewport().zoom; const a = anzRef.current;
         const b = getNodesBounds([...karten.values()].filter((n) => !n.hidden));
         const lesbar = Math.min(a, (width * 0.88) / b.width);
-        if (z < a / 2 && lesbar > z * 1.5 && hoch * z > height / 2) void setViewport({ x: width / 2 - (b.x + b.width / 2) * lesbar, y: 96 - b.y * lesbar, zoom: lesbar });
+        if (z < a / 2 && lesbar > z * 1.5 && hoch * z > height / 2) void setViewport({ x: width / 2 - (b.x + b.width / 2) * lesbar, y: Math.max(96, (document.querySelector('.tabs:not(.spalte)')?.getBoundingClientRect().bottom ?? 0) + 16) - b.y * lesbar, zoom: lesbar });
         gesetzt = getViewport();
       });
     };
