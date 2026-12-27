@@ -1749,8 +1749,8 @@ export function KanbanBody({ id, data }: { id: string; data: KanbanData }) {
 
               {/* M618: Was die Knöpfe am Ticket tun, steht auch hier — am Finger ist es der einzige Ort dafür */}
               <div className="ticket-tun">
-                {it.col > 0 && <button onClick={() => { if (tryMoveTo(it, Math.min(it.col, done) - 1)) setDetailId(null); }}><IChevronL size={14} /> <span translate="no">{cols[Math.min(it.col, done) - 1]}</span></button>}
-                {it.col < done && <button onClick={() => { if (tryMoveTo(it, it.col + 1)) setDetailId(null); }}><span translate="no">{cols[it.col + 1]}</span> <IChevronR size={14} /></button>}
+                {it.col > 0 && <button onClick={() => { if (tryMoveTo(it, Math.min(it.col, done) - 1)) setDetailId(null); }}><IChevronL size={14} /> <span>{`Nach „${cols[Math.min(it.col, done) - 1]}“`}</span></button>}
+                {it.col < done && <button onClick={() => { if (tryMoveTo(it, it.col + 1)) setDetailId(null); }}><span>{`Nach „${cols[it.col + 1]}“`}</span> <IChevronR size={14} /></button>}
                 <button className="ticket-weg" onClick={() => { remove(it); setDetailId(null); }}><ITrash size={14} /> Löschen</button>
               </div>
               <div className="ticket-detail-foot">
