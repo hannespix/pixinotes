@@ -347,7 +347,8 @@ function reihenVars(reihen: string[], r: Reihenrahmen, ink = r.ink, linie = r.le
  *  Mindmap als ruhige Linien statt fingerdicker Balken. */
 function ruheCss(): string {
   const r = Math.min(8, parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--r')) || 0);
-  return `.node rect.basic, .mindmap-node rect, rect.actor, rect.task, .cluster rect { rx: ${r}px; ry: ${r}px; } .edge.section-edge-0, [class*=section-edge-] { stroke-width: 2.5px !important; }`;
+  const css = `.node rect.basic, .mindmap-node rect, rect.actor, rect.task, .cluster rect { rx: ${r}px; ry: ${r}px; } .edge.section-edge-0, [class*=section-edge-] { stroke-width: 2.5px !important; }`;
+  return css;
 }
 
 /** Vollständiger Variablen-Satz eines Farbschemas für ALLE Diagrammtypen:
@@ -452,9 +453,10 @@ function ruheVars(dark: boolean): Record<string, unknown> {
   return v;
 }
 /** M618: Schrift der App. Namen mit Bindestrich (system-ui, sans-serif) lässt mermaids Prüfung der Variablen nicht durch */
+const ERSATZ = 'Arial';
 function appSchrift(): string {
   const n = getComputedStyle(document.body).fontFamily.split(',').map((x) => x.replace(/["']/g, '').trim()).filter((x) => /^[\w ]+$/.test(x));
-  return [...n.slice(0, 4), 'Arial'].join(', ');
+  return n.slice(0, 4).concat(ERSATZ).join(', ');
 }
 
 /** Vollständige Render-Quelle: Stil/Look als YAML-Frontmatter + Code.
