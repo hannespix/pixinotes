@@ -46,6 +46,8 @@ export interface Starter {
 /** Baut die komplette Starter-Umgebung mit frischen IDs. */
 export function buildStarter(): Starter {
   const boards: BoardDoc[] = [];
+  // M619: Die Willkommens-Notiz nennt am Finger Gesten, am Rechner Maus und Tasten
+  const finger = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   const board = (name: string, nodes: AppNode[], edges: Edge[] = []): string => {
     const id = uid();
     boards.push({ id, name, nodes, edges });
@@ -60,9 +62,9 @@ export function buildStarter(): Starter {
       h('Willkommen!'),
       p('Das ist dein Schreibtisch – für alles Schnelle. Klick in eine Notiz und tipp los; „/" öffnet das Block-Menü (Checklisten, Tabellen …).'),
       check('Karte anfassen und irgendwohin schieben'),
-      check('Doppelklick auf die Fläche = neue Notiz'),
+      check(finger ? 'Doppeltipp auf die Fläche = neue Notiz' : 'Doppelklick auf die Fläche = neue Notiz'),
       check('E-Mail (.eml/.msg) aus Outlook hierher ziehen'),
-      check('Strg+K: alles durchsuchen'),
+      check(finger ? 'Lupe oben: alles durchsuchen' : 'Strg+K: alles durchsuchen'),
     ]),
     note({ x: 400, y: 100 }, 'sky', [
       h('So ist alles sortiert'),
@@ -208,7 +210,7 @@ export function buildStarter(): Starter {
   const idKnow = board('Wissen', [
     note({ x: 60, y: 100 }, 'sky', [
       h('So baust du deine Wissensbasis'),
-      li('#tags in den Text schreiben – Strg+K und „#" zeigt alle Themen'),
+      li('#tags in den Text schreiben – die Suche nach „#" zeigt alle Themen'),
       li('[[Ansprechpartner]] verlinkt Boards, das ↩-Panel zeigt Rückverweise'),
       li('(Karte auswählen): Eigenschaften wie stand = 2026 – durchsuchbar'),
       li('„Als Vorlage" macht jede Karte zur Vorlage fürs ＋-Menü'),
@@ -298,7 +300,7 @@ export function buildStarter(): Starter {
   const idPeople = board('Ansprechpartner', [
     note({ x: 60, y: 100 }, 'sky', [
       h('Kontakt-Karten'),
-      p('Eine Notiz pro Kontakt, Eigenschaften (z. B. telefon, zimmer, zustaendig) – Strg+K findet dann „wer macht Reisekosten?" sofort.'),
+      p('Eine Notiz pro Kontakt, Eigenschaften (z. B. telefon, zimmer, zustaendig) – die Suche findet dann „wer macht Reisekosten?" sofort.'),
     ]),
     note({ x: 380, y: 100 }, 'white', [h('IT-Support'), p('Hotline -4444 · it-support@rp.example'), p('Mo–Fr 7:30–16:30')], { telefon: '-4444', zustaendig: 'Hardware, Software, Passwörter' }),
     note({ x: 680, y: 100 }, 'white', [h('Personalreferat'), p('Fr. Brandt · Zi. 234 · Tel. -2010'), p('Urlaub, Teilzeit, Mitarbeitergespräche')], { zimmer: '234', telefon: '-2010', zustaendig: 'Personal' }),
@@ -556,7 +558,7 @@ export function buildStarter(): Starter {
   const idContracts = board('Verträge & Fristen', [
     note({ x: 60, y: 100 }, 'sky', [
       h('Vertrags-Karten'),
-      p('Eine Notiz pro Vertrag, Eigenschaften (anbieter, kuendigungsfrist, betrag) – Strg+K findet „welche Verträge laufen bei X?" sofort.'),
+      p('Eine Notiz pro Vertrag, Eigenschaften (anbieter, kuendigungsfrist, betrag) – die Suche findet „welche Verträge laufen bei X?" sofort.'),
     ]),
     note({ x: 380, y: 100 }, 'white', [h('Mobilfunk'), p('Anbieter: Beispiel-Tel · 24,99 €/Monat'), p('Laufzeit bis 03/2027 · 3 Monate Kündigungsfrist')], { anbieter: 'Beispiel-Tel', kuendigungsfrist: '3 Monate', betrag: '24,99' }),
     note({ x: 680, y: 100 }, 'white', [h('Strom'), p('Anbieter: Stadtwerke · Abschlag 95 €'), p('Preisgarantie bis 12/2026 – danach vergleichen!')], { anbieter: 'Stadtwerke', betrag: '95' }),

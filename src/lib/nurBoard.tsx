@@ -15,7 +15,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { useReactFlow } from '@xyflow/react';
 import { overlayOffen } from './overlay';
 import { taste } from './tasten';
-import { IAppWindow } from '../components/Icons';
+import { IAugeZu } from '../components/Icons';
 
 let an = false;
 /** Wann eingeschaltet wurde — der Umschalter zeigt seine Beschriftung nur in den ersten Sekunden danach, auch wenn das
@@ -148,7 +148,7 @@ export function NurBoard({ moeglich }: { moeglich: boolean }) {
         title={`Oberfläche einblenden (${kuerzel} oder Esc)`}
         aria-label="Oberfläche einblenden"
       >
-        <IAppWindow size={16} />
+        <IAugeZu size={16} />
         <span className="nur-board-text">Oberfläche einblenden <kbd>{kuerzel}</kbd></span>
       </button>
     </div>

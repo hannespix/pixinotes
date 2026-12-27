@@ -11,6 +11,7 @@ import { KUERZEL, taste } from '../lib/tasten';
 import { t } from '../lib/sprache';
 import { MailLink } from './MailLink';
 import { NeuesteZuerst } from './NeuesteZuerst';
+import { IArrange, ILink, INote, IPlus, ISearch, IUndo } from './Icons';
 
 export function NeuEn() {
   return (
@@ -18,6 +19,7 @@ export function NeuEn() {
             <section id="help-neu">
               <p>The latest releases in brief, newest first. Which version is currently running is shown at the bottom of the help.</p>
               <ul><NeuesteZuerst>
+                <li><b>All of a piece (M619):</b> The <b>⋯ in the bar at the bottom</b> is organized like every other menu – do first, then <b>Share</b>, then <b>Clean up</b>, with shortcuts on the right. “Install as app” now lives under Settings → Appearance. In the sidebar only the place you are at is marked, all numbers share one edge, and <b>legal notice and privacy</b> sit at its foot. On your phone, the welcome and hints name gestures instead of keys. Daily note, app from URL and the boxer have their own icons. The <b>overview</b> is readable: projects wrap into rows, the preview fills its tile, and you scroll for the rest. And Help starts with six short points.</li>
                 <li><b>Finding, opening, tasks (M617):</b> <b>Search</b> (Ctrl+K) puts the best match on top and preselects it: first what starts with your word, then what has it in its name, then commands, then matches in the text. <b>Enter</b> opens exactly the highlighted line – board, card or command. You can start typing right away, even while the window is still loading. A <b>board</b> you open for the first time always shows all its cards, whichever way you get there; your own view stays as before. In <b>Tasks</b> you switch at the top between <b>this board</b> and <b>All boards</b>, both with their count – your choice is remembered.</li>
                 <li><b>Two windows, one state (M616):</b> If PixiNotes is open twice, still only one of the windows writes. That now holds from the very first second: a freshly opened window can no longer overwrite what you just changed in the other one, and when you take over with “Continue here” or close the other window, you always get its latest state.</li>
                 <li><b>Play a path (M615):</b> Tell what belongs together: tap a card and press <b>W</b> (or “More” → “Play path”) – the path builds up step by step. First the arrows draw themselves, then their cards appear, the destination with its golden border last. On the board it runs by itself; while presenting (interface hidden or frame tour) it waits for you: → or Space or a tap on empty space moves on, ← goes back, P pauses, Esc ends. Cards stay editable. If the path is larger than the screen, the view moves along. “Use as build order” in the small bar turns it into ordinary build steps that you can change afterwards.</li>
@@ -338,18 +340,31 @@ export function NeuEn() {
 }
 
 export function HilfeEn() {
+  const finger = window.matchMedia('(pointer: coarse)').matches;   // M619
   return (
     <div className="help-en" data-sprache="aus" lang="en">
             <section id="help-start">
               <h3>Getting started</h3>
-              <p>PixiNotes is a whiteboard: a canvas full of cards. Everything stays <b>local in your browser</b> – no account, no server.</p>
-              <h4>Creating cards</h4>
+              {/* M619: the essentials in under a minute — see HelpOverlay.tsx */}
+              <p>An infinite canvas full of cards. Everything stays <b>in this browser</b> – no account, no server.</p>
+              <ul className="help-kurz">
+                <li><INote size={18} /><span><b>Create a note:</b> {finger ? 'Double-tap' : 'Double-click'} the empty canvas and start writing.</span></li>
+                <li><IPlus size={18} /><span><b>More than notes:</b> ＋ at the bottom shows Kanban, table, calendar and everything else.{finger ? '' : ' Simply drag files onto the board.'}</span></li>
+                <li><IArrange size={18} /><span><b>Move around:</b> {finger ? 'One finger moves the canvas, two fingers zoom.' : 'The mouse wheel moves the canvas, with Ctrl it zooms.'} Drag cards by their top edge.</span></li>
+                <li><ILink size={18} /><span><b>Connect:</b> {finger ? 'Tap a card' : 'Point at a card'}, then drag from a dot at its edge to the next card.</span></li>
+                <li><ISearch size={18} /><span><b>Find:</b> {finger ? 'The magnifier at the top' : 'Ctrl+K'} searches everything and runs commands.</span></li>
+                <li><IUndo size={18} /><span><b>Try things out:</b> The arrow at the top undoes every step{finger ? '' : ' (Ctrl+Z)'}. Saving happens by itself.</span></li>
+              </ul>
+              <details className="help-mehr">
+              <summary><h4>Creating cards</h4></summary>
               <ul>
                 <li><b>Double-click</b> the canvas to create a note.</li>
                 <li><b>＋</b> in the dock opens the module palette: all modules as tiles in five groups (Write &amp; Calculate · Plan · Flow · Insert · Organize), with your templates below. Search at the top (“excel”, “gantt” …); Enter creates the first match.</li>
                 <li><b>Ctrl+V</b> pastes images and screenshots. Simply drag emails, PDFs, images and files onto the board. With a note open in Focus, what you paste goes to the end of its text; Ctrl+D duplicates only after Esc.</li>
               </ul>
-              <h4>Moving, resizing, zooming</h4>
+              </details>
+              <details className="help-mehr">
+              <summary><h4>Moving, resizing, zooming</h4></summary>
               <ul>
                 <li>Drag cards by the <b>handle</b> above the top edge or by the title bar; resize them at the edge.</li>
                 <li>Cards grow with their content. If you resize a card yourself, you set its size; if the content overflows, a <b>⤢ chip</b> offers to fit it once.</li>
@@ -357,22 +372,27 @@ export function HilfeEn() {
                 <li>Zoom with <b>Ctrl+wheel</b> or pinch; the wheel alone pans. <b>F</b> fits the selection, <b>0</b> sets 100 % (in Focus: fits the card again), <b>Esc</b> exits Focus.</li>
                 <li>The <b>minimap</b> appears once there are ten cards; click it to jump to that spot.</li>
               </ul>
-              <h4>Selection bar</h4>
+              </details>
+              <details className="help-mehr">
+              <summary><h4>Selection bar</h4></summary>
               <ul>
                 <li>Click a card → the bar sits on the card: <b>Duplicate · Share · ⋯ · Delete</b>.</li>
                 <li>Under <b>⋯</b>: Comment, Properties, Move to board, Font &amp; size, AI, Align &amp; distribute, Show as tile, Auto-size, Look up, Save as template, Archive. “Copy with formatting” is in the Share dialog.</li>
                 <li>For a frame, <b>“Frame”</b> is added: Rename, Tint, Arrange contents, Duplicate and Move to board (with its contents), and with several frame arrows the order of the exits.</li>
               </ul>
-              <h4>Board</h4>
+              </details>
+              <details className="help-mehr">
+              <summary><h4>Board</h4></summary>
               <ul>
                 <li>In the dock under <b>⋯ → “Arrange &amp; background”</b>, arrange cards with “Horizontal flow”, “Grid”, “Pack compactly”, and other layouts. Ctrl+Z undoes the layout. This menu also holds grid snap and the tint for the current board.</li>
-                <li>In <b>Settings → Board → Background</b>, choose <b>Clean</b> for a plain canvas, <b>Dots</b>, <b>Lines</b>, or <b>Crosses</b>. Your choice applies to every board on this device independently of snapping. Until you choose a pattern, boards show dots by default and lines while grid snap is on.</li>
+                <li>In <b>Settings → Board → Background</b>, choose <b>Plain</b>, <b>Dotted</b>, <b>Lines</b>, or <b>Crosses</b>. Your choice applies to every board on this device independently of snapping. Until you choose a pattern, boards show dots by default and lines while grid snap is on.</li>
                 <li><b>Ctrl+K</b> searches everywhere – including people, properties and #tags, without umlauts (“strasse” finds “Straße”) and with typos. <b>Ctrl+Z / Ctrl+Y</b> undo and redo. The browser’s <b>back button</b> leads to the previous board and back out of the overview, focus and windows.</li>
                 <li><b>Archiving:</b> card → ⋯ → “Archive”. Dock ⋯ → “Show archive” shows archived items dimmed; use “Restore” there.</li>
                 <li><b>Placing cards on top of each other:</b> While dragging, other cards make room – inside frames too, where they stay within their frame (M567); in a full frame they move up or swap places (M572). <b>Hold still</b> over a card for a moment to put the dragged one on top (stack); hold <b>Alt</b> and nothing makes room – the card lands freely.</li>
                 <li>Under <b>Settings → Board → Snapping</b>, <b>snap lines</b> align dragged cards with other cards. <b>Grid</b> snaps them to fixed grid points (Alt+R). Choose <b>Off</b> or hold Ctrl while dragging to place cards freely.</li>
                 <li>You start with an empty board. Samples to try out: ＋ New at the bottom of the navigation → “Add sample workspace”.</li>
               </ul>
+              </details>
             </section>
 
             <section id="help-ordnung">
@@ -501,7 +521,7 @@ export function HilfeEn() {
               </ul>
               <h4>Install as an app</h4>
               <ul>
-                <li><b>⋯ in the bar at the bottom → “Install as app …”</b> or Ctrl+K “Install as app”: PixiNotes gets its own window, an entry in the Start menu or on the home screen, and works offline.</li>
+                <li><b>Settings → Appearance → “Install as app”</b> or Ctrl+K “Install as app”: PixiNotes gets its own window, an entry in the Start menu or on the home screen, and works offline.</li>
                 <li>If the browser doesn’t offer it, the window shows why and where to find it: <b>Chrome</b> ⋮ → “Save and share” → “Install page as app …” · <b>Edge</b> … → “Apps” → “Install this site as an app” · <b>Safari (Mac)</b> File → “Add to Dock” · <b>iPhone/iPad</b> Share → “Add to Home Screen” · <b>Android</b> ⋮ → “Install app”.</li>
                 <li><b>Firefox:</b> Newer versions on Windows offer “Add to taskbar” (its own window). On Mac and Linux, Firefox does not install web apps.</li>
                 <li><b>Already installed?</b> Then the browser offers “Open in app” instead of “Install”; all apps under chrome://apps or edge://apps.</li>

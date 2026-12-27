@@ -40,6 +40,8 @@ export function NavTree({ onNavigate }: { onNavigate?: () => void }) {
   const spaces = useBoard((s) => s.spaces);
   const boards = useNutzerBoards();   // M478: Der Eingang steht nicht im Baum (auch nicht unter „Ohne Projekt")
   const activeId = useBoard((s) => s.activeId);
+  // M619: Nur EIN Eintrag ist der aktuelle Ort. In der Übersicht und in den Aufgaben ist das offene Board nur gemerkt.
+  const hier = useBoard((s) => s.view === 'board' && !s.tasksOpen);
   const openBoard = useBoard((s) => s.openBoard);
   const setView = useBoard((s) => s.setView);
   const renameBoard = useBoard((s) => s.renameBoard);
@@ -107,7 +109,7 @@ export function NavTree({ onNavigate }: { onNavigate?: () => void }) {
       <div key={b.id}>
         <div
           {...ziehZeile({ art: 'board', id: b.id, elternId: projektId ?? undefined },
-            `side-board ${b.id === activeId ? 'active' : ''}${b.archived ? ' archiviert' : ''}`,
+            `side-board ${b.id === activeId ? `active${hier ? ' hier' : ''}` : ''}${b.archived ? ' archiviert' : ''}`,
             !!projektId && umbenennen !== b.id)}
         >
           <button
@@ -130,14 +132,15 @@ export function NavTree({ onNavigate }: { onNavigate?: () => void }) {
               className="side-board-name"
               translate="no"
               title={b.name}
+              aria-current={hier && b.id === activeId ? 'page' : undefined}
               onClick={() => geheZu(b.id)}
               onDoubleClick={(e) => { e.preventDefault(); setUmbenennen(b.id); }}
             >{b.name}</button>
           )}
-          <BoardMenu boardId={b.id} onRename={() => setUmbenennen(b.id)} />
           {b.archived && <span className="archiv-marke">Archiv</span>}
           {b.geteiltVon && <span className="side-board-geteilt" data-rolle={b.geteiltRolle === 'lesen' ? 'lesen' : 'mit'} title={`Geteilt von ${b.geteiltVonName ?? 'einem anderen Konto'}${b.geteiltRolle === 'lesen' ? ' – nur lesen' : ''}`} aria-label={b.geteiltRolle === 'lesen' ? 'geteiltes Board, nur lesen' : 'geteiltes Board'}>{b.geteiltRolle === 'lesen' ? <ILock size={12} /> : <IUsers size={12} />}</span>}
           <span className="side-board-count">{b.nodes.filter(lebt).length}</span>
+          <BoardMenu boardId={b.id} onRename={() => setUmbenennen(b.id)} />
         </div>
         {auf && <Suspense fallback={null}><NavKarten board={b} archivZeigen={showArchived} onNavigate={onNavigate} /></Suspense>}
       </div>

@@ -312,6 +312,8 @@
   font-family: inherit; font-size: 9.5px; color: var(--muted); border: 1px solid var(--border-soft);
   border-radius: var(--r-sm); padding: 1px 5px; background: var(--surface-dim);
 }
+/* M619: Am Finger gibt es kein Strg+K */
+@media (pointer: coarse) { .side-tree-find kbd { display: none; } }
 .side-tree-find:hover { border-color: var(--border); color: var(--ink); }
 /* Bereichs-Zeile mit ⋯ beim Zeigen */
 .side-space-head { display: flex; align-items: center; gap: 4px; }
@@ -344,6 +346,7 @@
 .ovc-tile .ov-board-name { padding-right: 28px; }
 @media (hover: none) {
   .ov-head-actions, .ovc-tile-actions, .side-space-head .ebenen-menu-knopf { opacity: 1; }
+  .ovc-tile .ov-board-name { padding-right: 32px; }   /* M619: Das 40 Punkte breite ⋯ überdeckte lange Namen */
 }
 /* Fassung im Fuß der Hilfe */
 .help-fassung { display: block; margin-top: 6px; font-size: 11px; color: var(--muted); }
@@ -424,6 +427,15 @@
 @media (max-width: 640px) {
   .modul-raster { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .dock-menu.modul-palette { max-height: calc(calc(100vh / var(--pn-anz, 1)) - 150px - var(--safe-top)); }
+}
+/* M619: Rollt die Palette, bleibt das Suchfeld oben stehen, und unten läuft die Liste weich aus, statt eine Zeile
+   halbiert stehen zu lassen (am Ende der Liste ist der Streifen nur noch Luft) */
+.modul-palette .modul-suche { position: sticky; top: 0; z-index: 1; flex: none; box-shadow: 0 0 0 8px var(--surface); }
+@media (max-width: 640px) {
+  .modul-palette::after {
+    content: ''; position: sticky; bottom: -8px; flex: none; height: 26px; pointer-events: none;
+    background: linear-gradient(to bottom, transparent, var(--surface) 80%);
+  }
 }
 
 /* ===== M320: Handschrift → Text in der Zeichen-Palette ===== */

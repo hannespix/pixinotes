@@ -245,7 +245,7 @@
 .side-space { margin-bottom: 10px; }
 .side-space-name {
   font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
-  color: var(--muted); padding: 4px 2px;
+  color: var(--muted); padding: 4px 2px 4px 7px;   /* M619: linke Kante der Pfeile und Symbole darunter */
 }
 .side-proj { margin: 2px 0 6px 6px; }
 /* M288: Projektzeile trägt jetzt ihr eigenes ⋯-Menü — Name links, Menü rechts */
@@ -266,8 +266,20 @@
 .side-board {
   display: flex; align-items: center; gap: 2px; border-radius: var(--r); padding: 2px 4px 2px 0;
 }
-.side-board.active { background: var(--accent-soft); }
+/* M619: EINE rechte Kante für alle Zahlen. Das ⋯ hat keinen eigenen Platz mehr, es blendet die Zahl beim Zeigen über
+   (am Finger stehen beide nebeneinander: das ⋯ ist dort immer da). */
+.side-board, .side-proj-head, .side-space-head { position: relative; }
+.side-proj-head, .side-space-head { padding-right: 4px; }
+@media (pointer: coarse) { .side-proj-head > .ebenen-menu-wrap { margin-left: -2px; } }
+@media (hover: hover) and (pointer: fine) {
+  :is(.side-board, .side-proj-head, .side-space-head) > .ebenen-menu-wrap { position: absolute; right: 2px; top: 0; bottom: 0; align-items: center; }
+  :is(.side-board, .side-proj-head) > .side-board-count { transition: opacity 0.12s ease; }
+  :is(.side-board, .side-proj-head):is(:hover, :has(.ebenen-menu-knopf:is(:focus-visible, .auf))) > .side-board-count { opacity: 0; }
+}
 .side-board.active .side-board-name { font-weight: 700; }
+/* M619: Die Fläche trägt nur der aktuelle Ort. Steht man in der Übersicht oder in den Aufgaben, bleibt das offene Board
+   nur halbfett — vorher waren zwei Zeilen gleich stark markiert. */
+.side-board.active.hier { background: var(--accent-soft); }
 .side-board-arrow {
   border: none; background: none; cursor: pointer; color: var(--muted);
   padding: 3px; border-radius: var(--r-sm); display: inline-flex; transition: transform 0.15s;

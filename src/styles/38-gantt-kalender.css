@@ -115,7 +115,7 @@
    Klebende Kopfzeile, Zeilen-Bänder mit Hover, Namen am Balken, sichtbare
    Zieh-Griffe, Heute-Fahne, Datums-Fahne beim Ziehen, ＋-Zeile unten. */
 .gantt-kopfgrund { fill: var(--surface); }
-[data-theme='dark'] .gantt-kopfgrund { fill: var(--surface-2, #2d2b26); }
+[data-theme='dark'] .gantt-kopfgrund { fill: var(--surface-2, #282c32); }
 .gantt-zeile { cursor: default; }
 .gantt-zeile:hover { fill: rgba(79, 124, 255, .06); }
 .gantt-zeile.sel { fill: rgba(79, 124, 255, .09); }
@@ -221,7 +221,7 @@
 .dock-menu button.on { background: var(--accent-soft); color: var(--accent-strong); }
 .dock-menu button.on svg { color: var(--accent-strong); }
 .dock-menu-foot {
-  font-size: 10px; color: var(--muted); padding: 8px 10px 4px; max-width: 230px;
+  font-size: 11px; color: var(--muted); padding: 8px 10px 4px;
   line-height: 1.45; border-top: 1px solid var(--surface-dim); margin-top: 4px;
 }
 .dock-menu-draw { min-width: 160px; }

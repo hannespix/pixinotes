@@ -192,8 +192,10 @@ body { font-family: var(--font-ui); }
 .logo { font-family: var(--font-marke); font-weight: 600; font-size: 16px; letter-spacing: 0.01em; }
 @media (max-width: 640px) { .logo { font-size: 15px; } }
 /* Titel und Überschriften */
+/* M619: Eine Regel — Titel von Fenstern und Seiten (Einstellungen, Hilfe, Navigation, Aufgaben, Begrüßung, leeres Board,
+   Bereiche der Übersicht) stehen in der Titelschrift des Designs. Bedienung, Karten und Zeilen bleiben in der Sans. */
 /* M420: Kartentitel (.drag-title) stehen wieder in der Sans — viele kleine Serifentitel machten das Board unruhig */
-.modal-head h2, .help-body h3, .ovc-space-name, .focus-title b, .bub-leer b,
+.modal-head h2, .nav-head > b, .taskhub-head h2, .onb h2, .leer-titel, .help-body h3, .ovc-space-name, .focus-title b, .bub-leer b,
 /* M462: BlockNote 0.57 lässt data-level bei Stufe 1 (Vorgabe) weg — fehlt es, ist es Stufe 1 */
 .bn-block-content[data-content-type='heading']:is([data-level='1'], [data-level='2'], :not([data-level])) {
   font-family: var(--font-display); letter-spacing: -0.005em; font-optical-sizing: auto;
@@ -201,9 +203,9 @@ body { font-family: var(--font-ui); }
 /* etwas leichter als fett: die Serife trägt die Rangordnung über Form und Größe (BlockNote setzt 700 mit langer Regel — darum :is mit Gewicht) */
 :is(.bn-container, .notiz-ruhend, .presenter-slide, .react-flow__node) .bn-block-outer .bn-block > .bn-block-content[data-content-type='heading']:is([data-level='1'], [data-level='2'], :not([data-level])) { font-weight: 560; }
 .ovc-space-name { font-weight: 600; }
-.modal-head h2 { font-weight: 600; }   /* Größe wie bisher (M347: höchstens 16 Punkte) */
+:is(.modal-head, .taskhub-head, .onb) h2, .leer-titel { font-weight: 600; }   /* Größe wie bisher (M347: höchstens 16 Punkte) */
 /* „Sehr gut lesbar": auch Titel und Überschriften in Atkinson (die Serife ist dort keine Hilfe) */
-html[data-lesbar='an'] :is(.logo, .modal-head h2, .help-body h3, .ovc-space-name, .focus-title b, .bub-leer b,
+html[data-lesbar='an'] :is(.logo, .modal-head h2, .nav-head > b, .taskhub-head h2, .onb h2, .leer-titel, .help-body h3, .ovc-space-name, .focus-title b, .bub-leer b,
   .bn-block-content[data-content-type='heading']) { font-family: 'Atkinson Hyperlegible', system-ui, -apple-system, sans-serif; }
 html[data-lesbar='an'] .bn-container.bn-container { --bn-font-family: 'Atkinson Hyperlegible', system-ui, sans-serif; }
 /* Gliederung in den Einstellungen: kleine, gesperrte Versalien statt fetter Zwischentitel (wie „ANSICHT · FARBEN") */

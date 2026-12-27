@@ -282,14 +282,14 @@
 }
 .ov-board:hover { box-shadow: var(--card-shadow-lift); }
 .ov-board:active { cursor: grabbing; }
-.ov-board-name { font-size: 13px; font-weight: 700; display: block; margin-bottom: 3px; word-break: break-word; }
-.ov-board-meta { font-size: 10.5px; color: var(--muted); margin-bottom: 8px; }
+.ov-board-name { font-size: 13px; line-height: 1.3; font-weight: 700; display: block; margin-bottom: 2px; overflow-wrap: anywhere; hyphens: auto; }
+.ov-board-meta { font-size: 12.5px; line-height: 1.3; color: var(--muted); margin-bottom: 8px; }
 .ov-minimap {
-  width: 100%; height: 52px; background: rgba(0, 0, 0, 0.04); border-radius: var(--r-sm); display: block;
+  width: 100%; flex: 1; min-height: 0; background: rgba(0, 0, 0, 0.04); border-radius: var(--r-sm); display: block;
 }
 .ov-minimap.empty {
   display: flex; align-items: center; justify-content: center;
-  font-size: 10.5px; color: var(--muted);
+  font-size: 12.5px; color: var(--muted);
 }
 .ov-empty { font-size: 12px; color: var(--muted); padding: 10px 4px; }
 .ov-empty.small { font-size: 11px; padding: 12px; border: 1.5px dashed var(--border-soft); border-radius: var(--r); }
@@ -394,7 +394,7 @@
 .board-bg-gruen .react-flow { background: #e8f3e4; }
 .board-bg-rosa .react-flow { background: #f9ebee; }
 .board-bg-flieder .react-flow { background: #f0ecf7; }
-[data-theme='dark'] .board-bg-grau .react-flow { background: #26241f; }
+[data-theme='dark'] .board-bg-grau .react-flow { background: #23262b; }
 [data-theme='dark'] .board-bg-blau .react-flow { background: #20262e; }
 [data-theme='dark'] .board-bg-gelb .react-flow { background: #2a2619; }
 [data-theme='dark'] .board-bg-gruen .react-flow { background: #20281e; }
@@ -415,7 +415,7 @@
 .tab-bg-swatch.bg-gruen { background: #e8f3e4; }
 .tab-bg-swatch.bg-rosa { background: #f9ebee; }
 .tab-bg-swatch.bg-flieder { background: #f0ecf7; }
-[data-theme='dark'] .tab-bg-swatch.bg-grau { background: #26241f; }
+[data-theme='dark'] .tab-bg-swatch.bg-grau { background: #23262b; }
 [data-theme='dark'] .tab-bg-swatch.bg-blau { background: #20262e; }
 [data-theme='dark'] .tab-bg-swatch.bg-gelb { background: #2a2619; }
 [data-theme='dark'] .tab-bg-swatch.bg-gruen { background: #20281e; }

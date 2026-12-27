@@ -40,7 +40,8 @@ const fehler = [];
 const brd = (id, name) => ({ id, name, edges: [], drawings: [], nodes: [{ id: `${id}n`, type: 'note', position: { x: 0, y: 0 }, width: 200, data: { color: 'yellow', blocks: [{ type: 'paragraph', content: name }] } }] });
 const BOARDS = [brd('a', 'Alpha'), brd('b', 'Beta'), brd('c', 'Gamma'), brd('d', 'Delta'), brd('e', 'Epsilon'), brd('f', 'Zeta')];
 const SPACES = [{ id: 's1', name: 'Arbeit', projects: [{ id: 'p1', name: 'Eins', boardIds: ['a', 'b', 'c'] }, { id: 'p2', name: 'Zwei', boardIds: ['d', 'e', 'f'] }] }];
-const ctx = await browser.newContext({ locale: 'de-DE', viewport: { width: 1440, height: 900 } });
+// M619: breit genug, dass beide Projekte nebeneinander stehen (schmaler brechen sie um, dann ginge der Zug nach unten statt nach rechts)
+const ctx = await browser.newContext({ locale: 'de-DE', viewport: { width: 1840, height: 900 } });
 await ctx.addInitScript(([bs, sp]) => {
   if (localStorage.getItem('pixinotes-board')) return;
   localStorage.setItem('pixinotes-onboarded', '1');

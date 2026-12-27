@@ -31,7 +31,7 @@ html[data-design='agency'] { --font-ui: var(--font-agency); --font-display: var(
 html[data-design='agency'] body { font-synthesis: none; }
 /* Titel wie die h1/h2 in vave.log: Gewicht 500, eng gesetzt */
 html[data-design='agency']:not([data-lesbar='an']) :is(
-  .modal-head h2, .help-body h3, .ovc-space-name, .focus-title b, .bub-leer b, .presenter-slide h3, .slide-bubbles-titel,
+  .modal-head h2, .nav-head > b, .taskhub-head h2, .onb h2, .leer-titel, .help-body h3, .ovc-space-name, .focus-title b, .bub-leer b, .presenter-slide h3, .slide-bubbles-titel,
   .bn-block-content[data-content-type='heading']
 ) { font-weight: 500; letter-spacing: -0.045em; font-optical-sizing: auto; }
 /* BlockNote setzt das Gewicht der Überschriften mit langer Regel — gleich lang halten */
@@ -89,7 +89,7 @@ html[data-design='agency'] .seg button.on {
 /* Reiter der Einstellungen: violette Schrift, dünner Strich */
 
 /* ---------- Fenster (vave.log .dialog) ---------- */
-html[data-design='agency'] .modal-backdrop { background: var(--agency-abdunkler); backdrop-filter: blur(3px); }
+html[data-design='agency'] :is(.modal-backdrop, .search-backdrop, .lookup-backdrop, .nav-backdrop, .onb-backdrop, .pdf-backdrop) { backdrop-filter: blur(3px); }
 html[data-design='agency'] .modal { border-radius: 17px; box-shadow: var(--agency-fenster-schatten); }
 html[data-design='agency'] .modal-head { border-radius: 17px 17px 0 0; padding: 20px 24px 16px; }
 html[data-design='agency']:not([data-lesbar='an']) .modal-head h2 { font-size: 22px; line-height: 1.15; }

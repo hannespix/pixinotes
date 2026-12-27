@@ -413,7 +413,7 @@ html[data-alles-zeigen] :is(.gruppen-timer, .reakt-schicht) { display: none !imp
    denn Tasten landen im Tool. */
 .presenter-slide.app { margin: 0 0 10px; border-radius: 0; }
 .presenter:has(> .presenter-slide.app) > .presenter-head {
-  position: absolute; top: 0; left: 0; right: 0; z-index: 6; background: #1a1814;
+  position: absolute; top: 0; left: 0; right: 0; z-index: 6; background: #16191d;
   transform: translateY(-100%); transition: transform 0.2s ease;
 }
 .presenter:has(> .presenter-slide.app) > .presenter-head::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 6px; }
@@ -431,7 +431,7 @@ html[data-alles-zeigen] :is(.gruppen-timer, .reakt-schicht) { display: none !imp
 .bild-bearbeiten-auf { left: 40px; display: inline-flex; align-items: center; justify-content: center; padding: 4px 7px; }
 @media (pointer: coarse) { .bild-bearbeiten-auf { left: 44px; } }
 .bild-editor {
-  position: fixed; inset: 0; z-index: 130; display: flex; flex-direction: column; background: #1a1814; color: #e9ebee;
+  position: fixed; inset: 0; z-index: 130; display: flex; flex-direction: column; background: #16191d; color: #e9ebee;
   padding: var(--safe-top, 0px) 0 var(--safe-bottom, 0px); touch-action: none; user-select: none; -webkit-user-select: none;
 }
 .be-kopf { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
@@ -451,7 +451,7 @@ html[data-alles-zeigen] :is(.gruppen-timer, .reakt-schicht) { display: none !imp
 .be-hinweis { color: #b8b2a4; font-size: 14px; }
 .be-blatt { position: relative; flex: none; cursor: var(--zeiger-fadenkreuz); touch-action: none; }
 .be-blatt canvas { display: block; width: 100%; height: 100%; background:
-  repeating-conic-gradient(#3a3731 0% 25%, #2b2924 0% 50%) 0 0 / 16px 16px; }
+  repeating-conic-gradient(#33373d 0% 25%, #262a2f 0% 50%) 0 0 / 16px 16px; }
 .be-schicht { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .be-dunkel { fill: rgba(12, 11, 9, .62); }
 .be-pixel { fill: rgba(255, 255, 255, .08); stroke: #fff; stroke-width: 1.5; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
@@ -521,7 +521,7 @@ html[data-alles-zeigen] :is(.gruppen-timer, .reakt-schicht) { display: none !imp
 .folien-palette {
   position: absolute; z-index: 7; left: 10px; top: 50%; transform: translateY(-50%);
   display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 5px; max-height: calc(100% - 130px);
-  background: #26231e; border: 1px solid rgba(255, 255, 255, .14); border-radius: var(--r-lg); box-shadow: 0 8px 26px rgba(0, 0, 0, .45);
+  background: #22252a; border: 1px solid rgba(255, 255, 255, .14); border-radius: var(--r-lg); box-shadow: 0 8px 26px rgba(0, 0, 0, .45);
 }
 .folien-palette > button {
   border: none; background: none; color: #e9ebee; min-width: 34px; height: 34px; padding: 0 8px; border-radius: var(--r);

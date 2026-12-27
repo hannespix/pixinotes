@@ -24,7 +24,7 @@ import type { AppNode } from '../types';
 import { InlineName } from './InlineName';
 import { wurzelZoom } from '../lib/anzeige';
 import { BereichMenu, BoardMenu, ProjektMenu, insBild } from './EbenenMenu';
-import { IGriff, ITarget, IZoomIn, IZoomOut } from './Icons';
+import { IFit, IGriff, IZoomIn, IZoomOut } from './Icons';
 import { kartenName, zahlWort } from '../lib/sprache';
 import { SVG_INHALT } from '../lib/uebersetzung';
 import { ohneEingang } from '../lib/eingangId';
@@ -41,7 +41,14 @@ const FINGER_HALTEN_MS = 260, FINGER_SPIELRAUM = 9, FINGER_RAND = 44;
 const SPACE_ACCENTS = ['#4f7cff', '#e07a3f', '#3fa564', '#a05fd4', '#d44f6e'];
 
 // Kachel- und Layout-Maße (Canvas-Koordinaten)
-const BW = 200, BH = 150, GAP = 16, PROJ_HEAD = 44, SPACE_HEAD = 56, SPACE_GAP = 70;
+const BW = 200, BH = 150, GAP = 16, PROJ_HEAD = 44, SPACE_HEAD = 56, SPACE_GAP = 32;
+/**
+ * M619: So groß stehen die Kacheln beim Öffnen mindestens (Anteil der gezeichneten Größe): 13 px Name × 0,9 ≈ 12 px auf
+ * dem Schirm. Vorher zählte nur „alles muss ins Bild" — bei vier Bereichen blieben 6 bis 8 px, und rechts war Platz leer.
+ */
+const LESBAR = 0.9, RAND = 24;
+/** M619: Kacheln je Zeile eines Projekts — bis sechs Boards ein kompakter Block, darüber breiter statt endlos hoch */
+const spaltenFuer = (n: number, schmal: boolean) => Math.max(1, schmal ? Math.min(2, n) : n <= 6 ? Math.min(3, n) : Math.min(5, Math.ceil(n / 2)));
 
 interface ZonenRechteck { id: string; x: number; y: number; w: number; h: number }
 interface ProjectRect extends ZonenRechteck { spaceId: string }
@@ -187,7 +194,19 @@ function OverviewCanvas() {
     mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);
   }, []);
-  const maxSpalten = schmal ? 2 : 3;
+  /** M619: Breite für das Layout (in Kachel-Maß, in 40er-Schritten) — Projekte brechen darin um wie Wörter in einer Zeile */
+  const [raum, setRaum] = useState(0);
+  useLayoutEffect(() => {
+    const el = flaeche.current;
+    if (!el) return;
+    const messen = () => setRaum(Math.max(1, Math.floor((el.clientWidth - 2 * RAND) / (LESBAR * anzeige) / 40)) * 40);
+    messen();
+    let uhr = 0;
+    // Erst wenn die Breite steht (die Spalte klappt mit einer kurzen Bewegung ein) — sonst flackert die Ansicht mit
+    const ro = new ResizeObserver(() => { window.clearTimeout(uhr); uhr = window.setTimeout(messen, 200); });
+    ro.observe(el);
+    return () => { ro.disconnect(); window.clearTimeout(uhr); };
+  }, [anzeige]);
   /**
    * M440: Ziehen mit Gefühl. Während eine Kachel gezogen wird, steht eine VORSCHAU der neuen Ordnung: Das Board
    * ist (nur für die Anzeige) schon an der Stelle unter der Maus eingereiht — die anderen Kacheln weichen dorthin
@@ -218,11 +237,15 @@ function OverviewCanvas() {
     const da = new Set(boards.map((b) => b.id));
     return new Map(spaces.flatMap((sp) => sp.projects.map((p) => [p.id, p.boardIds.filter((id) => da.has(id)).length] as const)));
   }, [vorschau, spaces, boards]);
-  const { nodes: layoutNodes, edges, spaceRects, projectRects, breite } = useMemo(
-    () => layoutHierarchy(anzeigeSpaces, boards, schmal, mindestens),
+  // M619: Während eines Zugs bleibt jedes Projekt in seiner Zeile — wüchse das Ziel über den Rand und bräche um, spränge
+  // es unter der Kachel weg
+  const zeilen = useRef<Map<string, number>>(new Map());
+  const { nodes: layoutNodes, edges, spaceRects, projectRects, breite, hoehe } = useMemo(() => {
+    const l = layoutHierarchy(anzeigeSpaces, boards, schmal, mindestens, raum, vorschau ? zeilen.current : undefined);
+    if (!vorschau) zeilen.current = l.zeilen;
+    return l;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [anzeigeSpaces, boards, tick, schmal, mindestens],
-  );
+  }, [anzeigeSpaces, boards, tick, schmal, mindestens, raum]);
   // Gesteuerte Knoten: Die gezogene Kachel behält ihre Lage unter der Maus, alle anderen folgen dem (Vorschau-)Layout
   const ziehe = useRef<{ id: string; x: number; y: number } | null>(null);
   const ebenenZug = useRef<EbenenZug | null>(null);
@@ -256,7 +279,7 @@ function OverviewCanvas() {
     const boardId = (node.data as { board: BoardDoc }).board.id;
     const sichtbar = projekt.boardIds.filter((id) => boards.some((b) => b.id === id));
     const andere = sichtbar.filter((id) => id !== boardId);
-    const cols = Math.max(1, Math.min(maxSpalten, andere.length + 1));
+    const cols = spaltenFuer(andere.length + 1, schmal);
     const col = Math.max(0, Math.min(cols - 1, Math.round((node.position.x - (hit.x + GAP)) / (BW + GAP))));
     const row = Math.max(0, Math.round((node.position.y - (hit.y + PROJ_HEAD)) / (BH + GAP)));
     return { projectId: hit.id, index: Math.min(andere.length, row * cols + col) };
@@ -500,12 +523,12 @@ function OverviewCanvas() {
 
   // Nur bei ECHTER Strukturänderung remounten (fitView); nach einem reinen
   // Drag reicht die neue nodes-Referenz zum Zurückschnappen — Zoom bleibt (N2)
-  const structureKey = `${spaces.length}|${spaces.reduce((a, s) => a + s.projects.length, 0)}|${boards.length}|${schmal ? 's' : 'b'}`;
+  const structureKey = `${spaces.length}|${spaces.reduce((a, s) => a + s.projects.length, 0)}|${boards.length}|${schmal ? 's' : raum}`;
 
   return (
     <div
       ref={flaeche}
-      className={`board-wrap ov-canvas${weich ? ' ov-weich' : ''}${vorschau ? ' ov-zieht' : ''}`}
+      className={`board-wrap ov-canvas${schmal ? ' schmal' : ''}${weich ? ' ov-weich' : ''}${vorschau ? ' ov-zieht' : ''}`}
       onTouchStartCapture={(e) => {
         fingerAufsetzen(e);   // M602: Kachel halten und ziehen
         // Zweiter Finger dreht den Zug in die Pinch-Geste. React Flow bricht dann ohne onNodeDragStop ab.
@@ -519,23 +542,25 @@ function OverviewCanvas() {
         setTick((t) => t + 1);
       }}
     >
-      <ReactFlow
+      {raum > 0 && <ReactFlow
         key={structureKey /* nach Drag/Strukturänderung sauber neu einrasten + fitView */}
         nodes={rfNodes}
         onNodesChange={(ch) => setRfNodes((nds) => applyNodeChanges(ch, nds))}
         edges={edges}
         nodeTypes={nodeTypes}
-        fitView={!schmal}
-        onInit={schmal ? (rf) => {
-          const flaeche = document.querySelector('.ov-canvas')?.getBoundingClientRect();
-          if (!flaeche || !breite) return;
-          const kopf = document.querySelector('.ov-mode')?.getBoundingClientRect().bottom ?? flaeche.top + 150;
-          const zoom = Math.min(0.95 * anzeige, (inLayout(flaeche.width) - 16) / breite);
-          void rf.setViewport({ x: 8, y: Math.max(8, inLayout(kopf - flaeche.top) + 10), zoom });
-        } : undefined}
+        /* M619: Nicht mehr „alles ins Bild" (fitView), sondern lesbar: Die Breite gibt die Größe vor. Passt alles auch in
+           die Höhe, steht es mittig wie bisher; sonst beginnt es oben, und Mausrad oder Finger rollen nach unten. */
+        onInit={(rf) => {
+          const el = flaeche.current;
+          if (!el || !breite) return;
+          const kasten = el.getBoundingClientRect();
+          const kopf = Math.max(8, inLayout((document.querySelector('.ov-mode')?.getBoundingClientRect().bottom ?? kasten.top + 150) - kasten.top) + 10);
+          const b = inLayout(kasten.width), h = inLayout(kasten.height);
+          const zoom = Math.min(0.95 * anzeige, (b - (schmal ? 16 : 2 * RAND)) / breite);
+          void rf.setViewport({ x: (b - breite * zoom) / 2, y: schmal ? kopf : Math.max(kopf, (h - hoehe * zoom) / 2), zoom });
+        }}
         /* M268: Auch die Netz-Übersicht rechnet den Anzeige-Zoom aus der
            Leinwand heraus — ihre Grenzen laufen deshalb mit dem Faktor. */
-        fitViewOptions={{ padding: 0.18, maxZoom: 0.95 * anzeige }}
         minZoom={0.08 * anzeige}
         maxZoom={1.8 * anzeige}
         panOnScroll
@@ -598,7 +623,7 @@ function OverviewCanvas() {
         {ebenenZiel && <ViewportPortal>
           <div className={`ovc-ebenen-ablage${ebenenZiel.innen ? ' innen' : ''}`} style={ebenenZiel.marke} aria-hidden="true" />
         </ViewportPortal>}
-      </ReactFlow>
+      </ReactFlow>}
       {/* M312: „+ Neuer Bereich" schwebte hier als eigener Knopf — Anlegen geht
           jetzt überall gleich über ＋ Neu am Fuß der Navigation. */}
     </div>
@@ -2066,7 +2091,7 @@ export function GraphView({ embedded = false }: { embedded?: boolean }) {
           title="Alles einpassen"
           aria-label="Alles einpassen"
         >
-          <ITarget size={16} />
+          <IFit size={16} />
         </button>
       </div>
       {linkFrom && (
@@ -2138,13 +2163,15 @@ export function GraphView({ embedded = false }: { embedded?: boolean }) {
 
 /* ---------- Layout: Hierarchie → Canvas-Positionen ---------- */
 
-function layoutHierarchy(spaces: Space[], boards: BoardDoc[], schmal = false, mindestens?: Map<string, number>) {
+function layoutHierarchy(spaces: Space[], boards: BoardDoc[], schmal = false, mindestens?: Map<string, number>, raum = Infinity, fest?: ReadonlyMap<string, number>) {
   const boardById = new Map(boards.map((b) => [b.id, b]));
   const nodes: Node[] = [];
   const edges: Edge[] = [];
   const spaceRects: ZonenRechteck[] = [];
   const projectRects: ProjectRect[] = [];
   const tilePos = new Map<string, { x: number; y: number }>();
+
+  const zeilen = new Map<string, number>();
 
   let y = 0;
   let breite = 0;
@@ -2157,21 +2184,37 @@ function layoutHierarchy(spaces: Space[], boards: BoardDoc[], schmal = false, mi
     const sizes = space.projects.map((p, pi) => {
       // M440: Während eines Zugs schrumpft kein Projekt — sonst rutschte das Ziel unter der Maus weg
       const n = Math.max(sichtbareIds[pi].length, mindestens?.get(p.id) ?? 0);
-      const cols = Math.max(1, Math.min(schmal ? 2 : 3, n));
+      const cols = spaltenFuer(n, schmal);
       const rows = Math.max(1, Math.ceil(Math.max(n, 1) / cols));
       return {
         cols,
         // schmal: alle Projekte gleich breit (zwei Kacheln) — untereinander wirkt ein Flatterrand unruhig
         w: schmal ? 2 * (BW + GAP) + GAP : Math.max(cols * (BW + GAP) + GAP, 250),
-        h: PROJ_HEAD + rows * (BH + GAP) + GAP,
+        h: PROJ_HEAD + rows * (BH + GAP),   // M619: unten eine Fuge wie an den Seiten (vorher zwei)
       };
     });
-    const spaceW = schmal
-      ? 2 * (BW + GAP) + GAP + 2 * GAP
-      : Math.max(sizes.reduce((a, s) => a + s.w, 0) + GAP * (space.projects.length + 1), 340);
-    const spaceH = schmal
-      ? SPACE_HEAD + (sizes.length ? sizes.reduce((a, s) => a + s.h + GAP, 0) : 90 + GAP)
-      : SPACE_HEAD + (sizes.length ? Math.max(...sizes.map((s) => s.h)) : 90) + GAP;
+    /* M619: Die Projekte eines Bereichs brechen in Zeilen um, sobald die Breite voll ist — vorher standen alle
+       nebeneinander, und der breiteste Bereich gab die (winzige) Größe für alle vor. */
+    const zeileVon: number[] = [];
+    let zeile = 0, voll = GAP;
+    sizes.forEach((g, pi) => {
+      const id = space.projects[pi].id;
+      if (schmal) { zeileVon.push(pi); return; }
+      const alt = fest?.get(id);
+      if (alt !== undefined) zeile = Math.max(zeile, alt);
+      else if (!fest && voll > GAP && voll + g.w + GAP > raum) { zeile += 1; voll = GAP; }
+      voll += g.w + GAP;
+      zeileVon.push(zeile);
+      zeilen.set(id, zeile);
+    });
+    const zeilenHoehe: number[] = [], zeilenBreite: number[] = [];
+    sizes.forEach((g, pi) => {
+      const z = zeileVon[pi];
+      zeilenHoehe[z] = Math.max(zeilenHoehe[z] ?? 0, g.h);
+      zeilenBreite[z] = (zeilenBreite[z] ?? GAP) + g.w + GAP;
+    });
+    const spaceW = schmal ? 2 * (BW + GAP) + GAP + 2 * GAP : Math.max(340, ...zeilenBreite);
+    const spaceH = SPACE_HEAD + (sizes.length ? zeilenHoehe.reduce((a, h) => a + h + GAP, 0) : 90 + GAP);
     breite = Math.max(breite, spaceW);
     spaceRects.push({ id: space.id, x: 0, y, w: spaceW, h: spaceH });
 
@@ -2190,6 +2233,7 @@ function layoutHierarchy(spaces: Space[], boards: BoardDoc[], schmal = false, mi
     let px = GAP;
     let py = y + SPACE_HEAD;
     space.projects.forEach((project, pi) => {
+      if (pi && zeileVon[pi] !== zeileVon[pi - 1]) { px = GAP; py += zeilenHoehe[zeileVon[pi - 1]] + GAP; }
       const { cols, w, h } = sizes[pi];
       const projX = px;
       const projY = py;
@@ -2220,10 +2264,14 @@ function layoutHierarchy(spaces: Space[], boards: BoardDoc[], schmal = false, mi
           style: { width: BW, height: BH },
         });
       });
-      if (schmal) py += h + GAP; else px += w + GAP;
+      px += w + GAP;
     });
     y += spaceH + (schmal ? 28 : SPACE_GAP);
   });
+
+  // M619: Alle Bereiche gleich breit — ein ruhiger rechter Rand statt einer Treppe
+  for (const n of nodes) if (n.type === 'ovSpace') n.style = { ...n.style, width: breite };
+  for (const z of spaceRects) z.w = breite;
 
   // Portal-Karten → sichtbare Verknüpfungslinien zwischen Board-Kacheln
   for (const b of boards) {
@@ -2240,7 +2288,7 @@ function layoutHierarchy(spaces: Space[], boards: BoardDoc[], schmal = false, mi
     }
   }
 
-  return { nodes, edges, spaceRects, projectRects, breite };
+  return { nodes, edges, spaceRects, projectRects, breite, hoehe: spaceRects.length ? spaceRects.at(-1)!.y + spaceRects.at(-1)!.h : 0, zeilen };
 }
 
 /* ---------- Zonen & Kacheln ---------- */
@@ -2349,26 +2397,31 @@ function BoardMiniMap({ board, accent }: { board: BoardDoc; accent: string }) {
   });
   const xs = board.nodes.map((n) => n.position.x);
   const ys = board.nodes.map((n) => n.position.y);
-  const minX = Math.min(...xs), maxX = Math.max(...board.nodes.map((n) => n.position.x + maß(n).w));
-  const minY = Math.min(...ys), maxY = Math.max(...board.nodes.map((n) => n.position.y + maß(n).h));
-  const w = Math.max(1, maxX - minX), h = Math.max(1, maxY - minY);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys);
+  const inhaltB = Math.max(...board.nodes.map((n) => n.position.x + maß(n).w)) - x0;
+  const inhaltH = Math.max(...board.nodes.map((n) => n.position.y + maß(n).h)) - y0;
+  /* M619: Die Vorschau füllt die Kachel (vorher ein 52 Punkte hoher Streifen mit Rändern). Breite und Höhe strecken sich
+     dafür getrennt — man erkennt ein Board an der Anordnung, nicht am Seitenverhältnis. Untergrenze ist etwa ein
+     Bildschirm: Eine einzelne Notiz bleibt klein und in der Mitte, statt die ganze Vorschau zu füllen. */
+  const w = Math.max(900, inhaltB), h = Math.max(420, inhaltH);
+  const minX = x0 - (w - inhaltB) / 2, minY = y0 - (h - inhaltH) / 2;
   return (
     /* M602: kein `nodrag` mehr — die Vorschau ist der größte Teil der Kachel. Mit `nodrag` ließ sich die Kachel
        dort weder ziehen noch (am Finger) schwenken, und am Finger zog Chrome den Tipp sogar von der Beschriftung
        auf die Mini-Karten (Touch-Anpassung an das nächste klickbare Element): Ziehen ging nur noch am oberen Rand.
        Ein Klick auf eine Mini-Karte bleibt ein Klick (React Flow: `nodeClickDistance`), ein Zug zieht die Kachel. */
-    <svg className="ov-minimap" viewBox="0 0 100 46" preserveAspectRatio="xMidYMid meet">
+    <svg className="ov-minimap" viewBox="0 0 176 80" preserveAspectRatio="none">
       {board.nodes.slice(0, 40).map((n) => {
         const m = maß(n);
         return (
           <rect
             key={n.id}
             className="ov-mini-karte"
-            x={((n.position.x - minX) / w) * 88 + 2}
-            y={((n.position.y - minY) / h) * 36 + 2}
-            width={Math.max(3, (m.w / w) * 88)}
-            height={Math.max(2.5, (m.h / h) * 36)}
-            rx={1.5}
+            x={((n.position.x - minX) / w) * 164 + 6}
+            y={((n.position.y - minY) / h) * 68 + 6}
+            width={Math.max(4, (m.w / w) * 164 - 1)}
+            height={Math.max(3, (m.h / h) * 68 - 1)}
+            rx={2}
             fill={accent}
             opacity={n.type === 'frame' ? 0.2 : 0.45}
             onClick={(e) => {
