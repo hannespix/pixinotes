@@ -93,7 +93,8 @@ await oeffne(P);
 console.log('════ B: Aussehen ════');
 {
   const z = await zeilenNamen(P, 'aussehen');
-  pruefe('B1 sechs Zeilen: Erscheinungsbild, Design, Akzentfarbe, Anzeigegröße, Besser lesbar, Sprache', z.join(',') === 'Erscheinungsbild,Design,Akzentfarbe,Anzeigegröße,Besser lesbar,Sprache', z.join(' | '));
+  // M619: „Als App installieren" zog aus dem ⋯ des Docks hierher (gehört zur App, nicht zum Board)
+  pruefe('B1 sieben Zeilen: Erscheinungsbild, Design, Akzentfarbe, Anzeigegröße, Besser lesbar, Sprache, Als App installieren', z.join(',') === 'Erscheinungsbild,Design,Akzentfarbe,Anzeigegröße,Besser lesbar,Sprache,Als App installieren', z.join(' | '));
   const seg = P.locator('[data-taste="erscheinungsbild"] button');
   pruefe('B2 Erscheinungsbild ist ein Umschalter mit System · Hell · Dunkel', (await seg.allTextContents()).join(',') === 'System,Hell,Dunkel');
   pruefe('B3 … der aktive Zustand ist sichtbar (Hintergrundfarbe)', await P.locator('[data-taste="erscheinungsbild"] button.on').evaluate((b) => {

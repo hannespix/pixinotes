@@ -160,6 +160,14 @@ export const IUhr = make(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2"
 export const IPixi = make(<><path d="M12 5V2.5h1.5" /><rect x="4" y="5" width="16" height="13" rx="3.5" /><path d="M9 10v1.6" /><path d="M15 10v1.6" /><path d="M10 14.5h4" /><path d="M8 18v3" /><path d="M16 18v3" /></>);
 /** M570: Hund (Mops, Boxer) — Kopf mit Schlappohren, Augen, Schnauze */
 export const IHund = make(<><path d="M7 7.5 4.2 6.3 3 12.2l3.4 1.6" /><path d="m17 7.5 2.8-1.2 1.2 5.9-3.4 1.6" /><path d="M7 7.5c1.6-2 8.4-2 10 0 1.3 1.8 1.3 7.2 0 9.2-1.6 2.6-8.4 2.6-10 0-1.3-2-1.3-7.4 0-9.2Z" /><path d="M10 11v.6" /><path d="M14 11v.6" /><path d="M10.8 14.6h2.4" /></>);
+/** M619: Boxer — kantiger Kopf, kleine Ohren, breite Lefzen (IHund bleibt der Mops) */
+export const IBoxer = make(<><path d="M7 4h10" /><path d="M7 4 3.8 5.2 5 9.5" /><path d="m17 4 3.2 1.2L19 9.5" /><path d="M7 4v7.5c-1.8 1-2.5 2.5-2.5 4.2C4.5 18.8 7.5 21 12 21s7.5-2.2 7.5-5.3c0-1.7-.7-3.2-2.5-4.2V4" /><path d="M10 9v.7" /><path d="M14 9v.7" /><path d="M10.5 13.2h3" /><path d="M12 13.2v2.3c-.9 1.5-2.4 1.8-3.8 1.2" /><path d="M12 15.5c.9 1.5 2.4 1.8 3.8 1.2" /></>);
+/** M619: Tagesnotiz — ein Blatt am Abreißblock (Ringe und Zeilen); der Kalender behält sein Kopfband */
+export const ITagesnotiz = make(<><path d="M14 21H6.5A2.5 2.5 0 0 1 4 18.5V7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8z" /><path d="M14 21v-4a2 2 0 0 1 2-2h4" /><path d="M8.5 2.8V7" /><path d="M15.5 2.8V7" /><path d="M8 11h8" /></>);
+/** M619: App von einer Internet-Adresse — Fenster mit Kettenglied */
+export const IAppWeb = make(<><path d="M10 20H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3.5" /><path d="M3 8.5h18" /><path d="M16.2 17.8a2.6 2.6 0 0 0 3.7 0l1.3-1.3a2.6 2.6 0 0 0-3.7-3.7l-.5.5" /><path d="M18.3 15.7a2.6 2.6 0 0 0-3.7 0l-1.3 1.3a2.6 2.6 0 0 0 3.7 3.7l.5-.5" /></>);
+/** M619: Oberfläche ausblenden (Auge mit Strich) — das App-Fenster steht nur noch für Apps */
+export const IAugeZu = make(<><path d="M9.9 5.2A9.5 9.5 0 0 1 12 5c5 0 8.5 4 9.5 7a12 12 0 0 1-2.6 3.9" /><path d="M6.5 6.7A12.5 12.5 0 0 0 2.5 12c1 3 4.5 7 9.5 7a9.7 9.7 0 0 0 4.9-1.3" /><path d="M10 10a2.9 2.9 0 0 0 4 4" /><path d="m3.5 3.5 17 17" /></>);
 /** M501: Mond (Pixi darf einschlafen) */
 export const IMond = make(<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" />);
 export const IPerson = make(<><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>);

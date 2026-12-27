@@ -5,7 +5,7 @@
  *      (wide + narrow) erreichbar und in der angegebenen Größe, related_applications (webapp → eigenes Manifest).
  *   B  Installierbar (echtes Profil, kein Inkognito): Page.getInstallabilityErrors leer, Manifest ohne Fehler,
  *      Page.getAppId = Start-Adresse (die Kennung bestehender Installationen ändert sich nicht).
- *   C  Mit Angebot des Browsers (synthetisches beforeinstallprompt): ⋯ der Leiste → „Als App installieren" ruft
+ *   C  Mit Angebot des Browsers (synthetisches beforeinstallprompt): Einstellungen → „Als App installieren" ruft
  *      prompt() – kein Diagnose-Fenster; appinstalled → kurze Bestätigung.
  *   D  Ohne Angebot: Diagnose mit Chrome-Weg, Hinweis auf Firmen-Richtlinie (chrome://policy), Ausweg
  *      „Verknüpfung erstellen … / Als Fenster öffnen"; derselbe Eintrag in der Suche (Strg+K).
@@ -140,9 +140,10 @@ async function neueSeite(opts = {}) {
   await P.waitForSelector('.dock button[aria-label="Mehr"]', { timeout: 20000 });
   return { ctx, P };
 }
-const eintragImDock = async (P) => {
-  await P.locator('.dock button[aria-label="Mehr"]').click();
-  const e = P.locator('[data-taste="dock-app-installieren"]');
+// M619: Der Eintrag steht unter Einstellungen → Aussehen (er gehört zur App, nicht zum Board) statt im ⋯ des Docks
+const eintrag = async (P) => {
+  await P.locator('.top-actions [data-taste="einstellungen"]').click();
+  const e = P.locator('[data-taste="einst-app-installieren"]');
   await e.waitFor({ timeout: 5000 });
   return e;
 };
@@ -158,8 +159,8 @@ console.log('\n════ C: Der Browser bietet an → prompt() ════')
     e.userChoice = Promise.resolve({ outcome: 'accepted', platform: 'web' });
     window.dispatchEvent(e);
   });
-  const e = await eintragImDock(P);
-  pruefe('C1 ⋯ der Leiste: „Als App installieren …"', (await e.textContent()).includes('Als App installieren'));
+  const e = await eintrag(P);
+  pruefe('C1 Einstellungen → Aussehen: „Als App installieren"', (await e.evaluate((b) => b.closest('.einst-zeile').textContent)).includes('Als App installieren'));
   await e.click();
   pruefe('C2 der Eintrag ruft prompt() des Browsers', await warteBis(P, () => window.__prompt === 1, 5000));
   await P.waitForTimeout(800);
@@ -167,7 +168,7 @@ console.log('\n════ C: Der Browser bietet an → prompt() ════')
   await P.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
   pruefe('C4 appinstalled → kurze Bestätigung', await warteBis(P, () => [...document.querySelectorAll('.toast')].some((t) => /ist installiert/.test(t.textContent ?? '')), 5000));
   // Das Angebot ist verbraucht: Ein zweiter Klick zeigt die Diagnose statt eines zweiten prompt()
-  await (await eintragImDock(P)).click();
+  await (await eintrag(P)).click();
   pruefe('C5 verbrauchtes Angebot → zweiter Klick öffnet die Diagnose (kein zweites prompt())',
     (await warteBis(P, () => !!document.querySelector('[data-taste="app-installieren"]'), 8000)) && (await P.evaluate(() => window.__prompt)) === 1);
   await ctx.close();
@@ -177,7 +178,7 @@ console.log('\n════ C: Der Browser bietet an → prompt() ════')
 console.log('\n════ D: Kein Angebot → Diagnose ════');
 {
   const { ctx, P } = await neueSeite();
-  await (await eintragImDock(P)).click();
+  await (await eintrag(P)).click();
   const f = P.locator('[data-taste="app-installieren"]');
   await f.waitFor({ timeout: 8000 });
   pruefe('D1 Diagnose-Fenster öffnet (Lage „nicht", Chrome erkannt)', (await f.getAttribute('data-lage')) === 'nicht' && (await f.getAttribute('data-browser')) === 'chrome',
@@ -191,7 +192,7 @@ console.log('\n════ D: Kein Angebot → Diagnose ════');
     await P.keyboard.press('Escape');
     await warteBis(P, () => !document.querySelector('[data-taste="app-installieren"]'), 3000);
     await P.waitForFunction(() => performance.now() > 8500, null, { timeout: 15000 });
-    await (await eintragImDock(P)).click();
+    await (await eintrag(P)).click();
     return warteBis(P, () => !!document.querySelector('[data-taste="app-installieren-nie"]'), 5000);
   })());
   pruefe('D7 Esc schließt das Fenster', await (async () => { await P.keyboard.press('Escape'); return warteBis(P, () => !document.querySelector('[data-taste="app-installieren"]'), 3000); })());
@@ -234,7 +235,7 @@ console.log('\n════ E: Als App · andere Browser ════');
   await P.goto(BASIS);
   await P.waitForSelector('.dock button[aria-label="Mehr"]', { timeout: 20000 });
   const emuliert = await P.evaluate(() => matchMedia('(display-mode: standalone)').matches);
-  await (await eintragImDock(P)).click();
+  await (await eintrag(P)).click();
   const f = P.locator('[data-taste="app-installieren"]');
   await f.waitFor({ timeout: 8000 });
   pruefe('E1 display-mode: standalone → „PixiNotes läuft bereits als App."', emuliert && (await f.getAttribute('data-lage')) === 'app' && /läuft bereits als App/.test(await f.innerText()), String(emuliert));
@@ -253,7 +254,7 @@ for (const [name, ua, muster, grund] of [
   ['firefox-linux', UA.firefox.replace('Windows NT 10.0; Win64; x64', 'X11; Linux x86_64'), /Firefox installiert Web-Apps am Computer nicht/, null],
 ]) {
   const { ctx, P } = await neueSeite({ userAgent: ua });
-  await (await eintragImDock(P)).click();
+  await (await eintrag(P)).click();
   const f = P.locator('[data-taste="app-installieren"]');
   await f.waitFor({ timeout: 8000 });
   const text = await f.innerText();

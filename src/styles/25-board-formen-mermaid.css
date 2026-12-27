@@ -98,7 +98,12 @@ dl.leer-wege dd { margin: 0; }
 .ov-canvas .react-flow__viewport-portal { z-index: 20; pointer-events: none; }
 .ov-canvas .ovc-ebenen-ablage { position: absolute; background: var(--accent); border-radius: var(--r-lg); }
 .ov-canvas .ovc-ebenen-ablage.innen { background: var(--accent-soft); box-shadow: inset 0 0 0 3px var(--accent); }
-.ovc-tile { width: 100%; height: 100%; cursor: pointer; box-shadow: var(--card-shadow); }
+.ovc-tile { width: 100%; height: 100%; cursor: pointer; box-shadow: var(--card-shadow); display: flex; flex-direction: column; }
+/* M619: Lange Namen: höchstens drei Zeilen, die Vorschau füllt den Rest der Kachel */
+.ovc-tile > span.ov-board-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; flex: none; }
+/* Am Telefon stehen zwei Kacheln je Zeile bei rund 0,8 — die Schrift gleicht das aus */
+.ov-canvas.schmal .ov-board-name { font-size: 14.5px; }
+.ov-canvas.schmal .ov-board-meta { font-size: 13.5px; }
 /* M602: Die ganze Kachel ist Griff — Ziehen markiert keinen Text, langes Halten am Finger öffnet kein Systemmenü
    (iOS: Lupe/Teilen-Blase, Android: Textauswahl). Das Namensfeld im Bearbeiten bleibt auswählbar. */
 .ov-canvas .ovc-tile { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -113,7 +118,11 @@ dl.leer-wege dd { margin: 0; }
 }
 
 @media (pointer: coarse) {
-  .ovc-tile-actions { opacity: 1; }
+  /* M619: Am Finger steht das ⋯ auf jeder Kachel — als leises Zeichen in der Ecke, nicht als weißer Knopf mit Schatten */
+  .ovc-tile-actions { opacity: 1; top: 0; right: 0; }
+  .ovc-tile-actions button { background: none; box-shadow: none; color: var(--muted); }
+  /* … ebenso an Bereich und Projekt; der Rand hält die 40 Punkte Treffer aus der Zeilenhöhe heraus (er schob den Namen auf die Kacheln) */
+  .ov-head-actions button { background: none; color: var(--muted); margin: -8px -6px -8px 0; }
 }
 
 /* ---------- Editierbare Verbindungs-Labels ---------- */

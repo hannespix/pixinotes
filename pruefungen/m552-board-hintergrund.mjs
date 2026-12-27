@@ -116,8 +116,8 @@ try {
   // M563: Der Hintergrund gehört zum Board – er steht dort als erste Zeile (vorher: Darstellung → Aussehen, nach Design)
   pruefe('B Einstellungen → Board zeigt „Hintergrund" als erste Zeile',
     anordnung.titel === 'Hintergrund' && anordnung.zuerst && anordnung.abschnitt === 'Board');
-  pruefe('B Die vier beschrifteten Wahlen zeigen Dots als aktuelle Wahl',
-    (await gruppe(P).locator('button').allTextContents()).map((s) => s.trim()).join('/') === 'Clean/Dots/Linien/Kreuze'
+  pruefe('B Die vier beschrifteten Wahlen zeigen „Punktiert" als aktuelle Wahl',
+    (await gruppe(P).locator('button').allTextContents()).map((s) => s.trim()).join('/') === 'Glatt/Punktiert/Linien/Kreuze'   /* M619: deutsch statt „Clean/Dots“ */
     && await gewaehlt(P) === 'dots');
   for (const [variante, beschreibung] of [['linien', 'Linien im Abstand von 20'], ['kreuze', 'Kreuze im Abstand von 26'], ['dots', 'Punkte'], ['clean', 'Kein Muster-SVG']]) {
     await musterKnopf(P, variante).click();

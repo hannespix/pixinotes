@@ -41,7 +41,8 @@
 /* Abdunkler dimmen nur — keine Blur-Ebene mehr darunter */
 .modal-backdrop::before, .search-backdrop::before,
 .lookup-backdrop::before, .nav-backdrop::before { content: none; }
-.modal-backdrop { background: rgba(14, 16, 20, 0.42); }
+/* M619: derselbe Schleier hinter allen Fenstern */
+.modal-backdrop, .search-backdrop, .lookup-backdrop, .nav-backdrop, .onb-backdrop, .pdf-backdrop { background: var(--schleier); }
 .toast, .tipbox {
   background: #16191e; color: #fff;
   border: 1px solid rgba(255, 255, 255, 0.1);
