@@ -402,10 +402,10 @@ export function Board() {
     return () => cancelAnimationFrame(id);
   }, [activeId, importEpoch, setViewport]);
   /** M617: Ein Doppelklick auf die Kachel der Übersicht öffnete das Board mit dem ersten Klick; der zweite traf schon die
-   *  Fläche und legte dort eine leere Notiz an (oder öffnete die Karte darunter). Gemessen an der Zeit des Ereignisses. */
-  const aufSeit = useRef(0);
-  useLayoutEffect(() => { aufSeit.current = performance.now(); }, [activeId]);
-  const geradeAufgeschlagen = (e: { timeStamp: number }) => e.timeStamp - aufSeit.current < 500;
+   *  Fläche und legte dort eine leere Notiz an (oder öffnete die Karte darunter). Ein Doppelklick gehört dem Board nur, wenn
+   *  beide Klicks hier unten waren. */
+  const druecke = useRef(0);
+  useLayoutEffect(() => { druecke.current = 0; }, [activeId]);
   /**
    * M617: Erstes Aufschlagen — eingepasst bleiben, bis die Karten ihre endgültige Größe haben. React Flow passt einmal ein,
    * mit den Maßen dieses Augenblicks; ein Kanban ist da noch ein Platzhalter von 24 Punkten, eine Notiz hat ihren Editor
@@ -1759,7 +1759,7 @@ export function Board() {
     // M325: Der Stift ist so präzise wie die Maus — Doppeltipp öffnet den Fokus auch am Tablet
     const stift = (e.nativeEvent as PointerEvent).pointerType === 'pen';
     if (!istMaus() && !stift) return;
-    if (geradeAufgeschlagen(e)) return;
+    if (druecke.current < 2) return;
     const t = e.target as HTMLElement | null;
     if (t?.closest?.('input, textarea, [contenteditable="true"], .nodrag')) return;
     oeffneFokus(node);
@@ -1914,7 +1914,7 @@ export function Board() {
   const handleDoubleClick = useCallback(
     (e: React.MouseEvent) => {
       const target = e.target as HTMLElement;
-      if (!target.classList.contains('react-flow__pane') || geradeAufgeschlagen(e)) return;
+      if (!target.classList.contains('react-flow__pane') || druecke.current < 2) return;
       createNoteAt(e.clientX, e.clientY);
     },
     [createNoteAt],
@@ -2082,6 +2082,7 @@ export function Board() {
         eingangZielWeg();
         karte?.setAttribute('data-eingang-ziel', '');
       }}
+      onPointerDownCapture={() => { druecke.current += 1; }}
       onDoubleClick={handleDoubleClick}
       onTouchEnd={handleTouchEnd}
     >
