@@ -58,9 +58,10 @@ const browser = await chromium.launch({ executablePath: CHROMIUM, args: ['--no-s
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const heute = new Date();
 const plus = (n) => { const d = new Date(heute.getFullYear(), heute.getMonth(), heute.getDate(), 12); d.setDate(d.getDate() + n); return d; };
-// M621: „Montag 9 Uhr" ohne „nächsten" ist montags heute, solange 9 Uhr nicht vorbei ist, sonst in einer Woche. Vorher begann
-// die Rechnung immer bei morgen — die Reihe war montags früh rot.
-const wochentag = (wt, uhr) => { for (let i = heute.getHours() < uhr ? 0 : 1; i <= 7; i += 1) if (plus(i).getDay() === wt) return iso(plus(i)); return ''; };
+// „Montag 9 Uhr" ohne „nächsten" ist montags heute — auch nach 9 Uhr: Die Notiz merkt sich nur den TAG, an dem die Zeile
+// geschrieben wurde (Fristen-Anker, M390, lib/fristAnker.ts), sonst wanderte das Datum mit der Uhr. M621 erwartete ab 9 Uhr die
+// nächste Woche; die Reihe war darum jeden Montag ab 9 Uhr rot (M622).
+const wochentag = (wt) => { for (let i = 0; i < 7; i += 1) if (plus(i).getDay() === wt) return iso(plus(i)); return ''; };
 const tagDe = (s) => { const [y, m, d] = s.split('-'); return `${d}.${m}.${y}`; };
 const IN_ZEHN = iso(plus(10));
 const IN_ZWANZIG = iso(plus(20));
@@ -336,7 +337,7 @@ if (will('D')) {
   const ev = (re) => evs.find((e) => re.test(e.title));
   const jf = ev(/Jour fixe/); const ws = ev(/Workshop/); const sf = ev(/Sommerfest/); const st = ev(/Statiker/);
   pruefe('D2 absolut mit Uhrzeit und Ort: Jour fixe', jf?.date === IN_ZEHN && jf?.time === '10:00' && !jf?.end && jf?.place === 'Raum 3.12' && jf?.title === 'Jour fixe', jf);
-  pruefe('D3 Wochentag mit Spanne: Workshop Montag 09:00–12:00 (montags vor 9 Uhr: heute)', ws?.date === wochentag(1, 9) && ws?.time === '09:00' && ws?.end === '12:00' && ws?.title === 'Workshop', ws);
+  pruefe('D3 Wochentag mit Spanne: Workshop Montag 09:00–12:00 (montags: heute)', ws?.date === wochentag(1) && ws?.time === '09:00' && ws?.end === '12:00' && ws?.title === 'Workshop', ws);
   pruefe('D4 ohne Uhrzeit: ganztägig', sf?.date === IN_DREISSIG && !sf?.time && sf?.title === 'Sommerfest', sf);
   pruefe('D5 relativ („übermorgen 14 Uhr") mit Dauer 90 Minuten → 14:00–15:30', st?.date === iso(plus(2)) && st?.time === '14:00' && st?.end === '15:30' && /Abstimmung mit dem Statiker/.test(st?.title ?? ''), st);
   pruefe('D6 Rückverweis und Herkunft an jedem Termin', evs.every((e) => e.link?.nodeId === 'n1' && /^n1\|t\|/.test(e.herkunft ?? '')), evs);

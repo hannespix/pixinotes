@@ -25,6 +25,7 @@ import path from 'node:path';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
@@ -201,7 +202,7 @@ for (const thema of ['light', 'dark']) {
 
   // Auswahl-Leiste
   const g = await P.evaluate(() => { const r = document.querySelector('.react-flow__node-note').getBoundingClientRect(); return [r.left + r.width / 2, r.top + 6]; });
-  await P.mouse.click(g[0], g[1]); await P.waitForSelector('.sel-toolbar'); await P.waitForTimeout(300);
+  await P.mouse.click(g[0], g[1]); await werkzeugeHolen(P); await P.waitForSelector('.sel-toolbar'); await P.waitForTimeout(300);
   await oberflaeche(P, 'Auswahl-Leiste', '.sel-toolbar', T);
   // Kontextmenü: auf der Karte (das „Mehr"-Menü am Zeiger) und auf der freien Fläche
   await P.mouse.click(g[0], g[1], { button: 'right' }); await P.waitForTimeout(400);
@@ -282,7 +283,7 @@ console.log('\n════ Tastatur: Fokus sichtbar, Fenster ════');
   await aufklapp('.dock [data-taste="zeichnen"]', 'Dock „Zeichnen"');
   await aufklapp('.dock button[aria-label="Mehr"]', 'Dock „Mehr"');
   const g = await P.evaluate(() => { const r = document.querySelector('.react-flow__node-note').getBoundingClientRect(); return [r.left + r.width / 2, r.top + 6]; });
-  await P.mouse.click(g[0], g[1]); await P.waitForSelector('.sel-toolbar');
+  await P.mouse.click(g[0], g[1]); await werkzeugeHolen(P); await P.waitForSelector('.sel-toolbar');
   await aufklapp('[data-taste="auswahl-mehr"]', 'Auswahl-Leiste „Mehr"');
   await P.keyboard.press('Escape'); await P.waitForTimeout(250);
 
@@ -347,7 +348,7 @@ console.log('\n════ Finger (Tablet) ════');
   await P.keyboard.press('Escape'); await P.waitForTimeout(300);
   const g = await P.evaluate(() => { const r = document.querySelector('.react-flow__node-note').getBoundingClientRect(); return [r.left + r.width / 2, r.top + 8]; });
   // M484: Die Auswahl-Leiste wird seit M483 nachgeladen – auf sie warten statt fester 600 ms (unter Last zu knapp)
-  await P.touchscreen.tap(g[0], g[1]); await P.waitForSelector('.sel-toolbar', { timeout: 15000 }).catch(() => {}); await P.waitForTimeout(300);
+  await P.touchscreen.tap(g[0], g[1]); await werkzeugeHolen(P); await P.waitForSelector('.sel-toolbar', { timeout: 15000 }).catch(() => {}); await P.waitForTimeout(300);
   const sel = await P.evaluate(() => { const s = document.querySelector('.sel-toolbar'); return s ? window.__a11y.ziele(s, 40) : ['keine Leiste']; });
   pruefe('F Auswahl-Leiste: Tippziele am Finger ≥ 40 Punkte', sel.length === 0, [...new Set(sel)].join(' · '));
   await ctx.close();

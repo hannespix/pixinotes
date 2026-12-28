@@ -3,6 +3,7 @@ import { Handle, NodeResizer, Position, type NodeProps } from '@xyflow/react';
 import { runDerived, useBoard } from '../../store';
 import { useKarteFestId } from '../../store/selektoren';   // M531 (direkt: store.ts behält seine Namen, m480)
 import type { NoteNode, ShapeNode } from '../../types';
+import { werkzeugeOffen } from '../../lib/werkzeuge';
 import { NotizEditor } from './NoteCard';
 import { NotizRuhend } from './NotizRuhend';
 import { hakenUmlegen, notizEinfach, type RuheBlock } from '../../lib/notizRuhend';
@@ -154,6 +155,8 @@ export function ShapeCard({ id, data, selected }: NodeProps<ShapeNode>) {
         onClick={(e) => {
           const d = druck.current; druck.current = null;
           if (aktiv || !d?.gewaehlt || e.shiftKey || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) return;
+          // M622: Am Finger holt der zweite Tipp die Werkzeuge (Board.tsx), der dritte (oder ein Doppeltipp) schreibt
+          if ((e.nativeEvent as PointerEvent).pointerType !== 'pen' && window.matchMedia('(pointer: coarse)').matches && !werkzeugeOffen()) return;
           wecken(e.clientX, e.clientY);
         }}
         onBlurCapture={(e) => { if (aktiv && !imEditor(e.relatedTarget as Element | null)) ruhen(); }}

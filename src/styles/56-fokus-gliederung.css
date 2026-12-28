@@ -4,9 +4,11 @@
    Finger, Handschrift, Radierer und Gesten arbeiten auf derselben Fläche weiter —
    genau das ging im alten Blatt nicht, weil die Zeichenebene darunter lag. */
 .focus-mode .react-flow__node:not(.pn-focused) {
-  opacity: .22; pointer-events: none; filter: saturate(.5);
+  opacity: .22; filter: saturate(.5);
+  pointer-events: none !important;   /* M622: React Flow schreibt `all` an den Knoten — der Tipp landete im Text der gedimmten Karte */
   transition: opacity .25s ease;
 }
+.focus-mode .react-flow__node:not(.pn-focused) .react-flow__handle { pointer-events: none !important; }
 .focus-mode .react-flow__edges { opacity: .25; }
 .focus-mode .react-flow__minimap,
 .focus-mode .dock,
@@ -38,8 +40,8 @@
   html:not([data-fokus-ansicht]) .focus-mode .pn-focused .kanban-col { flex: 1 0 200px; }
   html:not([data-fokus-ansicht]) .focus-mode .pn-focused .kanban-item { touch-action: pan-x pan-y; font-size: 14px; }   /* M620: am Schirm 12,3 statt 10,1 Punkte */
   /* M519: Am Telefon füllt die offene Karte den Schirm — ihre Größen-Anfasser lagen an den Bildrändern, und ein Wisch
-     vom Kartenrand (Blättern, Rollen) zog stattdessen die Karte auf eine feste Höhe. Größe ändert man auf dem Board. */
-  .focus-mode .react-flow__node.pn-focused .react-flow__resize-control { display: none; }
+     vom Kartenrand (Blättern, Rollen) zog stattdessen die Karte auf eine feste Höhe. Größe ändert man auf dem Board.
+     (Regel: 63-ruhige-auswahl.css — M622 am Finger auf jeder Breite) */
 }
 .focus-mode .pn-focused .card-shell,
 .focus-mode .pn-focused .card-body { width: 100% !important; }
@@ -195,6 +197,13 @@ html[data-keyboard='on']:has(.app.focus-mode) { --focus-nav-h: 0px; }
 }
 .focus-act:hover { border-color: var(--accent) !important; color: var(--accent-strong); }
 .focus-nav-gap { width: 56px; flex: none; }
+/* M622: „Bearbeiten"/„Fertig" steht fest in der Mitte — was mit den Werkzeugen dazukommt, tritt links und rechts daneben */
+.focus-nav:not(.dokument) .focus-acts { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.focus-bearbeiten { grid-column: 2; grid-row: 1; justify-content: center; min-width: 116px; }
+.focus-nav .focus-bearbeiten.nur-zeichen { min-width: 0; }
+.focus-act.links { grid-column: 1; grid-row: 1; justify-self: end; }
+.focus-act.rechts { grid-column: 3; grid-row: 1; justify-self: start; }
+.focus-nav .focus-bearbeiten[aria-expanded='true'] { background: var(--accent-soft) !important; border-color: var(--accent) !important; color: var(--accent-strong); }
 
 /* M225: Die Werkzeugleiste der Karte GEHÖRT in den Fokus.
    In M214 war sie hier ausgeblendet, weil sie über der Karte schwebte. Damit

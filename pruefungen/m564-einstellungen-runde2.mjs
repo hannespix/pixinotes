@@ -31,6 +31,7 @@ import http from 'node:http';
 import { chromium } from 'playwright-core';
 import { BEREICHE, einstBereich, einstOeffnen, syncWeg, zeilenNamen } from '../werkzeug/einstellungen-bedienen.mjs';
 import { kontrastScan, randScan } from '../werkzeug/kontrast-pruefen.mjs';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const SD = path.join(__repo, 'pruefungen', 'ablage');
@@ -270,7 +271,8 @@ console.log('\n════ D: Suche – ein Schalter, Übernahme alter Stände 
     await P.mouse.click(1400, 860); await P.waitForTimeout(150);
     const box = await P.locator('.react-flow__node[data-id="bild"]').boundingBox();
     await P.mouse.click(box.x + box.width / 2, box.y + box.height / 2); await P.waitForTimeout(400);
-    await P.locator('button[aria-label="Mehr"]').first().click(); await P.waitForTimeout(350);
+    await werkzeugeHolen(P);
+    await P.locator('.sel-toolbar button[aria-label="Mehr"]').first().click(); await P.waitForTimeout(350);
     const eintraege = await P.locator('[data-taste^="bild-text"]').evaluateAll((es) => es.map((e) => e.dataset.taste));
     await P.keyboard.press('Escape'); await P.waitForTimeout(150);
     await P.mouse.click(1400, 860); await P.waitForTimeout(150);

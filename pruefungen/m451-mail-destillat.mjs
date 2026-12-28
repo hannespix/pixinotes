@@ -20,6 +20,7 @@ import path from 'node:path';
 import { readFileSync, existsSync } from 'node:fs';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
@@ -227,6 +228,7 @@ console.log('E  Nach Themen ordnen ohne Chat-KI in einem vom Gehirn ausgeschloss
   const { ctx, P, aufrufe, einbettungen } = await auf({ nodes, ki: false, brainOff: true });
   for (const [i, id] of ['a', 'b', 'c', 'd'].entries()) await P.locator(`.react-flow__node[data-id="${id}"]`).click({ modifiers: i ? ['Shift'] : [], position: { x: 30, y: 40 } });
   await P.waitForTimeout(300);
+  await werkzeugeHolen(P);
   await P.locator('[data-taste="auswahl-mehr"]').click(); await P.waitForTimeout(200);
   await P.locator('[data-taste="anordnen-auf"]').click(); await P.waitForTimeout(250);
   await P.locator('[data-anordnen="themen"]').click();

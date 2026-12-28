@@ -89,7 +89,9 @@ export function TooltipLayer() {
      * (User-Screenshot: „Über PixiNotes …" lag über dem geöffneten Menü).
      * Wer geklickt hat, weiß ohnehin, was der Knopf tut.
      */
-    const beiKlick = (e: PointerEvent) => { if (e.pointerType !== 'touch') hide(); };
+    // M622: `currentEl` bleibt gesetzt — erklärt wird der geklickte Knopf erst wieder, wenn die Maus ihn verlassen hat. „Fertig (Esc)“
+    // lag sonst auf der Leiste, die der Klick auf ⋮ eben geöffnet hatte.
+    const beiKlick = (e: Partial<PointerEvent>) => { if (e.pointerType !== 'touch') { const el = currentEl; hide(); currentEl = el; } };
     document.addEventListener('pointerdown', beiKlick, true);
     // M296: Auch ein Tastendruck nimmt sie weg — Alt+T öffnete die
     // Aufgaben-Zentrale, und die Sprechblase der Auswahl-Leiste blieb stehen,
@@ -97,7 +99,7 @@ export function TooltipLayer() {
     document.addEventListener('keydown', hide, true);
     document.addEventListener('mouseover', over, true);
     document.addEventListener('mouseout', out, true);
-    document.addEventListener('mousedown', hide, true);
+    document.addEventListener('mousedown', beiKlick, true);
     window.addEventListener('scroll', hide, true);
     window.addEventListener('blur', hide);
     return () => {
@@ -105,7 +107,7 @@ export function TooltipLayer() {
       document.removeEventListener('keydown', hide, true);
       document.removeEventListener('mouseover', over, true);
       document.removeEventListener('mouseout', out, true);
-      document.removeEventListener('mousedown', hide, true);
+      document.removeEventListener('mousedown', beiKlick, true);
       window.removeEventListener('scroll', hide, true);
       window.removeEventListener('blur', hide);
       window.clearTimeout(timer);

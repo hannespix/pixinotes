@@ -20,6 +20,7 @@ const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 import { chromium } from 'playwright-core';
 import http from 'node:http';
 import { extname, join } from 'node:path';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const DIST = path.join(__repo, 'dist');
 const PORT = 4518 + Number(process.env.PN_PORT_VERSATZ || 0);
@@ -76,6 +77,7 @@ const waehle = async (P, id) => {
 };
 const alsKachel = async (P, id) => {
   await waehle(P, id);
+  await werkzeugeHolen(P);
   await P.locator('.sel-toolbar [aria-label="Mehr"]').click();
   await P.waitForTimeout(300);
   await P.locator('.sel-more-menu [aria-label="Als Kachel zeigen"]').click();
@@ -127,6 +129,7 @@ for (const [id, typ, muster] of [['g1', 'Zeitplan', /2 Vorgänge/], ['w1', 'Woch
 }
 pruefe('D Protokoll zählt die Beschlüsse', (await P.locator('.react-flow__node[data-id="m1"] .kachel-zeile').allTextContents()).some((t) => /1 Beschluss/.test(t)));
 await waehle(P, 'n1');
+await werkzeugeHolen(P);
 await P.locator('.sel-toolbar [aria-label="Mehr"]').click();
 await P.waitForTimeout(300);
 pruefe('D eine Notiz bietet die Kachel nicht an', (await P.locator('.sel-more-menu [aria-label="Als Kachel zeigen"]').count()) === 0);

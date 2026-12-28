@@ -21,6 +21,7 @@ import { readFileSync, existsSync, mkdtempSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
@@ -82,6 +83,7 @@ const waehle = async (P, id) => {
 /** Karte wählen und ihr ⋯ öffnen */
 const mehr = async (P, id) => {
   await waehle(P, id);
+  await werkzeugeHolen(P);
   await P.locator('[data-taste="auswahl-mehr"]').click();
   await P.waitForTimeout(300);
 };

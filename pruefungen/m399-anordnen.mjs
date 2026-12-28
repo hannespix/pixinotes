@@ -18,6 +18,7 @@ import path from 'node:path';
 import { readFileSync, existsSync } from 'node:fs';
 import http from 'node:http';
 import { chromium, devices } from 'playwright-core';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
@@ -72,6 +73,7 @@ const alleWaehlen = async (P, ids = null) => {
 };
 const menue = async (P) => {
   if (await P.locator('.anordnen-menu').count()) return;
+  await werkzeugeHolen(P);
   await P.locator('[data-taste="auswahl-mehr"]').click(); await P.waitForTimeout(200);
   await P.locator('[data-taste="anordnen-auf"]').click(); await P.waitForTimeout(250);
 };
@@ -251,9 +253,11 @@ console.log('F  Telefon, Englisch, Texte');
   const T = await auf(klein, { ...devices['Pixel 7'] });
   await T.P.evaluate(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true })); });
   await T.P.waitForTimeout(500);
+  await werkzeugeHolen(T.P);
   const mehr = T.P.locator('[data-taste="auswahl-mehr"]');
   if (await mehr.count()) {
     await mehr.tap(); await T.P.waitForTimeout(300);
+    await werkzeugeHolen(T.P);
     await T.P.locator('[data-taste="anordnen-auf"]').tap(); await T.P.waitForTimeout(350);
     const r = await T.P.evaluate(() => { const el = document.querySelector('.anordnen-menu'); const k = el?.querySelector('.anordnen-knopf'); return el ? { ...el.getBoundingClientRect().toJSON(), breit: innerWidth, hoch: innerHeight, knopf: k.getBoundingClientRect().width } : null; });
     pruefe('F1 am Telefon passt das Menü ins Bild, die Knöpfe sind fingergroß', !!r && r.left >= 0 && r.right <= r.breit && r.top >= 0 && r.bottom <= r.hoch && r.knopf >= 38, r);

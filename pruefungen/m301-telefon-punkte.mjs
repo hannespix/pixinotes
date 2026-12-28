@@ -22,6 +22,7 @@ const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 import { chromium } from 'playwright-core';
 import http from 'node:http';
 import { extname, join } from 'node:path';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const DIST = path.join(__repo, 'dist');
 const PORT = 4522 + Number(process.env.PN_PORT_VERSATZ || 0);
@@ -117,7 +118,12 @@ console.log('════ C: Touch – Auswahl zeigt die Punkte ════');
   await karte.scrollIntoViewIfNeeded().catch(() => {});
   await karte.tap({ position: { x: 30, y: 10 } });
   await P.waitForTimeout(300);
-  pruefe('C1 angetippt = ausgewählt, und die ＋-Punkte sind da', (await P.locator('.react-flow__node.selected').count()) >= 1 && (await deckkraft(P, '.react-flow__node.selected .pn-handle')) === '1', await deckkraft(P, '.react-flow__node.selected .pn-handle').catch(() => 'keine Auswahl'));
+  // M622: Der Tipp öffnet die Karte zum Lesen. Verbunden wird auf dem Board: schließen – sie bleibt gewählt –, dann ⋮ daneben.
+  if (await P.locator('.app.focus-mode').count()) { await P.locator('.focus-head button').first().tap(); await P.waitForTimeout(700); }
+  pruefe('C0b gewählt, aber noch ruhig: keine ＋-Punkte (M622)', (await deckkraft(P, '.react-flow__node.selected .pn-handle')) === '0');
+  await werkzeugeHolen(P);
+  await P.waitForTimeout(300);
+  pruefe('C1 mit den Werkzeugen (⋮) sind die ＋-Punkte da', (await P.locator('.react-flow__node.selected').count()) >= 1 && (await deckkraft(P, '.react-flow__node.selected .pn-handle')) === '1', await deckkraft(P, '.react-flow__node.selected .pn-handle').catch(() => 'keine Auswahl'));
   await ctx.close();
 }
 
@@ -138,7 +144,7 @@ console.log('════ E: Hilfe ════');
   const s = readFileSync(join(__repo, 'src/components/HelpOverlay.tsx'), 'utf8');
   const hilfe = s.slice(s.indexOf('<section id="help-start">'), s.indexOf('<section id="help-impressum">'));
   pruefe('E1 die Hilfe nennt den Weg „Projekt › Board" und keinen Board-Wähler', /Projekt › Board/.test(hilfe) && !/Board-Wähler/.test(hilfe));
-  pruefe('E2 Verbinden beginnt mit dem Zeigen auf die Karte', /Mit der Maus auf eine Karte zeigen/.test(hilfe));
+  pruefe('E2 Verbinden beginnt mit dem Zeigen auf die Karte', /Mit der Maus an den Rand einer Karte/.test(hilfe));
 }
 
 await browser.close();

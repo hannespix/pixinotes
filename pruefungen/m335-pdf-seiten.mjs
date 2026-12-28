@@ -20,6 +20,7 @@ const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 import { chromium } from 'playwright-core';
 import http from 'node:http';
 import { extname, join } from 'node:path';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const DIST = path.join(__repo, 'dist');
 const PORT = 4554 + Number(process.env.PN_PORT_VERSATZ || 0);
@@ -210,6 +211,7 @@ pruefe('J5 „Blasen" wieder an', (await P.locator('.comment-blase').count()) ==
 // Auswahl-Leiste: ⋯ → Kommentar öffnet das vorhandene Gespräch — der Kopf nennt die Seite
 await P.locator('.react-flow__node[data-id="f1"] .file-kopf').click({ position: { x: 6, y: 6 } });
 await P.waitForTimeout(600);
+await werkzeugeHolen(P);
 await P.evaluate(() => [...document.querySelectorAll('.sel-toolbar button')].find((b) => b.getAttribute('aria-label') === 'Mehr')?.click());
 await P.waitForTimeout(400);
 const kommentarKnopf = await P.evaluate(() => { const b = [...(document.querySelector('.sel-more-menu')?.querySelectorAll('button') ?? [])].find((x) => x.getAttribute('aria-label') === 'Kommentar'); b?.click(); return !!b; });

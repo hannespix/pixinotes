@@ -23,6 +23,7 @@ import path from 'node:path';
 import { readFileSync, existsSync } from 'node:fs';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
@@ -292,6 +293,7 @@ if (NUR.includes('R')) {
   pruefe('R3 je Mausbewegung höchstens 90 Komponenten (vorher rund 200: Auswahl-Leiste, Kanban, Reiter)', a.gesamt / SCHRITTE <= 90, a.gesamt / SCHRITTE);
   // Nach dem Ablegen ist die Leiste wieder aktuell und bedienbar: Duplizieren aus der Leiste wirkt
   await P.waitForTimeout(500);
+  await werkzeugeHolen(P);
   const leiste = await P.locator('.sel-toolbar').count();
   pruefe('R4 nach dem Ablegen steht die Auswahl-Leiste an der Karte', leiste >= 1, leiste);
   // Ein Bild ziehen: das kleine Kanban bleibt unberührt, danach zeigt es eine neue Aufgabe sofort

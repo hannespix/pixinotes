@@ -22,6 +22,7 @@ const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 import { chromium } from 'playwright-core';
 import http from 'node:http';
 import { extname, join } from 'node:path';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const DIST = path.join(__repo, 'dist');
 const PORT = 4558 + Number(process.env.PN_PORT_VERSATZ || 0);
@@ -111,6 +112,7 @@ console.log('\n════ A: Formatiert kopieren ════');
 {
   const { ctx, P } = await seite(stand()); await auf(P);
   await waehle(P, ['n1', 'n2']);
+  await werkzeugeHolen(P);
   await P.locator('.sel-toolbar [aria-label="Teilen"]').click(); await P.waitForTimeout(400);
   await P.locator('.share-cards-modal button', { hasText: 'Kopieren' }).click(); await P.waitForTimeout(600);
   const z = await zwischenablage(P);
@@ -129,6 +131,7 @@ console.log('\n════ B: Übernahme-Link → Empfänger ════');
 {
   const { ctx, P } = await seite(stand()); await auf(P);
   await waehle(P, ['n1', 'n2']);
+  await werkzeugeHolen(P);
   await P.locator('.sel-toolbar [aria-label="Teilen"]').click(); await P.waitForTimeout(400);
   await P.locator('.share-cards-modal button', { hasText: 'Übernahme-Link' }).click(); await P.waitForTimeout(900);
   const link = (await zwischenablage(P))['text/plain'] ?? '';
@@ -151,6 +154,7 @@ console.log('\n════ C: PDF-Datei ════');
 {
   const { ctx, P } = await seite(stand()); await auf(P);
   await waehle(P, ['n4']);
+  await werkzeugeHolen(P);
   await P.locator('.sel-toolbar [aria-label="Teilen"]').click(); await P.waitForTimeout(400);
   const [dl] = await Promise.all([P.waitForEvent('download', { timeout: 60000 }), P.locator('.share-cards-modal button', { hasText: 'PDF-Datei' }).click()]);
   const ziel = path.join(SD, 'm340-karten.pdf'); await dl.saveAs(ziel);
@@ -221,6 +225,7 @@ console.log('\n════ D: Bild-Export ════');
   // G: Karten drucken
   console.log('\n════ G: Karten drucken ════');
   await waehle(P, ['n1']);
+  await werkzeugeHolen(P);
   await P.locator('.sel-toolbar [aria-label="Teilen"]').click(); await P.waitForTimeout(400);
   const [druck] = await Promise.all([P.waitForEvent('popup', { timeout: 20000 }), P.locator('.share-cards-modal button', { hasText: 'Drucken' }).click()]);
   await druck.waitForTimeout(500);

@@ -22,6 +22,7 @@ import { readFileSync, existsSync, mkdirSync, statSync, readdirSync } from 'node
 import http from 'node:http';
 import { chromium } from 'playwright-core';
 import { cpuAnteil, ruhigeMaschine, tempoGrenze, lastText } from '../werkzeug/maschinen-last.mjs';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
@@ -163,6 +164,7 @@ if (laufe('BCDE')) {
   const m = await mitte(P, 'f1');
   { const a = await anSchrift(P, 'f1'); await P.mouse.click(a.x, a.y); }
   await P.waitForSelector('[data-id="f1"].selected', { timeout: 5000 }).catch(() => {});
+  await werkzeugeHolen(P);
   await P.locator('[data-id="f1"] .fl-text').fill('I');
   await P.locator('[data-id="f1"] .fl-text').press('Enter');
   await warteBis(P, () => document.querySelector('[data-id="f1"] canvas.fl-flaeche')?.__fluessig?.zustand().ruht === false, 3000);

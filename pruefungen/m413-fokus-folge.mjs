@@ -22,6 +22,7 @@ import path from 'node:path';
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
@@ -209,6 +210,7 @@ const ansicht = () => P.evaluate(() => { const m = /translate\(([-\d.]+)px, ([-\
 const vorher = await ansicht();
 await fokusAuf(P, 'f1'); await warteAufPdf(P);
 const imFokus = await ansicht();
+await werkzeugeHolen(P);
 await P.locator('.focus-nav button[aria-label="Ab dieser Karte präsentieren"]').click();
 await P.waitForSelector('.presenter', { timeout: 5000 }); await P.waitForTimeout(900);
 pruefe('E2 „Ab dieser Karte präsentieren" beginnt auf dieser Karte (3 / 6)', (await folie()).zaehler === '3 / 6' && (await folie()).dok, await folie());

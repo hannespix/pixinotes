@@ -106,7 +106,7 @@ const BEREICHE: { wurzel: string; start: () => Element | null | undefined }[] = 
     start: () => alle(document, `${NETZ_ZIEL}.here`)[0] ?? alle(document, NETZ_ZIEL)[0]
       ?? alle(document, '.react-flow__node.selected')[0] ?? alle(document, '.react-flow__node')[0],
   },
-  { wurzel: '.sel-toolbar, .dock', start: () => alle(document, '.sel-toolbar button:not(:disabled)')[0] ?? alle(document, '.dock button:not(:disabled)')[0] },
+  { wurzel: '.sel-toolbar, .karten-knopf, .dock', start: () => alle(document, '.sel-toolbar button:not(:disabled)')[0] ?? alle(document, '.karten-knopf')[0] ?? alle(document, '.dock button:not(:disabled)')[0] },
 ];
 function bereichWechsel(schritt: 1 | -1): boolean {
   const a = document.activeElement;

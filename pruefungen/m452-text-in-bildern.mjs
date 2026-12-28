@@ -21,6 +21,7 @@ import path from 'node:path';
 import { readFileSync, existsSync } from 'node:fs';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
@@ -140,7 +141,8 @@ console.log('════ B–E: erkennen, suchen, neu laden, kopieren ═══
   // E: kopieren
   const box = await P.locator('.react-flow__node[data-id="rech"]').boundingBox();
   await P.mouse.click(box.x + box.width / 2, box.y + box.height / 2); await P.waitForTimeout(500);
-  await P.locator('button[aria-label="Mehr"]').first().click(); await P.waitForTimeout(400);
+  await werkzeugeHolen(P);
+  await P.locator('.sel-toolbar button[aria-label="Mehr"]').first().click(); await P.waitForTimeout(400);
   const eintrag = P.locator('[data-taste="bild-text-kopieren"]');
   pruefe('E1 ⋯ bietet „Text im Bild kopieren"', (await eintrag.count()) === 1, await eintrag.count());
   await P.evaluate(() => navigator.clipboard.writeText('leer'));
@@ -169,7 +171,8 @@ console.log('════ B–E: erkennen, suchen, neu laden, kopieren ═══
   pruefe('F3 Abgeschaltet: ein neues Bild wird nicht erkannt, die Engine nicht geladen', !s?.am && engineAnfragen(anfragen).length === 0, { s, a: engineAnfragen(anfragen) });
   const box = await P.locator('.react-flow__node[data-id="kd"]').boundingBox();
   await P.mouse.click(box.x + box.width / 2, box.y + box.height / 2); await P.waitForTimeout(500);
-  await P.locator('button[aria-label="Mehr"]').first().click(); await P.waitForTimeout(400);
+  await werkzeugeHolen(P);
+  await P.locator('.sel-toolbar button[aria-label="Mehr"]').first().click(); await P.waitForTimeout(400);
   const eintraege = await P.locator('[data-taste^="bild-text"]').count();
   pruefe('F4 … und ⋯ bietet keine Erkennung an', eintraege === 0, eintraege);
   await ctx.close();

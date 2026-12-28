@@ -20,6 +20,7 @@ import path from 'node:path';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
@@ -212,6 +213,7 @@ console.log('D  Prozess-Form   E  Leiste');
   await A.hover(); await P.waitForTimeout(400);
   pruefe('D1 beim Zeigen steht nichts unter der Form', (await A.locator('button, input').count()) === 0, await A.locator('button, input').count());
   await A.click();
+  await werkzeugeHolen(P);
   const knopf = P.locator('[data-taste="form-menue"]');
   pruefe('D2 gewählt: „Form und Farbe" in der Leiste, an der Form selbst weiter nichts', await warte(() => knopf.isVisible()) && (await A.locator('button, input').count()) === 0);
   const anzahl = () => P.locator('.sel-count').evaluate((e) => ({ t: e.textContent, w: e.offsetWidth }));

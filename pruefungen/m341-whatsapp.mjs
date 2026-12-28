@@ -18,6 +18,7 @@ const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 import { chromium } from 'playwright-core';
 import http from 'node:http';
 import { extname, join } from 'node:path';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const DIST = path.join(__repo, 'dist');
 const PORT = 4559 + Number(process.env.PN_PORT_VERSATZ || 0);
@@ -83,10 +84,12 @@ const dialog = async (P, ids) => {
   if (await P.locator('.react-flow__node[data-id="' + ids[0] + '"] .card-grip').count() && !(await P.evaluate(() => matchMedia('(pointer: coarse)').matches))) {
     await P.mouse.click(1380, 860); await P.waitForTimeout(150);
     for (const [i, id] of ids.entries()) { await P.locator(`.react-flow__node[data-id="${id}"] .card-grip`).click({ force: true, modifiers: i ? ['Shift'] : [] }); await P.waitForTimeout(250); }
+    await werkzeugeHolen(P);
     await P.locator('.sel-toolbar [aria-label="Teilen"]').click();
   } else {
     await P.locator(`.react-flow__node[data-id="${ids[0]}"]`).tap({ position: { x: 20, y: 6 } }).catch(() => {});
     await P.waitForTimeout(400);
+    await werkzeugeHolen(P);
     await P.locator('[aria-label="Teilen"]').first().click();
   }
   await P.waitForSelector('.share-cards-modal'); await P.waitForTimeout(300);

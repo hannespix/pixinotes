@@ -28,6 +28,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { kontrastScan } from '../werkzeug/kontrast-pruefen.mjs';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
@@ -300,6 +301,7 @@ await teil(async () => {
   if (await P.locator('[role="dialog"][aria-label="Recherche mit Quellen"]').count()) await P.locator('.modal-backdrop .modal-x, .modal-backdrop button[aria-label="Schließen"]').first().click();
   // E8: Karten teilen
   await P.locator('.react-flow__node-note').first().click({ position: { x: 30, y: 10 } });
+  await werkzeugeHolen(P);
   await P.waitForSelector('.sel-toolbar');
   await P.locator('.sel-toolbar button[aria-label="Teilen"]').click();
   await P.waitForSelector('.modal-backdrop .modal');

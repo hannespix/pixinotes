@@ -9,7 +9,7 @@
 html[data-nur-board] :is(
     .app > .topbar, .app > .tabs, .app > .dock, .app > .legal-corner, .dauerbaender > .lese-band,   /* M511: im Stapel */
     .backlinks, .live-leiste, .zeig-band, .punkte-leiste, .sprach-hinweis, .draw-palette,
-    .sel-toolbar, .sel-toolbar-dock, .sel-menu-fixed, .sel-toolbar-anker,
+    .sel-toolbar, .sel-toolbar-dock, .sel-menu-fixed, .sel-toolbar-anker, .karten-knopf,
     .pn-minimap, .fokus-spur, .empty-board-hint, .app > .toast:not(.wichtig)
 ) { visibility: hidden !important; pointer-events: none !important; }
 /* Die linke Spalte gibt auch ihren Platz her: Das Board reicht bis an den Rand (lib/nurBoard.tsx hält die Karten

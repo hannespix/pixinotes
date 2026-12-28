@@ -35,6 +35,7 @@ import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
 import { kontrastScan, trefferZeile } from '../werkzeug/kontrast-pruefen.mjs';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
@@ -151,6 +152,7 @@ if (laufe('B')) {
   pruefe('B2 am Dokument hängt nichts (keine Fehlergrafik unter der App, Dokument nicht höher als das Fenster)', d.reste.length === 0 && d.bomben === 0 && d.hoeher <= 0, d);
   // Code-Editor: ungültige Zwischenstände tippen
   await knoten(P, 'd1').click({ position: { x: 8, y: 8 } });
+  await werkzeugeHolen(P);
   await P.locator('.mm-mehr').first().click();
   await P.getByRole('menuitem', { name: /Code anzeigen/ }).click();
   const feld = knoten(P, 'd1').locator('textarea.mermaid-code');
@@ -264,6 +266,7 @@ if (laufe('G')) {
   const entferne = async (name, erwartet) => {
     // (fehlt der Schritt schon, weil ein früheres Entfernen zu viel mitnahm, zeigen das die Prüfpunkte danach)
     if (!(await knoten(P, 'd1').locator('.mermaid-svg g.node', { hasText: name }).first().click({ timeout: 5000 }).then(() => true, () => false))) return;
+    await werkzeugeHolen(P);
     await P.locator('.mm-step-row button.danger').first().click({ timeout: 5000 }).catch(() => {});
     // warten, bis das Bild genau die erwarteten Schritte zeigt (oder nichts mehr, wenn alles weg ist)
     await warteBis(P, (n) => { const g = document.querySelectorAll('.react-flow__node[data-id="d1"] .mermaid-svg g.node').length; return g === n || !!document.querySelector('.react-flow__node[data-id="d1"] .mermaid-error'); }, 15000, erwartet);

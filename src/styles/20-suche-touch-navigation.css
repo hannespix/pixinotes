@@ -82,15 +82,9 @@
 .react-flow__edge-path { stroke-linecap: round; }
 
 /* ---------- Selektierte Karte: Controls auch ohne Hover (Maus & Touch) ---------- */
-.react-flow__node.selected .color-dot {
-  opacity: 1;
-}
-/* M301: Die ＋-Verbindungspunkte erscheinen am PC nur beim Zeigen auf die Karte —
-   eine ausgewählte Karte trug sonst dauerhaft vier Kreise. Ohne Maus (Touch)
-   bleibt die Auswahl der einzige Weg, sie zu zeigen. */
-@media (hover: none) {
-  .react-flow__node.selected .pn-handle { opacity: 1; }
-}
+.board-wrap[data-werkzeuge] .react-flow__node.selected .color-dot { opacity: 1; }
+/* M301/M622: Eine ausgewählte Karte trägt die vier ＋ nicht dauerhaft. Sie kommen am Kartenrand (Maus) bzw. mit den
+   Werkzeugen (⋮) — 10-karten-grundlagen.css, 63-ruhige-auswahl.css. */
 /* M295: Die Ticket-Aktionen NICHT mehr bei ausgewählter Karte an jedem
    Ticket — vier Knöpfe mal vierzehn Tickets waren die unruhigste Stelle der
    App. Sie erscheinen beim Zeigen aufs Ticket; am Finger gibt es sie seit

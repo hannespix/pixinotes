@@ -18,6 +18,7 @@ import path from 'node:path';
 import { readFileSync, existsSync } from 'node:fs';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
@@ -110,6 +111,7 @@ if (will('D')) {
   pruefe('D4 die Karte bleibt offen', await P.evaluate(() => !!document.querySelector('.focus-head')));
   // Der Knopf „Duplizieren" der Auswahl-Leiste an der offenen Karte: genauso
   await P.evaluate(() => { window.__hinweise.length = 0; });
+  await werkzeugeHolen(P);
   const knopf = P.locator('.sel-toolbar button[title^="Duplizieren"], .sel-toolbar button[aria-label^="Duplizieren"]').first();
   if (await knopf.count()) {
     await knopf.click();

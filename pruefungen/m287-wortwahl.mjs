@@ -25,6 +25,7 @@ import { chromium } from 'playwright-core';
 import http from 'node:http';
 import { readFileSync, existsSync } from 'node:fs';
 import { extname, join } from 'node:path';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const DIST = path.join(__repo, 'dist');
 const PORT = 4507 + Number(process.env.PN_PORT_VERSATZ || 0);
@@ -85,6 +86,7 @@ console.log('════ T1: Umbenennen am Rahmen nennt das Ding beim Namen ═
   // Rahmen an seiner Titel-Leiste auswählen (die Fläche gehört dem Board)
   await P.locator('.frame-head, .frame-title').first().click();
   await P.waitForTimeout(700);
+  await werkzeugeHolen(P);
   const knopf = P.locator('.sel-toolbar button', { hasText: 'Rahmen' }).first();
   const daFrameKnopf = await knopf.count();
   pruefe('T1a die Auswahl-Leiste bietet den Rahmen-Knopf', daFrameKnopf > 0, String(daFrameKnopf));

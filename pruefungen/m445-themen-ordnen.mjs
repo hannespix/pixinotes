@@ -20,6 +20,7 @@ import path from 'node:path';
 import { readFileSync, existsSync } from 'node:fs';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
@@ -180,6 +181,7 @@ console.log('D  Auswahl ohne Chat-KI: Gehirn-Einbettungen');
   const wahl = ['r1', 'f1', 'r2', 'f2', 'r3'];
   for (const [i, id] of wahl.entries()) await D.P.locator(`.react-flow__node[data-id="${id}"]`).click({ modifiers: i ? ['Shift'] : [], position: { x: 30, y: 40 } });
   await D.P.waitForTimeout(300);
+  await werkzeugeHolen(D.P);
   await D.P.locator('[data-taste="auswahl-mehr"]').click(); await D.P.waitForTimeout(200);
   await D.P.locator('[data-taste="anordnen-auf"]').click(); await D.P.waitForTimeout(250);
   await D.P.locator('[data-anordnen="themen"]').click();

@@ -38,8 +38,8 @@ html[data-alles-zeigen] .card-shell[data-rollt] > .note-mehr.unten { opacity: 1;
    hinaus, und wer von oben kommt, soll ihn treffen. Nur für Maus-Geräte; am Finger gelten die eigenen
    Regeln (immer sichtbar bzw. an der Auswahl). */
 @media (hover: hover) and (pointer: fine) {
-  .react-flow__node:not(.selected):not(:hover) .card-grip { opacity: 1; transition: none; background: transparent; box-shadow: none; }
-  .react-flow__node:not(.selected):not(:hover) .card-grip > *,
+  .board-wrap:not([data-werkzeuge]) .react-flow__node:not(:hover) .card-grip, .react-flow__node:not(.selected):not(:hover) .card-grip { opacity: 1; transition: none; background: transparent; box-shadow: none; }
+  .board-wrap:not([data-werkzeuge]) .react-flow__node:not(:hover) .card-grip > *, .react-flow__node:not(.selected):not(:hover) .card-grip > *,
   .react-flow__node:not(.selected):not(:hover) .pn-handle,
   .react-flow__node:not(.selected):not(:hover) .color-dot { visibility: hidden; }
   /* beim Verbinden zeigen sich die Anschlusspunkte aller Karten (wie bisher) */
@@ -64,7 +64,7 @@ html[data-alles-zeigen] .card-shell[data-rollt] > .note-mehr.unten { opacity: 1;
 
 /* Sichtbarkeit der Verbindungspunkte (Gestalt: siehe „Verbinden ohne
    Frickelei" weiter unten — dort liegt die EINZIGE Optik-Definition, M102) */
-.card-shell:hover .pn-handle { opacity: 1; }
+.react-flow__node[data-rand] .pn-handle, .board-wrap[data-werkzeuge] .react-flow__node.selected .pn-handle { opacity: 1; }   /* M622: 63-ruhige-auswahl.css */
 
 .meta { font-size: 11px; color: var(--muted); }
 h3 { font-size: 14px; margin: 0 0 8px; }
@@ -137,7 +137,7 @@ h3 { font-size: 14px; margin: 0 0 8px; }
   background: conic-gradient(#fff3a3, #ffd6e0, #d2f5dd, #d9ecff, #fff3a3);
   opacity: 0; transition: opacity 0.15s;
 }
-.card-shell:hover .color-dot { opacity: 1; }
+.react-flow__node[data-rand] .color-dot, .color-dot:is(.on, :focus-visible) { opacity: 1; }
 
 /* BlockNote in der Karte: transparent & kompakt */
 .note-editor .bn-editor {
@@ -286,8 +286,9 @@ h3 { font-size: 14px; margin: 0 0 8px; }
 .due-chip.bildtext-aufgabe { display: inline-flex; align-items: center; gap: 4px; background: transparent; border-color: var(--border); color: var(--muted); }
 .due-chip.bildtext-aufgabe:hover { color: var(--ink); border-color: var(--accent); }
 .bildtext-chips .due-chip:not(.bildtext-aufgabe) { display: inline-flex; align-items: center; gap: 4px; }
-/* Nicht markiert: kein Griff, keine Anschlusspunkte, keine Lupe — auch nicht beim Zeigen */
-.react-flow__node:not(.selected) .card-shell[data-ruhig]:hover .pn-handle,
+/* Nicht markiert: kein Griff, keine Anschlusspunkte, keine Lupe — auch nicht beim Zeigen. Die flüssige Schrift behält ihre
+   Punkte (M544); mit pointer-events: none beim Zeigen sprang der Zeiger dort endlos zwischen Punkt und Board (M622). */
+.react-flow__node:not(.selected, .react-flow__node-fluessig) .card-shell[data-ruhig]:hover .pn-handle,
 .react-flow__node:not(.selected) .card-shell[data-ruhig]:hover .card-grip { opacity: 0; pointer-events: none; }
 .react-flow__node:not(.selected) .image-card.rahmenlos:not(.kachel) :is(.bild-lupe-auf, .bild-bearbeiten-auf) { opacity: 0; pointer-events: none; }
 html[data-kontrast='hoch'] .image-card.rahmenlos:not(.kachel) { border: 0; }

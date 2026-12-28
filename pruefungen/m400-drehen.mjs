@@ -20,6 +20,7 @@ import path from 'node:path';
 import { readFileSync, existsSync } from 'node:fs';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
@@ -261,6 +262,7 @@ const H = await auf({ nodes: [notiz('a', 100, 140, 220, 150, 'Eins', 0), notiz('
 {
   const Q = H.P;
   await Q.locator('.react-flow__pane').click({ position: { x: 1380, y: 840 } }); await Q.keyboard.press('Control+a'); await Q.waitForTimeout(350);
+  await werkzeugeHolen(Q);
   await Q.locator('[data-taste="auswahl-mehr"]').click(); await Q.waitForTimeout(200);
   await Q.locator('[data-taste="anordnen-auf"]').click(); await Q.waitForTimeout(250);
   pruefe('G1 das Anordnen-Menü bietet „Schräg legen" und „Gerade richten" (noch aus: alles gerade)', (await Q.locator('[data-anordnen="schraeg"]').count()) === 1 && await Q.locator('[data-anordnen="gerade"]').isDisabled());
@@ -272,6 +274,7 @@ const H = await auf({ nodes: [notiz('a', 100, 140, 220, 150, 'Eins', 0), notiz('
   pruefe('G4 … mit Meldung', /Schräg gelegt – Strg\+Z macht es rückgängig/.test(await Q.evaluate(() => document.querySelector('.toast')?.textContent ?? '')));
   await Q.keyboard.press('Escape'); await Q.locator('.react-flow__pane').click({ position: { x: 1380, y: 840 } });
   await Q.locator('.react-flow__node[data-id="b"] .card-grip').click({ force: true }); await Q.waitForTimeout(350);
+  await werkzeugeHolen(Q);
   await Q.locator('[data-taste="auswahl-mehr"]').click(); await Q.waitForTimeout(250);
   pruefe('G5 an einer schrägen Karte steht „Gerade richten" im Mehr-Menü', (await Q.locator('[data-taste="gerade-richten"]').count()) === 1);
   await Q.locator('[data-taste="gerade-richten"]').click(); await Q.waitForTimeout(350);
@@ -308,6 +311,7 @@ console.log('H  Alltag und Texte');
   const E = await auf({ nodes: [notiz('a', 300, 200, 220, 150, 'One', 5)] }, 'en');
   await E.P.locator('.react-flow__node[data-id="a"] .card-grip').click({ force: true }); await E.P.waitForTimeout(350);
   const t = await E.P.locator('[data-taste="karte-drehen"]').getAttribute('title');
+  await werkzeugeHolen(E.P);
   await E.P.locator('[data-taste="auswahl-mehr"]').click(); await E.P.waitForTimeout(250);
   const eintrag = await E.P.locator('[data-taste="gerade-richten"]').textContent();
   pruefe('H4 Knopf und Eintrag sind englisch', /Rotate – double-click straightens/.test(t ?? '') && /Straighten/.test(eintrag ?? ''), { t, eintrag });

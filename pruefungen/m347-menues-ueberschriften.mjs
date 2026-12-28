@@ -17,6 +17,7 @@ const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 import { chromium } from 'playwright-core';
 import http from 'node:http';
 import { extname, join } from 'node:path';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
 const PORT = 4565 + Number(process.env.PN_PORT_VERSATZ || 0);
@@ -119,6 +120,7 @@ console.log('\n════ B/C: Einstellungen und Auswahl-Menü ════');
   // Auswahl-Menü: Farbfelder
   const n = await rect(P, '.react-flow__node[data-id="n2"]');
   await P.mouse.click(n.left + n.width / 2, n.top + 6); await P.waitForTimeout(400);
+  await werkzeugeHolen(P);
   await P.click('.sel-toolbar button[aria-label="Mehr"], .sel-toolbar button[title^="Mehr"]').catch(() => {});
   await P.waitForTimeout(400);
   const farben = await P.evaluate(() => [...document.querySelectorAll('.sel-ai-menu .sel-farbe')].map((e) => { const r = e.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), bg: getComputedStyle(e).backgroundColor }; }));

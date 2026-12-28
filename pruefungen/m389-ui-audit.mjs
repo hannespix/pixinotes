@@ -18,6 +18,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import http from 'node:http';
 import { cssQuelle } from '../werkzeug/css-quelle.mjs';
 import { chromium } from 'playwright-core';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
@@ -126,13 +127,13 @@ console.log('\n════ B: Fenster, Namen, Leisten ════');
   await P.keyboard.press('Escape'); await P.waitForTimeout(300);
   // Namen nach dem Überfahren
   const g = await P.evaluate(() => { const r = document.querySelector('.react-flow__node-note').getBoundingClientRect(); return [r.left + r.width / 2, r.top + 6]; });
-  await P.mouse.click(g[0], g[1]); await P.waitForSelector('.sel-toolbar');
+  await P.mouse.click(g[0], g[1]); await werkzeugeHolen(P); await P.waitForSelector('.sel-toolbar');
   const muell = P.locator('.sel-toolbar button.danger');
   await muell.hover(); await P.waitForTimeout(700);
   const name = await muell.evaluate((el) => ({ label: el.getAttribute('aria-label'), title: el.getAttribute('title'), tip: el.dataset.tip }));
   pruefe('B6 „Löschen" behält nach dem Überfahren seinen Namen (title wandert in die Sprechblase, aria-label bleibt)', name.label === 'Löschen' && !name.title && /Löschen/.test(name.tip ?? ''), JSON.stringify(name));
   // Fokus-Leiste
-  await P.keyboard.press('Alt+f'); await P.waitForSelector('.focus-nav'); await P.waitForTimeout(700);
+  await P.keyboard.press('Alt+f'); await P.waitForSelector('.focus-nav'); await werkzeugeHolen(P); await P.waitForTimeout(700);
   const akt = await P.evaluate(() => { const b = [...document.querySelectorAll('.focus-nav .focus-act')].find((x) => /Präsentieren/.test(x.textContent)); const s = b.querySelector('svg').getBoundingClientRect(); const r = document.createRange(); r.selectNodeContents(b); const t = [...r.getClientRects()].filter((q) => q.width > 20).pop(); return { svgMitte: s.top + s.height / 2, textMitte: t.top + t.height / 2, svgRechts: s.right, textLinks: t.left, rand: getComputedStyle(b).borderTopStyle }; });
   pruefe('B7 Fokus-Leiste „▶ Präsentieren": Zeichen und Wort stehen nebeneinander auf einer Linie', Math.abs(akt.svgMitte - akt.textMitte) < 4 && akt.svgRechts <= akt.textLinks + 1 && akt.rand === 'solid', JSON.stringify(akt));
   await P.keyboard.press('Escape'); await P.waitForTimeout(400); await P.keyboard.press('Escape');
@@ -153,6 +154,7 @@ console.log('\n════ C: Tablet ════');
   await insBoard(P, 'Schreibtisch', true);
   const g = await P.evaluate(() => { const k = [...document.querySelectorAll('.react-flow__node-note')].find((n) => /Willkommen/.test(n.textContent)); const r = k.getBoundingClientRect(); return [r.left + r.width / 2, r.top + 8]; });
   await P.touchscreen.tap(g[0], g[1]); await P.waitForSelector('.focus-head'); await P.waitForTimeout(900);
+  await werkzeugeHolen(P);
   await P.locator('.sel-toolbar button[aria-label*="Mehr"], .sel-toolbar button[aria-label*="Weitere"]').first().tap(); await P.waitForSelector('.sel-menu-fixed'); await P.waitForTimeout(350);
   const m = await P.evaluate(() => { const r = document.querySelector('.sel-menu-fixed').getBoundingClientRect(); const k = document.querySelector('.focus-head').getBoundingClientRect(); const erster = document.querySelector('.sel-menu-fixed button').getBoundingClientRect(); const oben = document.elementFromPoint(erster.left + 20, erster.top + erster.height / 2); return { top: r.top, bottom: r.bottom, kopf: k.bottom, vh: innerHeight, ersterFrei: !!oben?.closest('.sel-menu-fixed') }; });
   pruefe('C1 Kartenmenü im Fokus: ganz im Bild, unter der Kopfzeile, der erste Eintrag ist antippbar', m.top >= m.kopf && m.bottom <= m.vh && m.ersterFrei, JSON.stringify(m));
@@ -160,7 +162,8 @@ console.log('\n════ C: Tablet ════');
   await P.locator('.sel-toolbar [data-taste="notiz-farbe"]').tap(); await P.waitForSelector('.sel-menu-fixed .sel-farbe'); await P.waitForTimeout(350);
   const farbe = await P.evaluate(() => { const r = document.querySelector('.sel-menu-fixed .sel-farbe').getBoundingClientRect(); return [r.width, r.height]; });
   pruefe('C2 Farbpunkte im Menü: am Finger mindestens 36 Punkte', farbe[0] >= 36 && farbe[1] >= 36, farbe.join('×'));
-  await P.keyboard.press('Escape'); await P.keyboard.press('Escape'); await P.waitForTimeout(500);
+  // Menü, Werkzeuge (M622), Karte
+  await P.keyboard.press('Escape'); await P.keyboard.press('Escape'); await P.keyboard.press('Escape'); await P.waitForTimeout(500);
   await P.locator('[data-taste="navigator"]').first().tap().catch(() => {}); await P.waitForTimeout(600);
   const ziele = await P.evaluate(() => { const m = (q) => [...document.querySelectorAll(q)].filter((e) => e.getClientRects().length).map((e) => { const r = e.getBoundingClientRect(); return Math.min(r.width, r.height); }); return { menue: Math.min(...m('.ebenen-menu-knopf')), pfeil: Math.min(...m('.side-board-arrow')), zahl: m('.ebenen-menu-knopf').length }; });
   pruefe('C3 Navigation: „⋮" und Aufklapp-Pfeile mindestens 40 Punkte', ziele.zahl > 0 && ziele.menue >= 40 && ziele.pfeil >= 40, JSON.stringify(ziele));

@@ -19,6 +19,7 @@ import { mkdirSync, readFileSync, existsSync, statSync, readdirSync } from 'node
 import { execFileSync } from 'node:child_process';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const SD = path.join(__repo, 'pruefungen', 'ablage');
@@ -165,6 +166,7 @@ for (const art of ['note', 'kanban', 'gantt', 'calendar', 'week', 'time', 'minut
     // Menüs in der Karte (⋯) und in der Auswahl-Leiste öffnen und wieder schließen
     const menues = k.locator('.ebenen-menu-knopf, .k-mehr');
     for (let i = 0; i < Math.min(3, await menues.count()); i++) { await menues.nth(i).click({ force: true }).catch(() => {}); await P.waitForTimeout(300); await esc(P); }
+    await waehle(art); await werkzeugeHolen(P);   // Esc hat die Karte beim Schließen der Menüs evtl. abgewählt
     const leiste = P.locator('.selection-toolbar, .sel-toolbar').first();
     if (await leiste.count()) { const mehr = leiste.locator('button[aria-haspopup], button.sel-mehr'); for (let i = 0; i < Math.min(4, await mehr.count()); i++) { await mehr.nth(i).click({ force: true }).catch(() => {}); await P.waitForTimeout(300); await esc(P); } }
     await P.mouse.click(1400, 880); await P.waitForTimeout(200);

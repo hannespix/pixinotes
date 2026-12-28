@@ -21,6 +21,7 @@ import http from 'node:http';
 import { transform } from 'esbuild';
 import { chromium } from 'playwright-core';
 import { cpuAnteil, ruhigeMaschine, lastText } from '../werkzeug/maschinen-last.mjs';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
@@ -450,6 +451,7 @@ if (NUR.includes('H')) {
   const k = await ort(P, 'b'); await P.touchscreen.tap(k.x, k.y); await P.locator('.focus-x').waitFor({ timeout: 8000 });
   await P.waitForFunction(() => { const r = document.querySelector('.focus-x').getBoundingClientRect(); const l = `${r.x}|${r.y}`; if (window.L !== l) { window.L = l; window.S = performance.now(); } return performance.now() - window.S > 300; }, null, { timeout: 8000 });
   await P.locator('.focus-x').tap(); await steht(P);
+  await werkzeugeHolen(P);
   await P.locator('.sel-toolbar').getByRole('button', { name: 'Mehr' }).first().tap();
   const eintrag = P.locator('[data-taste="weg-abspielen"]'); await eintrag.waitFor({ timeout: 4000 }).catch(() => null); const imMenue = await eintrag.count(); await eintrag.tap({ timeout: 2000 }).catch(() => null);
   await P.locator('.weg-leiste').waitFor({ timeout: 6000 }).catch(() => null);

@@ -16,6 +16,7 @@ import path from 'node:path';
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const SD = path.join(__repo, 'pruefungen', 'ablage');
 mkdirSync(SD, { recursive: true });
@@ -77,6 +78,7 @@ console.log('\n════ C: aus dem Fokus ════');
   const k = await P.locator('.react-flow__node[data-id="n2"]').boundingBox();
   await P.mouse.click(k.x + Math.min(150, k.width / 2), k.y + 14); await P.waitForTimeout(250);
   await P.locator('.react-flow__node[data-id="n2"]').evaluate((el) => el.focus()); await P.keyboard.press('Enter'); await P.waitForTimeout(1300);
+  await werkzeugeHolen(P);
   const knopf = P.locator('.focus-nav button[aria-label="Ab dieser Karte präsentieren"]');
   if (await knopf.count()) {
     await knopf.click(); await P.waitForSelector('.presenter', { timeout: 5000 }); await P.waitForTimeout(700);
