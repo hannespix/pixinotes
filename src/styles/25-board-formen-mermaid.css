@@ -161,6 +161,8 @@ dl.leer-wege dd { margin: 0; }
   padding: 1px 3px; background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--r-pill);
 }
 .edge-label:is(:hover, .selected):not([data-hoch]) .edge-label-tun { display: flex; }
+/* M621: am unsichtbaren leeren Schild auch keine unsichtbaren Knöpfe — ein Klick neben die Pfeilmitte traf sonst das ✕ */
+.edge-label.empty:not(.selected) .edge-label-tun { display: none; }
 .edge-label-x {
   border: none; background: none; cursor: pointer; color: var(--muted);
   font-size: 9px; padding: 2px 3px; border-radius: 50%; line-height: 1;

@@ -43,6 +43,18 @@ einzelne Kachel in der zweiten Zeile, umbrechende Frist, ein Baum, der mit jedem
 - `lib/chronoKern.ts` `nieHeute`: ein eigener Nachschritt der Datumserkennung. Die Bibliothek kennt nur „nächsten/m", die
   anderen Formen überspringt sie und liest den bloßen Tag. Alle Leser (Fristen, Kalender, Pfeil, KI-Beleg) nehmen ihn mit.
 
+## Nachlauf (eigener PR): Pfeil anklicken wählt aus, Entf löscht
+Ein Klick auf die Mitte eines Pfeils ohne Beschriftung öffnete „Beziehung…"; Entf wirkte im leeren Feld, der Pfeil blieb,
+und am Finger ging die Tastatur auf. Ursache: Das leere Schild ist unsichtbar, nimmt aber Klicks an (`pointer-events: all`).
+Seit M618 (Kasten so breit wie sein Text) sitzt sein „+" genau auf der Mitte; davor lag dort nur der Rand. m391 F3 hatte das
+gemeldet; ich hielt es für einen Fehler der Reihe und habe trotzdem gemergt.
+- **Regel** (`LabeledEdge.tsx`, `nurWaehlen`): Ist der Pfeil beim Drücken noch nicht gewählt, wählt der Klick nur aus.
+  Geschrieben wird im Schild des gewählten Pfeils. Eine sichtbare Beschriftung ändert die Maus wie bisher sofort (m618 C3),
+  der Finger beim zweiten Tipp.
+- **Unsichtbares ✕:** Fuhr die Maus über das leere Schild, waren daneben auch „Stil" und ✕ klickbar, ohne sichtbar zu
+  sein: Ein Klick knapp neben die Mitte konnte den Pfeil löschen. Diese Knöpfe gibt es dort jetzt erst nach der Auswahl.
+- Prüfpunkt K in m621: Maus und Finger, mit und ohne Beschriftung, vier Stellen, Entf und Rückgängig. m391 unverändert grün.
+
 ## Alte Reihen, die flatterten oder rot waren
 - **m582** („2%" im Kreis): Die App lag falsch. Mermaid setzt die Grundlinie auf den Schwerpunkt des Stücks, die Zahl
   rutschte auf die Trennlinie (3,2–4,1:1). Behoben mit `dominant-baseline: central`; Reihe unverändert.

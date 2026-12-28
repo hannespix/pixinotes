@@ -197,6 +197,16 @@ export function LabeledEdge({
   const colorKey = custom ? (colorIdx >= 0 ? `c${colorIdx}` : 'def') : (selected ? 'sel' : 'def');
   const markerId = customMarker ? `pn-cust-${id}` : `pn-${shape}-${colorKey}`;
 
+  /*
+   * M621, Nachlauf: Ein Klick auf den Pfeil wählt ihn aus, geschrieben wird erst im sichtbaren Schild. Das leere Schild („+")
+   * liegt unsichtbar genau auf der Mitte und nahm denselben Klick als „beschriften": Entf wirkte dann im leeren Textfeld, der
+   * Pfeil blieb stehen, und am Finger ging die Tastatur auf. Maßgeblich ist der Stand beim Drücken — bis zum Klick selbst
+   * ist der Pfeil schon gewählt. Ein Schild mit Text ist zu sehen: Mit der Maus schreibt man dort sofort, am Finger beim
+   * zweiten Tipp.
+   */
+  const nurWaehlen = useRef(false);
+  const beschriften = () => { if (nurWaehlen.current) return; setDraft(label); setEditing(true); };
+
   const commit = () => { updateEdgeLabel(id, draft.trim()); setEditing(false); };
 
   // M491: Bewegt sich die Kante in einem Zug, bleibt ihr Schatten an der alten Stelle stehen und blendet aus — der
@@ -276,6 +286,7 @@ export function LabeledEdge({
         <div
           className={`edge-label nodrag nopan ${label || rahmenpfeil || editing ? '' : 'empty'} ${selected ? 'selected' : ''}${rahmenpfeil ? ' rahmenpfeil' : ''}`}
           data-edge-id={id}
+          onPointerDown={(e) => { nurWaehlen.current = !selected && (!label || e.pointerType !== 'mouse'); }}
           data-reise-nr={rahmenpfeil ? reiseNr : undefined}
           // M621: hochkant nur in Ruhe — gewählt oder beim Tippen liegt sie waagerecht über den Karten
           data-hoch={hoch ? '' : undefined}
@@ -296,7 +307,7 @@ export function LabeledEdge({
                   aria-label={reiseNr ? `Rahmenpfeil zu Rahmen ${reiseNr}` : 'Rahmenpfeil, Abzweig'}
                 >{reiseNr || '–'}</span>
               )}
-              <span className={`edge-label-text${rahmenpfeil && !label ? ' rp-leer' : ''}`} translate="no" onClick={() => { setDraft(label); setEditing(true); }} title="Klick: Beziehung benennen">
+              <span className={`edge-label-text${rahmenpfeil && !label ? ' rp-leer' : ''}`} translate="no" onClick={beschriften} title="Klick: Beziehung benennen">
                 {label || '+'}
               </span>
               {/* M618: Stil und Löschen hängen als eigene Pille am Kasten — er ist damit genau so breit wie sein Text, in
