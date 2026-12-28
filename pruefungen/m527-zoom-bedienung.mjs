@@ -305,6 +305,7 @@ for (const z of [0.25, 0.5, 1, 3]) {
   const lx = a2.r + (b2.x - a2.r) * 0.25;
   await P.mouse.click(lx, a2.cy + 6);
   const gewaehlt = await warteBis(P, () => !!document.querySelector('.react-flow__edge.selected'), undefined, 2500);
+  await warteBis(P, () => !!document.querySelector('.edge-opts .edge-opt-btn'), undefined, 2500);   // M620: Die Leiste erscheint einen Atemzug nach der Auswahl
   const knopf = await kasten(P, '.edge-opts .edge-opt-btn');
   matrix.push(`D Zoom ${z}: 6 px neben der Linie gewählt ${gewaehlt}, Optionsknopf ${knopf ? Math.round(knopf.h) : '–'} px`);
   pruefe(`D1 ${z * 100} %: ein Klick 6 Bildpunkte neben die Linie wählt die Verbindung`, gewaehlt);

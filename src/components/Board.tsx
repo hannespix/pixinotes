@@ -39,7 +39,8 @@ import type { AppNode } from '../types';
 import { NoteCard } from './nodes/NoteCard';
 import { EmailCard } from './nodes/EmailCard';
 import { ImageCard } from './nodes/ImageCard';
-import { ansichtMelden, boardZoomMelden, modulAusschnitt } from '../lib/boardZoom';
+import { weitMelden, weitTitelLaden } from './nodes/WeitStelle';
+import { ansichtMelden, boardZoomMelden, einpassRand, einpassSeite, modulAusschnitt } from '../lib/boardZoom';
 import { bedienMass, BOARD_ZOOM_MAX, BOARD_ZOOM_MIN, radAnteil, radSchritt } from '../lib/radZoom';
 import { FileCard } from './nodes/FileCard';
 import { PortalCard } from './nodes/PortalCard';
@@ -168,7 +169,7 @@ const spaet = (laden: () => Promise<React.ComponentType<any>>): React.ComponentT
 
 /** M446: alle nachgeladenen Kartentypen holen (im Leerlauf nach dem Start, siehe App.tsx) */
 export function kartenVorladen(): Promise<unknown> {
-  return Promise.all(Object.values(KARTEN_LADER).map((l) => l().catch(() => null)));
+  return Promise.all([weitTitelLaden(), ...Object.values(KARTEN_LADER).map((l) => l().catch(() => null))]);
 }
 
 const nodeTypes: NodeTypes = {
@@ -364,7 +365,7 @@ export function Board() {
       if ((gesetzt && (Math.abs(v.x - gesetzt.x) > 0.5 || Math.abs(v.y - gesetzt.y) > 0.5 || Math.abs(v.zoom - gesetzt.zoom) > 0.001))
         || useBoard.getState().activeId !== w.boardId) { einpassenWunsch = null; return; }
       if (i === ticks.length - 1) einpassenWunsch = null;
-      void fitView({ padding: 0.12, maxZoom: anzRef.current, duration: 0 }).then(() => { gesetzt = getViewport(); });
+      void fitView({ padding: einpassRand(0.12), maxZoom: anzRef.current, duration: 0 }).then(() => { gesetzt = getViewport(); });
     }, ms));
   }, [fitView, getViewport]);
   useEffect(() => {
@@ -428,11 +429,11 @@ export function Board() {
       const st = useBoard.getState(); const v = getViewport();
       if (st.activeId !== activeId || st.pendingFocus || st.focusCard || st.presenting || (gesetzt
         && (Math.abs(v.x - gesetzt.x) > 0.5 || Math.abs(v.y - gesetzt.y) > 0.5 || Math.abs(v.zoom - gesetzt.zoom) > 0.001))) { ende(); return; }
-      void fitView({ padding: 0.25, maxZoom: anzRef.current, duration: 0 }).then(() => {
+      void fitView({ padding: einpassRand(0.25), maxZoom: anzRef.current, duration: 0 }).then(() => {
         const { width, height, nodeLookup: karten } = rfStore.getState();
         const z = getViewport().zoom; const a = anzRef.current;
         const b = getNodesBounds([...karten.values()].filter((n) => !n.hidden));
-        const lesbar = Math.min(a, (width * 0.88) / b.width);
+        const lesbar = Math.min(a, (width > 900 ? width * 0.88 : width - 2 * einpassSeite()) / b.width);
         if (z < a / 2 && lesbar > z * 1.5 && hoch * z > height / 2) void setViewport({ x: width / 2 - (b.x + b.width / 2) * lesbar, y: Math.max(96, (document.querySelector('.tabs:not(.spalte)')?.getBoundingClientRect().bottom ?? 0) + 16) - b.y * lesbar, zoom: lesbar });
         gesetzt = getViewport();
       });
@@ -1021,7 +1022,7 @@ export function Board() {
         const selected = selectActiveBoard(st).nodes.filter((n) => n.selected);
         void fitView({
           nodes: selected.length ? selected.map((n) => ({ id: n.id })) : undefined,
-          padding: selected.length ? 0.3 : 0.15,
+          padding: selected.length ? 0.3 : einpassRand(0.15),
           duration: 400,
           maxZoom: 1.2 * anzRef.current,
         });
@@ -1362,8 +1363,11 @@ export function Board() {
       // mit Spielraum, damit die Grenze beim Zoomen nicht flattert
       const jetzt = weitRef.current ? rel < 0.5 : rel < 0.45;
       if (jetzt !== weitRef.current) { weitRef.current = jetzt; setWeit(jetzt); }
+      weitMelden(jetzt ? +inv : 0);   // M620: die Karten zeigen ihren Titel in Bildschirm-Größe
     };
-    if (sofort) setzen(); else zoomZeit.current = window.setTimeout(setzen, 90);
+    // M620: Wer mit einem Zug aus dem weiten Zoom heranholt, dem wüchsen die Titel bis zur Ruhe über die Karten — an der Grenze
+    // treten sie sofort zurück (einmal je Zug, danach ist `weit` aus)
+    if (sofort || (weitRef.current && zoom / (anzRef.current || 1) > 0.55)) setzen(); else zoomZeit.current = window.setTimeout(setzen, 90);
   }, []);
   // M514: Im Flug der Rahmen-Reise ruht die Bedien-Größe (siehe lib/rahmenReise.ts) — nach der Landung beides auf einmal
   // nachziehen (Bedien-Größe und Zoom-Werte im selben Bild: EINE Stilrechnung statt zwei)
@@ -2169,7 +2173,7 @@ export function Board() {
         minZoom={BOARD_ZOOM_MIN * anzeige}
         maxZoom={BOARD_ZOOM_MAX * anzeige}
         fitView={startEinpassen.current.an}
-        fitViewOptions={{ padding: 0.25, maxZoom: anzeige }}
+        fitViewOptions={{ padding: einpassRand(0.25), maxZoom: anzeige }}
         defaultEdgeOptions={KANTEN_VORGABE}
         // M373: der „React Flow"-Schriftzug unten rechts ist ausgeblendet (Nutzerwunsch); die Bibliothek ist in der Hilfe genannt
         proOptions={PRO_OPTIONEN}

@@ -167,7 +167,7 @@ export function SelectionToolbar() {
       // M618: Das Menü steht neben der Form, nicht auf ihr — sonst sieht man nicht, was man gerade wählt. Rechts, sonst links,
       // sonst wie die anderen; bei der Leiste am unteren Rand (Handy) darüber.
       const finger = window.matchMedia('(pointer: coarse)').matches;
-      const h = finger ? 390 : 260; const w = finger ? 330 : 240;
+      const h = notizen ? 130 : finger ? 390 : 260; const w = finger ? 330 : 240;
       const k = selected.map((n) => document.querySelector(`.react-flow__node[data-id="${CSS.escape(n.id)}"]`)?.getBoundingClientRect()).filter((x): x is DOMRect => !!x);
       const rechts = inLayout(Math.max(...k.map((x) => x.right))) + 14; const links = inLayout(Math.min(...k.map((x) => x.left))) - w - 14;
       const x = rechts + w < breite ? rechts : links > 0 ? links : null;
@@ -501,6 +501,27 @@ export function SelectionToolbar() {
   // ---------- Attribute (Trilium-Stil, nur bei EINER Karte) ----------
   const single = selected.length === 1 ? selected[0] : null;
   const formen = !framesOnly && !ersteFest && board.geteiltRolle !== 'lesen' && selected.every((n) => n.type === 'shape');
+  /**
+   * M620: Farbe der Notizen. Am Finger gibt es kein Zeigen — der Farbpunkt auf der Notiz (M323) stand dort dauerhaft auf
+   * JEDER Notiz, 28 Punkte groß, über ihrem Text. Dort steht die Farbe jetzt als Knopf in dieser Leiste (wie „Form und
+   * Farbe", M618), auch für mehrere zugleich; mit der Maus bleiben der Farbpunkt und die Reihe im ⋯.
+   */
+  const notizen = !framesOnly && !ersteFest && board.geteiltRolle !== 'lesen' && selected.every((n) => n.type === 'note');
+  const amFinger = window.matchMedia('(pointer: coarse)').matches;
+  const notizFarben = notizen && (
+    <div className="sel-farben" role="group" aria-label="Farbe">
+      <span className="sel-farben-label"><IPalette size={14} /> Farbe</span>
+      {STICKY_COLORS.map((c) => (
+        <button
+          key={c}
+          className={`sel-farbe note-farbe-${c} ${selected.every((n) => (n.data as { color?: string }).color === c && !(n.data as { hex?: string }).hex) ? 'on' : ''}`}
+          title={FARB_NAMEN[c]}
+          aria-label={`Farbe ${FARB_NAMEN[c]}`}
+          onClick={() => fuerAlle((n) => updateNodeData(n.id, { color: c, hex: undefined }))}
+        />
+      ))}
+    </div>
+  );
   const attrs = (single?.data?.attrs as Record<string, string> | undefined) ?? {};
 
   const addAttr = () => {
@@ -704,6 +725,27 @@ export function SelectionToolbar() {
           ))}
           <button className={menu === 'form' ? 'ai-on' : ''} data-smbtn data-taste="form-menue" onClick={toggleMenu('form')} aria-haspopup="true" aria-expanded={menu === 'form'} title="Form und Farbe" aria-label="Form und Farbe">
             <IForm size={15} />
+          </button>
+        </span>
+      )}
+      {notizen && amFinger && (
+        <span className="sel-ai-wrap">
+          {menu === 'form' && menuPortal('sel-form-menu', (
+            <>
+              {notizFarben}
+              <label className="sel-form-eigen">
+                <input
+                  type="color"
+                  className="pn-colorpick nodrag"
+                  value={/^#[0-9a-f]{6}$/i.exec(String((selected[0].data as { hex?: string }).hex))?.[0] ?? '#fff8c5'}
+                  onChange={(e) => fuerAlle((n) => updateNodeData(n.id, { hex: e.target.value }))}
+                />
+                Eigene Farbe …
+              </label>
+            </>
+          ))}
+          <button className={menu === 'form' ? 'ai-on' : ''} data-smbtn data-taste="notiz-farbe" onClick={toggleMenu('form')} aria-haspopup="true" aria-expanded={menu === 'form'} title="Farbe" aria-label="Farbe">
+            <IPalette size={15} />
           </button>
         </span>
       )}
@@ -973,20 +1015,7 @@ export function SelectionToolbar() {
                 <div className="sel-attr-title">Werkzeuge</div>
                 {/* M323: Farbe für Notizen — auch für mehrere auf einmal, und am
                     Telefon ohne Zeigen auf die Karte erreichbar */}
-                {selected.every((n) => n.type === 'note') && (
-                  <div className="sel-farben" role="group" aria-label="Farbe">
-                    <span className="sel-farben-label"><IPalette size={14} /> Farbe</span>
-                    {STICKY_COLORS.map((c) => (
-                      <button
-                        key={c}
-                        className={`sel-farbe note-farbe-${c} ${selected.every((n) => (n.data as { color?: string }).color === c && !(n.data as { hex?: string }).hex) ? 'on' : ''}`}
-                        title={FARB_NAMEN[c]}
-                        aria-label={`Farbe ${FARB_NAMEN[c]}`}
-                        onClick={() => fuerAlle((n) => updateNodeData(n.id, { color: c, hex: undefined }))}
-                      />
-                    ))}
-                  </div>
-                )}
+                {notizen && !amFinger && notizFarben}
                 {/* M395: ein einzelnes Bild bearbeiten (zuschneiden, drehen, …) */}
                 {selected.length === 1 && bildBearbeitbar(selected[0]) && (
                   <button data-taste="bild-bearbeiten" onClick={() => { setMenu(null); bildBearbeiten(selected[0].id); }}>

@@ -342,7 +342,16 @@ export function FocusSheet() {
       if (karte && karte.width > window.innerWidth + 4) { start = null; return; }
       start = { x: t.clientX, y: t.clientY, t: performance.now(), roll, links: roll?.scrollLeft ?? 0, seite: !!ziel?.closest?.('.pdf-seite') };
     };
-    const zug = (e: TouchEvent) => { if (start && e.touches.length > 1) start = null; };
+    /** Kann der Inhalt unter dem Finger in Wischrichtung noch weiter? */
+    const nochWeiter = (r: HTMLElement | null, dx: number) => !!r && (dx < 0 ? r.scrollLeft < r.scrollWidth - r.clientWidth - 2 : r.scrollLeft > 2);
+    const zug = (e: TouchEvent) => {
+      if (start && e.touches.length > 1) start = null;
+      if (!start || !e.cancelable) return;
+      // M620: Hält hier nichts die Bewegung an, nimmt der Browser den Wisch nach rechts zugleich als
+      // „Zurück" (M534 trägt die Karte im Verlauf) und schließt sie. Der waagerechte Wisch gehört hier dem Blättern.
+      const dx = e.touches[0].clientX - start.x; const dy = e.touches[0].clientY - start.y;
+      if (Math.abs(dx) > Math.abs(dy) && !nochWeiter(start.roll, dx)) e.preventDefault();
+    };
     const ende = (e: TouchEvent) => {
       const s0 = start; start = null;
       if (!s0 || !anDerReihe()) return;
@@ -352,8 +361,7 @@ export function FocusSheet() {
       if (s0.roll) {
         if (Math.abs(s0.roll.scrollLeft - s0.links) > 2) return;   // der Finger hat seitlich gerollt
         // Kann der Inhalt in Wischrichtung noch weiter, gehört der Wisch ihm — erst am Anschlag wird geblättert
-        const max = s0.roll.scrollWidth - s0.roll.clientWidth;
-        if (dx < 0 ? s0.roll.scrollLeft < max - 2 : s0.roll.scrollLeft > 2) return;
+        if (nochWeiter(s0.roll, dx)) return;
       }
       const sel = window.getSelection();
       if (sel && !sel.isCollapsed && sel.toString().trim()) return;
@@ -369,7 +377,7 @@ export function FocusSheet() {
     };
     // In der Capture-Phase: Die Board-Gesten (Rollen, Schwenken im Fokus) halten die Ereignisse sonst an
     window.addEventListener('touchstart', beginn, { passive: true, capture: true });
-    window.addEventListener('touchmove', zug, { passive: true, capture: true });
+    window.addEventListener('touchmove', zug, { passive: !anDerReihe(), capture: true });
     window.addEventListener('touchend', ende, { capture: true });
     return () => {
       window.removeEventListener('touchstart', beginn, true);
