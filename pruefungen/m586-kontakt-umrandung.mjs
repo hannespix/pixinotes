@@ -136,8 +136,21 @@ async function waehle(P, id, weit) {
   await P.mouse.click(x, y);
   const ja = await P.waitForFunction((id) => document.querySelector(`.react-flow__node[data-id="${id}"]`)?.classList.contains('selected'), id, { timeout: 3000 }).then(() => true, () => false);
   await P.mouse.move(20, 1880);   // Zeiger weg: kein Hover-Zustand im Bild
-  await P.waitForTimeout(200);    // Übergang des Schattens (0,18 s) ausklingen lassen
+  await ausgeklungen(P, id);
   return ja;
+}
+
+/**
+ * M621: Warten, bis Licht und Schatten der Karte stehen. Ein Tipp hebt nach 230 ms den Weg hervor (M614, kontakt2 ist Ziel
+ * eines Pfeils) und blendet dann 0,25 s über; die feste Pause von 200 ms traf mal davor, mal mitten hinein — der goldene Rand
+ * im Auswahlrahmen fiel deshalb nur in manchen Läufen auf. Gemessen wird der Endzustand.
+ */
+async function ausgeklungen(P, id) {
+  await P.waitForTimeout(300); // die 230 ms bis zum Licht haben kein sichtbares Zeichen, auf das sich warten ließe
+  await P.waitForFunction((id) => {
+    const n = document.querySelector(`.react-flow__node[data-id="${id}"]`);
+    return !n || !n.getAnimations({ subtree: true }).some((a) => a instanceof CSSTransition && a.playState !== 'finished');
+  }, id, { timeout: 5000 }).catch(() => {});
 }
 
 /**
@@ -277,7 +290,7 @@ if (will('B')) {
     const { ctx, P } = await auf(dunkel, skala, ['note', 'email', 'kontakt', 'kontakt2', 'kontakt3']);
     await zoomAuf(P, 1);
     for (const id of ['kontakt', 'kontakt2', 'kontakt3', 'note', 'email']) {
-      await leerKlick(P); await P.mouse.move(20, 1880); await P.waitForTimeout(200);
+      await leerKlick(P); await P.mouse.move(20, 1880); await ausgeklungen(P, id);
       const thema = dunkel ? 'dunkel' : 'hell';
       const r = await schnitt(P, id, skala, BILDER && `${BILDER}/m586-${id}-${thema}.png`);
       pruefe(`${id} ruhend: eine Linie zwischen Fläche und Board (${r.kette})`, r.vor <= 1 && !r.auswahl, r);

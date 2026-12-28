@@ -172,6 +172,7 @@ export function LabeledEdge({
   const [sx, sy, tx, ty] = weg?.e ?? [sourceX, sourceY, targetX, targetY];
   const edgePath = weg?.d ?? `M ${sx},${sy}L ${tx},${ty}`;
   const labelX = weg?.x ?? (sx + tx) / 2; const labelY = weg?.y ?? (sy + ty) / 2;
+  const hoch = !!weg?.hoch && !selected && !editing;
   // M432: gerade und Winkel-Verbindungen: der Schatten liegt etwas tiefer, gleichmäßig
   const schattenPfad = weg?.s;
   // Wechselt der Weg, ohne dass die Enden mitwandern, gleitet die Linie hinüber statt zu springen
@@ -276,7 +277,9 @@ export function LabeledEdge({
           className={`edge-label nodrag nopan ${label || rahmenpfeil || editing ? '' : 'empty'} ${selected ? 'selected' : ''}${rahmenpfeil ? ' rahmenpfeil' : ''}`}
           data-edge-id={id}
           data-reise-nr={rahmenpfeil ? reiseNr : undefined}
-          style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
+          // M621: hochkant nur in Ruhe — gewählt oder beim Tippen liegt sie waagerecht über den Karten
+          data-hoch={hoch ? '' : undefined}
+          style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)${hoch ? ' rotate(-90deg)' : ''}` }}
         >
           {editing ? (
             <input

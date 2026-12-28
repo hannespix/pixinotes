@@ -344,7 +344,7 @@ html.folie-zieht, html.folie-zieht * { cursor: grabbing !important; user-select:
 }
 /* Das Menü der ausgewählten Verbindung (Spitze, Farbe, Stärke) und ihr Namens-Chip liegen über den Karten –
    sie stehen in der Fläche und gerieten sonst unter jede Karte, die später angefasst wurde (höherer z-index) */
-.edge-opts, .edge-label.selected { z-index: 2147483000; }
+.edge-opts, .edge-label.selected, .edge-label:has(.edge-label-input) { z-index: 2147483000; }
 
 /* ---------- M404: Bedienung aufgeklappter Dokument-Karten im Zoom ---------- */
 /* Titel, Dateizeile, Blätterleiste und Kommentarliste wachsen nur bis 130 % mit (`--pn-ui`, von Board.tsx gesetzt):

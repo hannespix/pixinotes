@@ -160,7 +160,7 @@ dl.leer-wege dd { margin: 0; }
   position: absolute; left: 100%; top: 50%; transform: translateY(-50%); display: none; align-items: center;
   padding: 1px 3px; background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--r-pill);
 }
-.edge-label:is(:hover, .selected) .edge-label-tun { display: flex; }
+.edge-label:is(:hover, .selected):not([data-hoch]) .edge-label-tun { display: flex; }
 .edge-label-x {
   border: none; background: none; cursor: pointer; color: var(--muted);
   font-size: 9px; padding: 2px 3px; border-radius: 50%; line-height: 1;
@@ -207,6 +207,13 @@ dl.leer-wege dd { margin: 0; }
   text-align: center; padding: 8px; font-size: 12.5px; color: var(--shape-schrift, var(--ink));
   border: 1.5px solid rgba(0,0,0,.35); box-sizing: border-box;
 }
+/* M621: Im Dunkeln blendeten die fast weißen Füllungen. Was heller ist als die Haftnotizen dort (M338), bekommt eine ruhige
+   Fassung desselben Farbtons (`--shape-nacht`, lib/lesbareSchrift.ts nachtPapier); dunklere eigene Farben bleiben. Nur
+   Anzeige: gespeichert ist die gewählte Farbe, Aufnahmen (Bild, PDF) zeigen sie. Ebenso die Farbfelder im Menü „Form und
+   Farbe". Die Raute zeichnet ihre Füllung selbst (::after unten). */
+[data-theme='dark']:not([data-alles-zeigen]) :is(.shape-wrap:not(.shape-decision) > .shape-body, .sel-form-farben .sel-farbe) {
+  background: var(--shape-nacht, var(--shape-fill)) !important;
+}
 /* M515: Eine dunkle oder mittlere eigene Füllung bringt ihre Schrift mit (lib/lesbareSchrift.ts formSchrift) —
    auch für den formatierten Text (BlockNote-Grau wäre darauf unlesbar). Helle Füllungen setzen nichts. */
 .shape-body.schrift-eigen .bn-root { --bn-colors-editor-text: var(--shape-schrift); }
@@ -229,6 +236,7 @@ dl.leer-wege dd { margin: 0; }
   background: var(--shape-fill, #fff);
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
+[data-theme='dark']:not([data-alles-zeigen]) .shape-decision .shape-body::after { background: var(--shape-nacht, var(--shape-fill, #fff)); }
 .shape-decision .shape-text, .shape-decision .shape-input, .shape-decision .shape-ph { position: relative; z-index: 1; }
 .shape-text { white-space: pre-wrap; word-break: break-word; }
 /* M519: Der Platzhalter folgt der Schrift der Form (die richtet sich nach der Füllung, M515) statt dem Grau des
@@ -332,6 +340,9 @@ dl.leer-wege dd { margin: 0; }
 .mermaid-svg path.pieCircle:hover, .mermaid-svg g.legend:hover {
   filter: brightness(1.06) drop-shadow(0 2px 4px rgba(22, 25, 30, 0.25));
 }
+/* M621: Die Prozentzahl steht mit ihrer Mitte auf dem Schwerpunkt des Stücks. Mermaid setzte ihre Grundlinie dorthin: Auf
+   schmalen Stücken lag die Zahl zur Hälfte auf der Trennlinie (Weiß auf Weiß, m582). */
+.mermaid-svg text.slice { dominant-baseline: central; }
 .mermaid-svg .mm-selected-el { filter: drop-shadow(0 0 4px var(--accent)); }
 .mermaid-svg text.mm-selected-el { fill: var(--accent-strong) !important; font-weight: 700; }
 .mermaid-svg rect.mm-selected-el { stroke: var(--accent-strong) !important; stroke-width: 2.5px !important; }

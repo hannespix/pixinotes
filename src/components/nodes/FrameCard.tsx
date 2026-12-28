@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { Handle, NodeResizer, Position, type NodeProps } from '@xyflow/react';
 import { selectActiveBoard, useBoard } from '../../store';
 import type { FrameNode } from '../../types';
 import { frameMembers } from '../../lib/arrange';
 import { zahlWort } from '../../lib/sprache';
 import { rahmenReiseStarten } from '../../lib/rahmenReise';
+import { nachtTon } from '../../lib/lesbareSchrift';
 import { overlayOffen } from '../../lib/overlay';
 
 /**
@@ -107,7 +108,7 @@ export function FrameCard({ id, data, selected }: NodeProps<FrameNode>) {
         )}
         {memberCount > 0 && <span className="frame-count" title={`${zahlWort(memberCount, 'Karte', 'Karten')} in diesem Rahmen – sie wandern mit dem Rahmen mit`}>{memberCount}</span>}
       </div>
-      <div className="frame-body" style={tint ? { background: `${tint}55` } : undefined} />
+      <div className={`frame-body${tint ? ' getoent' : ''}`} style={tint ? { '--rahmen': tint, '--rahmen-nacht': nachtTon(tint) } as CSSProperties : undefined} />
     </div>
   );
 }

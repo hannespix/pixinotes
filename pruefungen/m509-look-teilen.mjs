@@ -445,7 +445,12 @@ async function dialogOeffnen(P, name) {
   await P.waitForSelector('[data-taste="einladung-optionen"], [data-taste="freigabe-ohne-konto"], [data-taste="freigabe-verlassen"]', { timeout: 4000 }).catch(() => {});
 }
 async function boardWechseln(P, name) {
-  await P.locator('.tabs.spalte .side-board', { hasText: name }).first().click();
+  // M621 (bewusst neu): Von selbst offen ist nur das eigene Projekt; das verlassene klappt zu. Wer dorthin will, öffnet es am Pfeil.
+  const zeile = P.locator('.tabs.spalte .side-board', { hasText: name });
+  const zu = P.locator('.tabs.spalte .side-proj:not(.auf) .side-board-arrow');
+  await P.waitForTimeout(700);   // das vorige Projekt klappt erst nach 600 ms zu — solange stünde die Zeile nur noch kurz da
+  while (!(await zeile.count()) && await zu.count()) await zu.first().click();
+  await zeile.first().click();
   await P.waitForTimeout(600);
 }
 async function darstellung(P) {

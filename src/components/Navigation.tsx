@@ -70,12 +70,25 @@ export function NavTree({ onNavigate }: { onNavigate?: () => void }) {
     [boards],
   );
 
-  // Das Projekt des aktiven Boards ist immer aufgeklappt, das aktive Board auch
   const aktivesProjekt = useMemo(() => {
     for (const sp of spaces) for (const p of sp.projects) if (p.boardIds.includes(activeId)) return p.id;
     return null;
   }, [spaces, activeId]);
-  const [offeneProjekte, setOffeneProjekte] = useState<Set<string>>(() => new Set(aktivesProjekt ? [aktivesProjekt] : []));
+  /*
+   * M621: Von selbst offen ist nur das Projekt, in dem man gerade ist; beim Wechsel klappt es wieder zu. Vorher blieb jedes
+   * besuchte Projekt stehen, nach zehn Boards war der Baum doppelt so lang wie der Schirm. Was man am Pfeil aufklappt
+   * (`offeneProjekte`), bleibt offen. `nachlauf`: das vorige Projekt geht einen Augenblick später zu, sonst rutschte dem
+   * Doppelklick (Umbenennen) die Zeile unter der Maus weg. `zu`: das eigene Projekt von Hand zugeklappt.
+   */
+  const [offeneProjekte, setOffeneProjekte] = useState<Set<string>>(() => new Set());
+  const [nachlauf, setNachlauf] = useState(aktivesProjekt);
+  const [zu, setZu] = useState<string | null>(null);
+  const projektAuf = (id: string) => offeneProjekte.has(id) || ((id === aktivesProjekt || id === nachlauf) && zu !== id);
+  const projektKlappen = (id: string) => {
+    const auf = projektAuf(id);
+    if (id === aktivesProjekt || zu === id) setZu(auf ? id : null);
+    setOffeneProjekte((s) => { const n = new Set(s); if (auf) n.delete(id); else n.add(id); return n; });
+  };
   /*
    * M584: Die Karten eines Boards sind zu, bis man sie aufklappt — auch beim aktiven Board. Vorher klappte jedes
    * geöffnete Board auf und blieb es; nach ein paar Wechseln war die Seitenleiste eine endlose Liste. Was man
@@ -84,11 +97,12 @@ export function NavTree({ onNavigate }: { onNavigate?: () => void }) {
    */
   const [offeneBoards, setOffeneBoards] = useState<Set<string>>(baumOffenLesen);
   useEffect(() => {
-    if (aktivesProjekt) setOffeneProjekte((s) => (s.has(aktivesProjekt) ? s : new Set([...s, aktivesProjekt])));
+    setZu(null);
+    const uhr = window.setTimeout(() => setNachlauf(aktivesProjekt), 600);
+    return () => window.clearTimeout(uhr);
   }, [aktivesProjekt]);
 
   const umgeschaltet = (s: Set<string>, id: string) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; };
-  const toggle = (setter: (f: (s: Set<string>) => Set<string>) => void, id: string) => setter((s) => umgeschaltet(s, id));
   const boardKlappen = (id: string) => {
     const neu = umgeschaltet(offeneBoards, id);
     setOffeneBoards(neu);
@@ -172,7 +186,7 @@ export function NavTree({ onNavigate }: { onNavigate?: () => void }) {
               <BereichMenu spaceId={sp.id} />
             </div>
             {projekte.map(({ p, liste }) => {
-              const auf = offeneProjekte.has(p.id);
+              const auf = projektAuf(p.id);
               return (
                 <div key={p.id} className={`side-proj ${auf ? 'auf' : ''}`}>
                   <div {...ziehZeile({ art: 'projekt', id: p.id, elternId: sp.id }, 'side-proj-head')}>
@@ -181,13 +195,13 @@ export function NavTree({ onNavigate }: { onNavigate?: () => void }) {
                       title={auf ? 'Boards einklappen' : 'Boards zeigen'}
                       aria-label={auf ? 'Boards einklappen' : 'Boards zeigen'}
                       aria-expanded={auf}
-                      onClick={() => toggle(setOffeneProjekte, p.id)}
+                      onClick={() => projektKlappen(p.id)}
                     ><IChevronR size={11} /></button>
                     <button
                       className="side-proj-name"
                       translate="no"
                       title={liste.length > 0 ? `${p.name} öffnen` : 'Projekt ist leer'}
-                      onClick={() => { if (liste.length > 0) geheZu(liste[0].id); else toggle(setOffeneProjekte, p.id); }}
+                      onClick={() => { if (liste.length > 0) geheZu(liste[0].id); else projektKlappen(p.id); }}
                     >
                       {/* M438: Ein Projekt ist ein Ordner — leise markiert, damit es sich von seinen Boards abhebt */}
                       <IFolder size={13} className="side-proj-ordner" aria-hidden="true" />

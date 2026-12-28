@@ -404,6 +404,7 @@ input.img-titel {
      („Sitzungsra um buchen"). Jetzt: Text links in voller Breite, Aktionen
      rechts daneben, Labels, Chips und Frist in eigenen Zeilen darunter. */
   display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 4px; align-items: start; position: relative;
+  container: ticket / inline-size;   /* M621: Die Frist kürzt sich nach der Breite des Tickets (36-aufgaben.css) */
 }
 /* M618: Lange Wörter trennt der Browser mit Trennstrich; wo ihm das Wörterbuch fehlt, setzt lib/silben.ts die Stellen */
 .kanban-item > .kanban-item-text { min-width: 0; overflow-wrap: anywhere; hyphens: auto; -webkit-hyphens: auto; hyphenate-limit-chars: 9 3 3; }

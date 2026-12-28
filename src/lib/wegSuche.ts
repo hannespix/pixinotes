@@ -255,14 +255,32 @@ export function mitteVon(p: Punkte, anteil = 0.5): [number, number] {
   return [p[p.length - 2], p[p.length - 1]];
 }
 
-/** Die Beschriftung sitzt auf dem Weg, nah an seiner Mitte — aber wenn es geht, nicht über einer Karte */
-export function labelPlatz(w: Weg, karten: readonly Kasten[], breite: number): void {
-  const liegt = (x: number, y: number) => karten.some((k) => beruehrt(k, { x1: x - breite / 2, x2: x + breite / 2, y1: y - 12, y2: y + 12 }));
-  if (!liegt(w.x, w.y)) return;
-  for (let t = 0; t <= 0.36; t += 0.04) for (const v of [0.5 - t, 0.5 + t]) {
-    const [x, y] = mitteVon(w.p, v);
-    if (!liegt(x, y)) { w.x = x; w.y = y; return; }
-  }
+/**
+ * Die Beschriftung sitzt auf dem Weg, nah an seiner Mitte, und nie über einer Karte. M621: Ist die Lücke dafür zu schmal
+ * (sie lag dann halb unter der Karte: „ozess dazu"), steht sie neben der Linie; geht auch das nicht, hochkant auf ihr
+ * (`hoch`) — zwischen zwei hohen Karten ist oft nur eine Gasse frei. Zuletzt der nächste freie Fleck.
+ */
+export function labelPlatz(w: Weg, alle: readonly Kasten[], breite: number): void {
+  const b = breite / 2; const H = 12;
+  // Eine Karte, die der Beschriftung nahe kommt, ändert ihren Platz — auch wenn sie die Linie selbst nicht berührt
+  const u = umfang(w.p, b + 16);
+  w.f = { x1: Math.min(w.f.x1, u.x1), y1: Math.min(w.f.y1, u.y1), x2: Math.max(w.f.x2, u.x2), y2: Math.max(w.f.y2, u.y2) };
+  const nah = umfang(w.p, b + 220);
+  const karten = alle.filter((k) => beruehrt(k, nah));
+  const passt = (x: number, y: number, hoch = false): boolean => {
+    const i = hoch ? H : b; const j = hoch ? b : H;
+    if (karten.some((k) => beruehrt(k, { x1: x - i, x2: x + i, y1: y - j, y2: y + j }))) return false;
+    w.x = x; w.y = y; w.hoch = hoch;
+    return true;
+  };
+  if (passt(w.x, w.y)) return;
+  const orte: Array<[number, number]> = [];
+  for (let t = 0; t <= 0.36; t += 0.04) orte.push(mitteVon(w.p, 0.5 - t), mitteVon(w.p, 0.5 + t));
+  if (orte.some(([x, y]) => passt(x, y))) return;
+  if (orte.some(([x, y]) => passt(x, y - H - 5) || passt(x, y + H + 5) || passt(x - b - 6, y) || passt(x + b + 6, y))) return;
+  if (orte.some(([x, y]) => passt(x, y, true))) return;
+  const [[mx, my]] = orte;
+  for (let r = 20; r <= 200; r += 20) for (let i = 0; i < 16; i += 1) if (passt(mx + r * Math.cos((i * Math.PI) / 8), my + r * Math.sin((i * Math.PI) / 8))) return;
 }
 
 /** Zwei Pfade auf dieselbe Form bringen (gleich viele Strecken), damit einer in den anderen gleiten kann */

@@ -1,5 +1,5 @@
 import { textSprache, trennbar } from '../../lib/silben';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import type { NodeProps } from '@xyflow/react';
 import { useBoard } from '../../store';
@@ -17,6 +17,9 @@ const ENTRY_COLORS: Array<[string, string]> = [
   ['#dbe7f6', '#3c669c'], ['#dcedde', '#35744a'], ['#f6ead2', '#9c6f1c'],
   ['#f4dde3', '#a84a4a'], ['#e6def4', '#6a4da0'], ['#eceae4', '#5b6470'],
 ];
+
+/** M621: Anteil der Blockfarbe auf der Tagesspalte im Dunkeln (`.week-entry.nacht`) */
+const NACHT = 0.36;
 
 export const fmtTime = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
 
@@ -277,6 +280,9 @@ export function WeekBody({ id, data, selected, folie }: { id: string; data: Week
                     ? [`${en.colorHex}40`, en.colorHex]
                     : ENTRY_COLORS[(en.color ?? 0) % ENTRY_COLORS.length];
                   const schrift = en.colorHex ? blockSchrift(en.colorHex, strong, 0.25) : blockSchrift(bg, strong, 1);
+                  // M621: Im Dunkeln blendeten die Pastelltöne der Palette — dort trägt der Block denselben Ton dunkel, mit
+                  // heller Schrift, wie eine freie Farbe schon immer. Welche Fassung gilt, sagt das CSS (Aufnahmen: Pastell).
+                  const nacht = !en.colorHex && thema === 'dark' ? blockSchrift(strong, strong, NACHT) : undefined;
                   // M520: ragt ein Block über Beginn oder Ende des Rasters, wird er dort abgeschnitten gezeichnet
                   const oben = Math.max(en.start, from);
                   const unten = Math.min(en.start + en.dur, to);
@@ -284,7 +290,7 @@ export function WeekBody({ id, data, selected, folie }: { id: string; data: Week
                     <button
                       key={en.id}
                       data-teil={en.id}
-                      className={`week-entry${istHell(schrift) ? ' schrift-hell' : ''}`}
+                      className={`week-entry${istHell(schrift) ? ' schrift-hell' : ''}${nacht ? ' nacht' : ''}`}
                       style={{
                         top: `${((oben - from) / span) * 100}%`,
                         height: `${((unten - oben) / span) * 100}%`,
@@ -293,7 +299,8 @@ export function WeekBody({ id, data, selected, folie }: { id: string; data: Week
                         background: bg,
                         borderLeftColor: strong,
                         color: schrift,
-                      }}
+                        ...(nacht ? { '--block': strong, '--block-schrift': nacht } : {}),
+                      } as CSSProperties}
                       title={`${labelOf(en.start, en.dur)} ${en.text}${en.who ? ` (${en.who})` : ''}`}
                       onClick={(e) => { e.stopPropagation(); setPop({ entryId: en.id, x: e.clientX, y: e.clientY }); }}
                     >
