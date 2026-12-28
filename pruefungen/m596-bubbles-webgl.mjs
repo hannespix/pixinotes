@@ -206,7 +206,9 @@ if (will('A')) {
     const hals = await P.evaluate(() => [...document.querySelectorAll('.bub-hals')].filter((e) => parseFloat(e.style.width) > 1).length);
     const v = await gleich(P, `hals-${n}`);
     pruefe(`A2 Hals zwischen zwei Tropfen (${n}): gleiches Bild`, hals > 0 && GLEICH(v), { hals, ...v });
-    await zug(P, stelle(A.s * 8), stelle(A.s * 150), 30 / t);
+    // M620: ins Freie, weg von allen anderen. Vorher endete der Zug 79 Punkte neben der unbeteiligten „Filz" — genau auf der
+    // Grenze, an der ein Hals zu ihr reißt (Dicke 3,24 bei Grenze 3,2). Zwei Punkte weiter rechts, und er blieb zu Recht stehen.
+    await zug(P, stelle(A.s * 8), { x: A.x - A.s * 180, y: A.y + A.s * 70 }, 30 / t);
     await stabil(() => P.evaluate(() => [...document.querySelectorAll('.bub-hals, .bub-form')].map((e) => e.style.transform + e.style.width).join()), { ruhe: 600, ms: 12000 });
     const halsWeg = await P.evaluate(() => [...document.querySelectorAll('.bub-hals')].filter((e) => parseFloat(e.style.width) > 1).length);
     // M616: zwischen welchen beiden Blasen liegt ein Hals noch? (Mitte seiner Scheiben, Abstand zu den Rändern der Blasen)
