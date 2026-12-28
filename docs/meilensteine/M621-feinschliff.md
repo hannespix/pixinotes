@@ -18,6 +18,9 @@ einzelne Kachel in der zweiten Zeile, umbrechende Frist, ein Baum, der mit jedem
 - **Spalte links:** Das Projekt, in dem man ist, geht von selbst auf und beim Wechsel wieder zu. Von Hand Geöffnetes bleibt.
 - **Fokusring** an den Aufklappern „Technische Einzelheiten" (Fehlerkasten) und „Für Betreiber" (Outlook-Fenster).
 - **Zielkarte gewählt:** nur der Auswahlrahmen. Der goldene Rand aus M614 lag sonst als zweite Linie dicht darin (M586).
+- **Fristen lesen:** „nächster Montag" und „kommenden Montag" sind montags in einer Woche, nicht heute (alle Wochentage,
+  auch englisch „coming Monday"). „Montag" und „am Montag" bleiben montags heute, solange die
+  Uhrzeit (ohne Angabe: Mittag) nicht vorbei ist.
 - **Kreisdiagramm:** Zahlen in schmalen Stücken sitzen mittig statt auf der weißen Trennlinie.
 
 ## Wie (Architektur)
@@ -37,12 +40,17 @@ einzelne Kachel in der zweiten Zeile, umbrechende Frist, ein Baum, der mit jedem
 - `Navigation.tsx`: `offeneProjekte` = nur von Hand; das eigene kommt aus `aktivesProjekt`, `zu` merkt „eigenes zugeklappt".
   `nachlauf` (600 ms) hält das vorige Projekt offen, bis ein Doppelklick (Umbenennen) sicher vorbei ist.
 
+- `lib/chronoKern.ts` `nieHeute`: ein eigener Nachschritt der Datumserkennung. Die Bibliothek kennt nur „nächsten/m", die
+  anderen Formen überspringt sie und liest den bloßen Tag. Alle Leser (Fristen, Kalender, Pfeil, KI-Beleg) nehmen ihn mit.
+
 ## Alte Reihen, die flatterten oder rot waren
 - **m582** („2%" im Kreis): Die App lag falsch. Mermaid setzt die Grundlinie auf den Schwerpunkt des Stücks, die Zahl
   rutschte auf die Trennlinie (3,2–4,1:1). Behoben mit `dominant-baseline: central`; Reihe unverändert.
 - **m586** (Kontaktkarte, eine Linie zu viel): Die App lag falsch (goldener Rand, siehe oben). Die feste Pause von 200 ms
   traf mal vor, mal in das Aufleuchten nach 230 ms, darum fiel es nur manchmal auf. Die Reihe wartet jetzt auf den
   Endzustand; die Erwartung ist dieselbe.
+- **m578 D3** (Montag, 28.12.): Die Reihe rechnete falsch. Im Text steht „Workshop Montag 9:00–12:00" ohne „nächsten", das
+  ist montags vor 9 Uhr heute; die Erwartung begann immer bei morgen.
 - **m615 P1** (Rechenzeit): Die Messung lag falsch. `TaskDuration` läuft in der Vorgabe in Uhrzeit und zählt das Warten auf
   einen freien Kern mit (unter Last 17,0 statt 11,7 ms, ruhig gleich). Jetzt `threadTicks`; Grenzen 10 und 24 ms bleiben und
   gelten ohne Umrechnung auf die Last, also strenger als vorher.

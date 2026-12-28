@@ -10,19 +10,21 @@
  *   T  Baum links: das vorige Projekt klappt zu, von Hand geöffnete bleiben, das eigene lässt sich zuklappen.
  *   F  Aufklapper in Fenster und Fehlerkasten haben einen sichtbaren Fokusring.
  *   G  Zielkarte eines Pfeils ausgewählt: nur der Auswahlrahmen, kein Gold dicht darin.
+ *   N  Fristen: „nächster/kommenden <heutiger Wochentag>" ist nie heute, der bloße Wochentag schon (jeder Tag der Woche).
  */
 // Läuft aus dem Repository: `node werkzeug/alle-pruefungen.mjs m621`
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { readFileSync, existsSync } from 'node:fs';
 import http from 'node:http';
+import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
 import { warteBis, stabil, ansichtRuhig, gespeichert } from './warten.mjs';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const DIST = process.env.PN_DIST ?? path.join(REPO, 'dist');
 const PORT = 5621 + Number(process.env.PN_PORT_VERSATZ || 0);
-const NUR = process.env.M621_NUR ?? 'DBSUPTFG';
+const NUR = process.env.M621_NUR ?? 'DBSUPTFGN';
 let ok = 0; let bad = 0;
 const pruefe = (n, gut, info = '') => {
   if (gut) { ok += 1; console.log(`  ✓ ${n}`); } else { bad += 1; console.log(`  ✗ ${n} ${typeof info === 'string' ? info : JSON.stringify(info)}`); }
@@ -264,6 +266,27 @@ if (NUR.includes('G')) {
   await licht('z'); const vonZ = await rand();
   pruefe('G1 von der ersten Karte aus trägt das Ziel den goldenen Rand; selbst gewählt nur den Auswahlrahmen', gold(vonA) && !gold(vonZ), { vonA, vonZ });
   await ctx.close();
+}
+
+/* ═══════════════ N: Wochentage lesen (an jedem Tag der Woche, unabhängig von heute) ═══════════════ */
+if (NUR.includes('N')) {
+  console.log('\n════ N: „nächster Montag" am Montag ════');
+  const b = await build({ entryPoints: [path.join(REPO, 'src/lib/chronoKern.ts')], bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'silent' });
+  const { chronoDe, chronoEn } = await import(`data:text/javascript;base64,${Buffer.from(b.outputFiles[0].text).toString('base64')}`);
+  const DE = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag']; const EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const falsch = [];
+  for (let i = 0; i < 7; i += 1) for (const std of [1, 15]) {
+    const ref = new Date(2026, 11, 27 + i, std);   // über den Jahreswechsel
+    const lies = (c, t) => { const r = c.parse(t, ref, { forwardDate: true }).findLast((x) => x.start.isCertain('weekday')); return r && [r.start, r.end].filter(Boolean).map((s) => { const d = s.date(); return Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(2026, 11, 27 + i)) / 864e5); }).join(); };
+    const soll = (c, t, tage) => { const ist = lies(c, t); if (ist !== tage) falsch.push(`${DE[i]} ${std} Uhr: „${t}" → ${ist} statt ${tage}`); };
+    const w = DE[i]; const e = EN[i]; const morgen = DE[(i + 1) % 7];
+    for (const t of [`nächster ${w}`, `am nächsten ${w}`, `kommenden ${w} 10 Uhr`, `am kommenden ${w}`, `Kommender ${w}`, `nächste Woche ${w}`]) soll(chronoDe, t, '7');
+    soll(chronoDe, `Workshop am nächsten ${w} 9:00-12:00`, '7,7'); soll(chronoDe, `Workshop kommenden ${w} 9:00-12:00`, '7,7');
+    for (const t of [w, `am ${w}`, `bis ${w}`, `diesen ${w}`]) soll(chronoDe, t, std < 12 ? '0' : '7');   // ohne Uhrzeit gilt Mittag; vorbei = in einer Woche (wie bisher)
+    for (const t of [`nächster ${morgen}`, `kommenden ${morgen}`, morgen]) soll(chronoDe, t, '1');
+    soll(chronoEn, `next ${e}`, '7'); soll(chronoEn, `this coming ${e} at 9am`, '7'); soll(chronoEn, `on ${e}`, std < 12 ? '0' : '7'); soll(chronoDe, `${w} 17 Uhr`, '0');
+  }
+  pruefe('N1 „nächster/kommenden <heutiger Tag>" = in einer Woche, der bloße Tag = heute, solange nicht vorbei; morgen bleibt morgen (alle Wochentage, deutsch und englisch)', falsch.length === 0, falsch.slice(0, 6));
 }
 
 pruefe('keine Fehler der Seite', fehler.length === 0, fehler.slice(0, 3));
