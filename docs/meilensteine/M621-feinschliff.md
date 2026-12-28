@@ -58,6 +58,7 @@ einzelne Kachel in der zweiten Zeile, umbrechende Frist, ein Baum, der mit jedem
 ## Geänderte Erwartungen in alten Reihen (Verhalten bewusst neu)
 - m619 U5: Bei 1440 steht „Werkzeugkasten" jetzt in der ersten Zeile (prüft m621 U1). Umbruch und Zug über Zeilen hinweg
   misst U5–U7 deshalb bei 1120; die nächste Zeile beginnt dort mit „Selbstorganisation".
+- m509 C: „Nur hier" liegt in einem verlassenen, jetzt zugeklappten Projekt; die Reihe klappt es vor dem Klick auf.
 
 ## Grenzen / offen
 - Bestehende Boards ordnet nichts um; auch ein schon geladenes Beispiel bleibt, wie es ist.
