@@ -40,6 +40,9 @@ dauerhaft der Farbpunkt (28 Punkte) über dem Text und über jeder Karte eine Gr
   gingen vom alten Startzoom aus; seit M617 gehen Boards eingepasst auf (Strichstärke wird jetzt am Schirm gemessen, die
   Maus zielt auf den sichtbaren Teil der hohen Karte). m527 D2 wartet, bis die Leiste der Verbindung da ist.
 
+- Nachlauf m596 A3: Der weggerissene Tropfen hielt genau auf der Reißgrenze zur unbeteiligten Nachbarblase „Filz"; zwei
+  Punkte entschieden, ob dort ein Hals stehen bleibt. Die App verhält sich richtig, der Zug endet jetzt im Freien.
+
 ## Weg vom Überblick zum Lesen (gemessen, 412 × 880, echte Berührungen)
 Ein Tipp auf eine 50 × 22 bis 115 × 80 Punkte große Karte bei 25 % öffnet sie in 350 bis 480 ms mit 11,6 bis 38 Punkten
 Schrift; ✕ führt zum selben Ausschnitt zurück. Auch ein Tipp mit 5 Punkten Zittern auf der noch gewählten Karte öffnet
