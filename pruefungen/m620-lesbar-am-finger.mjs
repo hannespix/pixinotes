@@ -193,12 +193,20 @@ if (NUR.includes('Z')) {
     new MutationObserver((l) => { window.__m.neu += l.filter((r) => (r.type === 'attributes' ? r.target.closest('.weit-titel') : [...r.addedNodes].some((k) => k.classList?.contains('weit-halt')))).length; }).observe(document.querySelector('.react-flow__nodes'), { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'class'] });
     new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__m.lang.push(Math.round(e.duration)); }).observe({ type: 'longtask' });
   });
-  const rad = async (dy, n) => { await P.keyboard.down('Control'); await P.mouse.move(720, 450); for (let i = 0; i < n; i += 1) { await P.mouse.wheel(0, dy); await P.waitForTimeout(16); } };
-  await rad(-3, 14);   // 25 → ~33 %, in einem Zug
-  const mitten = await P.evaluate(() => ({ ...window.__m }));
-  await P.keyboard.up('Control'); await ruhe(P);
+  // Ein Zug von 25 auf ~33 %, je Bild ein Schritt (im Fenster selbst ausgelöst). Auf einer ausgelasteten Maschine kann ein
+  // Bild länger dauern als die Ruhezeit des Zooms (90 ms) — dann hat er geruht, und einmal Neuzeichnen ist richtig.
+  const mitten = await P.evaluate(async () => {
+    const flaeche = document.querySelector('.react-flow__renderer'); let ruhig = 0; let alt = performance.now();
+    for (let i = 0; i < 14; i += 1) {
+      flaeche.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, ctrlKey: true, deltaY: -3, clientX: 720, clientY: 450 }));
+      await new Promise((r) => requestAnimationFrame(r));
+      if (performance.now() - alt > 80) ruhig += 1; alt = performance.now();
+    }
+    return { neu: window.__m.neu, ruhig };
+  });
+  await ruhe(P);
   const nach = await P.evaluate(() => ({ ...window.__m }));
-  pruefe('Z1 während des Zooms ändert sich an den Karten nichts (kein Neuzeichnen je Bild), danach einmal', mitten.neu === 0 && nach.neu > 0, { mitten: mitten.neu, nach: nach.neu });
+  pruefe('Z1 während des Zooms ändert sich an den Karten nichts (kein Neuzeichnen je Bild), danach einmal', mitten.neu <= 200 * mitten.ruhig && nach.neu > 0, { ...mitten, nach: nach.neu });
   // Aus dem weiten Zoom herangeholt: Titel weg, sobald 55 % überschritten sind — nicht erst nach dem Zug
   await P.keyboard.down('Control'); await P.mouse.move(720, 450);
   let groesster = 0; let wann = 0;

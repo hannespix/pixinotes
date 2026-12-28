@@ -32,7 +32,13 @@ dauerhaft der Farbpunkt (28 Punkte) über dem Text und über jeder Karte eine Gr
   Kartenfläche des Themas — sonst stünde dunkle Schrift auf dunklem Grund (Fund von m492).
 - Rollbalken (M346): bleibt mit der Maus greifbar, der Titel macht ihm Platz; am Finger tritt er im weiten Zoom zurück.
 - `lib/boardZoom.ts`: `einpassRand(bisher)` für **alle** `fitView`-Aufrufe (Board, Dock, Fingergesten, Kontextmenü).
-- Geänderte Erwartung: m389 C2 misst die Farben jetzt hinter dem Knopf „Farbe" (mit Kommentar).
+- **Vollbild der Karte (Fehler schon im Hauptzweig, vermutlich seit M618):** Ein Wisch nach rechts blätterte zur vorigen Karte *und* galt dem Browser als
+  „Zurück" (M534) — die Karte schloss sich. `FocusSheet.tsx` (`zug`) nimmt den waagerechten Wisch jetzt selbst
+  (preventDefault), außer der Inhalt darunter kann seitlich noch weiter. `overscroll-behavior` allein half nicht. Sichtbar
+  war es nur in der Browserversion der Prüfumgebung (Chrome 149), nicht in der neueren hier (159).
+- Geänderte Prüfreihen, je mit Kommentar: m389 C2 misst die Farben hinter dem Knopf „Farbe". m356 A1/D1 und m392 A6
+  gingen vom alten Startzoom aus; seit M617 gehen Boards eingepasst auf (Strichstärke wird jetzt am Schirm gemessen, die
+  Maus zielt auf den sichtbaren Teil der hohen Karte). m527 D2 wartet, bis die Leiste der Verbindung da ist.
 
 ## Weg vom Überblick zum Lesen (gemessen, 412 × 880, echte Berührungen)
 Ein Tipp auf eine 50 × 22 bis 115 × 80 Punkte große Karte bei 25 % öffnet sie in 350 bis 480 ms mit 11,6 bis 38 Punkten

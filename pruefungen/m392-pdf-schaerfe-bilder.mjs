@@ -120,8 +120,10 @@ const mitte = (P, id) => P.evaluate((i) => { const r = document.querySelector(`.
 /** Mit Strg+Rad auf die Karte zoomen, bis der Board-Zoom mindestens `ziel` ist */
 const zoomeAuf = async (P, id, ziel) => {
   for (let i = 0; i < 60 && (await zoom(P)) < ziel; i++) {
-    const m = await mitte(P, id);
-    await P.mouse.move(m[0], m[1]);
+    // M620: Seit M617 gehen Boards eingepasst auf — die Mitte einer hohen Karte kann unter dem Fensterrand liegen.
+    // Gezoomt wird dann über ihrem sichtbaren Teil (vorher zeigte die Maus ins Leere, und nichts zoomte)
+    const m = await mitte(P, id); const f = P.viewportSize();
+    await P.mouse.move(m[0], m[1] < f.height - 10 ? m[1] : f.height * 0.6);
     await P.keyboard.down('Control'); await P.mouse.wheel(0, -160); await P.keyboard.up('Control');
     await P.waitForTimeout(60);
   }
