@@ -41,12 +41,12 @@ const FINGER_HALTEN_MS = 260, FINGER_SPIELRAUM = 9, FINGER_RAND = 44;
 const SPACE_ACCENTS = ['#4f7cff', '#e07a3f', '#3fa564', '#a05fd4', '#d44f6e'];
 
 // Kachel- und Layout-Maße (Canvas-Koordinaten)
-const BW = 200, BH = 150, GAP = 16, PROJ_HEAD = 44, SPACE_HEAD = 56, SPACE_GAP = 32;
+const BW = 200, BW_MIN = 152, BH = 150, GAP = 16, PROJ_HEAD = 44, SPACE_HEAD = 56, SPACE_GAP = 32;
 /**
  * M619: So groß stehen die Kacheln beim Öffnen mindestens (Anteil der gezeichneten Größe): 13 px Name × 0,9 ≈ 12 px auf
  * dem Schirm. Vorher zählte nur „alles muss ins Bild" — bei vier Bereichen blieben 6 bis 8 px, und rechts war Platz leer.
  */
-const LESBAR = 0.9, RAND = 24;
+const LESBAR = 0.9, GROESSTE = 0.95, RAND = 24;
 /** M619: Kacheln je Zeile eines Projekts — bis sechs Boards ein kompakter Block, darüber breiter statt endlos hoch */
 const spaltenFuer = (n: number, schmal: boolean) => Math.max(1, schmal ? Math.min(2, n) : n <= 6 ? Math.min(3, n) : Math.min(5, Math.ceil(n / 2)));
 
@@ -239,9 +239,16 @@ function OverviewCanvas() {
   }, [vorschau, spaces, boards]);
   // M619: Während eines Zugs bleibt jedes Projekt in seiner Zeile — wüchse das Ziel über den Rand und bräche um, spränge
   // es unter der Kachel weg
-  const zeilen = useRef<Map<string, number>>(new Map());
-  const { nodes: layoutNodes, edges, spaceRects, projectRects, breite, hoehe } = useMemo(() => {
-    const l = layoutHierarchy(anzeigeSpaces, boards, schmal, mindestens, raum, vorschau ? zeilen.current : undefined);
+  // Nur bei ECHTER Strukturänderung remounten (fitView); nach einem reinen
+  // Drag reicht die neue nodes-Referenz zum Zurückschnappen — Zoom bleibt (N2)
+  const structureKey = `${spaces.length}|${spaces.reduce((a, s) => a + s.projects.length, 0)}|${boards.length}|${schmal ? 's' : raum}`;
+  // M621: Die Kachelbreite wählt die Übersicht beim Einrasten; Umsortieren ändert sie nicht — sonst spränge nach dem Ablegen
+  // alles in neue Maße, während der Ausschnitt stehen bleibt (rechts lief es aus dem Bild)
+  const kachel = useRef<{ key: string; bw: number } | null>(null);
+  const zeilen = useRef<ReadonlyMap<string, number>>(new Map());
+  const { nodes: layoutNodes, edges, spaceRects, projectRects, breite, hoehe, bw, bh } = useMemo(() => {
+    const l = layoutHierarchy(anzeigeSpaces, boards, schmal, mindestens, raum, vorschau ? zeilen.current : undefined, kachel.current?.key === structureKey ? kachel.current.bw : undefined);
+    kachel.current = { key: structureKey, bw: l.bw };
     if (!vorschau) zeilen.current = l.zeilen;
     return l;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -270,8 +277,8 @@ function OverviewCanvas() {
   useEffect(() => () => neigung.current?.stop(), []);
   /** Wohin käme die Kachel, ließe man sie hier los? (Projekt unter ihrer Mitte, Platz im Raster) */
   const platzFuer = (node: Node): { projectId: string; index: number } | null => {
-    const cx = node.position.x + BW / 2;
-    const cy = node.position.y + BH / 2;
+    const cx = node.position.x + bw / 2;
+    const cy = node.position.y + bh / 2;
     const hit = projectRects.find((r) => liegtIn({ x: cx, y: cy }, r));
     if (!hit) return null;
     const projekt = anzeigeSpaces.flatMap((sp) => sp.projects).find((p) => p.id === hit.id);
@@ -280,8 +287,8 @@ function OverviewCanvas() {
     const sichtbar = projekt.boardIds.filter((id) => boards.some((b) => b.id === id));
     const andere = sichtbar.filter((id) => id !== boardId);
     const cols = spaltenFuer(andere.length + 1, schmal);
-    const col = Math.max(0, Math.min(cols - 1, Math.round((node.position.x - (hit.x + GAP)) / (BW + GAP))));
-    const row = Math.max(0, Math.round((node.position.y - (hit.y + PROJ_HEAD)) / (BH + GAP)));
+    const col = Math.max(0, Math.min(cols - 1, Math.round((node.position.x - (hit.x + GAP)) / (bw + GAP))));
+    const row = Math.max(0, Math.round((node.position.y - (hit.y + PROJ_HEAD)) / (bh + GAP)));
     return { projectId: hit.id, index: Math.min(andere.length, row * cols + col) };
   };
 
@@ -521,9 +528,6 @@ function OverviewCanvas() {
     return { spaceId: bereich.id, marke: { left: bereich.x, top: bereich.y, width: bereich.w, height: bereich.h }, innen: true };
   };
 
-  // Nur bei ECHTER Strukturänderung remounten (fitView); nach einem reinen
-  // Drag reicht die neue nodes-Referenz zum Zurückschnappen — Zoom bleibt (N2)
-  const structureKey = `${spaces.length}|${spaces.reduce((a, s) => a + s.projects.length, 0)}|${boards.length}|${schmal ? 's' : raum}`;
 
   return (
     <div
@@ -556,7 +560,7 @@ function OverviewCanvas() {
           const kasten = el.getBoundingClientRect();
           const kopf = Math.max(8, inLayout((document.querySelector('.ov-mode')?.getBoundingClientRect().bottom ?? kasten.top + 150) - kasten.top) + 10);
           const b = inLayout(kasten.width), h = inLayout(kasten.height);
-          const zoom = Math.min(0.95 * anzeige, (b - (schmal ? 16 : 2 * RAND)) / breite);
+          const zoom = Math.min(GROESSTE * anzeige, (b - (schmal ? 16 : 2 * RAND)) / breite);
           void rf.setViewport({ x: (b - breite * zoom) / 2, y: schmal ? kopf : Math.max(kopf, (h - hoehe * zoom) / 2), zoom });
         }}
         /* M268: Auch die Netz-Übersicht rechnet den Anzeige-Zoom aus der
@@ -2163,7 +2167,7 @@ export function GraphView({ embedded = false }: { embedded?: boolean }) {
 
 /* ---------- Layout: Hierarchie → Canvas-Positionen ---------- */
 
-function layoutHierarchy(spaces: Space[], boards: BoardDoc[], schmal = false, mindestens?: Map<string, number>, raum = Infinity, fest?: ReadonlyMap<string, number>) {
+function layoutHierarchy(spaces: Space[], boards: BoardDoc[], schmal = false, mindestens?: Map<string, number>, raum = Infinity, fest?: ReadonlyMap<string, number>, bwFest?: number) {
   const boardById = new Map(boards.map((b) => [b.id, b]));
   const nodes: Node[] = [];
   const edges: Edge[] = [];
@@ -2172,48 +2176,67 @@ function layoutHierarchy(spaces: Space[], boards: BoardDoc[], schmal = false, mi
   const tilePos = new Map<string, { x: number; y: number }>();
 
   const zeilen = new Map<string, number>();
+  // M526: Archivierte (oder sonst ausgeblendete) Boards stehen weiter in boardIds — sie dürfen weder das Raster
+  // vergrößern noch einen Platz frei halten. Raster und Größe rechnen nur mit den Kacheln, die wirklich erscheinen.
+  // M440: Während eines Zugs schrumpft kein Projekt (`mindestens`) — sonst rutschte das Ziel unter der Maus weg
+  const spalten = spaces.map((s) => s.projects.map((p) => spaltenFuer(Math.max(p.boardIds.filter((id) => boardById.has(id)).length, mindestens?.get(p.id) ?? 0), schmal)));
+  /** M619: Die Projekte eines Bereichs brechen in Zeilen um, sobald die Breite voll ist: je Projekt seine Zeile */
+  const umbruch = (si: number, bw: number): number[] => {
+    let zeile = 0, voll = GAP;
+    return spalten[si].map((cols, pi) => {
+      const w = cols * (bw + GAP) + GAP;
+      const alt = fest?.get(spaces[si].projects[pi].id);
+      if (schmal) return pi;
+      if (alt !== undefined) zeile = Math.max(zeile, alt);
+      else if (!fest && voll > GAP && voll + w + GAP > raum) { zeile += 1; voll = GAP; }
+      voll += w + GAP;
+      return zeile;
+    });
+  };
+  /* M621: So breit wie bisher, solange kein Projekt wegen ein paar Punkten allein in die nächste Zeile rutscht — sonst so
+     viel schmaler (bis 152), dass möglichst wenig Zeilen nötig sind. Die Schrift wird davon nie kleiner: Was dafür in die
+     Zeile rückt, muss bei der Größe hineinpassen, die es vorher gab (`eng`, die Breite bestimmt die Größe). */
+  let bw = bwFest ?? BW;
+  if (!bwFest && !schmal) {
+    const mass = (b: number) => {
+      let zahl = 0, weit = 340;
+      spaces.forEach((_, si) => {
+        const z = umbruch(si, b); const w = new Map<number, number>();
+        z.forEach((n, pi) => w.set(n, (w.get(n) ?? GAP) + spalten[si][pi] * (b + GAP) + 2 * GAP));
+        zahl += z.at(-1) ?? 0; weit = Math.max(weit, ...w.values());
+      });
+      return { zahl, weit };
+    };
+    let bisher = mass(BW); const eng = Math.max(bisher.weit, raum * (LESBAR / GROESSTE));
+    for (let b = BW - 4; b >= BW_MIN; b -= 4) { const m = mass(b); if (m.zahl < bisher.zahl && m.weit <= eng) { bisher = m; bw = b; } }
+  }
+  // Schmale Kacheln brechen Namen eher um: etwas höher, damit die Vorschau darunter gleich viel Platz behält
+  const bh = BH + Math.round((BW - bw) / 3);
 
   let y = 0;
   let breite = 0;
   spaces.forEach((space, si) => {
     const accent = SPACE_ACCENTS[si % SPACE_ACCENTS.length];
 
-    // M526: Archivierte (oder sonst ausgeblendete) Boards stehen weiter in boardIds — sie dürfen weder das Raster
-    // vergrößern noch einen Platz frei halten. Raster und Größe rechnen nur mit den Kacheln, die wirklich erscheinen.
     const sichtbareIds = space.projects.map((p) => p.boardIds.filter((id) => boardById.has(id)));
-    const sizes = space.projects.map((p, pi) => {
-      // M440: Während eines Zugs schrumpft kein Projekt — sonst rutschte das Ziel unter der Maus weg
-      const n = Math.max(sichtbareIds[pi].length, mindestens?.get(p.id) ?? 0);
-      const cols = spaltenFuer(n, schmal);
-      const rows = Math.max(1, Math.ceil(Math.max(n, 1) / cols));
+    const sizes = spalten[si].map((cols, pi) => {
+      const n = Math.max(sichtbareIds[pi].length, mindestens?.get(space.projects[pi].id) ?? 0, 1);
       return {
         cols,
         // schmal: alle Projekte gleich breit (zwei Kacheln) — untereinander wirkt ein Flatterrand unruhig
-        w: schmal ? 2 * (BW + GAP) + GAP : Math.max(cols * (BW + GAP) + GAP, 250),
-        h: PROJ_HEAD + rows * (BH + GAP),   // M619: unten eine Fuge wie an den Seiten (vorher zwei)
+        w: (schmal ? 2 : cols) * (bw + GAP) + GAP,
+        h: PROJ_HEAD + Math.ceil(n / cols) * (bh + GAP),   // M619: unten eine Fuge wie an den Seiten (vorher zwei)
       };
     });
-    /* M619: Die Projekte eines Bereichs brechen in Zeilen um, sobald die Breite voll ist — vorher standen alle
-       nebeneinander, und der breiteste Bereich gab die (winzige) Größe für alle vor. */
-    const zeileVon: number[] = [];
-    let zeile = 0, voll = GAP;
-    sizes.forEach((g, pi) => {
-      const id = space.projects[pi].id;
-      if (schmal) { zeileVon.push(pi); return; }
-      const alt = fest?.get(id);
-      if (alt !== undefined) zeile = Math.max(zeile, alt);
-      else if (!fest && voll > GAP && voll + g.w + GAP > raum) { zeile += 1; voll = GAP; }
-      voll += g.w + GAP;
-      zeileVon.push(zeile);
-      zeilen.set(id, zeile);
-    });
+    const zeileVon = umbruch(si, bw);
+    if (!schmal) zeileVon.forEach((z, pi) => zeilen.set(space.projects[pi].id, z));
     const zeilenHoehe: number[] = [], zeilenBreite: number[] = [];
     sizes.forEach((g, pi) => {
       const z = zeileVon[pi];
       zeilenHoehe[z] = Math.max(zeilenHoehe[z] ?? 0, g.h);
       zeilenBreite[z] = (zeilenBreite[z] ?? GAP) + g.w + GAP;
     });
-    const spaceW = schmal ? 2 * (BW + GAP) + GAP + 2 * GAP : Math.max(340, ...zeilenBreite);
+    const spaceW = schmal ? 2 * (bw + GAP) + GAP + 2 * GAP : Math.max(340, ...zeilenBreite);
     const spaceH = SPACE_HEAD + (sizes.length ? zeilenHoehe.reduce((a, h) => a + h + GAP, 0) : 90 + GAP);
     breite = Math.max(breite, spaceW);
     spaceRects.push({ id: space.id, x: 0, y, w: spaceW, h: spaceH });
@@ -2252,8 +2275,8 @@ function layoutHierarchy(spaces: Space[], boards: BoardDoc[], schmal = false, mi
 
       sichtbareIds[pi].forEach((bid, bi) => {
         const board = boardById.get(bid)!;
-        const bx = projX + GAP + (bi % cols) * (BW + GAP);
-        const by = projY + PROJ_HEAD + Math.floor(bi / cols) * (BH + GAP);
+        const bx = projX + GAP + (bi % cols) * (bw + GAP);
+        const by = projY + PROJ_HEAD + Math.floor(bi / cols) * (bh + GAP);
         tilePos.set(bid, { x: bx, y: by });
         nodes.push({
           id: `b-${bid}`,
@@ -2261,7 +2284,7 @@ function layoutHierarchy(spaces: Space[], boards: BoardDoc[], schmal = false, mi
           position: { x: bx, y: by },
           data: { board, projectId: project.id, accent },
           zIndex: 2,
-          style: { width: BW, height: BH },
+          style: { width: bw, height: bh },
         });
       });
       px += w + GAP;
@@ -2288,7 +2311,7 @@ function layoutHierarchy(spaces: Space[], boards: BoardDoc[], schmal = false, mi
     }
   }
 
-  return { nodes, edges, spaceRects, projectRects, breite, hoehe: spaceRects.length ? spaceRects.at(-1)!.y + spaceRects.at(-1)!.h : 0, zeilen };
+  return { nodes, edges, spaceRects, projectRects, breite, hoehe: spaceRects.length ? spaceRects.at(-1)!.y + spaceRects.at(-1)!.h : 0, zeilen, bw, bh };
 }
 
 /* ---------- Zonen & Kacheln ---------- */

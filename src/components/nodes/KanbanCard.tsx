@@ -969,11 +969,12 @@ export function KanbanBody({ id, data }: { id: string; data: KanbanData }) {
         />
       ) : it.due && colIdx < done ? (
         <button
-          className={`kanban-due urgency-${urgencyFor(it.due)} nodrag`}
+          className={`kanban-due urgency-${urgencyFor(it.due)} nodrag${formatDueShort(it.due).length > 22 ? ' lang' : ''}`}
           title="Fälligkeit ändern"
           onClick={() => setEditingDue(it.id)}
         >
-          {formatDueShort(it.due)}
+          {/* M621: immer eine Zeile — ist die Spalte schmal, entfällt der Wochentag, bei „überfällig!" zuletzt auch das Datum (CSS) */}
+          {/^(\S+,\s)?(.* · (?=überfällig!))?(.*)$/.exec(formatDueShort(it.due))!.slice(1).map((t, i) => (i > 1 ? t : t && <span key={i} className={i ? 'kanban-due-datum' : 'kanban-due-tag'}>{t}</span>))}
         </button>
       ) : null}
     </div>

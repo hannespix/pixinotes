@@ -148,7 +148,7 @@ export function buildStarter(): Starter {
   // --- ✈️ Dienstreise: Prozess + Kanban + Checkliste ---
   const drStart = shape({ x: 60, y: 90 }, 'terminator', 'Reise nötig', '#e6f7ec');
   const drAntrag = shape({ x: 290, y: 90 }, 'process', 'Dienstreiseantrag stellen');
-  const drOk = shape({ x: 530, y: 90 }, 'decision', 'Genehmigt?', '#fff4e0', 160, 90);
+  const drOk = shape({ x: 535, y: 77 }, 'decision', 'Genehmigt?', '#fff4e0', 160, 90);
   const drBuchen = shape({ x: 760, y: 90 }, 'process', 'Buchen (Bahn/Hotel)');
   const drAbrechnen = shape({ x: 760, y: 230 }, 'process', 'Abrechnung ≤ 6 Monate!', '#ffe9ef');
   const drEnde = shape({ x: 530, y: 230 }, 'terminator', 'Erledigt', '#e6f7ec');
@@ -272,7 +272,7 @@ export function buildStarter(): Starter {
   // --- 🔐 Datenschutz & IT-Sicherheit ---
   const dsVerdacht = shape({ x: 60, y: 420 }, 'terminator', 'Datenpanne vermutet', '#ffe9ef');
   const dsMelden = shape({ x: 300, y: 420 }, 'process', 'Sofort DSB + Vorgesetzte informieren');
-  const dsPflicht = shape({ x: 560, y: 420 }, 'decision', 'Meldepflichtig?', '#fff4e0', 160, 90);
+  const dsPflicht = shape({ x: 540, y: 400 }, 'decision', 'Meldepflichtig?', '#fff4e0', 210, 104);
   const dsBehoerde = shape({ x: 800, y: 420 }, 'process', 'Aufsichtsbehörde ≤ 72 h!', '#ffe9ef');
   const dsDoku = shape({ x: 560, y: 560 }, 'process', 'Intern dokumentieren');
   const idSec = board('Datenschutz & IT-Sicherheit', [
@@ -381,7 +381,7 @@ export function buildStarter(): Starter {
     },
   } as AppNode;
   const projKanban: AppNode = {
-    id: uid(), type: 'kanban', width: 440, position: { x: 60, y: 400 },
+    id: uid(), type: 'kanban', width: 440, position: { x: 60, y: 530 },
     data: {
       title: 'Projekt-Aufgaben',
       items: [
@@ -392,12 +392,12 @@ export function buildStarter(): Starter {
     },
   } as AppNode;
   const projMermaid: AppNode = {
-    id: uid(), type: 'mermaid', width: 400, height: 520, position: { x: 540, y: 400 },
+    id: uid(), type: 'mermaid', width: 400, height: 520, position: { x: 640, y: 530 },
     data: {
       code: 'flowchart TD\n  A[Posteingang Papier] --> B[Scannen & Signieren]\n  B --> C{lesbar & vollständig?}\n  C -->|ja| D[In E-Akte ablegen]\n  C -->|nein| E[Nachscannen]\n  E --> B\n  D --> F[Papier 8 Wochen Zwischenlager]',
     },
   } as AppNode;
-  const projNote = note({ x: 720, y: 90 }, 'sky', [
+  const projNote = note({ x: 780, y: 90 }, 'sky', [
     h('So liest du dieses Board'),
     li('Zeitplan: Balken ziehen/resizen, ◆ = Meilenstein, Pfeile = Abhängigkeiten; Skala oben: Tage/Wochen/Monate'),
     li('Der blaue RAHMEN „Umsetzung" hält Kanban + Prozess zusammen: Zieh ihn an der Titel-Leiste – der Inhalt wandert mit'),
@@ -405,10 +405,12 @@ export function buildStarter(): Starter {
     li('▶ startet die Präsentation – Folienreihenfolge folgt den Verbindungen'),
     li('Der Kalender rechts zeigt NUR dieses Board (Zahnrad → Quelle)'),
   ]);
-  const projCal: AppNode = { id: uid(), type: 'calendar', width: 460, height: 340, position: { x: 1030, y: 380 }, data: { scope: 'board' } } as AppNode;
+  const projCal: AppNode = { id: uid(), type: 'calendar', width: 460, height: 340, position: { x: 1130, y: 90 }, data: { scope: 'board' } } as AppNode;
   // M165: Rahmen als Struktur-Ebene zeigen — er fängt Kanban + Prozess ein
   // M389: hoch genug für das Kanban mit seinen fünf Tickets — vorher ragte es unten aus dem Rahmen heraus
-  const projFrame = frame({ x: 30, y: 340 }, 960, 660, 'Umsetzung', '#dbe7f6');
+  // M621: Reihe für Reihe mit Luft — oben Zeitplan, Notiz und Kalender, darunter der Rahmen mit freiem Titel; die Lücken
+  // sind so breit, dass die Beschriftungen der Pfeile darin Platz haben. Vorher lag die Notiz über dem Rahmen.
+  const projFrame = frame({ x: 30, y: 490 }, 1040, 625, 'Umsetzung', '#dbe7f6');
   const idProj = board('Beispielprojekt: E-Akte', [projFrame, projGantt, projKanban, projMermaid, projNote, projCal], [
     edge(projGantt, projKanban, 'liefert Aufgaben'),
     edge(projKanban, projMermaid, 'Prozess dazu'),

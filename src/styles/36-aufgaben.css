@@ -216,11 +216,15 @@
 
 /* Fälligkeit am Kanban-Ticket */
 .kanban-due {
-  text-wrap: balance;   /* M618: bricht schmal in „Di., 05.01. ·" und „in 9 T.", nicht hinter der Zahl */
+  white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;   /* M621: eine Zeile, notfalls ohne Wochentag */
   flex-basis: 100%; border: none; background: var(--surface-dim); cursor: pointer;
   font-family: inherit; font-size: 10px; color: var(--muted); border-radius: var(--r-sm);
-  padding: 2px 6px; text-align: left; margin-top: 2px;
+  padding: 2px 5px; text-align: left; margin-top: 2px;
 }
+/* Platzbedarf mit Wochentag: „Mo., 11.01. · in 14 T." 8,2 em (Agency 8,6), längere („überfällig!", dreistellig) 10,5 em */
+@container ticket (max-width: 8.5em) { .kanban-due-tag { display: none; } }
+@container ticket (max-width: 10.6em) { .kanban-due.lang .kanban-due-tag { display: none; } }
+@container ticket (max-width: 8.2em) { .kanban-due-datum { display: none; } }
 .kanban-due.urgency-soon { background: #ffe4b8; color: #8a5a00; }
 .kanban-due.urgency-overdue { background: #ffd2cc; color: #a4231a; font-weight: 700; }
 .kanban-due-input {

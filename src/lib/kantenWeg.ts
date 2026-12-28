@@ -23,6 +23,8 @@ export interface Weg {
   d: string; s?: string;
   /** Platz der Beschriftung */
   x: number; y: number;
+  /** M621: Die Beschriftung steht hochkant (die Gasse ist schmaler als ihr Text) */
+  hoch?: boolean;
   /** Anfang und Ende */
   e: readonly [sx: number, sy: number, tx: number, ty: number];
   seiten: Seiten;
@@ -277,7 +279,7 @@ export function wegHolen(merk: { current: Merk | null }, a: Karte, b: Karte, win
   if (eilig && v && nochmal) weckenUm(Math.max(nochmal, los + 50));
   const bald = !!nochmal && !(eilig && v);
   if (bald || suchte || verbraucht > 0.5) weiterImNaechstenBild(bald);
-  const w = v && v.weg.d === weg.d && v.weg.x === weg.x && v.weg.y === weg.y && !v.weg.wartet === !weg.wartet ? Object.assign(v.weg, { f: weg.f, verdeckt: weg.verdeckt }) : weg;
+  const w = v && v.weg.d === weg.d && v.weg.x === weg.x && v.weg.y === weg.y && !v.weg.hoch === !weg.hoch && !v.weg.wartet === !weg.wartet ? Object.assign(v.weg, { f: weg.f, verdeckt: weg.verdeckt }) : weg;
   merk.current = { a, b, winklig, versatz, breite, version: stand.version, weg: w, ruhe: eilig && gleich ? v.ruhe : w, offen: eilig, wieder: nochmal, ab: gesucht || !v ? los + dauer * 5 : v.ab, gesucht: gesucht || !v ? los : v.gesucht, seit: v && w === v.weg ? v.seit : los };
   return w;
 }

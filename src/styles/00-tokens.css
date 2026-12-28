@@ -253,6 +253,7 @@
   --diagramm-5: #f07fa0;
   --diagramm-6: #a3aab5;
   --tel-gruen: #5fcf93;              /* M519: 8,6:1 auf der Karte */
+  --nacht-rahmen-anteil: 12%;        /* M621: getönte Rahmen im Dunkeln — nur ein Hauch ihres Farbtons */
   --feld-rand: #737983;              /* M494: ≥ 3:1 auf --bg, --surface, --surface-card und --surface-2 */
   --glass: var(--surface);
   --glass-strong: var(--surface);

@@ -55,6 +55,11 @@
   /* Fläche ist durchklick-transparent: Pan/Auswahl/Doppelklick wirken im Rahmen weiter */
   pointer-events: none;
 }
+/* M621: Tönung des Rahmens (`--rahmen`, vom Nutzer gewählt). Im Dunkeln lagen die hellen Pastelltöne zu einem Drittel auf
+   dem Grund — ein hellgraues Feld, heller als jede Karte. Dort bleibt nur der Farbton, nur leicht heller als der Grund.
+   Aufnahmen (Bild, PDF) zeigen die gewählte Farbe wie bisher. */
+.frame-body.getoent { background: color-mix(in srgb, var(--rahmen) 33.3%, transparent); }
+[data-theme='dark']:not([data-alles-zeigen]) .frame-body.getoent { background: color-mix(in srgb, var(--rahmen-nacht) var(--nacht-rahmen-anteil), transparent); }
 /* Auswahl zeigt der abgerundete Rand SELBST (M152) — die eckigen Resizer-
    Linien sind aus, sonst ragen sie über die runden Ecken hinaus */
 .frame-wrap.selected .frame-body { border-color: var(--accent); border-style: solid; border-width: 2px; }
@@ -314,6 +319,11 @@ html[data-alles-zeigen] [data-weit] .time-fokus[data-laeuft] { scale: none; }
   display: flex; flex-direction: column; gap: 0; line-height: 1.2;
   min-height: 14px;
 }
+/* M621: Palettenfarben im Dunkeln (WeekCard.tsx, NACHT) */
+[data-theme='dark']:not([data-alles-zeigen]) .week-entry.nacht {
+  background: color-mix(in srgb, var(--block) 36%, var(--surface)) !important; color: var(--block-schrift) !important;
+}
+[data-theme='dark']:not([data-alles-zeigen]) .week-entry.nacht .week-entry-who { background: rgba(0, 0, 0, 0.3); }
 .week-entry-time { font-size: 8.5px; font-weight: 700; }  /* M494: ohne opacity — sie nahm der Zeit ein Fünftel Kontrast */
 .week-entry-text { font-size: 10.5px; font-weight: 600; overflow: hidden; overflow-wrap: anywhere; hyphens: auto; -webkit-hyphens: auto; hyphenate-limit-chars: 9 3 3; }  /* M618: Trennstrich statt „Fußballtrainin|g" */
 .week-pop {

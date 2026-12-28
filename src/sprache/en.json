@@ -2497,6 +2497,7 @@
 "Microsoft-Sitzung abgelaufen – bitte neu verbinden.":"Microsoft session expired – please reconnect.",
 "Microsoft Graph: HTTP {0}":"Microsoft Graph: HTTP {0}",
 "{0} · überfällig!":"{0} · overdue!",
+"überfällig!":"overdue!",
 "{0} · heute":"{0} · today",
 "{0} · morgen":"{0} · tomorrow",
 "{0} · in {1} Tagen":"{0} · in {1} days",

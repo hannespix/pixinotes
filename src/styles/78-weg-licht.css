@@ -15,10 +15,11 @@ html:not([data-alles-zeigen]) .react-flow[data-weg-licht='an'] [data-licht='noch
 html:not([data-alles-zeigen]) .react-flow[data-weg-licht='an']:not([data-weg-zug]) [data-licht='gedeckt'] { opacity: 0; }
 .react-flow[data-weg-zug] .pn-licht { display: none; }
 .react-flow[data-weg-zug] .react-flow__edges { opacity: 1; }
-/* Ziel des Wegs: goldener Rand (bei schräg liegenden Karten an der Karte selbst, M400) */
-.react-flow[data-weg-licht='an'] .react-flow__node[data-licht='ziel']:not(:has(> .card-shell[data-winkel])):not(:has(> .frame-wrap)),
-.react-flow[data-weg-licht='an'] .react-flow__node[data-licht='ziel'] > .card-shell[data-winkel],
-.react-flow[data-weg-licht='an'] .react-flow__node[data-licht='ziel'] > .frame-wrap > .frame-body {
+/* Ziel des Wegs: goldener Rand (bei schräg liegenden Karten an der Karte selbst, M400). M621: nicht an der gewählten Karte —
+   sie trägt schon den Auswahlrahmen, Gold dicht darin wäre die zweite Linie, die M586 abgeschafft hat. */
+.react-flow[data-weg-licht='an'] .react-flow__node[data-licht='ziel']:not(.selected):not(:has(> .card-shell[data-winkel])):not(:has(> .frame-wrap)),
+.react-flow[data-weg-licht='an'] .react-flow__node[data-licht='ziel']:not(.selected) > .card-shell[data-winkel],
+.react-flow[data-weg-licht='an'] .react-flow__node[data-licht='ziel']:not(.selected) > .frame-wrap > .frame-body {
   box-shadow: 0 0 0 2.5px var(--licht-ziel), 0 0 30px 2px var(--licht-ziel-schein) !important;
 }
 /* Die zwei festen Plätze der Zeichnung (Schatten-Bäume; ihr Stil steht in lib/wegLicht.ts) */

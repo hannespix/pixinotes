@@ -1,4 +1,6 @@
+import type { CSSProperties } from 'react';
 import type { ShapeKind, ShapeNode } from '../types';
+import { formSchrift } from '../lib/lesbareSchrift';
 
 const FORMEN: Array<[ShapeKind, string]> = [
   ['process', 'Schritt'],
@@ -44,7 +46,7 @@ export default function FormMenue({ karten, setzen }: { karten: ShapeNode[]; set
       <div className="sel-attr-title">Farbe</div>
       <div className="sel-farben sel-form-farben" role="group" aria-label="Farbe">
         {FARBEN.map(([c, name]) => (
-          <button key={c} className={`sel-farbe ${gleich && farbe.toLowerCase() === c ? 'on' : ''}`} style={{ background: c }} title={name} aria-label={name} aria-pressed={gleich && farbe.toLowerCase() === c} onClick={() => setzen({ color: c })} />
+          <button key={c} className={`sel-farbe ${gleich && farbe.toLowerCase() === c ? 'on' : ''}`} style={{ background: c, '--shape-fill': c, ...formSchrift(c).stil } as CSSProperties} title={name} aria-label={name} aria-pressed={gleich && farbe.toLowerCase() === c} onClick={() => setzen({ color: c })} />
         ))}
       </div>
       <label className={`sel-form-eigen${eigen ? ' on' : ''}`}>

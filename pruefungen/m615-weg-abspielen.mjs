@@ -20,7 +20,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import http from 'node:http';
 import { transform } from 'esbuild';
 import { chromium } from 'playwright-core';
-import { cpuAnteil, ruhigeMaschine, bildGrenze, lastText } from '../werkzeug/maschinen-last.mjs';
+import { cpuAnteil, ruhigeMaschine, lastText } from '../werkzeug/maschinen-last.mjs';
 
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
@@ -471,7 +471,10 @@ if (NUR.includes('P')) {
   console.log('\n════ P: 200 Karten, 100 Verbindungen ════');
   const ns = Array.from({ length: 200 }, (_, i) => nz(`k${i}`, (i % 20) * 260, Math.floor(i / 20) * 180)); const es = Array.from({ length: 100 }, (_, i) => kante(`e${i}`, `k${Math.floor(i / 3)}`, `k${i + 1}`));
   const { ctx, P } = await seite(board(ns, es), {});
-  const cdp = await ctx.newCDPSession(P); await cdp.send('Performance.enable');
+  const cdp = await ctx.newCDPSession(P);
+  // M621: Rechenzeit des Fadens (`threadTicks`). Die Vorgabe `timeTicks` ist Uhrzeit und zählt mit, wie lange der Faden auf
+  // einen freien Kern wartet: unter Last 17,0 statt 11,7 ms je Bild, auf ruhiger Maschine gleich. Die Grenzen bleiben.
+  await cdp.send('Performance.enable', { timeDomain: 'threadTicks' });
   const rechnen = async () => (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'TaskDuration').value * 1000;
   await P.evaluate(() => { window.zeiten = (ms) => new Promise((res) => { const l = []; let v = performance.now(); const ende = v + ms; const f = (t) => { l.push(t - v); v = t; if (performance.now() < ende) requestAnimationFrame(f); else { l.sort((a, b) => a - b); res({ median: Math.round(l[l.length >> 1]), p95: Math.round(l[Math.floor(l.length * 0.95)]), n: l.length }); } }; requestAnimationFrame(f); }); });
   /** Eine Sekunde messen: Bildzeit und Rechenzeit der Seite je Bild (ohne das Zeichnen der Grafikkarte, die es hier nicht gibt) */
@@ -483,7 +486,7 @@ if (NUR.includes('P')) {
   const ohneFahrt = await messen(() => P.keyboard.press('ArrowRight')); await stufe(P, 2);
   const mitFahrt = await messen(() => P.keyboard.press('ArrowRight')); await stufe(P, 3);
   console.log(`    Zum Vergleich: Zoomen mit 0 ${JSON.stringify(flug)}\n    Stufe ohne Fahrt ${JSON.stringify(ohneFahrt)}\n    Stufe mit Fahrt ${JSON.stringify(mitFahrt)} · ${lastText(mitFahrt.anteil)}`);
-  pruefe('P1 eine Stufe kostet die Seite je Bild wenig Rechenzeit: ohne Fahrt ≤ 10 ms, mit Fahrt nicht mehr als jedes Zoomen (≤ 24 ms)', ohneFahrt.rechnen <= bildGrenze(10, ohneFahrt.anteil) && mitFahrt.rechnen <= bildGrenze(24, mitFahrt.anteil), { flug, ohneFahrt, mitFahrt });
+  pruefe('P1 eine Stufe kostet die Seite je Bild wenig Rechenzeit: ohne Fahrt ≤ 10 ms, mit Fahrt nicht mehr als jedes Zoomen (≤ 24 ms)', ohneFahrt.rechnen <= 10 && mitFahrt.rechnen <= 24, { flug, ohneFahrt, mitFahrt });
   await P.keyboard.press('End'); pruefe('P2 der ganze Weg steht', await stufe(P, st[1]) && Object.values(await deckkraft(P)).filter((d) => d === 1).length === 101, await stand(P));
   await P.keyboard.press('Escape'); await vorbei(P);
   await ctx.close();

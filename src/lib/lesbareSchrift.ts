@@ -151,8 +151,35 @@ export function flaechenSchrift(fuellung: string | undefined | null, name: strin
   if (!s) return { klasse: '', stil: {} };
   return { klasse: s === SCHRIFT.hell ? ' schrift-eigen schrift-hell' : ' schrift-eigen', stil: { [name]: s } };
 }
-/** M515: Schrift einer Prozess-Form nach ihrer Füllung (`--shape-schrift`) */
-export const formSchrift = (fuellung: string | undefined | null) => flaechenSchrift(fuellung, '--shape-schrift');
+/** M621: Denselben Farbton kräftiger: die Spanne der Kanäle auf `spanne` dehnen, höchstens fünffach (Grau bleibt Grau) */
+const satter = (c: Rgb, spanne: number, hoechstens = 5): Rgb => {
+  const m = Math.max(...c); const s = Math.max(1, Math.min(hoechstens, spanne / Math.max(1, m - Math.min(...c))));
+  return c.map((x) => Math.max(0, m - (m - x) * s)) as Rgb;
+};
+/** M621: So hell ist eine Form im Dunkeln höchstens (Leuchtdichte) — einen Hauch ruhiger als die Haftnotizen dort (M338) */
+const NACHT_PAPIER = 0.54;
+/**
+ * M621: Eine helle Füllung, wie sie im Dunkeln erscheint: bis zum Papier der Nacht abgedunkelt und dabei etwas satter,
+ * sonst bliebe von fast weißem Pastell nur Grau. Dunklere Farben: `null` (sie bleiben, wie sie sind). In JS, weil Chromium
+ * bei so blassen Farben in `oklch(from …)` den Farbton verliert (Hellblau wurde Rosa).
+ */
+export function nachtPapier(farbe: string | undefined | null): string | null {
+  const f = farbeZuRgb(farbe); const l = f ? leuchtdichte(f) : 0;
+  if (!f || l <= NACHT_PAPIER) return null;
+  const t = Math.min(1, (l - NACHT_PAPIER) / 0.12);
+  const s = mischen(satter(f, 52), f, t);
+  let lo = 0; let hi = 1;
+  for (let i = 0; i < 12; i += 1) { const m = (lo + hi) / 2; if (leuchtdichte(s.map((x) => x * m) as Rgb) < NACHT_PAPIER) lo = m; else hi = m; }
+  return rgbZuHex(s.map((x) => x * lo) as Rgb);
+}
+/** M621: Ton eines getönten Rahmens im Dunkeln (liegt dort nur als Hauch auf dem Grund, `--nacht-rahmen-anteil`) */
+export const nachtTon = (farbe: string): string => { const f = farbeZuRgb(farbe); return f ? rgbZuHex(satter(f, 130)) : farbe; };
+
+/** M515: Schrift einer Prozess-Form nach ihrer Füllung (`--shape-schrift`); M621: dazu ihre Fassung im Dunkeln */
+export const formSchrift = (fuellung: string | undefined | null) => {
+  const r = flaechenSchrift(fuellung, '--shape-schrift'); const n = nachtPapier(fuellung);
+  return n ? { ...r, stil: { ...r.stil, '--shape-nacht': n } } : r;
+};
 /** M515: Schrift einer Notiz in eigener Farbe (`--notiz-schrift`) */
 export const notizSchrift = (hex: string | undefined | null) => flaechenSchrift(hex, '--notiz-schrift');
 

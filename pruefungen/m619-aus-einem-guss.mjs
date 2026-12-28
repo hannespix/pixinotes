@@ -253,10 +253,15 @@ for (const g of ['pc', 'tablet', 'handy']) {
     pruefe(`U4 ${g}: kein Name liegt unter dem ⋯, das ⋯ ist ein leises Zeichen ohne Fläche`, v.length === 0 && knopf[0] === 'rgba(0, 0, 0, 0)' && knopf[1] === 'none', { v, knopf });
   }
   if (g === 'pc') {
+    // M621 (bewusst neu): Bei 1440 passt „Werkzeugkasten" jetzt mit etwas schmaleren Kacheln in die erste Zeile. Umbruch und
+    // Zug über die Zeilen hinweg prüft deshalb ein schmaleres Fenster; dass bei 1440 alles in einer Zeile steht, prüft m621.
+    await P.setViewportSize({ width: 1120, height: 900 });
+    await P.waitForFunction(() => document.querySelector('.ovc-space').getBoundingClientRect().right <= innerWidth);
     // Ziehen über die Zeilen hinweg: „Schreibtisch" (Zeile 1) nach „Werkzeugkasten" (Zeile 2) — das Ziel bleibt dabei stehen
     const lage = (sel, text) => P.locator(sel, { hasText: text }).first().boundingBox();
     const a = await lage('.ovc-tile', 'Schreibtisch'); const vor = await lage('.ovc-project', 'Werkzeugkasten'); const eins = await lage('.ovc-project', 'Täglicher Einstieg');
-    pruefe('U5 Projekte brechen in Zeilen um', vor.y > eins.y + eins.height && Math.abs(vor.x - eins.x) < 2, { vor, eins });
+    const zwei = await lage('.ovc-project', 'Selbstorganisation');
+    pruefe('U5 Projekte brechen in Zeilen um', vor.y > eins.y + eins.height && zwei.y > eins.y + eins.height && Math.abs(zwei.x - eins.x) < 2, { vor, zwei, eins });
     await P.mouse.move(a.x + 40, a.y + 60); await P.mouse.down();
     await P.mouse.move(vor.x + 60, vor.y + 100, { steps: 12 }); await P.waitForTimeout(400);
     const im = await lage('.react-flow__node-ovProject.ovc-ziel .ovc-project', 'Werkzeugkasten');
