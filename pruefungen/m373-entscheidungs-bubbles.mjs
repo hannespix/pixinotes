@@ -175,7 +175,9 @@ async function dienste(ctx) {
       if (pfad.endsWith('/gast_lesen')) {
         sb.aufrufe.gastLesen += 1;
         if (!z) return json(route, 200, null);
-        return json(route, 200, { board_id: e.board_id, rolle: e.rolle, besitzer: e.besitzer, inhalt: z.inhalt, version: z.version, dateien: e.dateien ?? [], kanal: kanalVon(e.besitzer, e.board_id), optionen: e.optionen ?? {} });
+        const lies = { board_id: e.board_id, rolle: e.rolle, besitzer: e.besitzer, inhalt: z.inhalt, version: z.version, dateien: e.dateien ?? [], kanal: kanalVon(e.besitzer, e.board_id), optionen: e.optionen ?? {} };
+        await sb.leseTor;   // M617: gelesen ist schon, die Antwort kommt erst später an
+        return json(route, 200, lies);
       }
       if (pfad.endsWith('/gast_stand')) {
         sb.aufrufe.gastStand += 1;
@@ -220,6 +222,7 @@ async function dienste(ctx) {
     }
     // ---- RPCs ----
     if (pfad === '/rest/v1/rpc/konto_schreiben' && m === 'POST') {
+      await sb.vorSchreiben;   // M617: langsame Leitung – noch nicht geschrieben
       sb.aufrufe.stapel += 1;
       const b = body();
       const alt = zeile(uid, 'umgebung.json');
@@ -228,6 +231,7 @@ async function dienste(ctx) {
       if ((b.p_dateien ?? []).some((d) => d.name === 'board-bx.json')) sb.aufrufe.besitzerBoard += 1;
       for (const d of b.p_dateien ?? []) schreib(uid, d.name, d.inhalt ?? '', d.mime ?? 'application/json', d.groesse ?? 0);
       const u = schreib(uid, 'umgebung.json', b.p_umgebung, 'application/json', String(b.p_umgebung ?? '').length);
+      await sb.nachSchreiben;   // M617: … geschrieben, aber die Antwort ist noch unterwegs
       return json(route, 200, u.version);
     }
     if (pfad === '/rest/v1/rpc/freigaben_annehmen' && m === 'POST') {
@@ -847,6 +851,35 @@ pruefe('G3 … und die gelöschte kommt nicht wieder', !(await texteDer(A.P, W))
 const schreiben0 = sb.aufrufe?.gastAendern ?? 0;
 await A.P.waitForTimeout(5000);   // M585 bewusst fest: gezählt wird, was in dieser Ruhe noch geschrieben wird
 pruefe('G4 danach ist Ruhe: Die Geräte schreiben nicht endlos hin und her', (sb.aufrufe?.gastAendern ?? 0) - schreiben0 <= 1, String((sb.aufrufe?.gastAendern ?? 0) - schreiben0));
+// M617: Der Nachtlauf (27.12.) zeigte G1 einmal rot, nachgestellt 19 bis 26 s (vier von rund sechzig Runden). Zwei Lücken, beide
+// hier ohne Zufall: Der Server antwortet, wann die Reihe es will.
+const tor = () => { let auf; const p = new Promise((x) => { auf = x; }); return { p, auf }; };
+const stand = () => { const l = sb.live.find((x) => x.topic?.startsWith('realtime:pn-')); for (const x of sb.live) if (x.topic === l.topic) x.ws.send(JSON.stringify({ topic: l.topic, event: 'broadcast', payload: { type: 'broadcast', event: 'stand', payload: {} }, ref: null })); };
+{
+  await A.P.waitForTimeout(1600);
+  const t1 = tor(); sb.leseTor = t1.p; const l0 = sb.aufrufe.gastLesen; const d0 = sb.aufrufe.delta;
+  stand(); await warteBis(G.P, () => sb.aufrufe.gastLesen > l0, 6000);         // Gerd liest den Stand – die Antwort hängt
+  await idee(A.P, 'Anna 10', W); await warteBis(A.P, () => aufServer().includes('Anna 10') && sb.aufrufe.delta > d0, 9000);
+  await A.P.waitForTimeout(400);                                               // die Meldung im Kanal ist da
+  sb.leseTor = undefined; t1.auf(); const t = Date.now();
+  const da = await warteBis(G.P, async () => (await texteDer(G.P, W)).includes('Anna 10'), 7000);
+  pruefe('G6 kommt eine Änderung herein, während das Gerät den ganzen Stand liest, geht sie nicht verloren', da, `${Date.now() - t} ms`);
+}
+{
+  await A.P.waitForTimeout(1600);
+  const nach = tor(); const vor = tor(); sb.nachSchreiben = nach.p;
+  await idee(A.P, 'Anna 11', W); await warteBis(A.P, () => aufServer().includes('Anna 11'), 8000);
+  // während das erste Schreiben noch läuft: eine neue Karte (bei Ideen rettet das Vereinigen, bei Karten nicht)
+  await A.P.locator('.dock .dock-add-wrap button').first().click(); await A.P.locator('.modul-kachel[data-modul="kontakt"]').click();
+  const karten = (P) => P.locator('.react-flow__node-kontakt').count();
+  await warteBis(A.P, async () => (await karten(A.P)) === 1, 5000);
+  sb.vorSchreiben = vor.p; sb.nachSchreiben = undefined; nach.auf();
+  await A.P.waitForTimeout(700); const l0 = sb.aufrufe.gastLesen;
+  stand(); await warteBis(G.P, () => sb.aufrufe.gastLesen > l0, 6000); await G.P.waitForTimeout(700);
+  sb.vorSchreiben = undefined; vor.auf(); await warteBis(A.P, () => /"type":"kontakt"/.test(bxServer()), 8000); await G.P.waitForTimeout(300); const t = Date.now();
+  const da = await warteBis(G.P, async () => (await karten(G.P)) === 1, 7000);
+  pruefe('G7 was während des Schreibens dazukommt, erfahren die Gäste mit dem Schreiben, das es sichert – binnen Sekunden', da, `${Date.now() - t} ms`);
+}
 pruefe('G5 keine Fehler der Seite', A.P.fehler.length === 0 && G.P.fehler.length === 0, JSON.stringify([A.P.fehler, G.P.fehler]).slice(0, 300));
 
 // ══ H ═══════════════════════════════════════════════════════════════

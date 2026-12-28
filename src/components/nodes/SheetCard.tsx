@@ -428,6 +428,8 @@ export function SheetBody({ id, data: daten }: { id: string; data: SheetData }) 
   };
   /** Tasten im unsichtbaren Feld der Auswahl */
   const ablageTaste = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // M617: Strg+K gehört der Suche, auch wenn eine Zelle ausgewählt ist (vorher ging das Getippte in die Tabelle)
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') return;
     e.stopPropagation();
     if (!auswahl || e.nativeEvent.isComposing) return;
     const strg = e.ctrlKey || e.metaKey;

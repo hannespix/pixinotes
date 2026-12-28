@@ -2,7 +2,7 @@ import { nachLazy } from '../lib/nachLazy';
 import { gemerkteAnsicht } from '../lib/boardAnsicht';
 import { fokusAnsicht, fokusAnsichtMarkieren, fokusStufeLoesen, fokusZoomFuer, FOKUS_ANSICHT_EREIGNIS, FOKUS_ZOOM_EREIGNIS } from '../lib/fokusAnsicht';
 import { overlayOffen } from '../lib/overlay';
-import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   Background,
   BackgroundVariant,
@@ -148,7 +148,13 @@ const KARTEN_LADER = {
  */
 function AnschluesseVermessen({ id }: { id: string }) {
   const vermessen = useUpdateNodeInternals();
-  useEffect(() => { vermessen(id); }, [id, vermessen]);
+  const speicher = useStoreApi();
+  useEffect(() => {
+    // M617: nur, wenn der Platzhalter schon vermessen ist. War der Kartentyp längst geladen, steht die Karte sofort da und
+    // React Flow misst sie ohnehin; der eigene Ruf kam dem zuvor und verbrauchte das Einpassen beim Aufschlagen mit dieser
+    // einen Karte (die anderen hatten noch kein Maß): 100 % und halb leer, sobald man in der Sitzung das Board wechselte.
+    if (speicher.getState().nodeLookup.get(id)?.internals.handleBounds) vermessen(id);
+  }, [id, vermessen, speicher]);
   return null;
 }
 
@@ -280,7 +286,7 @@ export function Board() {
   const removeNodes = useBoard((s) => s.removeNodes);
   const showToast = useBoard((s) => s.showToast);
 
-  const { screenToFlowPosition, setCenter, fitView, getViewport, setViewport, getInternalNode, zoomIn, zoomOut, zoomTo } = useReactFlow();
+  const { screenToFlowPosition, setCenter, fitView, getViewport, setViewport, getInternalNode, getNodesBounds, zoomIn, zoomOut, zoomTo } = useReactFlow();
   const rfStore = useStoreApi();
   /**
    * M268: Der Anzeige-Faktor läuft im Board-Zoom mit.
@@ -395,6 +401,52 @@ export function Board() {
     }));
     return () => cancelAnimationFrame(id);
   }, [activeId, importEpoch, setViewport]);
+  /** M617: Ein Doppelklick auf die Kachel der Übersicht öffnete das Board mit dem ersten Klick; der zweite traf schon die
+   *  Fläche und legte dort eine leere Notiz an (oder öffnete die Karte darunter). Ein Doppelklick gehört dem Board nur, wenn
+   *  beide Klicks hier unten waren. */
+  const druecke = useRef(0);
+  useLayoutEffect(() => { druecke.current = 0; }, [activeId]);
+  /**
+   * M617: Erstes Aufschlagen — eingepasst bleiben, bis die Karten ihre endgültige Größe haben. React Flow passt einmal ein,
+   * mit den Maßen dieses Augenblicks; ein Kanban ist da noch ein Platzhalter von 24 Punkten, eine Notiz hat ihren Editor
+   * noch nicht. Danach wuchsen sie aus dem Bild. Nachgepasst wird nur in den ersten Sekunden, nur wenn sich ein Maß ändert,
+   * und nie mehr, sobald jemand etwas anfasst, tippt oder die Ansicht woanders steht.
+   * Ist EINE Karte so hoch, dass sie allein alles winzig machte (Auto-Einsammeln: 55 Tickets, 16 %), gilt die Breite:
+   * lesbar, oben beginnend.
+   */
+  useEffect(() => {
+    if (gemerkteAnsicht.has(activeId) || einpassenWunsch?.boardId === activeId || useBoard.getState().pendingFocus) return;
+    let bild = 0; let stand = ''; let gesetzt: ReturnType<typeof getViewport> | null = null;
+    const pruefen = () => {
+      bild = 0;
+      const { nodesInitialized, panZoom, nodeLookup, fitViewQueued } = rfStore.getState();
+      if (!nodesInitialized || !panZoom || fitViewQueued) return;
+      let neu = ''; let hoch = 0;
+      for (const n of nodeLookup.values()) if (!n.hidden) { neu += `${n.id}:${n.measured.width}:${n.measured.height};`; hoch = Math.max(hoch, n.measured.height ?? 0); }
+      if (neu === stand) return;
+      stand = neu;
+      const st = useBoard.getState(); const v = getViewport();
+      if (st.activeId !== activeId || st.pendingFocus || st.focusCard || st.presenting || (gesetzt
+        && (Math.abs(v.x - gesetzt.x) > 0.5 || Math.abs(v.y - gesetzt.y) > 0.5 || Math.abs(v.zoom - gesetzt.zoom) > 0.001))) { ende(); return; }
+      void fitView({ padding: 0.25, maxZoom: anzRef.current, duration: 0 }).then(() => {
+        const { width, height, nodeLookup: karten } = rfStore.getState();
+        const z = getViewport().zoom; const a = anzRef.current;
+        const b = getNodesBounds([...karten.values()].filter((n) => !n.hidden));
+        const lesbar = Math.min(a, (width * 0.88) / b.width);
+        if (z < a / 2 && lesbar > z * 1.5 && hoch * z > height / 2) void setViewport({ x: width / 2 - (b.x + b.width / 2) * lesbar, y: Math.max(96, (document.querySelector('.tabs:not(.spalte)')?.getBoundingClientRect().bottom ?? 0) + 16) - b.y * lesbar, zoom: lesbar });
+        gesetzt = getViewport();
+      });
+    };
+    const ab = rfStore.subscribe(() => { if (!bild) bild = requestAnimationFrame(pruefen); });
+    const anlaesse = ['pointerdown', 'wheel', 'keydown'] as const;
+    const ende = () => {
+      ab(); cancelAnimationFrame(bild); window.clearTimeout(uhr);
+      for (const a of anlaesse) window.removeEventListener(a, ende, true);
+    };
+    const uhr = window.setTimeout(ende, 4000);
+    for (const a of anlaesse) window.addEventListener(a, ende, true);
+    return ende;
+  }, [activeId, importEpoch, rfStore, fitView, getViewport, setViewport, getNodesBounds]);
 
   // ---------- Zoom-Durchgriff ÜBER Modulen (M123) ----------
   // Karteninhalte (Notiz-Editor, Kanban, Diagramm …) tragen nowheel/eigene
@@ -1711,6 +1763,7 @@ export function Board() {
     // M325: Der Stift ist so präzise wie die Maus — Doppeltipp öffnet den Fokus auch am Tablet
     const stift = (e.nativeEvent as PointerEvent).pointerType === 'pen';
     if (!istMaus() && !stift) return;
+    if (druecke.current < 2) return;
     const t = e.target as HTMLElement | null;
     if (t?.closest?.('input, textarea, [contenteditable="true"], .nodrag')) return;
     oeffneFokus(node);
@@ -1738,9 +1791,12 @@ export function Board() {
     // das Aufgehen der Karte kann den Browser länger beschäftigen, der zweite Tipp wartet dann schon in der Schlange.
     const t0 = e.timeStamp;
     const arten = ['pointerdown', 'pointerup', 'click', 'dblclick'];
+    // M617: … und an derselben Stelle. Ein Doppeltipp trifft, wo der erste traf; wer sich vertippt hat und gleich oben auf ✕
+    // geht, dessen Tipp wurde eine halbe Sekunde lang verschluckt (Nachtlauf m614 H2: die Karte blieb offen).
+    const { clientX: x0, clientY: y0 } = e;
     let unten = false;   // der Druck dieses Tipps wurde geschluckt — dann auch sein Loslassen und sein Klick
     const stopp = (ev: Event) => {
-      if (ev.type === 'pointerdown') unten = ev.timeStamp - t0 < 500;
+      if (ev.type === 'pointerdown') unten = ev.timeStamp - t0 < 500 && Math.hypot((ev as PointerEvent).clientX - x0, (ev as PointerEvent).clientY - y0) < 48;
       if (!unten) { if (ev.type === 'pointerdown') for (const a of arten) window.removeEventListener(a, stopp, true); return; }
       ev.stopPropagation(); ev.preventDefault();
     };
@@ -1862,7 +1918,7 @@ export function Board() {
   const handleDoubleClick = useCallback(
     (e: React.MouseEvent) => {
       const target = e.target as HTMLElement;
-      if (!target.classList.contains('react-flow__pane')) return;
+      if (!target.classList.contains('react-flow__pane') || druecke.current < 2) return;
       createNoteAt(e.clientX, e.clientY);
     },
     [createNoteAt],
@@ -2030,6 +2086,7 @@ export function Board() {
         eingangZielWeg();
         karte?.setAttribute('data-eingang-ziel', '');
       }}
+      onPointerDownCapture={() => { druecke.current += 1; }}
       onDoubleClick={handleDoubleClick}
       onTouchEnd={handleTouchEnd}
     >

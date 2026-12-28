@@ -310,7 +310,7 @@ export function Tabs() {
         ? `Aufgaben & Erinnerungen: ${taskStats.open} offen über alle Boards${taskStats.overdue > 0 ? `, ${taskStats.overdue} überfällig` : ''}`
         : 'Aufgaben & Erinnerungen aller Boards'}
       aria-label="Aufgaben"
-      onClick={() => { setView('board'); setTasksOpen(true); danach?.(); }}
+      onClick={() => { setTasksOpen(true); danach?.(); }}
     >
       <ITasks size={15} />
       <span className="tab-home-label">Aufgaben</span>

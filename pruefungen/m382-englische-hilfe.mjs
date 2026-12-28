@@ -195,9 +195,12 @@ const palette = async (P) => { if (!(await P.locator('.modul-palette').count()))
   const kacheln = await P.locator('.modul-kachel').evaluateAll((ks) => ks.map((k) => k.dataset.modul));
   pruefe('E2 die Palette findet „timeline" (Zeitplan)', kacheln.length >= 1 && kacheln.length <= 3 && kacheln.some((k) => /gantt|zeitplan/.test(k)), kacheln.join(','));
   await esc(P, 2); await P.mouse.click(1400, 880);
-  await P.keyboard.press('Control+k'); await P.waitForTimeout(400); await P.keyboard.type('template'); await P.waitForTimeout(500);
+  // M617: gleich lostippen, ohne feste Pause. War das Fenster der Suche nach 400 ms noch nicht geladen (Nachtlauf 24.12., zwei
+  // Mal), ging das Getippte verloren — jetzt sammelt die App es; hier darf also sofort getippt werden.
+  await P.keyboard.press('Control+k'); await P.keyboard.type('template');
+  await P.waitForFunction(() => document.querySelector('.search-cmd'), null, { timeout: 8000 }).catch(() => {});
   const befehle = await P.locator('.search-cmd').allTextContents();
-  pruefe('E3 Strg+K „template" bietet „Board from template" an', befehle.some((b) => /Board from template/.test(b)), befehle.join(' | '));
+  pruefe('E3 Strg+K „template" bietet „Board from template" an', befehle.some((b) => /Board from template/.test(b)), befehle.join(' | ') || await P.evaluate(() => `${document.activeElement?.outerHTML.slice(0, 160)} · Suche: ${document.querySelector('.search-box')?.innerText ?? 'nicht offen'}`));
   await esc(P, 2);
   await P.locator('.tabs-foot .tab-add').click(); await P.waitForTimeout(300);
   await P.locator('.neu-menu [role="menuitem"]').nth(2).click(); await P.waitForTimeout(500);

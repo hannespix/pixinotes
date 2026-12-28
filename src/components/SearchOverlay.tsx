@@ -24,19 +24,24 @@ const uf = new uFuzzy({
 });
 
 import type { AppNode } from '../types';
+import type { BoardDoc } from '../store';
 import { t, zahlWort } from '../lib/sprache';
 import { sicherungEinspielenOeffnen } from '../lib/sicherungTakt';
 import { appInstallieren } from '../lib/appInstallieren';
 
-import { INetz } from './Icons';
+import { IFolder, INetz, IChevronR } from './Icons';
 import { KartenSymbol } from './KartenSymbol';
 import { EINGANG_ID, eingangOeffnen, marke, ohneEingang } from '../lib/eingang';
 import { nurBoardSetzen } from '../lib/nurBoard';
 import { fensterDarueber } from '../lib/overlay';
 import { falte, falteMitStellen, fundstellen } from '../lib/suchFalten';
+import { suchVorab } from '../lib/suchVorab';
+import { enthaeltAlle, RANG, schlagwortPasst, titelRang } from '../lib/suchRang';
 import { DOK, dokumentSucheAn, dokumentText, useDokumentSucheAn, useDokumentTexteStand, type DokumentText } from '../lib/dokumentSucheStand';
 import { DOKUMENT_BEFEHL, pdfAufklappen, seiteMerken } from '../lib/pdfSeiten';
 interface Hit {
+  /** M617: wie gut er passt (lib/suchRang.ts) */
+  rang: number;
   boardId: string;
   boardName: string;
   node: AppNode;
@@ -80,6 +85,8 @@ function suchIn(heu: string[], q: string): number[] {
   }
   return idx.length ? idx : heu.map((h, k) => (h.includes(fq) ? k : -1)).filter((k) => k >= 0);
 }
+
+const ersteZeile = (text: string): string => text.split('\n').find((l) => l.trim()) ?? '';
 
 /** M549: gefalteter Gesamttext eines Dokuments — einmal je Text, nicht je Öffnen der Suche */
 function dokFalt(id: string, d: DokumentText): string {
@@ -193,11 +200,71 @@ function buildCommands(): Command[] {
     // M516: Installieren — Dialog des Browsers, sonst Diagnose mit Anleitung
     { label: 'Als App installieren', hint: 'Eigenes Fenster, offline, im Startmenü – oder sehen, warum der Browser es nicht anbietet', alias: 'app installieren install pwa startmenü startmenu taskleiste dock desktop home-bildschirm homescreen offline fenster verknüpfung shortcut',
       run: () => { void appInstallieren(); } },
-    { label: 'Einstellungen', hint: 'Aussehen, Board, Sync, KI, Sicherung', alias: 'settings optionen ki sync',
+    { label: 'Einstellungen', hint: 'Aussehen, Board, Sync, KI, Sicherung', alias: 'settings optionen ki sync dunkel hell dark light aussehen design farbe schrift sprache language',
       run: () => st().setSettingsOpen(true) },
     { label: 'Hilfe', hint: 'Anleitung zu allen Funktionen', alias: 'help anleitung',
       run: () => st().setHelpOpen(true, 'start') },
   ];
+}
+
+/** M617: eine Zeile der Liste — gleich gebaut für alle Arten, damit ↑/↓, Enter, Zeiger und Vorlese-Programm dasselbe meinen */
+type Zeile =
+  | { art: 'board'; id: string; b: BoardDoc }
+  | { art: 'befehl'; id: string; c: Command }
+  | { art: 'karte'; id: string; h: Hit }
+  | { art: 'sinn'; id: string; s: BrainHit };
+interface Abschnitt { kopf: string; ordnung: number; zeilen: Zeile[] }
+const zeilenId = (z: Zeile): string => `such-${z.id.replace(/[^\w-]+/g, '_')}`;
+
+function TrefferZeile({ z, worte }: { z: Zeile; worte: string[] }) {
+  if (z.art === 'befehl') return (
+    <>
+      <span className="hit-icon"><IChevronR size={15} /></span>
+      <span className="hit-main"><span className="hit-title">{z.c.label}</span><span className="hit-snippet">{z.c.hint}</span></span>
+    </>
+  );
+  if (z.art === 'board') return (
+    <>
+      <span className="hit-icon"><IFolder size={15} /></span>
+      <span className="hit-main">
+        <span className="hit-title" translate="no"><Markiert text={z.b.name} worte={worte} /></span>
+        <span className="hit-snippet">
+          {z.b.archived && <span className="hit-archiviert">archiviert</span>}
+          {`${zahlWort(z.b.nodes.length, 'Karte', 'Karten')} · Board öffnen`}
+        </span>
+      </span>
+    </>
+  );
+  if (z.art === 'sinn') return (
+    <>
+      <span className="hit-icon"><INetz size={15} /></span>
+      <span className="hit-main">
+        <span className="hit-title" translate={z.s.title ? 'no' : undefined}>{z.s.title || '(ohne Titel)'}</span>
+        <span className="hit-snippet">inhaltlich verwandt · {Math.round(z.s.score * 100)} %</span>
+      </span>
+      <span className="hit-board" translate="no">{z.s.boardName}</span>
+    </>
+  );
+  const h = z.h;
+  // M617: beginnt der Ausschnitt mit dem Titel, steht der nicht noch einmal darunter
+  const auszug = h.title && h.snippet.startsWith(h.title) ? h.snippet.slice(h.title.length).trim() : h.snippet;
+  return (
+    <>
+      <span className="hit-icon"><KartenSymbol art={h.node.type} size={15} /></span>
+      <span className="hit-main">
+        <span className="hit-title" translate={h.title ? 'no' : undefined}>{h.title ? <Markiert text={h.title} worte={worte} /> : '(ohne Titel)'}</span>
+        <span className="hit-snippet">
+          {h.archiviert && <span className="hit-archiviert">archiviert</span>}
+          {h.imBild && <span className="hit-im-bild">Treffer im Bild</span>}
+          {h.imDokument && <span className="hit-im-bild" data-taste="treffer-im-dokument">{h.seite ? `Seite ${h.seite}` : 'Im Dokument'}</span>}
+          {h.gescannt && <span className="hit-archiviert" title="Diese PDF hat keine Textebene (vermutlich gescannt) – ihr Inhalt ist nicht durchsuchbar">gescannt, kein Text</span>}
+          <span translate="no"><Markiert text={auszug} worte={worte} /></span>
+        </span>
+      </span>
+      {h.zeit !== undefined && <span className="hit-alter" title={`Zuletzt geändert: ${zeitLang(h.zeit)}`}>{vorWann(h.zeit)}</span>}
+      <span className="hit-board" translate="no">{h.boardName}</span>
+    </>
+  );
 }
 
 export function SearchOverlay() {
@@ -237,13 +304,14 @@ export function SearchOverlay() {
     return () => window.removeEventListener('keydown', onKey);
   }, [setOpen]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return;
     // Fokus hart erzwingen — auch wenn gerade ein anderes Eingabefeld fokussiert war
-    const grab = () => inputRef.current?.focus();
+    // M617: und was bis dahin getippt wurde, ins Feld holen (lib/suchVorab.ts)
+    const grab = () => { inputRef.current?.focus(); const t = suchVorab.text; if (t) { suchVorab.text = ''; setQuery((q) => q + t); } };
     grab();
     const raf = requestAnimationFrame(grab);
-    const t = setTimeout(grab, 80);
+    const t = setTimeout(() => { grab(); suchVorab.da = true; }, 80);
     return () => { cancelAnimationFrame(raf); clearTimeout(t); };
   }, [open]);
 
@@ -251,7 +319,7 @@ export function SearchOverlay() {
   // Nur bei geöffneter Suche bauen — sonst liefe das bei jedem Tastendruck
   // in irgendeiner Karte über alle Boards (Audit PERF-1).
   const entries = useMemo(() => {
-    const list: { boardId: string; boardName: string; node: AppNode; text: string; ocr: string; falt: string; archiviert: boolean; dok?: DokumentText }[] = [];
+    const list: { boardId: string; boardName: string; node: AppNode; text: string; ocr: string; falt: string; eigen: number; umfeld: number; archiviert: boolean; dok?: DokumentText }[] = [];
     if (!open) return list;
     for (const b of boards) {
       for (const n of b.nodes) {
@@ -263,7 +331,9 @@ export function SearchOverlay() {
         const dok = n.type === 'file' ? dokumentText(n) : undefined;
         const inhalt = dok?.seiten.length ? ` ${dokFalt(n.id, dok)}` : '';
         // M534: gefaltet durchsucht (Umlaute, ß) — einmal je Öffnen, nicht je Tastendruck
-        if (text.trim()) list.push({ boardId: b.id, boardName: b.name, node: n, text, ocr, falt: falte(`${text} ${b.name}`) + inhalt, archiviert: !!(b.archived || n.archived), dok });
+        // M617: `eigen` = Länge des Karten-Texts darin, `umfeld` = Ende des Board-Namens (danach der Inhalt des Dokuments)
+        const eigenText = falte(text); const kern = falte(`${text} ${b.name}`);
+        if (text.trim()) list.push({ boardId: b.id, boardName: b.name, node: n, text, ocr, falt: kern + inhalt, eigen: eigenText.length, umfeld: kern.length, archiviert: !!(b.archived || n.archived), dok });
       }
     }
     return list;
@@ -282,13 +352,20 @@ export function SearchOverlay() {
         .slice(0, 15)
         .map(({ e, z }) => {
           const zeilen = e.text.split('\n').map((l) => l.trim()).filter(Boolean);
-          return { boardId: e.boardId, boardName: e.boardName, node: e.node, title: (zeilen[0] ?? '').slice(0, 70), snippet: zeilen.slice(1).join(' ').slice(0, 100), zeit: z };
+          return { rang: RANG.text, boardId: e.boardId, boardName: e.boardName, node: e.node, title: (zeilen[0] ?? '').slice(0, 70), snippet: zeilen.slice(1).join(' ').slice(0, 100), zeit: z };
         });
     }
     if (!q) return [];
     // uFuzzy: outOfOrder=1 → Multi-Token in beliebiger Reihenfolge; M534: auf dem gefalteten Text (Umlaute, ß);
     // Sicherheitsnetz: simple Teilstring-Suche, falls fuzzy nichts liefert
     let resultIdxs = suchIn(entries.map((e) => e.falt), q);
+    // M617: nach der Stelle, an der es passt — Name vor Fließtext vor Board-Name vor ähnlicher Schreibweise; innerhalb bleibt die Relevanz
+    const raenge = new Map(resultIdxs.map((i) => {
+      const e = entries[i];
+      return [i, titelRang(ersteZeile(e.text), q)
+        ?? (enthaeltAlle(e.falt.slice(0, e.eigen), q) || (e.falt.length > e.umfeld && enthaeltAlle(e.falt.slice(e.umfeld), q)) ? RANG.text : enthaeltAlle(e.falt, q) ? RANG.umfeld : RANG.aehnlich)];
+    }));
+    if (!nachZeit) resultIdxs = [...resultIdxs].sort((a, b) => (raenge.get(a) ?? 9) - (raenge.get(b) ?? 9));
 
     // M453: nach Zeit — neueste zuerst, Karten ohne bekannte Änderung ans Ende (Relevanz bleibt die zweite Ordnung)
     if (nachZeit) {
@@ -298,7 +375,8 @@ export function SearchOverlay() {
     const worte = q.split(/\s+/).filter(Boolean).map(falte);
     return resultIdxs.slice(0, 15).map((i) => {
       const e = entries[i];
-      const firstLine = e.text.split('\n').find((l) => l.trim()) ?? '';
+      const firstLine = ersteZeile(e.text);
+      const rang = raenge.get(i) ?? RANG.aehnlich;
       // M452: Steht keines der Suchwörter in Name/Titel/Board, kam der Treffer aus dem Bild — dann zeigt
       // der Ausschnitt die Stelle im erkannten Text und die Zeile sagt es dazu
       const basis = falte(`${e.ocr ? e.text.slice(0, e.text.length - e.ocr.length) : e.text} ${e.boardName}`);
@@ -310,6 +388,7 @@ export function SearchOverlay() {
         const seite = e.dok.seiten[k] ?? '';
         const start = Math.max(0, at - 30);
         return {
+          rang,
           boardId: e.boardId,
           boardName: e.boardName,
           node: e.node,
@@ -328,6 +407,7 @@ export function SearchOverlay() {
       const at = pos > 0 ? gefaltet.stelle[pos] : 0;
       const start = Math.max(0, at - 30);
       return {
+        rang,
         boardId: e.boardId,
         boardName: e.boardName,
         node: e.node,
@@ -412,23 +492,74 @@ export function SearchOverlay() {
 
   // M216: passende Befehle zur Eingabe (nur bei Eingabe, nie im Weg)
   const commands = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q || q === '#' || q.length < 2) return [];
+    const q = query.trim();
+    if (q.length < 2) return [];
     // M381: auch englisch; M534: umlaut- und tippfehlertolerant wie die Karten
+    // M617: Name vor Schlagwort; die Beschreibung („… und Projekte") und ähnliche Schreibweisen nur, wenn sonst kein Befehl passt
     const liste = buildCommands();
-    return suchIn(liste.map((c) => falte(`${c.label} ${c.hint} ${c.alias} ${t(c.label)} ${t(c.hint)} ${t(c.alias)}`)), q).slice(0, 4).map((k) => liste[k]);
+    const mit = liste.flatMap((c) => {
+      const rang = Math.min(titelRang(c.label, q) ?? 9, titelRang(t(c.label), q) ?? 9, schlagwortPasst(`${c.alias} ${t(c.alias)}`, q) ? RANG.schlagwort : 9);
+      return rang < 9 ? [{ c, rang }] : [];
+    });
+    if (!mit.length) {
+      mit.push(...suchIn(liste.map((c) => falte(`${c.label} ${c.hint} ${c.alias} ${t(c.label)} ${t(c.hint)} ${t(c.alias)}`)), q).map((k) => ({ c: liste[k], rang: RANG.aehnlich as number })));
+    }
+    return mit.sort((x, y) => x.rang - y.rang).slice(0, 4);
   }, [query]);
 
   // M312: Das Suchfeld im Baum öffnet diese Suche — also muss sie auch Boards
   // nach Namen finden, nicht nur Karten (vorher filterte der Baum selbst).
   const boardHits = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = query.trim();
     if (!q || q === '#') return [];
     // M534: umlaut- und tippfehlertolerant; archivierte Boards bleiben auffindbar (mit Marke), stehen aber hinten
     const liste = ohneEingang(boards);
-    return suchIn(liste.map((b) => falte(b.name)), q).map((k) => liste[k])
-      .sort((a, b) => Number(!!a.archived) - Number(!!b.archived)).slice(0, 5);
+    return suchIn(liste.map((b) => falte(b.name)), q).map((k) => ({ b: liste[k], rang: titelRang(liste[k].name, q) ?? RANG.aehnlich }))
+      .sort((x, y) => Number(!!x.b.archived) - Number(!!y.b.archived) || x.rang - y.rang).slice(0, 5);
   }, [query, boards]);
+
+  /**
+   * M617: EINE Liste über alle Arten. Die Abschnitte stehen nach ihrem besten Treffer; erst alles, dessen Name passt,
+   * dann Befehle über ein Schlagwort, dann der Fließtext. ↑/↓ gehen durch alle Zeilen, die erste ist vorgewählt.
+   */
+  const abschnitte = useMemo(() => {
+    const zeit = nachZeit;   // „Zuletzt geändert zuerst": die Karten in ihrer Zeit-Folge, am Stück und zuerst
+    const teile: Abschnitt[] = [];
+    const dazu = (kopf: string, rang: number, art: number, zeilen: Zeile[]) => { if (zeilen.length) teile.push({ kopf, ordnung: rang * 10 + art, zeilen }); };
+    const beste = (l: { rang: number }[]) => l[0]?.rang ?? 9;
+    // Ähnliche Schreibweisen helfen beim Vertippen; steht das Gesuchte oft genug wörtlich da, sind sie nur Rauschen („reise" → „Versionen")
+    const woertlich = [...boardHits, ...commands, ...hits].filter((x) => x.rang < RANG.umfeld).length;
+    const ende = woertlich >= 3 ? RANG.umfeld : RANG.aehnlich;
+    for (const [von, bis] of [[0, RANG.titel], [RANG.schlagwort, ende]]) {
+      const drin = <T extends { rang: number }>(l: T[]) => l.filter((x) => x.rang >= von && x.rang <= bis);
+      const bo = drin(boardHits); const be = drin(commands); const ka = zeit ? [] : drin(hits);
+      dazu('Boards', beste(bo), 0, bo.map(({ b }) => ({ art: 'board', id: `b-${b.id}`, b })));
+      dazu('Befehle', beste(be), 1, be.map(({ c }) => ({ art: 'befehl', id: `c-${c.label}`, c })));
+      dazu(von && !zeit && hits.some((h) => h.rang <= RANG.titel) ? 'Weitere Karten' : 'Karten', beste(ka), 2, ka.map((h) => ({ art: 'karte', id: `k-${h.boardId}-${h.node.id}`, h })));
+    }
+    if (zeit) dazu('Karten', -1, 0, hits.map((h) => ({ art: 'karte', id: `k-${h.boardId}-${h.node.id}`, h })));
+    if (query.trim() && query.trim() !== '#') dazu('Nach Bedeutung', 9, 9, semOnly.map((s) => ({ art: 'sinn', id: `s-${s.boardId}-${s.nodeId}`, s })));
+    return teile.sort((a, b) => a.ordnung - b.ordnung);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boardHits, commands, hits, nachZeit, semHits, query]);
+  const zeilen = abschnitte.flatMap((a) => a.zeilen);
+  const wahl = zeilen[Math.min(cursor, zeilen.length - 1)] as Zeile | undefined;
+
+  const ausfuehren = (z: Zeile) => {
+    if (z.art === 'karte') { jump(z.h); return; }
+    setOpen(false);
+    if (z.art === 'befehl') z.c.run();
+    else if (z.art === 'board') { setView('board'); openBoard(z.b.id); }
+    else focusNode(z.s.boardId, z.s.nodeId);
+  };
+
+  // M617: Die gewählte Zeile bleibt ganz im Bild — bei der ersten samt Überschrift darüber
+  const listeRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const l = listeRef.current; if (!l) return;
+    if (cursor === 0) l.scrollTop = 0;
+    else l.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [cursor, query, wahl?.id]);
 
   const queryWorte = query.trim().split(/\s+/).filter(Boolean);
   if (!open) return null;
@@ -439,23 +570,22 @@ export function SearchOverlay() {
         <input
           ref={inputRef}
           placeholder="Karten, Boards und Befehle suchen …"
+          role="combobox" aria-label="Suchen" aria-autocomplete="list" aria-expanded={zeilen.length > 0}
+          aria-controls="such-liste" aria-activedescendant={wahl ? zeilenId(wahl) : undefined}
+          autoComplete="off" autoCorrect="off" spellCheck={false}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
             setCursor(0);
           }}
           onKeyDown={(e) => {
-            if (e.key === 'ArrowDown') { e.preventDefault(); setCursor((c) => Math.min(c + 1, hits.length - 1)); }
-            if (e.key === 'ArrowUp') { e.preventDefault(); setCursor((c) => Math.max(c - 1, 0)); }
+            if (e.nativeEvent.isComposing) return;
+            if (e.key === 'ArrowDown') { e.preventDefault(); setCursor((c) => Math.max(0, Math.min(c + 1, zeilen.length - 1))); }
+            if (e.key === 'ArrowUp') { e.preventDefault(); setCursor((c) => Math.max(Math.min(c, zeilen.length - 1) - 1, 0)); }
             // M206: Strg+Enter fragt das Gehirn, statt zum Treffer zu springen
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && canAsk) { e.preventDefault(); void ask(); return; }
-            if (e.key === 'Enter' && hits[cursor]) { jump(hits[cursor]); return; }
-            // M523: Ohne Kartentreffer führt Enter den ersten Befehl aus bzw. öffnet das erste Board — vorher tat Enter
-            // dann nichts, Befehle waren mit der Tastatur nur über Tab zu erreichen
-            if (e.key === 'Enter' && !hits.length) {
-              if (commands[0]) { e.preventDefault(); setOpen(false); commands[0].run(); }
-              else if (boardHits[0]) { e.preventDefault(); setOpen(false); setView('board'); openBoard(boardHits[0].id); }
-            }
+            // M617: Enter tut, was die hervorgehobene Zeile sagt — Board, Befehl oder Karte (vorher immer die erste Karte)
+            if (e.key === 'Enter' && wahl) { e.preventDefault(); ausfuehren(wahl); }
           }}
         />
         {canAsk && query.trim().length >= 3 && query.trim() !== '#' && (
@@ -496,78 +626,25 @@ export function SearchOverlay() {
             )}
           </div>
         )}
-        {query.trim() !== '#' && (
-          <div className="search-sortierung">
-            <button type="button" className={nachZeit ? 'an' : ''} aria-pressed={nachZeit} data-taste="suche-nach-zeit"
-              title={nachZeit ? 'Wieder nach Relevanz ordnen' : 'Treffer nach der letzten Änderung ordnen – ohne Suchwort: die zuletzt geänderten Karten'}
-              onClick={() => { setNachZeit((v) => !v); setCursor(0); inputRef.current?.focus(); }}>
-              Zuletzt geändert zuerst
-            </button>
-          </div>
-        )}
         {((query.trim() && query.trim() !== '#') || (!query.trim() && nachZeit)) && (
-          <div className="search-results">
-            {commands.length > 0 && (
-              <div className="search-cmds">
-                <div className="search-sem-head">⌘ Befehle</div>
-                {commands.map((c, i) => (
+          <div className="search-results" id="such-liste" role={zeilen.length ? 'listbox' : undefined} aria-label={zeilen.length ? 'Treffer' : undefined} ref={listeRef}>
+            {zeilen.length === 0 && <div className="search-empty" role="status">{query.trim() ? 'Keine Treffer' : 'Noch keine Karte mit bekanntem Änderungsdatum – das kommt mit der nächsten Änderung.'}</div>}
+            {abschnitte.map((a, k) => (
+              <div key={a.kopf} role="group" aria-labelledby={`such-kopf-${k}`} className={a.zeilen[0].art === 'sinn' ? 'search-sem' : a.zeilen[0].art === 'karte' ? 'search-karten' : 'search-cmds'}>
+                <div className="search-sem-head" id={`such-kopf-${k}`}>{a.kopf}</div>
+                {a.zeilen.map((z) => (
                   <button
-                    key={c.label}
-                    className={`search-cmd${!hits.length && i === 0 ? ' active' : ''}`}
-                    title={c.hint}
-                    onClick={() => { setOpen(false); c.run(); }}
+                    key={z.id} id={zeilenId(z)} type="button" role="option" aria-selected={z === wahl} tabIndex={-1}
+                    className={`${z.art === 'karte' || z.art === 'sinn' ? 'search-hit' : 'search-cmd'}${z === wahl ? ' active' : ''}`}
+                    title={z.art === 'befehl' ? z.c.hint : undefined} data-taste={z.art === 'board' ? 'suche-board' : undefined}
+                    // M617: erst bei Bewegung — lag der ruhende Zeiger über der Liste, nahm er beim Tippen die Vorwahl an sich
+                    onMouseMove={() => { if (z !== wahl) setCursor(zeilen.indexOf(z)); }}
+                    onClick={() => ausfuehren(z)}
                   >
-                    <span className="hit-main">
-                      <span className="hit-title">{c.label}</span>
-                      <span className="hit-snippet">{c.hint}</span>
-                    </span>
+                    <TrefferZeile z={z} worte={queryWorte} />
                   </button>
                 ))}
               </div>
-            )}
-            {boardHits.length > 0 && (
-              <div className="search-cmds">
-                <div className="search-sem-head">Boards</div>
-                {boardHits.map((b, i) => (
-                  <button
-                    key={b.id}
-                    className={`search-cmd${!hits.length && !commands.length && i === 0 ? ' active' : ''}`}
-                    title="Board öffnen"
-                    onClick={() => { setOpen(false); setView('board'); openBoard(b.id); }}
-                  >
-                    <span className="hit-main">
-                      <span className="hit-title" translate="no"><Markiert text={b.name} worte={queryWorte} /></span>
-                      <span className="hit-snippet">
-                        {b.archived && <span className="hit-archiviert">archiviert</span>}
-                        {`${zahlWort(b.nodes.length, 'Karte', 'Karten')} · Board öffnen`}
-                      </span>
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-            {hits.length === 0 && commands.length === 0 && boardHits.length === 0 && <div className="search-empty">{query.trim() ? 'Keine Treffer' : 'Noch keine Karte mit bekanntem Änderungsdatum – das kommt mit der nächsten Änderung.'}</div>}
-            {hits.map((h, i) => (
-              <button
-                key={`${h.boardId}-${h.node.id}`}
-                className={`search-hit ${i === cursor ? 'active' : ''}`}
-                onMouseEnter={() => setCursor(i)}
-                onClick={() => jump(h)}
-              >
-                <span className="hit-icon"><KartenSymbol art={h.node.type} size={15} /></span>
-                <span className="hit-main">
-                  <span className="hit-title" translate={h.title ? 'no' : undefined}>{h.title ? <Markiert text={h.title} worte={queryWorte} /> : '(ohne Titel)'}</span>
-                  <span className="hit-snippet">
-                    {h.archiviert && <span className="hit-archiviert">archiviert</span>}
-                    {h.imBild && <span className="hit-im-bild">Treffer im Bild</span>}
-                    {h.imDokument && <span className="hit-im-bild" data-taste="treffer-im-dokument">{h.seite ? `Seite ${h.seite}` : 'Im Dokument'}</span>}
-                    {h.gescannt && <span className="hit-archiviert" title="Diese PDF hat keine Textebene (vermutlich gescannt) – ihr Inhalt ist nicht durchsuchbar">gescannt, kein Text</span>}
-                    <span translate="no"><Markiert text={h.snippet} worte={queryWorte} /></span>
-                  </span>
-                </span>
-                {h.zeit !== undefined && <span className="hit-alter" title={`Zuletzt geändert: ${zeitLang(h.zeit)}`}>{vorWann(h.zeit)}</span>}
-                <span className="hit-board" translate="no">{h.boardName}</span>
-              </button>
             ))}
           </div>
         )}
@@ -577,26 +654,18 @@ export function SearchOverlay() {
             <span translate="no">{gescannte.slice(0, 3).map((e) => (e.node.type === 'file' ? (e.node.data.titel?.trim() || e.node.data.name) : '')).join(', ')}{gescannte.length > 3 ? ' …' : ''}</span>
           </div>
         )}
-        {semOnly.length > 0 && query.trim() && query.trim() !== '#' && (
-          <div className="search-results search-sem">
-            <div className="search-sem-head">Nach Bedeutung</div>
-            {semOnly.map((h) => (
-              <button
-                key={`sem-${h.boardId}-${h.nodeId}`}
-                className="search-hit"
-                onClick={() => { setOpen(false); focusNode(h.boardId, h.nodeId); }}
-              >
-                <span className="hit-icon"><INetz size={15} /></span>
-                <span className="hit-main">
-                  <span className="hit-title" translate={h.title ? 'no' : undefined}>{h.title || '(ohne Titel)'}</span>
-                  <span className="hit-snippet">inhaltlich verwandt · {Math.round(h.score * 100)} %</span>
-                </span>
-                <span className="hit-board" translate="no">{h.boardName}</span>
-              </button>
-            ))}
+        {query.trim() !== '#' && (
+          <div className="search-footer" title="Sucht in allen Boards, tippfehlertolerant, auch ohne Umlaute">
+            {/* M617: eine Zeile; Tasten nur, wo es welche gibt (CSS) */}
+            <span className="such-tasten">↑↓ wählen · Enter öffnet · # Tags · Esc schließt</span>
+            <span className="such-umfang">{dokAn ? 'auch im Inhalt von PDFs' : 'in allen Boards'}</span>
+            <button type="button" className={`such-zeit${nachZeit ? ' an' : ''}`} aria-pressed={nachZeit} data-taste="suche-nach-zeit"
+              title={nachZeit ? 'Wieder nach Relevanz ordnen' : 'Treffer nach der letzten Änderung ordnen – ohne Suchwort: die zuletzt geänderten Karten'}
+              onClick={() => { setNachZeit((v) => !v); setCursor(0); inputRef.current?.focus(); }}>
+              Zuletzt geändert zuerst
+            </button>
           </div>
         )}
-        <div className="search-footer">↑↓ navigieren · Enter springt zur Karte · # zeigt alle Tags · Esc schließt · sucht in allen Boards, tippfehlertolerant, auch ohne Umlaute{dokAn ? ' · auch im Inhalt von PDFs und Dokumenten' : ''}{brainOn ? ' · findet auch nach Bedeutung' : ''}</div>
       </div>
     </div>
   );

@@ -267,7 +267,7 @@ pruefe('F1 Der ausgelesene Text steht nicht im localStorage-Stand', !/Quartalsbe
 console.log('\n════ E: Neuladen ohne erneutes Auslesen ════');
 // Zurück auf das Board ohne Dokumente — sonst lädt die Vorschau der PDF-Karte pdf.js ohnehin
 await suche(P, 'Start');
-await P.click('.search-cmds button[title="Board öffnen"]:has-text("Start")');
+await P.click('.search-cmds [data-taste="suche-board"]:has-text("Start")');
 await warteBis(P, () => P.evaluate(() => !!document.querySelector('.react-flow__node[data-id="n1"]') && !document.querySelector('.react-flow__node[data-id="f1"]')), 10000);
 await P.waitForTimeout(1500);   // der Stand ist gespeichert
 anfragen = [];

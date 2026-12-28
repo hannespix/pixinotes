@@ -16,7 +16,7 @@
 import { flushPersist, inDerived, isImportedState, leeresStartboard, NOTIZ_EXTERN, ohneLeseschutz, ohneStartboard, runDerived, persistHaken, setzeGruppe, setzeKartenSperren, useBoard, verlaufAbgrenzen, type BoardDoc, type GastRecht, type Space } from '../store';
 import { loadFile, saveFile } from './fileStore';
 import { supabaseKonfig } from './kontoSupabase';
-import { checkKontoRemote, kontoAnfrage, loadKonto, mitGeteiltBereich, stempel } from './kontoSync';
+import { type Geschrieben, checkKontoRemote, kontoAnfrage, loadKonto, mitGeteiltBereich, stempel } from './kontoSync';
 // M459: Kanäle, Anwesende, Sperren und „wer bin ich" liegen in lib/liveStand.ts (fürs Starten ohne den Abgleich) —
 // hier gefüllt und weitergereicht
 import {
@@ -593,6 +593,7 @@ async function holen(boardId: string, vorSchreiben = false): Promise<void> {
   // zu schreiben. Eine Notiz unter dem Cursor übernimmt den Text an Ort und Stelle (NOTIZ_EXTERN, M364).
   if (!vorSchreiben && st0.activeId === boardId && Date.now() - letzteAenderung < 1500) { setTimeout(() => void abgleichen(boardId), 1600); return; }
   let g: Gelesen | null;
+  const angefragt = performance.now();
   try { g = await rpc<Gelesen | null>('gast_lesen', { p_token: e.token }); } catch { return; }
   if (!g) { beendet(boardId); return; }
   let fremd: BoardDoc;
@@ -612,7 +613,15 @@ async function holen(boardId: string, vorSchreiben = false): Promise<void> {
   // darf nie von selbst auf den Server des Besitzers wandern. Der Link lässt sich jederzeit neu öffnen.
   if (!lokal || !lokal.gastLink) { beendetStill(boardId); return; }
   const neu = mischen(boardId, basis, fremd) ?? fremd;
-  { const k = kette(boardId); k.wartend.clear(); k.ohneVersion.length = 0; k.hinterherSeit = 0; k.spruenge = 0; k.abgleichAm = Date.now(); }
+  {
+    const k = kette(boardId);
+    // M617: Was während des Lesens über den Kanal kam, steckt vielleicht noch nicht im gelesenen Stand — es bleibt und wird
+    // gleich angehängt. Vorher ging es hier verloren, bis zum nächsten Kontrollblick (~20 s).
+    for (const v of [...k.wartend.keys()]) if (v <= g.version) k.wartend.delete(v);
+    k.ohneVersion = k.ohneVersion.filter((x) => x.am >= angefragt);
+    k.hinterherSeit = 0; k.spruenge = 0; k.abgleichAm = Date.now();
+    if (k.wartend.size || k.ohneVersion.length) laufBald(boardId);
+  }
   basisSetzen(boardId, fremd);
   const m = lesen();
   if (m[boardId]) { m[boardId] = { ...m[boardId], version: g.version, rolle: g.rolle, recht: rechtAus(g.optionen), ...(g.kanal ? { kanal: g.kanal } : {}) }; schreiben(m); }
@@ -665,7 +674,7 @@ function beendetStill(boardId: string): void {
 // außer der Reihe, wartet es kurz auf das fehlende Glied; bleibt die Lücke, holt ein voller Abgleich den Stand.
 interface Glied { v: number; vor: number; p?: Patch; eigen?: boolean }
 interface Kette {
-  wartend: Map<number, Glied>; ohneVersion: Patch[]; hinterherSeit: number; blickAm: number;
+  wartend: Map<number, Glied>; ohneVersion: { p: Patch; am: number }[]; hinterherSeit: number; blickAm: number;
   /** Änderungen ohne Nummer, die seit dem letzten vollen Abgleich gezeigt wurden (Geräte mit Konto schreiben das
    *  ganze Board und kennen die Nummer nicht). So viele Nummern darf die Kette überspringen. */
   spruenge: number;
@@ -695,7 +704,7 @@ async function kettenLauf(boardId: string): Promise<void> {
   if (!basisAlt) { abgleichBald(boardId); return; }
   let basis = basisAlt; let version = e.version; let fremdes = false; let zuGross = false;
   // Änderungen ohne Nummer (von Geräten mit Konto): gleich zeigen; die Kette darf entsprechend viele Nummern überspringen
-  for (const p of k.ohneVersion.splice(0)) { basis = patchAnwenden(basis, p); fremdes = true; k.spruenge += 1; }
+  for (const { p } of k.ohneVersion.splice(0)) { basis = patchAnwenden(basis, p); fremdes = true; k.spruenge += 1; }
   for (;;) {
     let g: Glied | undefined;
     for (const x of k.wartend.values()) if (x.vor === version) { g = x; break; }
@@ -735,7 +744,7 @@ function deltaEmpfangen(boardId: string, inhalt: unknown, sonst: () => void): vo
   const k = kette(boardId);
   if (typeof d?.v === 'number' && typeof d.vor === 'number') {
     if (d.v > e.version) k.wartend.set(d.v, { v: d.v, vor: d.vor, ...(p ? { p } : {}) });
-  } else if (p) k.ohneVersion.push(p);
+  } else if (p) k.ohneVersion.push({ p, am: performance.now() });
   else { abgleichBald(boardId); return; }
   laufBald(boardId);
 }
@@ -1015,7 +1024,7 @@ const kontoStandVon = (b: BoardDoc | undefined): BoardDoc | undefined => {
  * Erkennung verlorener Nachrichten durcheinander (m366 E).
  *   alt = zuletzt bekannter Stand · neu = Stand nach dem Abgleich · offen = Kennungen mit eigener, offener Änderung
  */
-const eigenOffen = new Map<string, Set<string>>();     // boardId → „n:<Karte>", „e:<Kante>", „d:<Strich>", „c:<Kommentar>"
+const eigenOffen = new Map<string, Map<string, number>>();     // boardId → „n:<Karte>", „e:<Kante>", „d:<Strich>", „c:<Kommentar>" → wann (M617)
 const ohneAnsicht = (x: unknown): string => {
   const { selected: _s, dragging: _d, measured: _m, ...rest } = x as Record<string, unknown>;
   return JSON.stringify(rest);
@@ -1023,20 +1032,21 @@ const ohneAnsicht = (x: unknown): string => {
 /** Ein Mensch hat hier etwas geändert: merken, was */
 function eigenesMerken(boardId: string, vor: BoardDoc, neu: BoardDoc): void {
   let offen = eigenOffen.get(boardId);
+  const wann = performance.now();
   const liste = <T extends { id: string }>(a: T[] | undefined, n: T[] | undefined, art: string): void => {
     if (a === n) return;
     const mA = new Map((a ?? []).map((x) => [x.id, x]));
     for (const x of n ?? []) {
       const y = mA.get(x.id); mA.delete(x.id);
       if (y === x || (y && ohneAnsicht(x) === ohneAnsicht(y))) continue;     // nur ausgewählt, gemessen, gezogen: keine Änderung
-      if (!offen) { offen = new Set(); eigenOffen.set(boardId, offen); }
-      offen.add(art + x.id);
+      if (!offen) { offen = new Map(); eigenOffen.set(boardId, offen); }
+      offen.set(art + x.id, wann);
     }
-    for (const id of mA.keys()) { if (!offen) { offen = new Set(); eigenOffen.set(boardId, offen); } offen.add(art + id); }   // gelöscht
+    for (const id of mA.keys()) { if (!offen) { offen = new Map(); eigenOffen.set(boardId, offen); } offen.set(art + id, wann); }   // gelöscht
   };
   liste(vor.nodes, neu.nodes, 'n:'); liste(vor.edges, neu.edges, 'e:'); liste(vor.drawings, neu.drawings, 'd:'); liste(vor.comments, neu.comments, 'c:');
 }
-function fremdesAlsBekannt(alt: BoardDoc, neu: BoardDoc, offen: Set<string> | undefined): BoardDoc {
+function fremdesAlsBekannt(alt: BoardDoc, neu: BoardDoc, offen: ReadonlyMap<string, number> | undefined): BoardDoc {
   if (!offen?.size) return neu;
   const liste = <T extends { id: string }>(a: T[] | undefined, n: T[] | undefined, art: string): T[] => {
     const mA = new Map((a ?? []).map((x) => [x.id, x]));
@@ -1071,13 +1081,17 @@ function deltaFuerKonto(boardId: string, sonst: () => void): void {
   if (!kontoKanal.has(boardId)) { sonst(); return; }
   kontoPruefenBald(boardId);
 }
-/** Nach dem eigenen Schreiben ins Konto: Was sich an den geteilten Boards geändert hat, in den Kanal geben */
-function kontoAenderungenSenden(): void {
+/** Nach dem eigenen Schreiben ins Konto: Was sich an den geteilten Boards geändert hat, in den Kanal geben.
+ *  M617: Was während des Schreibens dazukam, reist schon mit (die anderen sehen es eher), gilt aber noch nicht als bekannt:
+ *  Der Server hat es noch nicht, und wer ihn gerade jetzt liest, nimmt es wieder zurück. Mit dem Schreiben, das es sichert,
+ *  geht es darum noch einmal hinaus — vorher meldete das nichts mehr, und die Änderung fehlte bis zum Kontrollblick. */
+function kontoAenderungenSenden(g: Geschrieben | null): void {
   for (const id of kontoKanal.keys()) {
     const jetzt = kontoStand(id);
     if (!jetzt) continue;
-    const vorher = letzterStand.get(id);
-    letzterStand.set(id, jetzt);
+    const von = (l: BoardDoc[] | undefined) => kontoStandVon(l?.find((b) => b.id === id));
+    const vorher = von(g?.gegen) ?? letzterStand.get(id);
+    letzterStand.set(id, von(g?.boards) ?? jetzt);
     if (!vorher) { kanaele.get(id)?.senden('stand', {}); continue; }
     const p = patchAus(vorher, jetzt);
     // M509: Look und Hintergrund sind Felder des Boards — ein Patch kennt sie nicht; dann holen die anderen den Stand
@@ -1417,9 +1431,14 @@ export function initGastSync(): void {
   // M388: Das Netz ist wieder da → liegengebliebenes Schreiben der Gast-Boards gleich nachholen
   window.addEventListener('online', () => { for (const id of Object.keys(lesen())) { netzVersuche.delete(id); schreibenBald(id); } });
   window.addEventListener('pixinotes:konto-verbunden', () => void kontoKanaele());
-  window.addEventListener('pixinotes:konto-geschrieben', () => {
-    kontoAenderungenSenden();
-    eigenOffen.clear();       // was offen war, ist jetzt geschrieben und im Kanal
+  window.addEventListener('pixinotes:konto-geschrieben', (e) => {
+    const g = (e as CustomEvent<Geschrieben | null>).detail;
+    kontoAenderungenSenden(g);
+    // was bis dahin offen war, ist jetzt geschrieben und im Kanal
+    for (const [id, offen] of eigenOffen) {
+      for (const [k, wann] of offen) if (!g || wann <= g.am) offen.delete(k);
+      if (!offen.size) eigenOffen.delete(id);
+    }
     void anhaengeFreigeben();
   });
   // M384: Gast mit Konto — Anhänge der geteilten Boards nachziehen: wenn eine Karte dazukommt, wenn der Besitzer

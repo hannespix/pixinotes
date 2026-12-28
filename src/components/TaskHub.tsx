@@ -57,6 +57,15 @@ function merkePuls(auf: boolean) {
   try { localStorage.setItem(PULS_KEY, auf ? '1' : '0'); } catch { /* privates Fenster */ }
 }
 
+/** M617: „Dieses Board" oder „Alle Boards" — Vorliebe dieses Geräts, wie der Puls oben */
+const UMFANG_KEY = 'pn-aufgaben-umfang';
+const startUmfang = (): string => {
+  let v: string | null = null;
+  try { v = localStorage.getItem(UMFANG_KEY); } catch { /* privates Fenster */ }
+  return v ? (v === 'alle' ? 'all' : AKTIV) : useBoard.getState().tasksAusUebersicht ? 'all' : AKTIV;
+};
+const merkeUmfang = (v: string) => { try { localStorage.setItem(UMFANG_KEY, v === 'all' ? 'alle' : 'board'); } catch { /* privates Fenster */ } };
+
 function bucketOf(t: TaskRef, todayIso: string): Bucket {
   if (!t.due) return 'none';
   if (t.urgency === 'overdue') return 'overdue';
@@ -85,8 +94,12 @@ export function TaskHub() {
   // M231: Voreinstellung ist das AKTIVE Board, nicht das ganze Werkzeug.
   // Wer die Zentrale öffnet, arbeitet gerade an einem Board — 56 Aufgaben aus
   // allen Bereichen sind an der Stelle keine Übersicht, sondern eine Wand
-  // (User-Report). „Alle Boards" steht direkt darunter weiter bereit.
-  const [boardFilter, setBoardFilter] = useState(AKTIV);
+  // (User-Report).
+  // M617: Die Spalte sagt „Aufgaben 55", die Ansicht zeigte 6 und erklärte es nicht. Jetzt steht der Umfang als
+  // Umschalter mit beiden Zahlen über der Liste, und die eigene Wahl (dieses Board / alle) gilt auch beim nächsten Mal.
+  // Ohne Wahl: vom Board aus dieses Board, aus der Übersicht alle — dort liegt kein Board vor einem.
+  const [boardFilter, setBoardFilterRoh] = useState(startUmfang);
+  const setBoardFilter = (v: string) => { setBoardFilterRoh(v); if (v === AKTIV || v === 'all') merkeUmfang(v); };
   const [personFilter, setPersonFilter] = useState('all');
   const [groupByPerson, setGroupByPerson] = useState(false);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -104,10 +117,8 @@ export function TaskHub() {
   // M227: Der Puls merkt sich seinen Zustand. Zugeklappt ist die Voreinstellung —
   // wer ihn aber täglich liest, soll ihn nicht täglich neu aufklappen müssen.
   const [pulseOpen, setPulseOpen] = useState(pulsStand);
-  // M231: Beim Öffnen zurück auf das aktive Board. Wer während einer Sitzung
-  // bewusst auf „alle Boards" stellt, behält das — beim nächsten Öffnen zählt
-  // aber wieder, woran gerade gearbeitet wird.
-  useEffect(() => { if (open) setBoardFilter(AKTIV); }, [open]);
+  // M231/M617: Beim Öffnen gilt der gemerkte Umfang; ein einzelnes anderes Board bleibt nicht eingestellt.
+  useLayoutEffect(() => { if (open) setBoardFilterRoh(startUmfang()); }, [open]);
   useEffect(() => {
     if (!open || !brainOn) { setDigest([]); return; }
     let gone = false;
@@ -173,6 +184,7 @@ export function TaskHub() {
   // gerade offene Board, alles andere steht schon direkt drin.
   const boardId = boardFilter === AKTIV ? activeId : boardFilter;
   const aktivName = boards.find((b) => b.id === activeId)?.name ?? 'Aktives Board';
+  const hierOffen = allTasks.filter((t) => t.boardId === activeId).length;
   const versteckteFilter =
     // Das aktive Board ist seit M231 der Normalfall — es zählt nicht als
     // „versteckter" Filter, sonst leuchtete der Trichter dauerhaft und die
@@ -479,17 +491,12 @@ export function TaskHub() {
     <div ref={wurzel} tabIndex={-1} className={`taskhub${filtersOpen ? ' filters-open' : ''}`} role="dialog" aria-label="Aufgaben">
       <div className="taskhub-head">
         <h2>Aufgaben</h2>
-        {/* M231: Der Umfang gehört in den Kopf. Auf schmalen Schirmen liegt die
-            Board-Auswahl hinter dem Trichter — ohne diesen Zusatz wüsste man
-            nicht, dass gerade nur ein Board gezeigt wird. */}
         <span className="taskhub-meta">
-          {`${zahlWort(tasks.length, 'Aufgabe', 'Aufgaben')} angezeigt`}{boardFilter !== 'all'
-            ? ` · ${boardFilter === AKTIV ? aktivName : boards.find((b) => b.id === boardFilter)?.name ?? 'Board'}`
-            : ' · alle Boards'}{overdue > 0 ? ` · ${overdue} überfällig` : ''}
+          {`${zahlWort(tasks.length, 'Aufgabe', 'Aufgaben')} angezeigt`}{overdue > 0 ? ` · ${overdue} überfällig` : ''}
         </span>
         <span className="taskhub-actions">
           {canAskNotify && (
-            <button onClick={enableNotifications} title="Erinnerungen zusätzlich als System-Benachrichtigung"><IBell size={14} /> Benachrichtigungen</button>
+            <button onClick={enableNotifications} title="Erinnerungen zusätzlich als System-Benachrichtigung"><IBell size={14} /><span className="th-label"> Benachrichtigungen</span></button>
           )}
           {aiReady(ai) && (
             <button disabled={aiBusy} onClick={planWeek} title="KI erstellt aus den offenen Aufgaben ein Wochen-Briefing als Notiz auf dem aktiven Board"><IWand size={14} /><span className="th-label"> Woche planen</span></button>
@@ -558,10 +565,38 @@ export function TaskHub() {
         </div>
       )}
 
+      {/* M617: zwei Zeilen — oben, WORAUS (dieses Board, alle, ein anderes; Suche), unten, WAS davon (Zeit, Schlagwort, Person).
+          Vorher standen Auswahlfelder und Suche verstreut in drei Zeilen. */}
+      <div className="taskhub-filters th-umfang-zeile">
+        <span className="th-umfang" role="group" aria-label="Umfang">
+          <button className={boardFilter === AKTIV ? 'on' : ''} aria-pressed={boardFilter === AKTIV} data-taste="aufgaben-board"
+            onClick={() => setBoardFilter(AKTIV)} title="Nur Aufgaben des Boards, an dem du gerade arbeitest">
+            <span className="th-umfang-name" translate="no">{aktivName}</span><b>{hierOffen}</b>
+          </button>
+          <button className={boardFilter === 'all' ? 'on' : ''} aria-pressed={boardFilter === 'all'} data-taste="aufgaben-alle"
+            onClick={() => setBoardFilter('all')} title="Aufgaben aller Boards">
+            <span className="th-umfang-name">Alle Boards</span><b>{allTasks.length}</b>
+          </button>
+        </span>
+        <select className={`th-board th-adv${boardFilter !== 'all' && boardFilter !== AKTIV ? ' on' : ''}`} value={boardFilter === 'all' || boardFilter === AKTIV ? '' : boardFilter}
+          onChange={(e) => setBoardFilter(e.target.value || AKTIV)} title="Nach Board filtern">
+          <option value="">Anderes Board</option>
+          {boards.filter((b) => b.id !== activeId).map((b) => <option key={b.id} value={b.id} translate="no">{b.name}</option>)}
+        </select>
+        <span className="th-search th-adv">
+          <ISearch size={13} />
+          <input
+            placeholder="In Aufgaben suchen …"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </span>
+      </div>
+
       {/* Filter (T1) — inkl. „Mein Tag"-Fokusliste (M115) */}
       <div className="taskhub-filters">
         {([['all', 'Alle'], ['myday', `Mein Tag${myDay.size > 0 ? ` (${myDay.size})` : ''}`], ['today', 'Heute'], ['overdue', 'Überfällig']] as const).map(([f, label]) => (
-          <button key={f} className={`th-chip ${filter === f ? 'on' : ''}`} onClick={() => setFilter(f)}>{label}</button>
+          <button key={f} className={`th-chip ${filter === f ? 'on' : ''}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>{label}</button>
         ))}
         {/* M227: Der Trichter existiert nur auf schmalen Schirmen (CSS, kein JS-
             Breakpoint) — am Telefon standen hier fünf Bedienelemente in drei
@@ -578,15 +613,16 @@ export function TaskHub() {
           <IFilter size={13} />
           {versteckteFilter > 0 && <span className="th-funnel-n">{versteckteFilter}</span>}
         </button>
-        {/* M231: Reihenfolge ist Absicht — erst das aktive Board (Voreinstellung),
-            dann alle, dann die einzelnen. Der häufigste Fall steht oben. */}
-        <select className="th-board th-adv" value={boardFilter} onChange={(e) => setBoardFilter(e.target.value)} title="Nach Board filtern">
-          <option value={AKTIV}>Aktives Board – {aktivName}</option>
-          <option value="all">Auf allen Boards</option>
-          {boards.map((b) => <option key={b.id} value={b.id} translate="no">{b.name}</option>)}
-        </select>
+        <span className="th-luecke" />
+        {/* M617: #tags als Auswahl wie die Personen — als Chips wuchs die Leiste mit jedem Schlagwort um eine Zeile */}
+        {tags.length > 0 && (
+          <select className={`th-board th-adv${tagFilter ? ' on' : ''}`} value={tagFilter ?? ''} onChange={(e) => setTagFilter(e.target.value || null)} title="Nach #tag filtern">
+            <option value="">Alle #tags</option>
+            {tags.map((tag) => <option key={tag} value={tag} translate="no">#{tag}</option>)}
+          </select>
+        )}
         {persons.length > 0 && (
-          <select className="th-board th-adv" value={personFilter} onChange={(e) => setPersonFilter(e.target.value)} title="Nach Person filtern (Ticket-Zuständigkeit / Gantt-Ressource)">
+          <select className={`th-board th-adv${personFilter !== 'all' ? ' on' : ''}`} value={personFilter} onChange={(e) => setPersonFilter(e.target.value)} title="Nach Person filtern (Ticket-Zuständigkeit / Gantt-Ressource)">
             <option value="all">Alle Personen</option>
             {persons.map((p) => <option key={p} value={p} translate="no">{p}</option>)}
           </select>
@@ -594,31 +630,12 @@ export function TaskHub() {
         {persons.length > 0 && (
           <button
             className={`th-chip th-adv ${groupByPerson ? 'on' : ''}`}
+            aria-pressed={groupByPerson}
+            aria-label="Nach Person gruppieren"
             onClick={() => setGroupByPerson((g) => !g)}
             title="Nach Person gruppieren – wer macht was?"
-          ><IUsers size={13} /></button>
+          ><IUsers size={14} /></button>
         )}
-      </div>
-
-      {/* Suche + #Tag-Filter (M114) */}
-      <div className="taskhub-filters th-searchrow">
-        <span className="th-search">
-          <ISearch size={13} />
-          <input
-            placeholder="In Aufgaben suchen …"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </span>
-        {tags.map((tag) => (
-          <button
-            key={tag}
-            className={`th-chip ${tagFilter === tag ? 'on' : ''}`}
-            translate="no"
-            onClick={() => setTagFilter((t) => (t === tag ? null : tag))}
-            title={`Nur Aufgaben mit #${tag}`}
-          >#{tag}</button>
-        ))}
       </div>
 
       {/* Schlaue Schnell-Eingabe (T3/M114) */}
@@ -648,10 +665,10 @@ export function TaskHub() {
         <div className="taskhub-empty">
           {filter === 'all' && boardFilter === 'all'
             ? 'Nichts offen! Neue Aufgaben entstehen aus Kanban-Tickets und Checklisten in Notizen – oder oben per Schnell-Eingabe.'
-            : filter === 'all' && boardFilter === AKTIV && allTasks.length > 0
+            : filter === 'all' && boardFilter === AKTIV && !versteckteFilter && allTasks.length > 0
               // M231: Der häufigste Leerfall seit der neuen Voreinstellung —
               // hier ist nichts, anderswo schon. Das gehört dazugesagt.
-              ? `Auf „${aktivName}" ist nichts offen. Über die Board-Auswahl siehst du alle Boards (${zahlWort(allTasks.length, 'Aufgabe', 'Aufgaben')}).`
+              ? `Auf „${aktivName}" ist nichts offen.`
               : 'Keine Aufgaben in dieser Ansicht.'}
         </div>
       ) : (
@@ -695,7 +712,8 @@ export function TaskHub() {
                           {myDay.has(t.key) && <span className="task-myday-mark" title={'In „Mein Tag" vorgenommen'}><ISonne size={12} /></span>}
                           {t.who && !groupByPerson && <span className="task-who" translate="no" title="Zuständig">{t.who}</span>}
                           {t.due && <span className={`task-due urgency-${t.urgency}`}>{formatDueShort(t.due)}</span>}
-                          <span className="task-board" translate="no">{t.boardName}</span>
+                          {/* M617: der Board-Name nur, wo er etwas sagt — nicht in jeder Zeile desselben Boards */}
+                          {boardFilter === 'all' && <span className="task-board" translate="no">{t.boardName}</span>}
                           <span className="task-caret" aria-hidden="true">{open ? '▴' : '▾'}</span>
                         </div>
 
@@ -760,6 +778,12 @@ export function TaskHub() {
             </section>
           ))}
         </div>
+      )}
+      {/* M617: Die Einschränkung steht auch am Ende der Liste — mit dem Weg zu allen */}
+      {boardFilter !== 'all' && allTasks.length > allTasks.filter((t) => t.boardId === boardId).length && (
+        <button className="th-alle-zeigen" data-taste="aufgaben-alle-zeigen" onClick={() => { setBoardFilter('all'); wurzel.current?.scrollTo({ top: 0 }); }}>
+          {`Alle Boards zeigen (${zahlWort(allTasks.length, 'Aufgabe', 'Aufgaben')})`}
+        </button>
       )}
       {/* „Heute geschafft" (M114): Erledigt-Protokoll + Wochen-Balken */}
       {(() => {

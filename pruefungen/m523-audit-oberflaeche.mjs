@@ -530,7 +530,7 @@ await teil(async () => {
   const { P, ctx } = await seite({ sprache: 'en' });
   await P.keyboard.press('Alt+t'); await P.waitForSelector('.taskhub');
   await P.waitForTimeout(400);
-  await P.locator('.taskhub select').first().selectOption('all');
+  await P.locator('[data-taste="aufgaben-alle"]').click();   // M617: „Alle Boards“ ist ein Umschalter, kein Auswahlfeld mehr
   await P.waitForSelector('.task-due');
   const fristen = [...new Set(await P.locator('.task-due').allInnerTexts())];
   pruefe('L3 Fristen englisch: „in 3 d" statt „in 3 T."', fristen.some((f) => /· in \d+ d$/.test(f)) && !fristen.some((f) => /T\.$|Tagen|heute|morgen|überfällig/.test(f)), fristen.slice(0, 6).join(' | '));

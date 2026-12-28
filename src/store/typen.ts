@@ -267,6 +267,8 @@ export interface BoardState {
   settingsSection: string | null;
   /** Aufgaben-Zentrale (✅): eigene Ansicht statt Board */
   tasksOpen: boolean;
+  /** M617: aus der Übersicht geöffnet — dann zeigt die Zentrale ohne eigene Wahl alle Boards */
+  tasksAusUebersicht: boolean;
   setTasksOpen: (open: boolean) => void;
   /** M202: Teilen-Dialog für ausgewählte Karten (null = zu) — nicht persistiert */
   shareCards: string[] | null;
