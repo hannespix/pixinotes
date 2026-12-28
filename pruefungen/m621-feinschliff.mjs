@@ -10,6 +10,8 @@
  *   T  Baum links: das vorige Projekt klappt zu, von Hand geöffnete bleiben, das eigene lässt sich zuklappen.
  *   F  Aufklapper in Fenster und Fehlerkasten haben einen sichtbaren Fokusring.
  *   G  Zielkarte eines Pfeils ausgewählt: nur der Auswahlrahmen, kein Gold dicht darin.
+ *   K  Pfeil anklicken: wählt nur aus, Entf löscht sofort, Rückgängig holt ihn zurück; geschrieben wird erst im Schild. Maus
+ *      und Finger, mit und ohne Beschriftung; neben der Mitte liegt kein unsichtbarer Knopf.
  *   N  Fristen: „nächster/kommenden <heutiger Wochentag>" ist nie heute, der bloße Wochentag schon (jeder Tag der Woche).
  */
 // Läuft aus dem Repository: `node werkzeug/alle-pruefungen.mjs m621`
@@ -24,7 +26,7 @@ import { warteBis, stabil, ansichtRuhig, gespeichert } from './warten.mjs';
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const DIST = process.env.PN_DIST ?? path.join(REPO, 'dist');
 const PORT = 5621 + Number(process.env.PN_PORT_VERSATZ || 0);
-const NUR = process.env.M621_NUR ?? 'DBSUPTFGN';
+const NUR = process.env.M621_NUR ?? 'DBSUPTFGNK';
 let ok = 0; let bad = 0;
 const pruefe = (n, gut, info = '') => {
   if (gut) { ok += 1; console.log(`  ✓ ${n}`); } else { bad += 1; console.log(`  ✗ ${n} ${typeof info === 'string' ? info : JSON.stringify(info)}`); }
@@ -48,8 +50,8 @@ const kante = (id, source, target, label = '') => ({ id, source, target, type: '
 const brett = (id, nodes, edges = []) => ({ id, name: `Board ${id}`, comments: [], drawings: [], nodes, edges });
 const stand = (boards, spaces) => ({ boards, spaces: spaces ?? [{ id: 's1', name: 'A', projects: [{ id: 'p1', name: 'P', boardIds: boards.map((b) => b.id) }] }], activeId: boards[0].id, view: 'board' });
 
-async function seite(st, { dunkel = false, design, einst = {}, breite = 1440 } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: breite, height: 900 }, deviceScaleFactor: 1, locale: 'de-DE', colorScheme: dunkel ? 'dark' : 'light', reducedMotion: 'reduce', serviceWorkers: 'block' });
+async function seite(st, { dunkel = false, design, einst = {}, breite = 1440, finger = false } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: breite, height: 900 }, deviceScaleFactor: 1, locale: 'de-DE', colorScheme: dunkel ? 'dark' : 'light', reducedMotion: 'reduce', serviceWorkers: 'block', hasTouch: finger, isMobile: finger });
   await ctx.addInitScript(([st, e]) => {
     if (sessionStorage.getItem('da')) return; sessionStorage.setItem('da', '1');
     if (!st) return;
@@ -266,6 +268,39 @@ if (NUR.includes('G')) {
   await licht('z'); const vonZ = await rand();
   pruefe('G1 von der ersten Karte aus trägt das Ziel den goldenen Rand; selbst gewählt nur den Auswahlrahmen', gold(vonA) && !gold(vonZ), { vonA, vonZ });
   await ctx.close();
+}
+
+/* ═══════════════ K: Pfeil anklicken ═══════════════ */
+if (NUR.includes('K')) {
+  console.log('\n════ K: Pfeil anklicken, Entf, Rückgängig ════');
+  for (const finger of [false, true]) {
+    const wer = finger ? 'Finger' : 'Maus';
+    const { ctx, P } = await seite(stand([brett('b1', [nz('a', 0, 0), nz('b', 480, 0), nz('c', 0, 240), nz('d', 480, 240)], [kante('leer', 'a', 'b'), kante('text', 'c', 'd', 'ja')])]), { finger, breite: finger ? 820 : 1440 });
+    await P.waitForFunction(() => document.querySelectorAll('.react-flow__edge-path').length === 2);
+    const druck = async (x, y) => { if (finger) await P.touchscreen.tap(x, y); else { await P.mouse.move(x - 40, y); await P.mouse.move(x, y, { steps: 8 }); await P.mouse.click(x, y); } };
+    /** Punkt auf dem Pfeil: Anteil seiner Länge, dazu Bildschirm-Punkte nach rechts */
+    const auf = (id, t, dx = 0) => P.evaluate(([id, t, dx]) => { const p = document.querySelector(`.react-flow__edge[data-id="${id}"] .react-flow__edge-path`); const m = p.getScreenCTM(); const q = p.getPointAtLength(p.getTotalLength() * t); return [q.x * m.a + m.e + dx, q.y * m.d + m.f]; }, [id, t, dx]);
+    const lage = () => P.evaluate(() => ({ da: [...document.querySelectorAll('.react-flow__edge')].map((e) => e.dataset.id).sort().join(), gewaehlt: [...document.querySelectorAll('.react-flow__edge.selected')].map((e) => e.dataset.id).join(), tippt: document.activeElement?.matches('input, textarea, [contenteditable="true"]') ?? false }));
+    const bis = (soll) => warteBis(async () => (await lage()).da === soll, { ms: 4000 });
+    const loesen = async () => { await P.keyboard.press('Escape'); await druck(finger ? 410 : 720, 700); await warteBis(async () => !(await lage()).gewaehlt, { ms: 4000 }); };
+    // Mitte, neben der Mitte (dort lagen unsichtbare Knöpfe), nahe am Ende; am beschrifteten Pfeil neben dem Schild
+    for (const [id, t, dx, wo] of [['leer', 0.5, 0, 'Mitte, ohne Beschriftung'], ['leer', 0.5, 16, 'neben der Mitte, ohne Beschriftung'], ['leer', 0.2, 0, 'am Anfang, ohne Beschriftung'], ['text', 0.25, 0, 'neben dem Schild, mit Beschriftung'], ...(finger ? [['text', 0.5, 0, 'aufs Schild, mit Beschriftung']] : [])]) {
+      await druck(...await auf(id, t, dx)); await warteBis(async () => (await lage()).gewaehlt === id, { ms: 4000 }); await stabil(() => lage().then((x) => JSON.stringify(x)), { ruhe: 250 });
+      const l = await lage();
+      await P.keyboard.press('Delete'); await bis(id === 'leer' ? 'text' : 'leer'); const weg = await lage();
+      await P.keyboard.press('Control+z'); await bis('leer,text'); const zurueck = await lage();
+      pruefe(`K1 ${wer}, ${wo}: wählt nur aus, Entf löscht, Rückgängig holt zurück`, l.da === 'leer,text' && l.gewaehlt === id && !l.tippt && weg.da === (id === 'leer' ? 'text' : 'leer') && zurueck.da === 'leer,text', { l, weg, zurueck });
+      await loesen();
+    }
+    // Geschrieben wird im Schild des gewählten Pfeils
+    await druck(...await auf('leer', 0.5)); await warteBis(async () => (await lage()).gewaehlt === 'leer', { ms: 4000 }); const vorher = (await lage()).tippt;
+    const plus = await P.locator('.edge-label.selected .edge-label-text').boundingBox(); await P.waitForTimeout(500);   // zwei einzelne Tipps, kein Doppeltipp
+    await druck(plus.x + plus.width / 2, plus.y + plus.height / 2); await P.locator('.edge-label-input').waitFor({ timeout: 4000 }).catch(() => null);
+    await P.keyboard.type('nein'); await P.keyboard.press('Enter');
+    pruefe(`K2 ${wer}: ein Klick ins Schild des gewählten Pfeils beschriftet ihn`, !vorher && !!(await warteBis(() => P.locator('.edge-label', { hasText: 'nein' }).count(), { ms: 4000 })));
+    if (!finger) { await loesen(); await druck(...await auf('text', 0.5)); pruefe('K3 Maus: ein Klick auf die sichtbare Beschriftung ändert sie sofort (M618)', !!(await warteBis(async () => (await lage()).tippt, { ms: 4000 }))); }
+    await ctx.close();
+  }
 }
 
 /* ═══════════════ N: Wochentage lesen (an jedem Tag der Woche, unabhängig von heute) ═══════════════ */
