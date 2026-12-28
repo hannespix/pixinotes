@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { PfeilNeuPunkt } from '../PfeilNeuPunkt';
+import { WeitStelle } from './WeitStelle';
 import { Handle, NodeResizer, Position, useReactFlow, useUpdateNodeInternals } from '@xyflow/react';
 import { mutedHistory, runDerived, selectActiveBoard, useBoard } from '../../store';
 import { useKarteFestId } from '../../store/selektoren';   // M531 (direkt: store.ts behält seine Namen, m480)
@@ -540,6 +541,8 @@ export function CardShell({ id, className, children, selected, minWidth = 170, m
           onClick={(e) => { e.stopPropagation(); fitOnce(); }}
         >⤢</button>
       )}
+      {/* M620: Titel im weiten Zoom — steht vor dem Körper, damit das Stylesheet ihn daran zurücktreten lässt */}
+      <WeitStelle id={id} klasse={className} stil={style} />
       <div ref={bodyRef} className={`card-body ${className ?? ''}${alsKachel ? ' kachel' : ''}`} style={style}>
         {alsKachel && kachelNode
           ? <Kachel node={kachelNode} onAuf={() => setKachel([id], false)} onOeffnen={() => oeffneKarte(useBoard.getState().activeId, id)} />

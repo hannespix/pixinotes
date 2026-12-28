@@ -156,6 +156,8 @@ console.log('\n════ C: Tablet ════');
   await P.locator('.sel-toolbar button[aria-label*="Mehr"], .sel-toolbar button[aria-label*="Weitere"]').first().tap(); await P.waitForSelector('.sel-menu-fixed'); await P.waitForTimeout(350);
   const m = await P.evaluate(() => { const r = document.querySelector('.sel-menu-fixed').getBoundingClientRect(); const k = document.querySelector('.focus-head').getBoundingClientRect(); const erster = document.querySelector('.sel-menu-fixed button').getBoundingClientRect(); const oben = document.elementFromPoint(erster.left + 20, erster.top + erster.height / 2); return { top: r.top, bottom: r.bottom, kopf: k.bottom, vh: innerHeight, ersterFrei: !!oben?.closest('.sel-menu-fixed') }; });
   pruefe('C1 Kartenmenü im Fokus: ganz im Bild, unter der Kopfzeile, der erste Eintrag ist antippbar', m.top >= m.kopf && m.bottom <= m.vh && m.ersterFrei, JSON.stringify(m));
+  // M620: Am Finger stehen die Farben der Notiz hinter dem eigenen Knopf „Farbe" der Leiste, nicht mehr im ⋯
+  await P.locator('.sel-toolbar [data-taste="notiz-farbe"]').tap(); await P.waitForSelector('.sel-menu-fixed .sel-farbe'); await P.waitForTimeout(350);
   const farbe = await P.evaluate(() => { const r = document.querySelector('.sel-menu-fixed .sel-farbe').getBoundingClientRect(); return [r.width, r.height]; });
   pruefe('C2 Farbpunkte im Menü: am Finger mindestens 36 Punkte', farbe[0] >= 36 && farbe[1] >= 36, farbe.join('×'));
   await P.keyboard.press('Escape'); await P.keyboard.press('Escape'); await P.waitForTimeout(500);

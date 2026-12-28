@@ -62,3 +62,19 @@ export function modulAusschnitt(flaeche: DOMRect, karte: { x: number; y: number;
     x: links - flaeche.left + rand + Math.max(0, (platzX - karte.w * zoom) / 2) - karte.x * zoom,
     y: oben - flaeche.top + rand + Math.max(0, (platzY - karte.h * zoom) / 2) - karte.y * zoom };
 }
+
+/**
+ * M620: Ränder beim Einpassen. Ein Viertel der Fläche als Rand ist am Rechner Luft; am Telefon blieben links und rechts je
+ * 41 von 412 Punkten leer, und die Karten waren entsprechend kleiner. Auf schmaler Fläche zählt jeder Punkt: fester,
+ * knapper Rand, und oben und unten genau der Platz, den Kopfleiste und Dock brauchen (ein hohes Board verschwand sonst
+ * darunter). `sonst`: der bisherige Anteil für breite Fenster.
+ */
+export function einpassRand(sonst: number) {
+  const b = window.innerWidth;
+  if (b > 900) return sonst;
+  const kante = (sel: string) => document.querySelector(sel)?.getBoundingClientRect();
+  const kopf = Math.max(kante('.topbar')?.bottom ?? 0, kante('.tabs:not(.spalte)')?.bottom ?? 0);
+  const px = (n: number) => `${Math.round(n)}px` as const;
+  return { x: px(einpassSeite()), top: px(Math.min(kopf, window.innerHeight / 3) + 14), bottom: px(Math.min(window.innerHeight - (kante('.dock')?.top ?? window.innerHeight), window.innerHeight / 3) + 14) };
+}
+export const einpassSeite = () => (window.innerWidth <= 640 ? 14 : 28);

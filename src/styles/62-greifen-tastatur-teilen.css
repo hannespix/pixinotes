@@ -99,6 +99,45 @@ html[data-alles-zeigen] .react-flow__node.selectable.selected:focus-visible { ou
 .edge-opts-row { zoom: var(--pn-inv, 1); }
 html[data-alles-zeigen] [data-weit] .react-flow__node { outline: none !important; }
 
+/* M620: Weiter Zoom — jede Karte zeigt ihren Titel in Bildschirm-Größe (WeitTitel.tsx: 11 bis 13 Punkte, so viele Zeilen,
+   wie hineinpassen); ihr Inhalt tritt dahinter zurück. Er bleibt im Baum und lesbar für Vorleseprogramme (Deckkraft, nicht
+   `visibility`). Textkarten („blatt") nehmen ihre eigene Fläche als Grund (sticky-*), Module („kopf") decken nur ihre
+   Kopfzeile ab — Spalten, Balken und Raster darunter sagen weiter, was es ist. Nicht in der Rahmen-Reise und in Aufnahmen. */
+.weit-halt { display: none; }
+[data-weit] .weit-halt { display: block; position: absolute; inset: 0; z-index: 1; overflow: hidden; border-radius: var(--r); pointer-events: none; }
+.weit-titel {
+  position: relative; box-sizing: border-box; color: var(--ink);
+  padding: calc(3px * var(--pn-inv, 1)) calc(5px * var(--pn-inv, 1));
+  font-size: calc(var(--weit-px) * 1px * var(--pn-inv, 1)); line-height: 1.18; font-weight: 600; letter-spacing: 0;
+}
+.weit-titel:not([class*='sticky-']) { background: var(--surface-card); }
+/* Auf dem Papier der Notiz (sticky-*, eigene Farbe) gilt deren Schrift: dunkle Tinte, weiß folgt dem Thema, eigene Farbe
+   bringt ihre lesbare Schrift mit (lib/lesbareSchrift.ts) */
+[data-weit] .weit-titel[class*='sticky-']:not(.sticky-white, .schrift-eigen) { color: var(--auf-farbe-dunkel); }
+[data-weit] .weit-titel.schrift-eigen { color: var(--notiz-schrift); }
+[data-weit] .weit-titel > span {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--weit-zeilen); overflow: hidden;
+  overflow-wrap: anywhere; hyphens: auto; -webkit-hyphens: auto; hyphenate-limit-chars: 9 4 4;
+}
+/* Unter dem Titel läuft der Inhalt weich aus — sonst schnitte seine Kante mitten durch eine Zeile oder ein Ticket */
+[data-weit] .weit-titel::after {
+  content: ''; position: absolute; left: 0; right: 0; top: 100%; height: calc(8px * var(--pn-inv, 1)); background: inherit;
+  -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000, transparent);
+}
+/* Der Rollbalken der Notiz bleibt mit der Maus greifbar (M346), der Titel macht ihm Platz. Am Finger ist die Karte hier nur
+   Griff und Knopf (Tipp öffnet sie) — dort nähme er dem Titel ein Viertel der Breite. */
+[data-weit] .weit-halt ~ .note-mehr { opacity: 0; }
+.card-shell[data-rollt] .weit-titel { padding-right: calc(14px * var(--pn-inv, 1)); }
+@media (pointer: coarse) {
+  .card-shell[data-rollt] .weit-titel { padding-right: calc(5px * var(--pn-inv, 1)); }
+  html:not([data-alles-zeigen], [data-rahmen-reise]) [data-weit] .weit-halt ~ .note-spur { display: none; }
+}
+/* Klebende Kopfzeilen und Spalten im Modul (eigener z-index) gehören hinter den Titel */
+[data-weit] .weit-halt + .card-body { isolation: isolate; }
+[data-weit] .weit-halt.blatt + .card-body > * { opacity: .4; }
+:is(html[data-alles-zeigen], html[data-rahmen-reise]) [data-weit] .weit-halt { display: none; }
+:is(html[data-alles-zeigen], html[data-rahmen-reise]) [data-weit] .weit-halt.blatt + .card-body > * { opacity: 1; }
+
 /* M344: Fanglinien beim Ziehen — magenta wie in Figma, Strichstärke in Bildschirm-Größe */
 .fanglinie { position: absolute; background: #ff2d87; pointer-events: none; z-index: 4000; }
 .fanglinie.v { width: calc(1px * var(--pn-inv, 1)); margin-left: calc(-0.5px * var(--pn-inv, 1)); }
