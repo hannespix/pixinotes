@@ -342,9 +342,13 @@
   padding: 5px 7px; background: rgba(20, 18, 14, 0.5); color: #fff;
   opacity: 0; transition: opacity 0.15s;
 }
-.image-card:hover :is(.bild-lupe-auf, .bild-bearbeiten-auf), .react-flow__node.selected :is(.bild-lupe-auf, .bild-bearbeiten-auf) { opacity: 1; }
+/* M622: beim Zeigen mit der Maus und mit den Werkzeugen der gewählten Karte (⋮, „Bearbeiten") — zum Ansehen liegt nichts auf dem Bild */
+:is(.bild-lupe-auf, .bild-bearbeiten-auf):focus-visible,
+.board-wrap[data-werkzeuge] .react-flow__node.selected :is(.bild-lupe-auf, .bild-bearbeiten-auf) { opacity: 1; }
+@media (hover: hover) { .image-card:hover :is(.bild-lupe-auf, .bild-bearbeiten-auf) { opacity: 1; } }
 :is(.bild-lupe-auf, .bild-bearbeiten-auf):hover { background: rgba(20, 18, 14, 0.75); }
 @media (pointer: coarse) {
-  /* Am Finger gibt es kein Hovern — dort steht der Knopf dauerhaft da */
-  :is(.bild-lupe-auf, .bild-bearbeiten-auf) { opacity: 0.85; min-height: 32px; min-width: 32px; }
+  :is(.bild-lupe-auf, .bild-bearbeiten-auf) { min-height: 32px; min-width: 32px; }
+  /* Unsichtbar heißt am Finger auch: nicht da (ein Tipp aufs Bild soll nicht zufällig den Bild-Editor öffnen) */
+  .board-wrap:not([data-werkzeuge]) :is(.bild-lupe-auf, .bild-bearbeiten-auf):not(:focus-visible), .react-flow__node:not(.selected) :is(.bild-lupe-auf, .bild-bearbeiten-auf) { pointer-events: none; }
 }

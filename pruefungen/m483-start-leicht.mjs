@@ -16,6 +16,7 @@ import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import http from 'node:http';
 import { extname, join } from 'node:path';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
@@ -76,6 +77,7 @@ const teil = (name) => jsAssets().some((f) => f.startsWith(`${name}-`));
 const karten = (P) => P.locator('.react-flow__node').count();
 const waehle = async (P, id) => {
   await P.locator(`.react-flow__node[data-id="${id}"]`).click({ position: { x: 12, y: 6 } });
+  await werkzeugeHolen(P);
   return P.waitForSelector('.sel-toolbar, .sel-toolbar-dock', { state: 'visible', timeout: 5000 }).then(() => true, () => false);
 };
 
@@ -106,6 +108,7 @@ console.log('\n════ B: Bei Bedarf ════');
   pruefe('B1 eine Karte wählen: die Auswahl-Leiste erscheint', await waehle(P, 'n1'));
   pruefe('B2 … und sie kam als eigener Teil nach', teil('SelectionToolbar'));
   // B3 Teilen-Dialog aus der Leiste
+  await werkzeugeHolen(P);
   await P.locator('.sel-toolbar button[aria-label="Teilen"], .sel-toolbar-dock button[aria-label="Teilen"]').first().click();
   const teilen = await P.waitForSelector('.share-cards-modal', { state: 'visible', timeout: 5000 }).then(() => true, () => false);
   pruefe('B3 „Teilen" öffnet den Teilen-Dialog (nachgeladen)', teilen && teil('ShareCardsModal'));

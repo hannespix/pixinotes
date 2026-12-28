@@ -47,6 +47,8 @@ import { PortalCard } from './nodes/PortalCard';
 import { FrameCard } from './nodes/FrameCard';
 import { EdgeMarkerDefs, LabeledEdge } from './LabeledEdge';
 import { focusable } from './FocusSheet';
+import { werkzeuge } from '../lib/werkzeuge';
+import { tippSperre } from '../lib/tippSperre';
 import { ErrorBoundary } from './ErrorBoundary';
 
 /**
@@ -406,6 +408,8 @@ export function Board() {
    *  Fläche und legte dort eine leere Notiz an (oder öffnete die Karte darunter). Ein Doppelklick gehört dem Board nur, wenn
    *  beide Klicks hier unten waren. */
   const druecke = useRef(0);
+  const druckArt = useRef('');   // M622: Finger, Stift oder Maus beim letzten Druck
+  const gewaehltVor = useRef<string | null>(null);   // M622: die gewählte Karte unter dem Finger, wie sie VOR dem Druck war
   useLayoutEffect(() => { druecke.current = 0; }, [activeId]);
   /**
    * M617: Erstes Aufschlagen — eingepasst bleiben, bis die Karten ihre endgültige Größe haben. React Flow passt einmal ein,
@@ -1054,9 +1058,13 @@ export function Board() {
     const wrap = zoomWrapRef.current;
     if (!wrap) return;
     const laden = () => { if (!zg.current) void zgLaden(); };
+    // M622: Griffe am Kartenrand (lib/randNaehe.ts) — ebenfalls erst mit der ersten Mausbewegung über der Fläche
+    let randAus: (() => void) | undefined; let da = true;
+    const rand = (e: PointerEvent) => { void import('../lib/randNaehe').then((m) => { if (da) randAus = m.randNaeheAn(wrap, e); }, () => null); };
+    wrap.addEventListener('pointerover', rand, { capture: true, once: true });
     wrap.addEventListener('pointerover', laden, { capture: true, once: true });
     wrap.addEventListener('pointerdown', laden, { capture: true, once: true });
-    return () => { wrap.removeEventListener('pointerover', laden, { capture: true }); wrap.removeEventListener('pointerdown', laden, { capture: true }); };
+    return () => { da = false; randAus?.(); wrap.removeEventListener('pointerover', rand, { capture: true }); wrap.removeEventListener('pointerover', laden, { capture: true }); wrap.removeEventListener('pointerdown', laden, { capture: true }); };
   }, [zgLaden]);
   const ziehBeginnen = useCallback((node: Node) => {
     zieh.current = null;
@@ -1431,7 +1439,7 @@ export function Board() {
         }
         const lage = intern?.internals.positionAbsolute ?? node.position;
         const mass = sizeOf(node);
-        const ziel = modulAusschnitt(flaeche, { ...lage, w: width || mass.w, h: height || mass.h }, anzRef.current);
+        const ziel = modulAusschnitt(flaeche, { ...lage, w: width || mass.w, h: height || mass.h }, anzRef.current, pendingFocus.griffe);
         clearPendingFocus();
         if (!ziel) return;
         if (pendingFocus.markieren !== false) onNodesChange(
@@ -1446,6 +1454,7 @@ export function Board() {
           // Die Griffe bekommen ihr richtiges Maß, bevor sie mit der Auswahl erscheinen.
           zoomMelden(ziel.zoom, true);
           markieren();
+          if (pendingFocus.griffe) werkzeuge(true);   // M622: „Größe, Pfeile“ aus der offenen Karte
         });
       };
       bild = requestAnimationFrame(() => { bild = requestAnimationFrame(fliegen); });
@@ -1785,38 +1794,39 @@ export function Board() {
     // M325: Ein STIFT-Tipp ist ein Klick wie mit der Maus (Cursor setzen, Haken,
     // Karte wählen) — nicht der Finger-Tipp, der am Tablet das Blatt öffnet.
     const stift = (e.nativeEvent as PointerEvent).pointerType === 'pen';
-    if (e.shiftKey || stift || !(isPhoneFocus() || st0.fokusEinKlick) || !oeffneFokus(node)) return;
+    if (e.shiftKey || stift || !(isPhoneFocus() || st0.fokusEinKlick)) return;
+    if (!oeffneFokus(node)) {
+      // M622: Was nicht aufgeht (Form, Verweis, Rahmen), holt am Finger mit dem zweiten Tipp seine Werkzeuge. Ein Knopf darin
+      // tut weiter seine eigene Sache. (`gewaehltVor`: war die Karte schon vor diesem Tipp gewählt?)
+      if (isPhoneFocus() && !st0.focusCard && gewaehltVor.current === node.id && !(e.target as HTMLElement).closest?.('button, a[href], input, select, textarea')) werkzeuge(true);
+      return;
+    }
     // M519: Traf der öffnende Tipp einen Verweis der verkleinerten Karte (Telefonnummer, E-Mail, Web), ging die Karte auf
     // UND der Wähldialog bzw. die Seite — ein Tipp, zwei Wirkungen. Der Tipp, der öffnet, öffnet nur.
     if ((e.target as HTMLElement).closest?.('a[href]')) e.preventDefault();
-    // M521: Doppeltipp — der zweite Tipp kam an, während die Karte schon aufging, und traf, was dann unter dem Finger
-    // lag (im Kanban verschob er ein Ticket oder löschte eine Spalte). Eine halbe Sekunde lang gehört kein Tipp dem
-    // Inhalt: so lange fährt die Kamera ohnehin noch. Gemessen wird an der Zeit der EREIGNISSE, nicht mit einer Uhr —
-    // das Aufgehen der Karte kann den Browser länger beschäftigen, der zweite Tipp wartet dann schon in der Schlange.
-    const t0 = e.timeStamp;
-    const arten = ['pointerdown', 'pointerup', 'click', 'dblclick'];
-    // M617: … und an derselben Stelle. Ein Doppeltipp trifft, wo der erste traf; wer sich vertippt hat und gleich oben auf ✕
-    // geht, dessen Tipp wurde eine halbe Sekunde lang verschluckt (Nachtlauf m614 H2: die Karte blieb offen).
-    const { clientX: x0, clientY: y0 } = e;
-    let unten = false;   // der Druck dieses Tipps wurde geschluckt — dann auch sein Loslassen und sein Klick
-    const stopp = (ev: Event) => {
-      if (ev.type === 'pointerdown') unten = ev.timeStamp - t0 < 500 && Math.hypot((ev as PointerEvent).clientX - x0, (ev as PointerEvent).clientY - y0) < 48;
-      if (!unten) { if (ev.type === 'pointerdown') for (const a of arten) window.removeEventListener(a, stopp, true); return; }
-      ev.stopPropagation(); ev.preventDefault();
-    };
-    for (const a of arten) window.addEventListener(a, stopp, true);
+    tippSperre(e);   // M521/M617: der zweite Tipp eines Doppeltipps gehört nicht dem Inhalt
   }, [oeffneFokus]);
 
   // M612: dasselbe für Knöpfe, die beim öffnenden Tipp mitliefen: Traf er in der verkleinerten E-Mail-Karte einen Anhang,
   // „Antworten" oder eine Frist, ging die Karte auf UND die Datei wurde geladen (bzw. das Mail-Programm sprang an). Ein
   // Verweis lässt sich hinterher noch aufhalten (M519, oben) – die Handlung eines Knopfs ist dann schon geschehen. Bereiche
   // mit data-tipp-oeffnet bekommen den Tipp darum gar nicht erst; die offene Karte und die Maus sind unberührt.
+  // M622: Auch der Inhalt selbst: Der erste Fingertipp holt die Karte nur zum Lesen nach vorn, erst der zweite setzt den
+  // Cursor, wählt einen Tag oder eine Zelle. Vorher fuhr mit dem Öffnen die Bildschirmtastatur aus (`onDruckVorab` hält eine
+  // schon wache Notiz davon ab), und im Wochenplan legte derselbe Tipp gleich einen Eintrag an. Knöpfe und Häkchen wirken.
+  const nurLesend = (el: HTMLElement | null) => isPhoneFocus() && druckArt.current === 'touch' && !!el?.closest?.('.react-flow__node')
+    && !el.closest('input, select, textarea, label, button, a[href]');
+  const onDruckVorab = (e: React.MouseEvent) => {
+    const st = useBoard.getState();
+    const el = e.target as HTMLElement;
+    if (st.cardFocus && !st.focusCard && nurLesend(el) && el.closest('.note-editor')) e.preventDefault();
+  };
   const onTippVorab = useCallback((e: React.MouseEvent) => {
     const el = e.target as HTMLElement | null;
-    if (!el?.closest?.('[data-tipp-oeffnet] button') || useBoard.getState().focusCard) return;
-    const id = el.closest('.react-flow__node')?.getAttribute('data-id');
+    if (!(el?.closest?.('[data-tipp-oeffnet] button') || nurLesend(el)) || useBoard.getState().focusCard) return;
+    const id = el?.closest('.react-flow__node')?.getAttribute('data-id');
     const node = id ? getInternalNode(id)?.internals.userNode : undefined;
-    if (!node) return;
+    if (!node || !focusable(node as AppNode)) return;   // Form, Verweis, Rahmen: dort wirkt der Tipp wie immer
     onNodeClick(e, node);
     if (useBoard.getState().focusCard) e.stopPropagation();
   }, [onNodeClick, getInternalNode]);
@@ -2090,7 +2100,12 @@ export function Board() {
         eingangZielWeg();
         karte?.setAttribute('data-eingang-ziel', '');
       }}
-      onPointerDownCapture={() => { druecke.current += 1; }}
+      onPointerDownCapture={(e) => {
+        druecke.current += 1;
+        druckArt.current = e.pointerType;
+        const id = (e.target as Element).closest?.('.react-flow__node.selected')?.getAttribute('data-id');
+        gewaehltVor.current = id && !e.shiftKey ? id : null;
+      }}
       onDoubleClick={handleDoubleClick}
       onTouchEnd={handleTouchEnd}
     >
@@ -2144,6 +2159,7 @@ export function Board() {
         onNodeDragStart={onNodeDragStart}
         onNodeClick={onNodeClick}
         onClickCapture={onTippVorab}
+        onMouseDownCapture={onDruckVorab}
         onNodeDoubleClick={onNodeDoubleClick}
         onNodeDrag={onNodeDrag}
         onNodeDragStop={onNodeDragStop}

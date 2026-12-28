@@ -1,0 +1,64 @@
+/* ================= M622: Erst lesen, dann bearbeiten =================
+   Eine Auswahl hat zwei Stufen (lib/werkzeuge.ts). Ruhig: nur der dünne Rand und ein kleiner ⋮ daneben. Mit den Werkzeugen
+   (`data-werkzeuge` an der Fläche: ⋮, „Bearbeiten", Rechtsklick, mehrere Karten) kommen Leiste, Griffe, ＋ und Drehknopf.
+   Mit der Maus zeigen sie sich außerdem am Kartenrand (`data-rand` am Knoten, lib/randNaehe.ts) — greifbar sind Größe und ＋
+   dort immer, auch bevor sie sichtbar sind. Am Finger gibt es keinen Rand zum Zeigen: Ohne Werkzeuge ist dort nichts, was
+   einen Wisch abfangen könnte. */
+:is(.react-flow__resize-control.handle, .karte-eck-griff) { opacity: 0; transition: opacity .12s ease; }
+.react-flow__node[data-rand] :is(.react-flow__resize-control.handle, .karte-eck-griff),
+.board-wrap[data-werkzeuge] :is(.react-flow__resize-control.handle, .karte-eck-griff) { opacity: 1; }
+.dreh-knopf { opacity: 0; }
+.react-flow__node[data-rand] .dreh-knopf, .dreh-knopf:focus-visible,
+.board-wrap[data-werkzeuge] .dreh-knopf { opacity: 1; }
+/* Wer das Board nur überquert, streift viele Ränder: an einer nicht gewählten Karte kommen die ＋ einen Moment später */
+.react-flow__node:not(.selected)[data-rand] .pn-handle { transition-delay: .12s; }
+@media (hover: none) {
+  .board-wrap:not([data-werkzeuge]) :is(.react-flow__resize-control, .karte-eck-griff, .dreh-knopf) { display: none; }
+}
+/* Offene Karte am Finger: keine Größen-Griffe, auch nicht mit den Werkzeugen. Am Telefon füllt sie den Schirm (M519); am
+   Tablet zoomte die Kamera bei jedem Zug nach — man zog an der Ecke, und die Karte blieb scheinbar gleich groß. */
+@media (pointer: coarse) {
+  .focus-mode .react-flow__node.pn-focused :is(.react-flow__resize-control, .karte-eck-griff, .dreh-knopf) { display: none; }
+}
+/* Der Verschiebe-Griff: beim Zeigen auf die Karte ein leiser Strich, am Rand und mit den Werkzeugen die Pille (wie am Finger,
+   M620). Die Greiffläche ist in jedem Zustand dieselbe. */
+.react-flow__node:not([data-rand], .dragging) .card-grip { background: none; box-shadow: none; }
+.react-flow__node:not([data-rand], .dragging) .card-grip > svg { display: none; }
+.react-flow__node:not([data-rand], .dragging) .card-grip::after {
+  content: ''; width: 26px; height: 4px; border-radius: 2px; background: var(--muted); opacity: .5;
+}
+.board-wrap[data-werkzeuge] .react-flow__node.selected .card-grip { background: var(--surface); box-shadow: var(--chrome-shadow); }
+.board-wrap[data-werkzeuge] .react-flow__node.selected .card-grip > svg { display: block; }
+.board-wrap[data-werkzeuge] .react-flow__node.selected .card-grip::after { content: none; }
+@media (hover: hover) and (pointer: fine) {
+  .react-flow__node:not(:hover, .dragging, [data-rand]) .card-grip::after { content: none; }
+}
+
+/* „Größe, Pfeile“ in der offenen Karte (SelectionToolbar.tsx) */
+.sel-toolbar button.sel-griffe { width: auto; display: inline-flex; align-items: center; gap: 6px; padding-inline: 10px; font-size: 13px; white-space: nowrap; }
+@media (max-width: 420px) { .sel-toolbar button.sel-griffe { padding-inline: 8px; } .sel-griffe > svg { display: none; } }
+
+/* ⋮ neben der gewählten Karte (KartenKnopf.tsx) — bildschirmgroß in jeder Zoomstufe */
+.karten-knopf-anker { pointer-events: none; }
+.karten-knopf {
+  zoom: var(--pn-anz, 1); pointer-events: auto; display: block; width: 28px; height: 28px; padding: 0; border: none; background: none; cursor: pointer;
+  color: var(--muted);
+}
+.karten-knopf > span {
+  display: grid; place-items: center; width: 100%; height: 100%; box-sizing: border-box;
+  background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--r); box-shadow: var(--chrome-shadow);
+}
+.karten-knopf:hover { color: var(--ink); }
+.karten-knopf:hover > span { background: var(--surface-2); }
+.karten-knopf[aria-expanded='true'] { color: var(--accent-strong); }
+.karten-knopf[aria-expanded='true'] > span { background: var(--accent-soft); border-color: var(--accent); }
+.karten-knopf:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r); }
+/* Am Finger 44 Punkte zum Treffen, zu sehen sind 34 */
+@media (pointer: coarse) {
+  .karten-knopf { width: 44px; height: 44px; }
+  .karten-knopf > span { width: 34px; height: 34px; margin: 5px; }
+  .karten-knopf:focus-visible { outline-offset: -3px; }
+}
+/* Beim Ziehen einer Karte ist er nicht im Weg */
+.board-wrap[data-zug] .karten-knopf { opacity: 0; }
+@media print { .karten-knopf { display: none; } }

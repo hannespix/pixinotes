@@ -253,8 +253,7 @@ dl.leer-wege dd { margin: 0; }
   color: inherit;
 }
 .shape-handle { opacity: 0 !important; }
-.shape-wrap:hover .shape-handle { opacity: 1 !important; }
-@media (hover: none) { .react-flow__node.selected .shape-handle { opacity: 1 !important; } }
+.react-flow__node[data-rand] .shape-handle, .board-wrap[data-werkzeuge] .react-flow__node.selected .shape-handle { opacity: 1 !important; }
 /* Während des Verbindens leuchten auch Form-Anschlüsse als Ziele auf —
    das !important oben würde die allgemeine M112-Regel sonst ausstechen */
 .react-flow:has(.react-flow__connectionline) .shape-handle { opacity: 1 !important; }

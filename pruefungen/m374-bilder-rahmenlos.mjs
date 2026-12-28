@@ -15,6 +15,7 @@ import http from 'node:http';
 import { mkdirSync, readFileSync, existsSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { chromium } from 'playwright-core';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const SD = path.join(__repo, 'pruefungen', 'ablage');
@@ -188,9 +189,13 @@ console.log('════ A: rahmenlos ════');
   pruefe('B4 … und der Name, unter dem Bild', m.name?.text.includes('logo.png') && m.name.oben >= m.y + m.h, JSON.stringify(m.name));
   pruefe('B5 die Karte selbst ist dabei nicht gewachsen', nah(m.w, png.w) && nah(m.h, png.h), `${m.w}×${m.h} gegen ${png.w}×${png.h}`);
   pruefe('B6 Fläche und Schatten bleiben auch markiert weg', m.schatten === 'none' && m.grund === 'rgba(0, 0, 0, 0)', `${m.schatten} ${m.grund}`);
+  // M622: Mitten auf dem Bild steht nichts; am Rand kommen Anschlusspunkte und Griffe
   await P.mouse.move(m.x + m.w / 2, m.y + m.h / 2 + 4);
   await P.waitForTimeout(350);
-  pruefe('B7 markiert und gezeigt: die Anschlusspunkte kommen', (await lage(P, 'png')).punkte === '1');
+  pruefe('B7a markiert, Maus mitten auf dem Bild: keine Anschlusspunkte (M622)', (await lage(P, 'png')).punkte === '0');
+  await P.mouse.move(m.x + m.w - 3, m.y + m.h / 2 + 20);
+  await P.waitForTimeout(350);
+  pruefe('B7 Maus am Rand: die Anschlusspunkte kommen', (await lage(P, 'png')).punkte === '1');
   await P.screenshot({ path: `${SD}/m374-b-markiert.png` });
 
   // Griff unten rechts ziehen — das Seitenverhältnis bleibt
@@ -228,6 +233,7 @@ console.log('════ A: rahmenlos ════');
   await P.keyboard.press('Escape');
   await P.mouse.click(jpg.x + jpg.w / 2, jpg.y + jpg.h / 2);
   await P.waitForTimeout(500);
+  await werkzeugeHolen(P);
   await P.locator('button[data-smbtn][aria-label="Mehr"]').click();
   await P.waitForSelector('[data-taste="bild-rahmen"]');
   const knopf = await P.locator('[data-taste="bild-rahmen"]').textContent();
@@ -241,6 +247,7 @@ console.log('════ A: rahmenlos ════');
   for (let i = 0; i < 20 && !gespeichert; i++) { gespeichert = (await karte(P, 'jpg'))?.data.rahmen === true; if (!gespeichert) await P.waitForTimeout(200); }
   pruefe('D4 danach ist das Bild eine Karte mit Rand', j1.klasse.includes('mit-rahmen') && j1.innen === '8px' && gespeichert, `${j1.klasse} ${j1.innen} gespeichert=${gespeichert}`);
   await P.screenshot({ path: `${SD}/m374-d-mit-rahmen.png` });
+  await werkzeugeHolen(P);
   await P.locator('button[data-smbtn][aria-label="Mehr"]').click();
   await P.waitForSelector('[data-taste="bild-rahmen"]');
   pruefe('D5 der Eintrag heißt jetzt „Ohne Rahmen (nur das Bild)"', /Ohne Rahmen/.test(await P.locator('[data-taste="bild-rahmen"]').textContent()));
@@ -341,8 +348,15 @@ console.log('\n════ F: Telefon (kein Zeigen) ════');
   pruefe('F2 rahmenlos auch hier', v.schatten === 'none' && v.grund === 'rgba(0, 0, 0, 0)' && v.innen === '0px', `${v.schatten} ${v.grund}`);
   await P.touchscreen.tap(v.x + v.w / 2, v.y + v.h / 2);
   await P.waitForTimeout(600);
-  const n = await lage(P, 'png');
-  pruefe('F3 angetippt = markiert: Lupe, Anschlusspunkte und Name sind da', n.gewaehlt && Number(n.lupe) > 0.5 && n.punkte === '1' && !!n.name, JSON.stringify({ g: n.gewaehlt, l: n.lupe, p: n.punkte, n: n.name }));
+  // M622: Der Tipp holt das Bild zum Ansehen nach vorn – mit Namen, ohne Knöpfe darauf. Auf dem Board (schließen, das Bild
+  // bleibt gewählt) holt ⋮ daneben Lupe und Anschlusspunkte.
+  let n = await lage(P, 'png');
+  pruefe('F3a angetippt = markiert, mit Namen; auf dem Bild liegt nichts (M622)', n.gewaehlt && !!n.name && n.lupe === '0', JSON.stringify({ g: n.gewaehlt, l: n.lupe, n: n.name }));
+  if (await P.locator('.app.focus-mode').count()) { await P.locator('.focus-head button').first().tap(); await P.waitForTimeout(700); }
+  await werkzeugeHolen(P);
+  await P.waitForTimeout(350);
+  n = await lage(P, 'png');
+  pruefe('F3 mit den Werkzeugen: Lupe, Anschlusspunkte und Name sind da', n.gewaehlt && Number(n.lupe) > 0.5 && n.punkte === '1' && !!n.name, JSON.stringify({ g: n.gewaehlt, l: n.lupe, p: n.punkte, n: n.name }));
   pruefe('F ohne Skriptfehler', fehler.length === 0, fehler.join(' | '));
   await ctx.close();
 }

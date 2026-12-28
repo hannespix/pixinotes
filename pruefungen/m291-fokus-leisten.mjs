@@ -28,6 +28,7 @@ const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 import { chromium } from 'playwright-core';
 import http from 'node:http';
 import { extname, join } from 'node:path';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const DIST = path.join(__repo, 'dist');
 const PORT = 4511 + Number(process.env.PN_PORT_VERSATZ || 0);
@@ -75,6 +76,8 @@ async function seite(viewport = { width: 390, height: 844 }) {
 async function imFokusMarkieren(P) {
   await P.locator('.note-card').first().click({ force: true });
   await P.waitForTimeout(1600);
+  await werkzeugeHolen(P);   // der gemeldete Zustand hat alle drei Leisten – die Werkzeuge holt „Bearbeiten"
+  await P.waitForTimeout(600);
   await P.evaluate(() => {
     const el = document.querySelector('.note-editor [contenteditable="true"] p, .note-editor .bn-block-content');
     const r = document.createRange();

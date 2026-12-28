@@ -24,6 +24,7 @@ import path from 'node:path';
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
@@ -326,6 +327,7 @@ for (const z of [0.15, 0.25, 1, 3]) {
   if (z <= 1) {
   await P.mouse.click(kopf.x + 10, kopf.cy);
   await warteBis(P, () => document.querySelector('.react-flow__node[data-id="F"]')?.classList.contains('selected'));
+  await werkzeugeHolen(P);
   await warteBis(P, () => !!document.querySelector('.sel-toolbar'));
   await P.waitForTimeout(300);
   const k2 = await kasten(P, '.react-flow__node[data-id="F"] .frame-head');

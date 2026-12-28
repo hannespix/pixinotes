@@ -23,6 +23,7 @@ const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 import { chromium } from 'playwright-core';
 import http from 'node:http';
 import { extname, join } from 'node:path';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const DIST = path.join(__repo, 'dist');
 const PORT = 4534 + Number(process.env.PN_PORT_VERSATZ || 0);
@@ -76,6 +77,7 @@ console.log('\n════ A: Auswahl-Leiste ════');
 const { ctx, P } = await seite();
 {
   await waehle(P, 'n1');
+  await werkzeugeHolen(P);
   const leiste = await P.locator('.sel-toolbar button:not(.sel-menu-fixed button)').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') || e.getAttribute('title') || e.textContent.trim()));
   pruefe('A1 vier Knöpfe: Duplizieren, Teilen, Mehr, Löschen', JSON.stringify(leiste) === JSON.stringify(['Duplizieren', 'Teilen', 'Mehr', 'Löschen']), JSON.stringify(leiste));
   pruefe('A2 kein Verschieben-Knopf mehr in der Leiste', (await P.locator('.sel-toolbar [aria-label="Verschieben"]').count()) === 0);
@@ -97,6 +99,7 @@ const { ctx, P } = await seite();
   pruefe('B6 … und verschiebt die Karte wirklich', b2.includes('n1'), JSON.stringify(b2));
   // Teilen-Dialog trägt das formatierte Kopieren
   await waehle(P, 's1');
+  await werkzeugeHolen(P);
   await P.locator('.sel-toolbar [aria-label="Teilen"]').click();
   await P.waitForTimeout(400);
   pruefe('B7 der Teilen-Dialog bietet „Kopieren (formatiert)"', (await P.locator('.share-cards-modal button', { hasText: /Kopieren/ }).count()) >= 1);
@@ -151,6 +154,7 @@ console.log('\n════ E: Diagramm ════');
 {
   await waehle(P, 'd1');
   // Die Diagramm-Leiste ist eine NodeToolbar (Portal außerhalb des Knotens) — nur die ausgewählte Karte hat eine
+  await werkzeugeHolen(P);
   const kopf = await texte(P, '.mm-row > button, .mm-row .ebenen-menu-knopf');
   pruefe('E1 der Kopf zeigt ＋ Schritt und ⋯ – keine Farbpunkte, kein Vorlage-Knopf', kopf.length === 2 && /Schritt/.test(kopf[0]) && /^Mehr/.test(kopf[1]), JSON.stringify(kopf));
   await P.evaluate(() => document.querySelector('.mm-row .ebenen-menu-knopf')?.click());

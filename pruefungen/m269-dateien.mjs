@@ -27,6 +27,7 @@ import { chromium } from 'playwright-core';
 import http from 'node:http';
 import { readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const DIST = path.join(__repo, 'dist');
 const PORT = 4481 + Number(process.env.PN_PORT_VERSATZ || 0);
@@ -168,6 +169,7 @@ console.log('\n════ T2: Was die KI wirklich zu sehen bekommt ═══�
   // Karte auswählen → ⋯ → KI-Aktionen → Zusammenfassen
   await P.locator('.file-card').first().click({ position: { x: 6, y: 6 } });
   await P.waitForTimeout(700);
+  await werkzeugeHolen(P);
   await P.evaluate(() => {
     [...document.querySelectorAll('.sel-toolbar button')].find((b) => b.getAttribute('aria-label') === 'Mehr')?.click();
   });

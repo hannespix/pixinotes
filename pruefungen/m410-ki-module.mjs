@@ -25,6 +25,7 @@ import path from 'node:path';
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const SD = path.join(__repo, 'pruefungen', 'ablage');
 mkdirSync(SD, { recursive: true });
@@ -269,6 +270,7 @@ console.log('E  Auswahl: ein Modul ist das Ziel, das Board steht dabei');
   const { ctx, P, aufrufe } = await auf(board(), () => ({ summary: 'Tickets eingetragen', ops: [{ op: 'add_rows', id: 's1', rows: [['Angebot schreiben', '']] }] }));
   const k = await P.locator('.react-flow__node[data-id="s1"]').boundingBox();
   await P.mouse.click(k.x + 150, k.y + 14); await P.waitForTimeout(300);
+  await werkzeugeHolen(P);
   await P.evaluate(() => [...document.querySelectorAll('.sel-toolbar button')].find((b) => b.getAttribute('aria-label') === 'Mehr')?.click());
   await P.waitForTimeout(400);
   await P.evaluate(() => [...document.querySelectorAll('button')].find((b) => /KI-Aktionen/.test(b.textContent ?? ''))?.click());

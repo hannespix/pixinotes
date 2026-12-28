@@ -19,6 +19,7 @@ import path from 'node:path';
 import { readFileSync, existsSync } from 'node:fs';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
@@ -67,6 +68,7 @@ const P = V.P;
   pruefe('A0 ohne Archiviertes steht „Archiv einblenden" nicht im Mehr-Menü', (await P.locator('[data-taste="dock-archiv"]').count()) === 0 && (await P.locator('.dock-menu-more').count()) === 1);
   await P.keyboard.press('Escape'); await P.mouse.click(1250, 700); await P.waitForTimeout(250);
   await P.locator('.react-flow__node[data-id="b"] .card-grip').click({ force: true }); await P.waitForTimeout(300);
+  await werkzeugeHolen(P);
   await P.locator('.sel-toolbar [data-taste="auswahl-mehr"]').click(); await P.waitForTimeout(300);
   await P.locator('.sel-more-menu button', { hasText: 'Archivieren' }).first().click(); await P.waitForTimeout(500);
   const t = await toast(P);
@@ -86,6 +88,7 @@ console.log('B  ⋯ Mehr → „Archiv einblenden"');
   pruefe('B2 ein Klick blendet das Archiv ein: die Karte ist wieder da, gedämpft', (await sichtbar(P, 'b')) && !!blass && blass.klasse && blass.deckung < 0.8, blass);
   // zurückholen
   await P.locator('.react-flow__node[data-id="b"] .card-grip').click({ force: true }); await P.waitForTimeout(300);
+  await werkzeugeHolen(P);
   await P.locator('.sel-toolbar [data-taste="auswahl-mehr"]').click(); await P.waitForTimeout(300);
   const zurueck = P.locator('.sel-more-menu button', { hasText: /zurückholen/i }).first();
   pruefe('B3 an der archivierten Karte steht „zurückholen"', (await zurueck.count()) === 1, await P.evaluate(() => [...document.querySelectorAll('.sel-more-menu button')].map((b) => b.textContent.trim()).filter((x) => /rchiv/.test(x))));
@@ -93,6 +96,7 @@ console.log('B  ⋯ Mehr → „Archiv einblenden"');
   pruefe('B4 zurückgeholt: die Karte gehört wieder zum Board', !(await archiviert(P, 'b')) && (await sichtbar(P, 'b')) && /aus dem Archiv zurückgeholt/.test(await toast(P)), await toast(P));
   // wieder archivieren, Archiv ausblenden
   await P.locator('.react-flow__node[data-id="b"] .card-grip').click({ force: true }); await P.waitForTimeout(300);
+  await werkzeugeHolen(P);
   await P.locator('.sel-toolbar [data-taste="auswahl-mehr"]').click(); await P.waitForTimeout(300);
   await P.locator('.sel-more-menu button', { hasText: 'Archivieren' }).first().click(); await P.waitForTimeout(700);
   pruefe('B5 eingeblendet bleibt eine frisch archivierte Karte sichtbar (gedämpft)', (await archiviert(P, 'b')) && (await sichtbar(P, 'b')));
@@ -102,6 +106,7 @@ console.log('B  ⋯ Mehr → „Archiv einblenden"');
   pruefe('B7 ausgeblendet: die archivierte Karte ist wieder verborgen', !(await sichtbar(P, 'b')) && (await sichtbar(P, 'a')));
   // „Rückgängig" im Hinweis
   await P.locator('.react-flow__node[data-id="a"] .card-grip').click({ force: true }); await P.waitForTimeout(300);
+  await werkzeugeHolen(P);
   await P.locator('.sel-toolbar [data-taste="auswahl-mehr"]').click(); await P.waitForTimeout(300);
   await P.locator('.sel-more-menu button', { hasText: 'Archivieren' }).first().click(); await P.waitForTimeout(400);
   await P.locator('.toast button', { hasText: 'Rückgängig' }).click(); await P.waitForTimeout(600);

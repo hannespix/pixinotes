@@ -44,8 +44,8 @@ html[data-kontrast='hoch'] .react-flow__node-fluessig:not(.pn-focused) .fluessig
   box-shadow: var(--card-shadow); font-family: system-ui, sans-serif; font-size: 12px;
 }
 /* Sie liegt außerhalb der Karte: unsichtbar darf sie keine Klicks auf das Board oder Karten darunter fangen —
-   darum ganz weg, solange die Karte weder markiert noch im Fokus ist (auch nicht beim bloßen Überfahren) */
-.react-flow__node:not(.selected):not(:focus-within):not(.pn-focused) .fl-werkzeuge { visibility: hidden; }
+   darum ganz weg, bis die Werkzeuge der gewählten Karte offen sind (M622: ⋮, „Bearbeiten“) oder jemand in ihr schreibt */
+.board-wrap:not([data-werkzeuge]) .fl-werkzeuge:not(:focus-within), .react-flow__node:not(.selected) .fl-werkzeuge:not(:focus-within) { visibility: hidden; }
 /* Im Karten-Fokus füllt die Karte den Schirm — dort unten in der Karte */
 .react-flow__node.pn-focused .fl-werkzeuge { top: auto; bottom: 12px; }
 .fl-text {

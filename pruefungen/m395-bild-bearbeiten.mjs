@@ -25,6 +25,7 @@ import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import http from 'node:http';
 import { chromium, devices } from 'playwright-core';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const SD = path.join(__repo, 'pruefungen', 'ablage');
 mkdirSync(SD, { recursive: true });
@@ -149,6 +150,7 @@ console.log('\n════ A: Einstieg ════');
 {
   await waehle(P, 'bild');
   pruefe('A1 am markierten Bild steht neben der Lupe ein Knopf zum Bearbeiten', (await P.locator('.react-flow__node[data-id="bild"] [data-taste="bild-bearbeiten-auf"]').isVisible()));
+  await werkzeugeHolen(P);
   await P.locator('button[data-smbtn][aria-label="Mehr"]').click();
   await P.waitForTimeout(300);
   const imMenue = await P.locator('[data-taste="bild-bearbeiten"]').count();

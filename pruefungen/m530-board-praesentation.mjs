@@ -27,6 +27,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
 import * as W from './warten.mjs';   // M585: auf Zustände warten
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
@@ -130,6 +131,7 @@ const reiseZahl = (P) => P.evaluate(() => document.querySelector('[data-taste="r
 const reiseTitel = (P) => P.evaluate(() => document.querySelector('.rr-titel')?.textContent?.trim() ?? '');
 const rahmenMenue = async (P, id) => {
   await waehle(P, id);
+  await werkzeugeHolen(P);
   await P.waitForSelector('.sel-toolbar button[title^="Rahmen:"]');
   await P.click('.sel-toolbar button[title^="Rahmen:"]');
   await P.waitForSelector('.sel-frame-menu');

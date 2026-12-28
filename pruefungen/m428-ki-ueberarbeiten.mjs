@@ -18,6 +18,7 @@ import path from 'node:path';
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const SD = path.join(__repo, 'pruefungen', 'ablage');
 mkdirSync(SD, { recursive: true });
@@ -182,7 +183,7 @@ console.log('\n════ D: Freitext, Auswahl ════');
   pruefe('D1 „Mach die Präsentation kürzer" überarbeitet die vorhandene (keine zweite)', (aufrufe[0] ?? '').startsWith('Du überarbeitest') && (await board(P)).nodes.filter((n) => n.type === 'htmlapp').length === 1 && (await idb(P, `happ:${id}`)).includes('Kurzbericht Q3'));
   const k = await P.locator(`.react-flow__node[data-id="${id}"]`).boundingBox();
   // M484: Auswahl-Leiste und Menüs laden seit M483 nach – auf sie warten statt fester Pausen
-  await P.mouse.click(k.x + 60, k.y + 12); await P.waitForSelector('.sel-toolbar button[aria-label="Mehr"]', { timeout: 15000 }).catch(() => {});
+  await P.mouse.click(k.x + 60, k.y + 12); await werkzeugeHolen(P); await P.waitForSelector('.sel-toolbar button[aria-label="Mehr"]', { timeout: 15000 }).catch(() => {});
   await P.evaluate(() => [...(document.querySelector('.sel-toolbar')?.querySelectorAll('button') ?? [])].find((x) => x.getAttribute('aria-label') === 'Mehr')?.click()); await P.waitForSelector('.sel-more-menu', { timeout: 15000 }).catch(() => {});
   await P.evaluate(() => [...(document.querySelector('.sel-more-menu')?.querySelectorAll('button') ?? [])].find((b) => b.textContent.includes('KI-Aktionen'))?.click()); await P.waitForSelector('[data-taste="ki-praesentation-ueberarbeiten"]', { timeout: 15000 }).catch(() => {});
   pruefe('D2 Auswahl-KI einer Präsentation: „Präsentation überarbeiten"', (await P.locator('[data-taste="ki-praesentation-ueberarbeiten"]').count()) === 1);

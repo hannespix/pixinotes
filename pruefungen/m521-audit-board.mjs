@@ -27,6 +27,7 @@ import path from 'node:path';
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
@@ -290,6 +291,7 @@ console.log('\n════ E/F: Einfügen und F2 hinter einem offenen Fenster �
   pruefe('E1 auf der Fläche wird eingefügter Text zur Notiz', b.nodes.length === 4, b.nodes.length);
   // Fenster „Karten teilen" — sein Zustand stand nicht in der Liste des Einfügens
   await waehle(P, 'a');
+  await werkzeugeHolen(P);
   await P.waitForSelector('.sel-toolbar button[aria-label="Teilen"]');
   await P.click('.sel-toolbar button[aria-label="Teilen"]');
   await P.waitForSelector('.modal-backdrop');
@@ -421,6 +423,7 @@ console.log('\n════ L: Rahmen auf ein anderes Board — archivierte Kart
   const beide = () => P.evaluate(() => JSON.parse(localStorage.getItem('pixinotes-board')).state.boards.map((b) => b.nodes.map((n) => n.id)));
   await waehle(P, 'F');
   const ga = await griff(P, 'a'); await P.keyboard.down('Shift'); await P.mouse.click(ga[0], ga[1]); await P.keyboard.up('Shift');
+  await werkzeugeHolen(P);
   await P.waitForSelector('.sel-toolbar button[aria-label="Mehr"]');
   await P.click('.sel-toolbar button[aria-label="Mehr"]');
   await P.waitForSelector('button[aria-label="Verschieben"]');
@@ -506,6 +509,7 @@ console.log('\n════ O: die Auswahl-Leiste bleibt über einer Karte am re
     await P.waitForSelector('.focus-head'); await P.waitForTimeout(900);
     const zu = await kasten(P, '.focus-head button'); await P.touchscreen.tap(zu.cx, zu.cy);
     await warteBis(P, () => !document.querySelector('.focus-head'));
+    await werkzeugeHolen(P);
     await warteBis(P, () => !!document.querySelector('.sel-toolbar:not(.sel-toolbar-dock)'));
     await P.waitForTimeout(900);
     const l = await leiste(P);
@@ -518,6 +522,7 @@ console.log('\n════ O: die Auswahl-Leiste bleibt über einer Karte am re
     const { ctx, P } = await seite(stand(karten), { viewport: { width: 390, height: 780 } });
     const r = await karte(P, 'b');
     await P.mouse.click(r.x + 5, r.y + 5);
+    await werkzeugeHolen(P);
     await P.waitForSelector('.sel-toolbar:not(.sel-toolbar-dock)'); await P.waitForTimeout(500);
     let l = await leiste(P);
     pruefe('O3 Maus, 390 breit: die Leiste ragt nicht über den rechten Rand', !!l && l.letzterRechts <= l.breite, l);
@@ -526,7 +531,7 @@ console.log('\n════ O: die Auswahl-Leiste bleibt über einer Karte am re
     l = await leiste(P);
     pruefe('O4 … auch nicht, wenn die Karte halb aus dem Bild geschoben ist', !!l && l.letzterRechts <= l.breite && l.ersterLinks >= 0, l);
     // nach links hinaus
-    const ra = await karte(P, 'a'); await P.mouse.click(ra.x + 5, ra.y + 5); await P.waitForTimeout(400);
+    const ra = await karte(P, 'a'); await P.mouse.click(ra.x + 5, ra.y + 5); await werkzeugeHolen(P); await P.waitForTimeout(400);
     await P.keyboard.down('Space'); await P.mouse.move(250, 600); await P.mouse.down(); await P.mouse.move(120, 600, { steps: 5 }); await P.mouse.up(); await P.keyboard.up('Space');
     await P.waitForTimeout(600);
     l = await leiste(P);
@@ -538,6 +543,7 @@ console.log('\n════ O: die Auswahl-Leiste bleibt über einer Karte am re
     const { ctx, P } = await seite(stand(karten));
     const r = await karte(P, 'a');
     await P.mouse.click(r.x + 5, r.y + 5);
+    await werkzeugeHolen(P);
     await P.waitForSelector('.sel-toolbar:not(.sel-toolbar-dock)'); await P.waitForTimeout(500);
     const l = await leiste(P); const ra = await karte(P, 'a');
     pruefe('O6 mitten im Bild steht die Leiste wie bisher mittig über der Karte', !!l && nah((l.links + l.rechts) / 2, ra.cx, 2), { l, mitte: ra.cx });

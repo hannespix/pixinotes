@@ -16,6 +16,7 @@ import path from 'node:path';
 import { readFileSync, existsSync } from 'node:fs';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
@@ -289,7 +290,10 @@ if (NUR.includes('F')) {
   for (let i = 1; i <= 12; i += 1) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: g[0] + i * 4, y: g[1] + i * 8 }] }); await P.waitForTimeout(16); }
   await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   pruefe('F3 ein Zug am Griff verschiebt die Notiz', await warte(async () => { const n = await position(P, 'n3'); return n[1] - vor[1] > 40; }), [vor, await position(P, 'n3')]);
-  pruefe('F4 die gewählte Karte zeigt die Griff-Pille und die Leiste mit „Farbe"', await warte(async () => (await P.locator('.sel-toolbar [data-taste="notiz-farbe"]').count()) === 1) && await P.evaluate(() => document.querySelector('[data-id="n3"] .card-grip svg').getClientRects().length === 1));
+  pruefe('F3b nach dem Ablegen bleibt der Griff ein Strich – die Pille kommt mit den Werkzeugen (M622)', await P.evaluate(() => getComputedStyle(document.querySelector('[data-id="n3"] .card-grip')).boxShadow === 'none'));
+  await werkzeugeHolen(P);
+  pruefe('F4 mit den Werkzeugen (⋮) zeigt die gewählte Karte die Griff-Pille und die Leiste mit „Farbe"', await warte(async () => (await P.locator('.sel-toolbar [data-taste="notiz-farbe"]').count()) === 1) && await P.evaluate(() => document.querySelector('[data-id="n3"] .card-grip svg').getClientRects().length === 1));
+  await werkzeugeHolen(P);
   await P.locator('[data-taste="notiz-farbe"]').tap(); await P.waitForSelector('.sel-form-menu .sel-farbe');
   await P.waitForTimeout(250);
   await bild(P, 'tablet-farbe');
@@ -303,8 +307,9 @@ if (NUR.includes('F')) {
   pruefe('F7 im ⋯ steht die Farbe am Finger nicht noch einmal', (await P.locator('.sel-more-menu .sel-farbe').count()) === 0);
   await ctx.close();
   const m = await seite(stand(notizen), { art: 'pc' });
-  await m.P.locator('[data-id="n0"]').hover({ position: { x: 40, y: 150 } });
-  pruefe('F8 mit der Maus bleibt der Farbpunkt beim Zeigen', await warte(() => m.P.evaluate(() => { const d = document.querySelector('[data-id="n0"] .color-dot'); return getComputedStyle(d).visibility === 'visible' && getComputedStyle(d).opacity === '1'; })));
+  // M622: am Kartenrand – mitten auf der Karte (Lesen) steht nichts
+  await m.P.locator('[data-id="n0"]').hover({ position: { x: 4, y: 150 } });
+  pruefe('F8 mit der Maus bleibt der Farbpunkt beim Zeigen auf den Kartenrand', await warte(() => m.P.evaluate(() => { const d = document.querySelector('[data-id="n0"] .color-dot'); return getComputedStyle(d).visibility === 'visible' && getComputedStyle(d).opacity === '1'; })));
   await m.ctx.close();
 }
 
@@ -340,6 +345,7 @@ if (NUR.includes('W')) {
   }
   // Farbe in der offenen Karte: derselbe Knopf in der Leiste unten, das Menü ganz im Bild
   { const k = await lage(P, 'gelb'); await TIPP(P, k.cx, k.cy); }
+  await werkzeugeHolen(P);
   await P.locator('[data-taste="notiz-farbe"]').tap(); await P.waitForSelector('.sel-form-menu .sel-farbe'); await P.waitForTimeout(250);
   await bild(P, 'handy-farbe');
   const f = await P.evaluate(() => [...document.querySelectorAll('.sel-form-menu .sel-farbe, .sel-form-menu .sel-form-eigen')].map((e) => { const r = e.getBoundingClientRect(); const o = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return [Math.round(r.width), Math.round(r.height), r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && (o === e || e.contains(o))]; }));

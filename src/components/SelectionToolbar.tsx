@@ -44,6 +44,9 @@ import { richtung } from '../lib/kartenFolge';
 import { taste } from '../lib/tasten';
 import { nachLazy } from '../lib/nachLazy';
 import { useKarteFestId } from '../store/selektoren';
+import { useWerkzeuge, werkzeuge, werkzeugeOffen } from '../lib/werkzeuge';
+import { fensterDarueber } from '../lib/overlay';
+import { grenzen, KartenKnopf } from './KartenKnopf';
 import { PFEIL_KI_PAARE, QUELLE_NAME, verbundeneQuellArten } from '../lib/pfeilUebernahmeArten';
 
 /** M618: Form und Farbe der Prozess-Formen — nachgeladen (./FormMenue.tsx) */
@@ -89,6 +92,44 @@ export function SelectionToolbar() {
     return () => mq.removeEventListener('change', on);
   }, []);
   const imFokus = useBoard((s) => !!s.focusCard);
+  const gewaehltZahl = board.nodes.reduce((n, k) => n + (k.selected ? 1 : 0), 0);
+  // M622: ruhig oder Werkzeuge (lib/werkzeuge.ts) — mehrere Karten zeigen sie immer. Griffe, Punkte und Drehknopf hängen
+  // am Attribut der Fläche; so zeichnet beim Umschalten keine Karte neu.
+  const geholt = useWerkzeuge();
+  const offen = geholt || gewaehltZahl > 1;
+  useLayoutEffect(() => {
+    const flaeche = document.querySelector('.board-wrap');
+    flaeche?.toggleAttribute('data-werkzeuge', offen);
+    return () => flaeche?.removeAttribute('data-werkzeuge');
+  }, [offen]);
+  const knopfRef = useRef<HTMLButtonElement | null>(null);
+  const [knopfUeber, setKnopfUeber] = useState(0);   // Bildpunkte, die der ⋮-Knopf über die Karte ragt — die Leiste steht darüber
+  /**
+   * M622: Esc räumt von oben nach unten auf: Fenster, offenes Menü, Werkzeuge, Auswahl. Gehört wird in der Bubble-Phase: Wer
+   * sonst auf Esc hört und den Druck für sich nimmt, war dann schon dran. Nur steht die Tastatur auf der Karte selbst, muss
+   * es vorher sein — React Flow hebt dort mit demselben Druck die Auswahl auf. Im Text gehört Esc dem Text.
+   */
+  useEffect(() => {
+    if (!gewaehltZahl) return;
+    const taste = (e: KeyboardEvent) => {
+      const t = e.target as Element | null;
+      if (e.key !== 'Escape' || e.defaultPrevented || (e.eventPhase === Event.CAPTURING_PHASE && !t?.matches?.('.react-flow__node'))) return;
+      if (fensterDarueber(null, e) || t?.closest?.('input, textarea, select, [contenteditable="true"]')
+        || document.querySelector('.presenter, .bild-editor, [aria-modal="true"], .sel-menu-fixed, .bn-suggestion-menu, [role="menu"], .dock-menu')) return;
+      const st = useBoard.getState();
+      if (werkzeugeOffen()) {
+        e.stopImmediatePropagation(); e.preventDefault();
+        // Stand die Tastatur in der Leiste, die jetzt verschwindet, geht sie zu dem Knopf, der sie wieder holt
+        if (document.activeElement?.closest('.sel-toolbar')) (knopfRef.current ?? document.querySelector<HTMLElement>('[data-taste="fokus-bearbeiten"]'))?.focus();
+        werkzeuge(false);
+      } else if (!st.focusCard && !st.presenting && st.view === 'board' && st.tool === 'select' && !document.querySelector('html[data-nur-board], [data-esc-zuerst]')) {
+        st.onNodesChange(selectActiveBoard(st).nodes.filter((n) => n.selected).map((n) => ({ id: n.id, type: 'select' as const, selected: false })));
+      }
+    };
+    window.addEventListener('keydown', taste, true);
+    window.addEventListener('keydown', taste);
+    return () => { window.removeEventListener('keydown', taste, true); window.removeEventListener('keydown', taste); };
+  }, [gewaehltZahl]);
   /**
    * M292: Wo die Leiste steht, ist keine Geschmacksfrage mehr.
    *
@@ -126,6 +167,7 @@ export function SelectionToolbar() {
   /** M350: per Rechtsklick geöffnet — dann am Zeiger und mit den Knöpfen der Leiste dazu */
   const [amZeiger, setAmZeiger] = useState(false);
   useEffect(() => { if (!menu) setAmZeiger(false); }, [menu]);
+  useEffect(() => { if (!offen) setMenu(null); }, [offen]);   // M622: sonst ginge es mit den nächsten Werkzeugen wieder auf
   /**
    * M268: Gemessen wird in Bildschirm-Punkten, geschrieben in Layout-Punkten.
    *
@@ -145,6 +187,7 @@ export function SelectionToolbar() {
       const nurRahmen = selectActiveBoard(useBoard.getState()).nodes.filter((n) => n.selected).every((n) => n.type === 'frame');
       setMenuPos({ x: inLayout(w.x), y: inLayout(w.y), down: true });
       setAmZeiger(true);
+      werkzeuge(true);   // M622
       setMenu(nurRahmen ? 'frame' : 'more');
     };
     auf();
@@ -206,6 +249,7 @@ export function SelectionToolbar() {
         y: down ? unten + 10 : oben - 10,
         down,
       });
+      werkzeuge(true);   // M622
       setMenu((m) => (m === 'more' ? null : 'more'));
     };
     window.addEventListener('pixinotes:karten-menue', auf);
@@ -385,34 +429,9 @@ export function SelectionToolbar() {
   const anchoredCount = (board.drawings ?? []).filter(
     (s) => s.anchor && selected.some((n) => n.id === s.anchor),
   ).length;
-  /** Unterkante des Kopf-Chromes bzw. Oberkante des Fuß-Chromes — gemessen */
-  const grenzen = () => {
-    const unterkante = (sel: string) => {
-      const e = document.querySelector(sel) as HTMLElement | null;
-      if (!e || e.offsetHeight === 0) return null;
-      return e.getBoundingClientRect().bottom;
-    };
-    const oberkante = (sel: string) => {
-      const e = document.querySelector(sel) as HTMLElement | null;
-      if (!e || e.offsetHeight === 0) return null;
-      return e.getBoundingClientRect().top;
-    };
-    // M318: Die linke Spalte (.tabs.spalte) ist KEINE Kopfleiste — sie reicht bis
-    // unten; mit ihr als „Kopf" war nie Platz an der Karte, und die Leiste
-    // dockte am PC immer unten an (zweite Leiste über dem Dock).
-    const kopf = ['.focus-head', '.tabs:not(.spalte)', '.topbar']
-      .map(unterkante).filter((v): v is number => v !== null);
-    const fuss = ['.focus-nav', '.pn-format-dock', '.dock']
-      .map(oberkante).filter((v): v is number => v !== null);
-    return {
-      kopf: kopf.length ? Math.max(...kopf) : 0,
-      fuss: fuss.length ? Math.min(...fuss) : window.innerHeight,
-    };
-  };
-
   const auswahlIds = [...selected, ...selFrames].map((n) => n.id).join(',');
   useLayoutEffect(() => {
-    if (!auswahlIds || (phone && imFokus)) return;
+    if (!auswahlIds || !offen || (phone && imFokus)) return;
     const kaesten = auswahlIds.split(',')
       .map((id) => document.querySelector(`.react-flow__node[data-id="${id}"]`)?.getBoundingClientRect())
       .filter((r): r is DOMRect => !!r && r.height > 0);
@@ -430,16 +449,17 @@ export function SelectionToolbar() {
     // Höhe der Leiste selbst messen statt zu schätzen — sie wächst mit dem
     // Anzeige-Zoom und bei mehreren Zeilen
     const hoch = (leisteRef.current?.getBoundingClientRect().height || 46) + 22;
+    const knopf = Math.max(0, knopfUeber - 6);   // M622
     const g = grenzen();
     /* „Unten" gilt nur, wenn die Unterkante der Karte überhaupt SICHTBAR ist:
        Ist die Karte nach oben aus dem Bild gescrollt, läge die Leiste dort
        zwar unter der Karte, aber hinter der Kopfleiste (gemessen: 45 Punkte
        Überdeckung). Dann ist die feste Zeile unten der ehrlichere Platz. */
-    const naechste = oben - g.kopf >= hoch ? 'oben'
+    const naechste = oben - g.kopf - knopf >= hoch ? 'oben'
       : (g.fuss - unten >= hoch && unten >= g.kopf) ? 'unten'
         : 'dock';
     setSeite((alt) => (alt === naechste ? alt : naechste));
-  }, [auswahlIds, transform, phone, imFokus]);
+  }, [auswahlIds, transform, phone, imFokus, offen, knopfUeber]);
   // M521: Waagerecht im Bild bleiben. Über einer Karte am Rand ragte die Leiste hinaus — am Telefon war „Löschen" halb
   // abgeschnitten. Verschoben wird nur der innere Kasten; die Verankerung an der Karte rechnet weiter React Flow.
   // Gemessen bei jedem Zeichnen (die Leiste zeichnet ohnehin mit jeder Kamerabewegung neu).
@@ -451,7 +471,9 @@ export function SelectionToolbar() {
     const k = wurzelZoom() || 1;
     const alt = parseFloat(l.style.translate) || 0;
     const r = l.getBoundingClientRect();
-    const links = r.left - alt * k; const rechts = r.right - alt * k;
+    // M622: Springt der Browser zu einem Knopf am Rand (Tab-Taste), rollt er die Fläche, bis React Flow es zurücknimmt
+    const gerollt = l.closest('.react-flow')?.scrollLeft ?? 0;
+    const links = r.left - alt * k + gerollt; const rechts = r.right - alt * k + gerollt;
     const breite = window.innerWidth; const rand = 8;
     const dx = rechts > breite - rand ? Math.max(rand - links, breite - rand - rechts) : links < rand ? rand - links : 0;
     const neu = Math.round(dx / k);
@@ -464,6 +486,14 @@ export function SelectionToolbar() {
   // verlangt, dass Hooks bei jedem Aufruf in derselben Reihenfolge laufen.
   // Unterhalb einer bedingten Rückgabe platziert, riss er die ganze
   // Board-Ansicht in die Fehlergrenze (gemessen in der Prüfreihe m292).
+
+  // M622: Der ⋮-Knopf an der Ecke — bei einer einzelnen Karte auf dem Board, in beiden Stufen derselbe. In der offenen
+  // Karte steht er als „Bearbeiten" in der Fußzeile (FocusSheet).
+  const nurLesen = board.geteiltRolle === 'lesen' || ersteFest;
+  const knopf = gewaehltZahl === 1 && !imFokus
+    ? <KartenKnopf key="knopf" ref={knopfRef} id={(selected[0] ?? selFrames[0]).id} rahmen={selFrames.length > 0} offen={geholt} nurLesen={nurLesen} onUeber={setKnopfUeber} />
+    : null;
+  if (!offen) return <>{knopf}</>;
 
   /** KI-Aktion nur auf die ausgewählten Karten */
   const runAi = async (fn: (nodes: AppNode[], pos: { x: number; y: number }, fortschritt: (m: string) => void) => Promise<string>, restoreCmd?: string) => {
@@ -575,6 +605,12 @@ export function SelectionToolbar() {
     <>
       {/* M618: „1 ausgewählt" sagt nichts, was der Rahmen um die Karte nicht zeigt — sichtbar erst ab zwei, hörbar immer */}
       <span className={`sel-count${selected.length + selFrames.length < 2 ? ' nur-hoeren' : ''}`}>{selected.length + selFrames.length} ausgewählt{selFrames.length > 0 ? ` (${zahlWort(selFrames.length, 'Rahmen', 'Rahmen')})` : ''}</span>
+      {/* M622: In der offenen Karte stehen am Finger keine Griffe (die Kamera passt nach jedem Zug neu ein). Der Weg dorthin steht
+          vorn in der Leiste: Karte zu, ganz ins Bild, und dort gleich mit allen Griffen (Board.tsx, pendingFocus.griffe) */}
+      {imFokus && single && !nurLesen && window.matchMedia('(pointer: coarse)').matches && (
+        <button className="sel-griffe" data-taste="groesse-pfeile" onClick={() => useBoard.getState().focusNode(board.id, single.id, { einpassen: true, griffe: true })}
+          title="Größe, Drehen und Verbinden – zeigt die Karte auf dem Board mit allen Griffen"><IMaximize size={15} /> Größe, Pfeile</button>
+      )}
       {selFrames.length > 0 && (
         <span className="sel-ai-wrap">
           {menu === 'frame' && menuPortal('sel-frame-menu', (
@@ -1318,9 +1354,11 @@ export function SelectionToolbar() {
    * mehr, damit man sie überall an derselben Stelle sucht und findet.
    */
   if (seite === 'dock') {
-    return createPortal(
-      <div className="sel-toolbar sel-toolbar-dock sel-toolbar-frei nodrag" ref={leisteRef}>{bar}</div>,
-      document.body,
+    return (
+      <>
+        {knopf}
+        {createPortal(<div className="sel-toolbar sel-toolbar-dock sel-toolbar-frei nodrag" ref={leisteRef}>{bar}</div>, document.body)}
+      </>
     );
   }
 
@@ -1333,14 +1371,17 @@ export function SelectionToolbar() {
    * gleich mitskalieren, und die Leiste stünde neben ihrer Karte.
    */
   return (
+    <>
+    {knopf}
     <NodeToolbar
       nodeId={[...selected, ...selFrames].map((n) => n.id)}
       isVisible
       position={seite === 'unten' ? Position.Bottom : Position.Top}
-      offset={12 + (seite === 'unten' ? 0 : titelUeber)}
+      offset={12 + (seite === 'unten' ? 0 : titelUeber + (knopf ? Math.max(0, knopfUeber - 6) : 0))}
       className="sel-toolbar-anker"
     >
       <div className="sel-toolbar nodrag" ref={leisteRef}>{bar}</div>
     </NodeToolbar>
+    </>
   );
 }

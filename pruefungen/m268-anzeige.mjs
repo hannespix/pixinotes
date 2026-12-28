@@ -23,6 +23,7 @@ import { chromium } from 'playwright-core';
 import http from 'node:http';
 import { readFileSync, existsSync } from 'node:fs';
 import { extname, join } from 'node:path';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const DIST = path.join(__repo, 'dist');
 const PORT = 4476 + Number(process.env.PN_PORT_VERSATZ || 0);
@@ -180,6 +181,7 @@ for (const A of [1, 1.3, 1.75]) {
   // --- 5. ⋯-Menü sitzt an seinem Knopf ---
   await P.locator('.react-flow__node[data-id="a"]').click({ position: { x: 4, y: 4 } });
   await P.waitForTimeout(500);
+  await werkzeugeHolen(P);
   await P.evaluate(() => {
     [...document.querySelectorAll('.sel-toolbar button')].find((x) => x.getAttribute('aria-label') === 'Mehr')?.click();
   });
@@ -361,6 +363,7 @@ for (const A of [1, 1.75]) {
   const { ctx, P } = await seite(A);
   await P.locator('.react-flow__node[data-id="a"]').click({ position: { x: 4, y: 4 } });
   await P.waitForTimeout(700);
+  await werkzeugeHolen(P);
   const m = await P.evaluate(() => {
     const l = document.querySelector('.sel-toolbar');
     const k = document.querySelector('.react-flow__node[data-id="a"]');

@@ -230,6 +230,8 @@
   position: fixed; left: calc(8px + var(--safe-left, 0px)); right: calc(8px + var(--safe-right, 0px)); bottom: calc(112px + var(--app-rand, 0px) + env(safe-area-inset-bottom, 0px));
   z-index: 62; zoom: 1; font-size: 14px; padding: 8px 10px; gap: 8px; max-height: calc(46vh / var(--pn-anz, 1)); overflow-y: auto;
 }
+/* M622: In der offenen Karte steht sie direkt über der Fußzeile; die Werkzeug-Zeile darüber ist nur noch manchmal da */
+:where(:root:has(.app.focus-mode)) .bub-pille.am-schirm { bottom: calc(var(--focus-nav-h) + var(--focus-tools-h) + 8px + var(--app-rand, 0px)); }
 [data-keyboard='on'] .bub-pille.am-schirm { bottom: calc(8px + var(--kb)); }
 .bub-pille.am-schirm button { min-width: 42px; min-height: 40px; font-size: 14px; }
 .bub-pille.am-schirm .bub-pille-feld { font-size: 16px; padding: 8px 10px; min-height: 40px; flex-basis: 160px; }

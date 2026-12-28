@@ -59,7 +59,7 @@ html[data-alles-zeigen] .react-flow__node.selectable.selected:focus-visible { ou
 [data-weit] .react-flow__node :is(.card-grip, .color-dot, .note-farben, .fit-hint) { visibility: hidden !important; }
 /* Anschlusspunkte nur an der gewählten Karte — an jeder Karte unter dem Zeiger wären sie im Weg */
 [data-weit] .react-flow__node:not(.selected) .pn-handle { visibility: hidden !important; }
-[data-weit] .react-flow__node.selected .pn-handle { opacity: 1; visibility: visible; }
+[data-weit] .react-flow__node.selected .pn-handle { visibility: visible; }
 /* M527: … und sie stehen VOR der Kante statt auf ihr (an Karten — der Rahmen ist innen ohnehin durchlässig, oben sitzt sein Titel). Die Karte ist hier nur noch 40–100 Bildpunkte groß; mittig auf
    der Kante deckten die vier Punkte einen guten Teil davon zu — wer die gewählte Karte dort anfasste, zog einen Pfeil
    statt der Karte. So bleibt die ganze Karte der Griff, und der Pfeil beginnt gleich daneben. */

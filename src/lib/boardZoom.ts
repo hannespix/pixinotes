@@ -37,7 +37,7 @@ export function zoomStufe(z: number = zoom): number {
 }
 
 /** M561: Die angeheftete Navigation liegt schon außerhalb der React-Flow-Fläche. */
-export function modulAusschnitt(flaeche: DOMRect, karte: { x: number; y: number; w: number; h: number }, anzeige: number) {
+export function modulAusschnitt(flaeche: DOMRect, karte: { x: number; y: number; w: number; h: number }, anzeige: number, griffe = false) {
   const links = Math.max(0, flaeche.left);
   const rechts = Math.min(window.innerWidth, flaeche.right);
   const ueberlappt = (r: DOMRect) => r.width > 0 && r.height > 0 && r.right > links && r.left < rechts;
@@ -47,19 +47,22 @@ export function modulAusschnitt(flaeche: DOMRect, karte: { x: number; y: number;
     if (ueberlappt(r)) oben = Math.max(oben, r.bottom);
   }
   const dock = document.querySelector('.dock')?.getBoundingClientRect();
-  const unten = Math.min(window.innerHeight, flaeche.bottom, dock && ueberlappt(dock) ? dock.top : Infinity);
+  let unten = Math.min(window.innerHeight, flaeche.bottom, dock && ueberlappt(dock) ? dock.top : Infinity);
   const breite = rechts - links;
+  // M622: Mit Griffen ringsum: Platz für die Leiste darüber, den Drehknopf darunter, ＋ und ⋮ an den Seiten — und immer ganz im Bild
+  if (griffe) { const f = Math.min(1, (unten - oben) / 300); oben += 72 * f; unten -= 40 * f; }
   const hoehe = unten - oben;
   if (breite <= 0 || hoehe <= 0) return null;
   const rand = Math.min(24, breite * 0.08, hoehe * 0.08);
-  const platzX = breite - 2 * rand;
+  const seite = griffe ? Math.min(60, breite * 0.16) : rand;
+  const platzX = breite - 2 * seite;
   const platzY = hoehe - 2 * rand;
   // Auf schmaler Fläche passen übliche Karten auch unter 90 % noch lesbar hinein.
-  const lesbar = (breite < 640 ? 0.72 : 0.9) * anzeige;
+  const lesbar = griffe ? 0.05 : (breite < 640 ? 0.72 : 0.9) * anzeige;
   const zoom = Math.max(lesbar, Math.min(1.6 * anzeige, platzX / karte.w, platzY / karte.h));
   // Bei Übergröße bleibt der Inhaltsanfang im Bild, statt die Schrift winzig zu machen.
   return { zoom,
-    x: links - flaeche.left + rand + Math.max(0, (platzX - karte.w * zoom) / 2) - karte.x * zoom,
+    x: links - flaeche.left + seite + Math.max(0, (platzX - karte.w * zoom) / 2) - karte.x * zoom,
     y: oben - flaeche.top + rand + Math.max(0, (platzY - karte.h * zoom) / 2) - karte.y * zoom };
 }
 

@@ -14,6 +14,7 @@ import http from 'node:http';
 import { existsSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { chromium } from 'playwright-core';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const SD = path.join(__repo, 'pruefungen', 'ablage');
@@ -140,6 +141,7 @@ async function dateiRein(P, pfad) {
 async function zusammenfassen(P) {
   await P.locator('.file-card, .image-card, .note-card').first().click({ position: { x: 6, y: 6 } });
   await P.waitForTimeout(700);
+  await werkzeugeHolen(P);
   await P.evaluate(() => {
     [...document.querySelectorAll('.sel-toolbar button')].find((b) => b.getAttribute('aria-label') === 'Mehr')?.click();
   });

@@ -22,6 +22,7 @@ import path from 'node:path';
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
@@ -212,6 +213,7 @@ if (laufe('ABC')) {
   const c0 = mitteTreffer(a);
   await P.mouse.click(c0.x, c0.y);
   await P.waitForSelector('.react-flow__node[data-id="f1"].selected', { timeout: 5000 }).catch(() => {});
+  await werkzeugeHolen(P);
   await P.mouse.move(1260, 790); await P.waitForTimeout(400);
   const am = await aussehen(P, 'f1');
   console.log('   ', JSON.stringify({ umriss: am.umriss, griffe: am.griffe, werkzeuge: am.werkzeuge, grund: am.grund, zeiger: am.zeiger }));
@@ -230,6 +232,7 @@ if (laufe('ABC')) {
   const fok = await warteBis(P, () => !!document.querySelector('.react-flow__node.pn-focused[data-id="f1"]'), 8000);
   pruefe('D1 die Karte öffnet im Fokus', fok);
   if (fok) {
+    await werkzeugeHolen(P);
     await P.waitForTimeout(800);
     const af = await aussehen(P, 'f1');
     pruefe('D2 im Fokus bekommt sie Fläche und dezenten Rand zurück', af.grund !== 'rgba(0, 0, 0, 0)' && af.rand === '1px' && af.randStil === 'solid', `${af.grund} ${af.rand} ${af.randStil}`);
@@ -256,6 +259,7 @@ if (laufe('E')) {
   const m = await aussehen(P, 'd1');
   await P.mouse.click(m.treffer.x + m.treffer.w / 2, m.treffer.y + m.treffer.h / 2);
   await P.waitForSelector('.react-flow__node[data-id="d1"].selected', { timeout: 5000 }).catch(() => {});
+  await werkzeugeHolen(P);
   await P.mouse.move(1260, 790); await P.waitForTimeout(400);
   const am = await aussehen(P, 'd1');
   pruefe('E4 dunkel markiert: Auswahlrahmen und Griffe, keine Fläche', am.umriss === 'solid' && am.griffe >= 4 && am.grund === 'rgba(0, 0, 0, 0)', JSON.stringify({ u: am.umriss, g: am.griffe, grund: am.grund }));

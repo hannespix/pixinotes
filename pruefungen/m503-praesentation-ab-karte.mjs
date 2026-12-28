@@ -30,6 +30,7 @@ const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 import { chromium, devices } from 'playwright-core';
 import http from 'node:http';
 import { extname, join } from 'node:path';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
 const PORT = 5503 + Number(process.env.PN_PORT_VERSATZ || 0);
@@ -472,6 +473,7 @@ const dockPraesentieren = async (P) => {
 };
 const fokusAuf = async (P, id) => {
   await frei(P); await waehlen(P, id); await P.keyboard.press('Alt+f');
+  await werkzeugeHolen(P);
   await warteBis(P, async () => (await P.locator('.focus-nav button[aria-label="Ab dieser Karte präsentieren"]').count()) === 1, 8000);
 };
 const ohneEins = (liste) => !liste.includes('1 / 5');
@@ -513,6 +515,7 @@ await einpassen(L.P);
 }
 await einpassen(L.P);
 await waehlen(L.P, 'k3');
+await werkzeugeHolen(L.P);
 await L.P.locator('[data-taste="auswahl-mehr"]').click();
 await warteBis(L.P, async () => (await L.P.locator('[data-taste="auswahl-praesentieren"]').count()) === 1, 4000);
 await gesehenLeeren(L.P);
@@ -641,6 +644,7 @@ await waehlen(G.P, 'k1').catch(() => {});
 await gesehenLeeren(G.P);
 await einpassen(A.P);
 await fokusAuf(A.P, 'k4');
+await werkzeugeHolen(A.P);
 await A.P.locator('.focus-nav button[aria-label="Ab dieser Karte präsentieren"]').click();
 pruefe('E1 Anna präsentiert aus dem Fokus der 4. Karte → bei ihr Folie 4', await offenAuf(A.P, 4), JSON.stringify(await folie(A.P)));
 pruefe('E2 bei Gerd öffnet sich die Präsentation auf derselben Folie (4)', await offenAuf(G.P, 4), `${JSON.stringify(await folie(G.P))} | ${await zband(G.P)}`);

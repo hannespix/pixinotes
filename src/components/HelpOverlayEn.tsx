@@ -19,6 +19,7 @@ export function NeuEn() {
             <section id="help-neu">
               <p>The latest releases in brief, newest first. Which version is currently running is shown at the bottom of the help.</p>
               <ul><NeuesteZuerst>
+                <li><b>Read first, edit second (M622):</b> When you tap or click a card, you now see just the card and a <b>thin border</b> – no bar, no handles, no dots. On phone and tablet there is a single row below it: page through and <b>“Edit”</b>. That adds duplicate, share, color, present and delete; “Done” takes them away again; <b>“Size, arrows”</b> shows the card on the board with all its handles. Tap another card <b>beside</b> the open one and you jump straight to it; tapping empty space closes as before. A note opens for reading; only the second tap into the text places the cursor. On a computer, the small <b>⋮</b> button beside the card (or a right-click) brings the bar; resize, connect and the color dot appear as soon as the mouse is <b>at the edge of the card</b>. <b>Esc</b> first puts the tools away, then clears the selection. Several selected cards show their bar right away.</li>
                 <li><b>Finishing touches (M621):</b> Nothing glares in <b>dark mode</b> any more: process shapes, frames and week plan entries get calm tones of the same color. What is saved, printed and exported is still exactly the color you picked. The <b>label of an arrow</b> is never half hidden under a card again; if the gap is too narrow, it moves beside the arrow or stands upright. Due dates on tickets stay on one line, the overview fills its rows better, and a project in the sidebar folds up again when you leave it – what you unfold yourself stays open. On a Monday, “coming Monday” now means next week, not today.</li>
                 <li><b>Readable on touch (M620):</b> Zoomed far out, every card now shows <b>its title at a readable size</b> – on phone, tablet and computer; the content steps back behind it and returns when you zoom in. Tapping a card opens it as before. When <b>fitting</b>, the board uses almost the full width on phone and tablet. On the tablet there is <b>no color dot over the text any more</b>: choose the color of a note in the bar of the selected card (button “Color”, also for several at once). The grips above the cards are just a quiet line now; dragging by them works as always. Tickets in an opened card are larger on the phone.</li>
                 <li><b>All of a piece (M619):</b> The <b>⋯ in the bar at the bottom</b> is organized like every other menu – do first, then <b>Share</b>, then <b>Clean up</b>, with shortcuts on the right. “Install as app” now lives under Settings → Appearance. In the sidebar only the place you are at is marked, all numbers share one edge, and <b>legal notice and privacy</b> sit at its foot. On your phone, the welcome and hints name gestures instead of keys. Daily note, app from URL and the boxer have their own icons. The <b>overview</b> is readable: projects wrap into rows, the preview fills its tile, and you scroll for the rest. And Help starts with six short points.</li>
@@ -354,7 +355,7 @@ export function HilfeEn() {
                 <li><INote size={18} /><span><b>Create a note:</b> {finger ? 'Double-tap' : 'Double-click'} the empty canvas and start writing.</span></li>
                 <li><IPlus size={18} /><span><b>More than notes:</b> ＋ at the bottom shows Kanban, table, calendar and everything else.{finger ? '' : ' Simply drag files onto the board.'}</span></li>
                 <li><IArrange size={18} /><span><b>Move around:</b> {finger ? 'One finger moves the canvas, two fingers zoom.' : 'The mouse wheel moves the canvas, with Ctrl it zooms.'} Drag cards by their top edge.</span></li>
-                <li><ILink size={18} /><span><b>Connect:</b> {finger ? 'Tap a card' : 'Point at a card'}, then drag from a dot at its edge to the next card.</span></li>
+                <li><ILink size={18} /><span><b>Connect:</b> {finger ? 'Tap ⋮ beside the selected card' : 'Move the mouse to the edge of a card'}, then drag from a dot at its edge to the next card.</span></li>
                 <li><ISearch size={18} /><span><b>Find:</b> {finger ? 'The magnifier at the top' : 'Ctrl+K'} searches everything and runs commands.</span></li>
                 <li><IUndo size={18} /><span><b>Try things out:</b> The arrow at the top undoes every step{finger ? '' : ' (Ctrl+Z)'}. Saving happens by itself.</span></li>
               </ul>
@@ -369,7 +370,7 @@ export function HilfeEn() {
               <details className="help-mehr">
               <summary><h4>Moving, resizing, zooming</h4></summary>
               <ul>
-                <li>Drag cards by the <b>handle</b> above the top edge or by the title bar; resize them at the edge.</li>
+                <li>Drag cards by the <b>handle</b> above the top edge or by the title bar; resize them at the corners (on touch: tap <b>⋮</b> beside the card first; in the open card “Edit” → “Size, arrows”).</li>
                 <li>Cards grow with their content. If you resize a card yourself, you set its size; if the content overflows, a <b>⤢ chip</b> offers to fit it once.</li>
                 <li>The card you touched last sits in front.</li>
                 <li>Zoom with <b>Ctrl+wheel</b> or pinch; the wheel alone pans. <b>F</b> fits the selection, <b>0</b> sets 100 % (in Focus: fits the card again), <b>Esc</b> exits Focus.</li>
@@ -379,7 +380,7 @@ export function HilfeEn() {
               <details className="help-mehr">
               <summary><h4>Selection bar</h4></summary>
               <ul>
-                <li>Click a card → the bar sits on the card: <b>Duplicate · Share · ⋯ · Delete</b>.</li>
+                <li>A selected card shows only its border. <b>⋮</b> beside it (“Edit” in an opened card) or a right-click brings the bar: <b>Duplicate · Share · ⋯ · Delete</b>. ⋮ again or Esc takes it away. Several selected cards show it right away.</li>
                 <li>Under <b>⋯</b>: Comment, Properties, Move to board, Font &amp; size, AI, Align &amp; distribute, Show as tile, Auto-size, Look up, Save as template, Archive. “Copy with formatting” is in the Share dialog.</li>
                 <li>For a frame, <b>“Frame”</b> is added: Rename, Tint, Arrange contents, Duplicate and Move to board (with its contents), and with several frame arrows the order of the exits.</li>
               </ul>
@@ -427,10 +428,10 @@ export function HilfeEn() {
               <h3>Cards &amp; modules</h3>
               <h4>Note</h4>
               <ul>
-                <li>Block editor; <b>“/”</b> opens checklists, tables and headings. The color dot at the top right colors the card (on touch: “Color” in the bar of the selected card).</li>
+                <li>Block editor; <b>“/”</b> opens checklists, tables and headings. The color dot at the top right edge colors the card (on touch: ⋮ → “Color”).</li>
                 <li><b>Edit a Word file (M569):</b> The card of a .docx shows <b>Edit</b> – it becomes a note. What a note cannot hold (headers, footnotes, comments …) is listed on the card beforehand; the original stays on the card (<b>Original</b> → download or restore). The download icon in the header gives you the current version as a Word file; ⋯ → <b>As Word file (.docx)</b> works for any note.</li>
                 <li>Images in the middle of the text: <b>Ctrl+V</b>, drag &amp; drop or “/” → <b>“Image from clipboard”</b> and <b>“Image from file”</b> (on a phone: photo library or camera). Photos are scaled down. “/” → <b>“File as card alongside”</b> places PDF, Word &amp; co. as a file card next to the note.</li>
-                <li>Select text → floating bar: bold, italic, colors, <b>A− / A+</b> and <b>Aa</b> for the selection. Font for the whole card: ⋯ → “Font &amp; size”. Card color: color dot at the top right (palette) or ⋯ → Color, on touch the “Color” button in the bar.</li>
+                <li>Select text → floating bar: bold, italic, colors, <b>A− / A+</b> and <b>Aa</b> for the selection. Font for the whole card: ⋯ → “Font &amp; size”. Card color: color dot at the top right (palette) or ⋯ → Color, on touch ⋮ → “Color”.</li>
                 <li>The <b>first line</b> is the note’s title (search, Focus, wikilinks). Checklists show their <b>progress</b> at the bottom. “/” → <b>Templates</b> (Meeting, Daily plan, Pros &amp; cons, Decision) and <b>Today</b> for the date. Copy text to the clipboard, press <b>Ctrl+V</b> on the board: and the note is done.</li>
                 <li><b>[[Wikilinks]]</b> link boards or cards, <b>#tags</b> organize; Ctrl+K and “#” lists all topics.</li>
                 <li><b>Spelling:</b> While you edit, your browser underlines typos (also in tickets, cells, minutes, contacts); right-click shows suggestions. Turn it off: Settings → Writing &amp; pen → “Check spelling”.</li>
@@ -454,7 +455,7 @@ export function HilfeEn() {
                 <li><b>Σ Spreadsheet:</b> “=” starts a formula (<code>=SUMME(B2:B9)</code>, <code>=WENN(A1&gt;100;"über Plan";"im Rahmen")</code>), German and English names. Σ inserts auto-sums; drag an <code>.xlsx</code> onto the board, CSV back out. Right-click a header: insert or delete rows and columns; Ctrl+C/X/V also with Excel; <code>=TODAY()+7</code>, <code>=SUM(B:B)</code>.</li>
                 <li><b>Calendar:</b> month/week with tasks, timelines and milestones; add your own events by clicking a day; ICS import, subscription and export. Google / Microsoft 365 under Settings → Accounts &amp; calendar (read only).</li>
                 <li><b>Diagram (Mermaid):</b> eight templates, edit everything right in the picture, the tools float below the diagram; the AI button changes it from a description in plain language.</li>
-                <li><b>▢ Process shapes:</b> step, decision, start/end; double-click to label, shape and colour are in the bar above the selected shape.</li>
+                <li><b>▢ Process shapes:</b> step, decision, start/end; double-click to label, shape and colour are in the bar of the selected shape (⋮).</li>
                 <li><b>File, image, PDF, email:</b> preview instead of file name; ＋/−, Ctrl+wheel and double-click zoom. The content is kept in this device’s storage, and in a team project also in the attachments folder. Double-clicking the title renames it; the file name stays.</li>
                 <li><b>HTML tool:</b> runs sandboxed inside the card, start with ▶; fullscreen, own tab and saving its state to the team via the card’s ⋮. “Tool from URL” fetches a tool from the web.</li>
                 <li><b>Outlook live (M466):</b> Ctrl+K “Outlook” or + → Insert → Outlook opens your Microsoft 365 inbox – the latest mails or a search across the whole mailbox. “To board” places a mail as an email card, exactly like a dropped <code>.eml</code> (digest and contact from mail work right away), with attachments if you want.</li>
@@ -463,12 +464,12 @@ export function HilfeEn() {
                 <li><b>Pixi:</b> ＋ → Good vibes → Pixi puts the little mascot on the board. Its eyes follow mouse and finger; now and then it blinks, hops, waves, dances or whistles, and a click brings hearts. After a long quiet spell it falls asleep (switch off with the moon below the figure, where you also set colour and name).</li>
                 <li><b>Pug and Boxer:</b> ＋ → Good vibes → Pug or Boxer puts a dog on the board. Its eyes follow mouse and finger, it is always up to something (wagging, panting, barking, snoring; the pug sneezes and begs, the boxer boxes and drools), and a click makes it happy. After two quiet minutes it dozes off (switch off with the moon below the dog, where you also set its name). It nags about breaks and cheers finished tickets.</li>
                 <li><b>Contact:</b> ＋ → Organize → Contact, drag a .vcf file onto the board (one card per contact) or choose “Sender as contact” in the ⋯ of a selected email. Phone number and email are links, “Map” opens the address on OpenStreetMap. Pen = edit, arrow = download as .vcf.</li>
-                <li><b>Liquid type:</b> ＋ → Good vibes → Liquid type. Sits on the board without a frame; grab it on the letters. Hovering nudges, drag when selected, press and hold to burst. Text, viscosity, Accent and Alive at the bottom of the card when it is selected.</li>
+                <li><b>Liquid type:</b> ＋ → Good vibes → Liquid type. Sits on the board without a frame; grab it on the letters. Hovering nudges, drag when selected, press and hold to burst. Text, viscosity, Accent and Alive are below the selected card (⋮).</li>
                 <li><b>Frame:</b> ＋ → More modules → Frame. It captures cards whose center lies inside it and takes them along when dragged. <b>Ctrl+D</b> duplicates it with its contents.</li>
               </ul>
               <h4>Connecting &amp; presenting</h4>
               <ul>
-                <li>Point at a card with the mouse (on a touchscreen: tap it) → drag the <b>＋ dots</b> at the edge and release on the target card. Click the line: label or arrow type; Del deletes. Arrows find their own way around other cards.</li>
+                <li>Move the mouse to the edge of a card (on a touchscreen: ⋮ beside the selected card) → drag the <b>＋ dots</b> and release on the target card. Click the line: label or arrow type; Del deletes. Arrows find their own way around other cards.</li>
                 <li><b>Highlight a path:</b> Tap a card – everything connected to it lights up. Esc or a tap on empty space clears it.</li>
                 <li><b>Play a path:</b> Tap a card, then <b>W</b> (or “More” → “Play path”). Arrows and cards appear one after another; if the card is at the end, the path leading to it builds up. → / Space / tap on empty space: next, ←: back, P: pause, Esc: end.</li>
                 <li>Connections carry data: <b>Note / Timeline / Kanban → Kanban</b> collects open items as tickets and checks them off in both directions. <b>Module → Calendar</b> shows only what is connected, <b>Kanban → Timeline</b> shows due dates as milestones, <b>Weekly plan → Time tracking</b> supplies the target hours, <b>Note → Diagram</b> follows the checklist.</li>

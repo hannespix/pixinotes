@@ -7,6 +7,7 @@ import type { MermaidNode } from '../../types';
 import { IWand, IUhr } from '../Icons';
 import { MenuHuelle } from '../EbenenMenu';
 import { aiReady } from '../../lib/ai';
+import { useWerkzeuge, werkzeuge } from '../../lib/werkzeuge';
 import { flowTeileMarkieren } from '../../lib/mermaidTeile';
 import { aiMermaid, buildMermaidSource, LEGACY_MERMAID_DEFAULT, MERMAID_STYLES, MERMAID_TEMPLATES as TEMPLATES, mermaidResteWeg, mermaidZeichnen } from '../../lib/mermaid';
 import {
@@ -184,7 +185,8 @@ export function MermaidCard({ id, data: roh, selected, width: nodeW, height: nod
   // ist (gemessen am gezeichneten Inhalt); sonst steht derselbe Text als Tooltip an der Zeichenfläche.
   const hinweisRef = useRef<HTMLDivElement | null>(null);
   const [hinweisFrei, setHinweisFrei] = useState(true);
-  const hinweisAn = kind !== 'other' && !error && !connectFrom && !!selected && !aboCode;
+  const offen = useWerkzeuge();   // M622: die Leiste kommt mit den Werkzeugen, nicht mit dem ersten Klick
+  const hinweisAn = kind !== 'other' && !error && !connectFrom && !!selected && offen && !aboCode;
   const hinweisText = isFlow
     ? 'Klick auf Schritt oder Pfeil = bearbeiten · Doppelklick = umbenennen/beschriften'
     : 'Klick auf ein Element = bearbeiten · Doppelklick = direkt umbenennen';
@@ -493,7 +495,12 @@ export function MermaidCard({ id, data: roh, selected, width: nodeW, height: nod
     };
   };
 
+  // M622: War das Diagramm schon gewählt, ist ein Mausklick genau auf einen Schritt oder Pfeil Bearbeiten – er holt die Werkzeuge
+  // samt der Zeile für diesen Schritt. Der erste Klick wählt (und markiert den Schritt), der Finger liest: dort „Bearbeiten".
+  const vorGewaehlt = useRef(false);
   const onPreviewClick = (e: React.MouseEvent) => {
+    if (vorGewaehlt.current && !fest && !window.matchMedia('(pointer: coarse)').matches
+      && ((e.target as Element).closest?.('g.node, g.rough-node, path.flowchart-link') || hitOther(e.target as Element))) werkzeuge(true);
     const g = (e.target as Element).closest?.('g.node, g.rough-node') as SVGGElement | null;
     if (g && isFlow) {
       const nid = nodeIdOf(g);
@@ -786,7 +793,7 @@ export function MermaidCard({ id, data: roh, selected, width: nodeW, height: nod
       {/* Werkzeuge schweben UNTER dem Diagramm — FLACH wie bei Excalidraw/
           Nextcloud-Whiteboard: alles direkt sichtbar, keine Untermenüs (M98).
           Die Schritt-Zeile erscheint ZUSÄTZLICH über der Hauptzeile. */}
-      <NodeToolbar isVisible={!!selected && !fest} position={Position.Bottom} offset={14} className="mm-toolbar nodrag">
+      <NodeToolbar isVisible={!!selected && offen && !fest} position={Position.Bottom} offset={14} className="mm-toolbar nodrag">
         {selNode && (
           <div className="mm-row mm-step-row">
             <span className="mm-sel-name" translate="no" title="Ausgewählter Schritt">„{selNode}"</span>
@@ -1069,7 +1076,8 @@ export function MermaidCard({ id, data: roh, selected, width: nodeW, height: nod
           className={`mermaid-preview nowheel${look === 'hand' ? ' mm-hand' : ''}`}
           data-kind={kind}
           ref={previewRef}
-          title={hinweisAn && !hinweisFrei ? hinweisText : undefined}
+          title={selected && !error && !aboCode && kind !== 'other' && !(hinweisAn && hinweisFrei) ? hinweisText : undefined}
+          onPointerDownCapture={() => { vorGewaehlt.current = !!selected; }}
           // Abo aktiv: Klick-Bearbeitung pausiert — sie gehört zum EIGENEN Code
           onClick={aboCode ? undefined : onPreviewClick}
           onDoubleClick={aboCode ? undefined : onPreviewDblClick}

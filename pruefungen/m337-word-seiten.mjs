@@ -21,6 +21,7 @@ const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 import { chromium } from 'playwright-core';
 import http from 'node:http';
 import { extname, join } from 'node:path';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const DIST = path.join(__repo, 'dist');
 const PORT = 4555 + Number(process.env.PN_PORT_VERSATZ || 0);
@@ -205,6 +206,7 @@ await P.keyboard.press('Escape'); await P.waitForTimeout(700);
 pruefe('F3 Esc: zu', !(await zustand(P)).offen);
 console.log('\n════ G: Als Notiz übernehmen ════');
 await P.locator('.react-flow__node-file .file-kopf').click({ position: { x: 6, y: 6 } }); await P.waitForTimeout(500);
+await werkzeugeHolen(P);
 await P.evaluate(() => [...document.querySelectorAll('.sel-toolbar button')].find((x) => x.getAttribute('aria-label') === 'Mehr')?.click()); await P.waitForTimeout(400);
 const knopf = await P.evaluate(() => { const x = document.querySelector('[data-taste="als-notiz"]'); x?.click(); return x?.textContent ?? null; });
 // M569: Die Karte trägt einen Stift-Strich auf Seite 2 – in einer Notiz gibt es keine Seiten. Deshalb fragt die Karte

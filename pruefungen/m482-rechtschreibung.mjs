@@ -20,6 +20,7 @@ import path from 'node:path';
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
@@ -79,7 +80,11 @@ const aktiv = (P) => P.evaluate(() => {
 });
 const leer = (P) => P.evaluate(() => { const a = document.activeElement; if (a && a !== document.body) a.blur(); });
 const knoten = (P, id) => P.locator(`.react-flow__node[data-id="${id}"]`);
-const neben = async (P) => { await P.mouse.click(1580, 1080); await warte(P, 300); };
+// M622: Eine offene Karte vorher schließen (Doppelklick öffnet sie) – gedimmte Karten nehmen keinen Klick mehr an
+const neben = async (P) => {
+  for (let i = 0; i < 3 && await P.locator('.focus-head').count(); i++) { await P.keyboard.press('Escape'); await warte(P, 700); }
+  await P.mouse.click(1580, 1080); await warte(P, 300);
+};
 
 /** Alle Stellen einmal durchgehen; je Stelle { name, wert, frei } — frei = Feld für freien Text */
 async function rundgang(P) {
@@ -150,6 +155,7 @@ async function rundgang(P) {
 
   // Mermaid-Code
   await knoten(P, 'mm').click({ position: { x: 150, y: 140 } }); await warte(P, 400);
+  await werkzeugeHolen(P);
   const mehr = P.locator('button[title^="Mehr: Vorlage"]');
   if (await mehr.count()) {
     await mehr.first().click(); await warte(P, 300);

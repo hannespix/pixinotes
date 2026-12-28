@@ -27,6 +27,7 @@ import { chromium } from 'playwright-core';
 import http from 'node:http';
 import { readFileSync, existsSync } from 'node:fs';
 import { extname, join } from 'node:path';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const DIST = path.join(__repo, 'dist');
 const PORT = 4509 + Number(process.env.PN_PORT_VERSATZ || 0);
@@ -235,6 +236,7 @@ console.log('\n════ T6: Export ════');
   await P.locator('.note-card').first().click({ position: { x: 5, y: 5 } });
   await P.waitForTimeout(600);
   // M313: „Formatiert kopieren" liegt im Teilen-Dialog
+  await werkzeugeHolen(P);
   await P.locator('.sel-toolbar [aria-label="Teilen"]').first().click();
   await P.waitForTimeout(400);
   const knopf = P.locator('.share-cards-modal button', { hasText: /Kopieren/ }).first();

@@ -19,6 +19,7 @@ import path from 'node:path';
 import { readFileSync, existsSync } from 'node:fs';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
@@ -96,6 +97,7 @@ async function rahmenMenue(P, id, umschalt = false) {
   await P.waitForTimeout(250);
 }
 async function menueRahmen(P) {
+  await werkzeugeHolen(P);
   await P.waitForSelector('.sel-toolbar [data-taste="rahmen-menue"]');
   await P.click('.sel-toolbar [data-taste="rahmen-menue"]');
   await P.waitForSelector('.sel-frame-menu');
@@ -260,6 +262,7 @@ console.log('\n════ D: Ausrichten, gleiche Größe – Rahmen samt Inhal
   await rahmenMenue(P, 'F2');
   const [kx, ky] = await griff(P, 'k');
   await P.keyboard.down('Shift'); await P.mouse.click(kx, ky); await P.keyboard.up('Shift'); await P.waitForTimeout(300);
+  await werkzeugeHolen(P);
   await P.click('.sel-toolbar [data-taste="auswahl-mehr"]');
   const auf = await P.$('[data-taste="anordnen-auf"]');
   pruefe('D6 Rahmen + Karte gewählt: ⋯ bietet „Anordnen …"', !!auf);

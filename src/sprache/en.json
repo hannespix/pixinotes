@@ -2040,6 +2040,8 @@
 "Als Präsentation":"As presentation",
 "Ausrichten":"Align",
 "Verteilen":"Distribute",
+"Größe, Pfeile":"Size, arrows",
+"Größe, Drehen und Verbinden – zeigt die Karte auf dem Board mit allen Griffen":"Resize, rotate and connect – shows the card on the board with all handles",
 "Größe":"Size",
 "Spalten und Zeilen bündig, Reihenfolge wie gelesen":"Columns and rows flush, in reading order",
 "Dicht aneinander, ohne Lücken und Überlappen":"Close together, without gaps or overlaps",
@@ -4761,4 +4763,6 @@
 "Anhängen":"Append",
 "Ersetzen":"Replace",
 "Den Weg hinter die vorhandenen Schritte setzen":"Put the path after the existing steps",
-"Aufbau übernommen: {0} – hier lassen sie sich ändern.":"Build order added: {0} – you can change the steps here."}
+"Aufbau übernommen: {0} – hier lassen sie sich ändern.":"Build order added: {0} – you can change the steps here.",
+"Bearbeiten – Farbe, Größe, Verbinden, Löschen":"Edit – color, size, connect, delete"
+}

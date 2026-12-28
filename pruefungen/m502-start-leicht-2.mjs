@@ -18,6 +18,7 @@ import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import http from 'node:http';
 import { extname, join } from 'node:path';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
@@ -81,6 +82,7 @@ const teil = (name) => jsAssets().some((f) => f.startsWith(`${name}-`));
 const warteTeil = async (P, name, ms = 15000) => { const bis = Date.now() + ms; while (Date.now() < bis && !teil(name)) await P.waitForTimeout(100); return teil(name); };
 const waehle = async (P, id) => {
   await P.locator(`.react-flow__node[data-id="${id}"]`).click({ position: { x: 12, y: 6 } });
+  await werkzeugeHolen(P);
   return P.waitForSelector('.sel-toolbar, .sel-toolbar-dock', { state: 'visible', timeout: 8000 }).then(() => true, () => false);
 };
 const sichtbar = (P, sel, ms = 8000) => P.waitForSelector(sel, { state: 'visible', timeout: ms }).then(() => true, () => false);
@@ -123,6 +125,7 @@ console.log('\n════ B: Bei Bedarf (ohne Leerlauf-Vorladen) ════'
   pruefe('B4 Esc beendet den Modus, die Marke bleibt', (await P.locator('[data-taste="punkte-leiste"]').count()) === 0 && (await P.locator('[data-taste="punkte-marke"]').count()) === 1);
   // B5 Nachschlagen
   pruefe('B5 eine Karte wählen: die Auswahl-Leiste erscheint', await waehle(P, 'n1'));
+  await werkzeugeHolen(P);
   await P.locator('.sel-toolbar [aria-label="Mehr"], .sel-toolbar-dock [aria-label="Mehr"]').first().click();
   await P.locator('.sel-more-menu button', { hasText: 'Nachschlagen' }).click();
   const lookup = await sichtbar(P, '.lookup-panel');
@@ -133,6 +136,7 @@ console.log('\n════ B: Bei Bedarf (ohne Leerlauf-Vorladen) ════'
   pruefe('B7 Esc schließt es', (await P.locator('.lookup-panel').count()) === 0);
   // B8 Kommentar
   await waehle(P, 'n1');
+  await werkzeugeHolen(P);
   await P.locator('.sel-toolbar [aria-label="Mehr"], .sel-toolbar-dock [aria-label="Mehr"]').first().click();
   await P.locator('.sel-more-menu button', { hasText: /^\s*Kommentar/ }).first().click();
   const panel = await sichtbar(P, '.comment-panel');

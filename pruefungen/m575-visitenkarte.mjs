@@ -36,6 +36,7 @@ import { einstBereich, syncWeg } from '../werkzeug/einstellungen-bedienen.mjs';
 import { KARTEN, karteBild, bewerten } from './daten/visitenkarten.mjs';
 import { kontrastScan } from '../werkzeug/kontrast-pruefen.mjs';
 import { kontoStand } from './konto-stand.mjs';   // M612
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
@@ -537,6 +538,7 @@ if (will('F') && geraetA) {
   const [dl] = await Promise.all([g.P.waitForEvent('download'), g.P.locator(`${karteSel('k1')} [aria-label="Als vCard herunterladen"]`).click()]);
   const vcf = readFileSync(await dl.path(), 'utf8');
   pruefe('F1 die vCard enthält die gelesenen Angaben, aber kein Bild der Visitenkarte', /FN:Anna Berg/.test(vcf) && /anna\.berg@nordlicht-beispiel\.de/.test(vcf) && !/base64|PHOTO/i.test(vcf), vcf.slice(0, 200));
+  await werkzeugeHolen(g.P);
   await g.P.locator('[aria-label="Teilen"]').first().click();
   await g.P.waitForTimeout(600);
   const [druck] = await Promise.all([g.ctx.waitForEvent('page'), g.P.locator('.share-cards-grid button', { hasText: 'Drucken' }).click()]);

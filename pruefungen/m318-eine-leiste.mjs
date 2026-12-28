@@ -21,6 +21,7 @@ const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 import { chromium } from 'playwright-core';
 import http from 'node:http';
 import { extname, join } from 'node:path';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const DIST = path.join(__repo, 'dist');
 const PORT = 4540 + Number(process.env.PN_PORT_VERSATZ || 0);
@@ -82,6 +83,8 @@ async function waehle(P) {
   const b = await n.boundingBox();
   await P.mouse.click(b.x + 8, b.y + 8);
   await P.waitForTimeout(500);
+  await werkzeugeHolen(P);
+  await P.waitForTimeout(400);
 }
 
 // ══ A/B: PC, Karte ohne Platz oben und unten ═════════════════════════
@@ -152,6 +155,7 @@ console.log('\n════ E: Telefon ════');
   const n = P.locator('.react-flow__node').first();
   const b = await n.boundingBox();
   await P.touchscreen.tap(b.x + 8, b.y + 8); await P.waitForTimeout(600);
+  await werkzeugeHolen(P); await P.waitForTimeout(400);
   const l = await lage(P);
   pruefe('E1 am Telefon eine Leiste: angedockt, Dock weg', !!l.leiste && l.dock?.opacity === '0', JSON.stringify({ leiste: !!l.leiste, dock: l.dock?.opacity, karte: !!l.karte }));
   await P.screenshot({ path: path.join(SD, 'm318-e-telefon.png') });

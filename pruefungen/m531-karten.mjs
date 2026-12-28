@@ -24,6 +24,7 @@ import { readFileSync, existsSync, statSync, mkdirSync, readdirSync } from 'node
 import http from 'node:http';
 import { webcrypto } from 'node:crypto';
 import { chromium } from 'playwright-core';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
@@ -273,12 +274,14 @@ console.log('\n════ E: Diagramm-Hinweis ════');
   }, id);
   await P.waitForSelector('.react-flow__node[data-id="schmal"] .mermaid-svg g.node');
   await h.waehlen('schmal', 30, 8);
+  await werkzeugeHolen(P);   // M622: Der Hinweis gehört zum Bearbeiten
   await P.waitForTimeout(500);
   const s = await messe('schmal');
   pruefe('E1 schmales Diagramm, markiert: der Hinweis verdeckt keinen Schritt', !(s.hint && s.sichtbar && s.verdeckt > 0), s);
   pruefe('E2 … sein Text steht dann als Tooltip an der Zeichenfläche', !s.sichtbar ? /Klick auf Schritt/.test(s.title) : true, s);
   await P.screenshot({ path: path.join(BILDER, 'diagramm-schmal.png'), clip: { x: 0, y: 0, width: 420, height: 420 } });
   await h.waehlen('breit', 30, 8);
+  await werkzeugeHolen(P);
   await P.waitForSelector('.react-flow__node[data-id="breit"] .mermaid-svg g.node');
   await P.waitForTimeout(500);
   const b = await messe('breit');
@@ -344,6 +347,7 @@ console.log('\n════ F: Board nur zum Lesen ════');
   const dot = await sichtbar(e.P, '.react-flow__node[data-id="no"] .color-dot');
   await e.waehlen('di', 30, 8);
   await e.P.waitForTimeout(300);
+  await werkzeugeHolen(e.P);
   const leiste = await sichtbar(e.P, '.mm-toolbar');
   await e.waehlen('ti', 30, 8);
   const rec = await sichtbar(e.P, '.react-flow__node[data-id="ti"] .time-rec');

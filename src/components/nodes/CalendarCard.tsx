@@ -922,7 +922,7 @@ export function CalendarBody({ id, data: daten }: { id: string; data: CalendarDa
           })}
         </div>
       ) : (
-      <div className={`cal-grid nodrag nowheel ${view === 'week' ? 'week' : ''}`}>
+      <div className={`cal-grid nodrag nowheel ${view === 'week' ? 'week' : ''}`} data-tipp-oeffnet="">
         {WEEKDAYS.map((w) => <div key={w} className="cal-dow">{w}</div>)}
         {cells.map((c) => (
           <div

@@ -32,6 +32,7 @@ import { chromium, devices } from 'playwright-core';
 import http from 'node:http';
 import { extname, join } from 'node:path';
 import { bild, stabil, escapeZu, geladen, warteBis as bisGilt } from './warten.mjs';   // M585
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
 const PORT = 5510 + Number(process.env.PN_PORT_VERSATZ || 0);
@@ -675,6 +676,7 @@ console.log('\n════ B: Weg sind Leisten, Rahmen und Anfasser — Karten 
 {
   const P = M1.P;
   await anklicken(P, 'n1');
+  await werkzeugeHolen(P);   // auch geholte Werkzeuge gehen mit der Oberfläche weg
   const n1 = await karteBox(P, 'n1'); await P.mouse.move(n1.x + n1.width / 2, n1.y + n1.height / 2); await P.waitForTimeout(700);
   pruefe('B0 vorher: Auswahl-Leiste und Größen-Griffe an der gewählten Notiz', (await sichtbar(P, '.sel-toolbar, .sel-toolbar-dock')) && (await sichtbar(P, '.react-flow__node[data-id="n1"] .react-flow__resize-control')));
   await P.screenshot({ path: path.join(BILDER, 'm510-vorher-auswahl.png') });

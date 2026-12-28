@@ -27,6 +27,7 @@ const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 import { chromium, devices } from 'playwright-core';
 import http from 'node:http';
 import { extname, join } from 'node:path';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
 const PORT = 4581 + Number(process.env.PN_PORT_VERSATZ || 0);
@@ -203,9 +204,11 @@ pruefe('B2 Wisch nach links über die Seite → Seite 3', z.seite === 3, z.seite
 await zug(80, 350, 300, 350); z = await lage();
 pruefe('B3 Wisch nach rechts → Seite 2', z.seite === 2, z.seite);
 // nach unten rollen, dann blättern: die neue Seite beginnt oben
+// (M622: ohne Werkzeug-Zeile ist die Seite fast ganz zu sehen – gerollt wird nur noch der Rest, darum gegen den Anfang gemessen)
+const vorRollen = z.oben;
 await zug(200, 520, 200, 160); const gerollt = await lage();
 await P.locator('[data-taste="fokus-seite-vor"]').tap(); await P.waitForTimeout(800); z = await lage();
-pruefe('B4 ein senkrechter Zug rollt die Seite; nach dem Blättern beginnt die neue oben', gerollt.oben < 0 && gerollt.seite === 2 && z.seite === 3 && z.oben > 0, { gerollt: gerollt.oben, danach: z.oben });
+pruefe('B4 ein senkrechter Zug rollt die Seite; nach dem Blättern beginnt die neue oben', gerollt.oben < vorRollen - 30 && gerollt.seite === 2 && z.seite === 3 && z.oben >= vorRollen - 2, { vorher: vorRollen, gerollt: gerollt.oben, danach: z.oben });
 await P.locator('[data-taste="fokus-seite-nr"]').tap(); await P.keyboard.type('4'); await P.keyboard.press('Enter'); await P.waitForTimeout(700); z = await lage();
 pruefe('B5 Seitenzahl tippen springt (Seite 4); „›" ist am Ende ohne Wirkung', z.seite === 4 && (await P.locator('[data-taste="fokus-seite-vor"]').getAttribute('aria-disabled')) === 'true', z.seite);
 await P.locator('[data-taste="fokus-seite-nr"]').tap(); await P.keyboard.type('2'); await P.keyboard.press('Enter'); await P.waitForTimeout(700);
@@ -265,7 +268,8 @@ await P.screenshot({ path: path.join(SD, 'm363-fokus-kommentar.png') });
 
 console.log('\n════ E: Präsentation am Telefon ════');
 await P.locator('[data-taste="fokus-seite-nr"]').tap(); await P.keyboard.type('1'); await P.keyboard.press('Enter'); await P.waitForTimeout(600);
-await P.locator('.focus-nav .focus-act.nur-zeichen').tap(); await P.waitForTimeout(2200);
+await werkzeugeHolen(P);
+await P.locator('.focus-nav [aria-label="Ab dieser Karte präsentieren"]').tap(); await P.waitForTimeout(2200);
 const folie = () => P.evaluate(() => {
   const d = document.querySelector('.folie-dok'); const bl = document.querySelector('.folie-dok-seite')?.getBoundingClientRect();
   const c = document.querySelector('.folie-dok-seite canvas'); const fl = document.querySelector('.folie-dok-flaeche');

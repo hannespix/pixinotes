@@ -26,6 +26,7 @@ const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 import { chromium } from 'playwright-core';
 import http from 'node:http';
 import { extname, join } from 'node:path';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const DIST = path.join(__repo, 'dist');
 const PORT = 4546 + Number(process.env.PN_PORT_VERSATZ || 0);
@@ -239,6 +240,7 @@ console.log('\n════ E: Umkreisen markiert ════');
   const sel = await P.evaluate(() => [...document.querySelectorAll('.react-flow__node.selected')].map((n) => n.dataset.id));
   pruefe('E1 die umkreiste Karte ist markiert, keine andere', sel.join(',') === 'n2', sel.join(','));
   pruefe('E2 die Schleife wird nicht als Strich gespeichert', (await striche(P)).length === 0);
+  await werkzeugeHolen(P);
   pruefe('E3 Wechsel in die Auswahl: Palette weg, Auswahl-Leiste da', (await P.locator('.draw-palette').count()) === 0 && (await P.locator('.sel-toolbar, .sel-toolbar-dock').count()) >= 1);
   pruefe('E4 Hinweis „1 Karte markiert"', /1 Karte markiert/.test(await toast(P)), await toast(P));
   await ctx.close();

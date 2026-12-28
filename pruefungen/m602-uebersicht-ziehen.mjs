@@ -26,6 +26,7 @@ import { readFileSync, existsSync, mkdirSync, statSync, copyFileSync } from 'nod
 import http from 'node:http';
 import { chromium } from 'playwright-core';
 import { warteBis, bild, gespeichert, ansichtRuhig } from './warten.mjs';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
@@ -317,9 +318,11 @@ const waehle = async (P, id) => {
 const verschiebeNach = async (P, id, ziel, rahmen = false) => {
   await waehle(P, id);
   if (rahmen) {
+    await werkzeugeHolen(P);
     await P.click('.sel-toolbar button[title^="Rahmen:"]');
     await P.click('[data-taste="rahmen-verschieben"]');
   } else {
+    await werkzeugeHolen(P);
     await P.click('.sel-toolbar [aria-label="Mehr"]');
     await P.click('.sel-more-menu [aria-label="Verschieben"]');
   }

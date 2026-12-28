@@ -32,6 +32,7 @@ import { chromium, devices } from 'playwright-core';
 import http from 'node:http';
 import { extname, join } from 'node:path';
 import { bild, stabil, escapeZu, geladen } from './warten.mjs';   // M585: auf Zustände warten statt fester Pausen
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
 const PORT = 4699 + Number(process.env.PN_PORT_VERSATZ || 0);
@@ -847,6 +848,7 @@ let ka = await karteLage(A.P, 'f1');
 pruefe('F1 Anna hat die PDF im Fokus – Gerd nicht (niemand führt vor)', ka.fokus && ka.auf && !(await fokusAn(G.P)), JSON.stringify(ka));
 await A.P.locator('[data-taste="fokus-seite-nr"]').click(); await A.P.keyboard.type('3'); await A.P.keyboard.press('Enter'); await warteBis(A.P, async () => (await karteLage(A.P, 'f1')).seite === 3, 6000);   // M585
 pruefe('F2 sie blättert im Fokus auf Seite 3', (await karteLage(A.P, 'f1')).seite === 3, JSON.stringify(await karteLage(A.P, 'f1')));
+await werkzeugeHolen(A.P);
 await A.P.locator('.focus-nav button[aria-label="Ab dieser Karte präsentieren"]').click();
 await warteBis(G.P, async () => (await dok(G.P))?.seite === 3, 8000);
 pruefe('F3 „Ab dieser Karte präsentieren" → bei Gerd öffnet sich die Präsentation auf der PDF, Seite 3', (await imVortrag(G.P)) === 1 && (await dok(G.P))?.seite === 3 && (await dok(A.P))?.seite === 3 && /du folgst/.test(await zband(G.P)), JSON.stringify([await dok(A.P), await dok(G.P), await zband(G.P)]));

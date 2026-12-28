@@ -23,6 +23,7 @@ import { chromium } from 'playwright-core';
 import http from 'node:http';
 import { readFileSync, existsSync } from 'node:fs';
 import { extname, join } from 'node:path';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const DIST = path.join(__repo, 'dist');
 const PORT = 4462 + Number(process.env.PN_PORT_VERSATZ || 0);
@@ -194,6 +195,7 @@ await P.locator('.note-card').first().click({ position: { x: 4, y: 4 } });
 await P.waitForTimeout(600);
 // M296: „Schrift & Größe" liegt im ⋯ der Leiste — der einzige Weg. Der
 // eigene Knopf aus M267 ist weg, die Leiste hat sechs Elemente.
+await werkzeugeHolen(P);
 const direkt = await P.evaluate(() => {
   const t = document.querySelector('.sel-toolbar');
   const inLeiste = [...(t?.querySelectorAll('button') ?? [])].some((x) => x.getAttribute('aria-label') === 'Schrift & Größe');
@@ -254,11 +256,13 @@ pruefe('T4h EIN Klick räumt Größe UND Schriftart der Karte ab',
 console.log('\n════ T5: keine zweite Menü-Stelle mehr ════');
 await P.keyboard.press('Escape');
 await P.waitForTimeout(300);
+await werkzeugeHolen(P);
 await P.evaluate(() => {
   const t = document.querySelector('.sel-toolbar');
   [...(t?.querySelectorAll('button') ?? [])].find((x) => x.getAttribute('aria-label') === 'Mehr')?.click();
 });
 await P.waitForTimeout(500);
+await werkzeugeHolen(P);
 const mehr = await P.evaluate(() => {
   const m = document.querySelector('.sel-more-menu');
   return m ? [...m.querySelectorAll('button')].map((b) => b.textContent.trim()) : null;
@@ -313,6 +317,7 @@ pruefe('T6d der letzte Knopf (Aa) liegt im Bild',
 
 // ══ T7: Karten-Leiste und Formatier-Leiste überlappen nicht ════════
 console.log('\n════ T7: zwei Leisten, kein Übereinander ════');
+await werkzeugeHolen(P);
 const ueberlappt = await P.evaluate(() => {
   const a = document.querySelector('.sel-toolbar')?.getBoundingClientRect();
   const b = document.querySelector('.bn-formatting-toolbar')?.getBoundingClientRect();
@@ -365,6 +370,8 @@ console.log('\n════ T8: Telefon ════');
   await T.waitForTimeout(1200);
   pruefe('T8-0 ein Tipper öffnet die Karte im Fokus',
     await T.evaluate(() => !!document.querySelector('.app.focus-mode')));
+  await werkzeugeHolen(T);
+  await T.waitForTimeout(500);
   await T.locator('.note-editor p').first().click();
   await T.waitForTimeout(400);
   await T.keyboard.press('Control+A');

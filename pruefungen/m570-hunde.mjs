@@ -29,6 +29,7 @@ import { readFileSync, existsSync, mkdirSync, copyFileSync, statSync } from 'nod
 import http from 'node:http';
 import { chromium } from 'playwright-core';
 import { kontrastScan } from '../werkzeug/kontrast-pruefen.mjs';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 const __repo = fileURLToPath(new URL('..', import.meta.url));
 const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const DIST = process.env.PN_DIST ?? path.join(__repo, 'dist');
@@ -465,6 +466,7 @@ console.log('L  Export und Präsentation');
   const { ctx, P } = await seite([HUND('m', 0, -60, 'mops', { name: 'Mo' })]);
   const z = await hund(P, 'm');
   await P.mouse.click(z.rect.x + z.rect.w / 2, z.rect.y + z.rect.h * 0.8); await P.waitForTimeout(400);
+  await werkzeugeHolen(P);
   const leiste = await P.waitForSelector('.sel-toolbar [aria-label="Teilen"]', { timeout: 10000 }).then(() => true, () => false);
   pruefe('L1 Teilen an der Auswahl', leiste);
   if (leiste) {

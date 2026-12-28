@@ -2,12 +2,14 @@ import { folgeNachbar, kartenFolge } from '../lib/kartenFolge';
 import { escZuerst, overlayOffen } from '../lib/overlay';
 import { tagLokal } from '../lib/tag';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useBoard, type Tool } from '../store';
+import { selectActiveBoard, useBoard, type Tool } from '../store';
 import { DOKUMENT_BEFEHL, SEITEN_EREIGNIS, seiteVon, type DokumentBefehl } from '../lib/pdfSeiten';
 import { nodeToText } from '../lib/serialize';
 import { vorWann, zeitLang, zeitVon } from '../lib/kartenZeit';
 import type { AppNode } from '../types';
-import { ICheck, IChevronL, IChevronR, IComment, IEraser, IFit, IHighlighter, IMaximize, IPen, IPlay, IX } from './Icons';
+import { ICheck, IChevronL, IChevronR, IComment, IEraser, IFit, IHighlighter, IMaximize, IMore, IPen, IPlay, IX } from './Icons';
+import { useWerkzeuge, werkzeuge, werkzeugeOffen } from '../lib/werkzeuge';
+import { tippSperre } from '../lib/tippSperre';
 import { istRein, ReinRand, useReinAnsicht } from '../lib/reinAnsicht';
 import { FOKUS_ANSICHTEN, FOKUS_ZOOM_EREIGNIS, FOKUS_ANSICHT_EREIGNIS, fokusAnsicht, fokusAnsichtSetzen, fokusStufe, fokusStufeMal, type FokusAnsicht } from '../lib/fokusAnsicht';
 
@@ -201,6 +203,7 @@ export function FocusSheet() {
     if (!focusCard) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      if (werkzeugeOffen()) return;   // M622: erst die Werkzeuge (SelectionToolbar), dann die Karte
       if (istRein()) return;   // M426: Esc führt erst aus „Nur Inhalt" zurück (reinAnsicht.tsx)
       const t = e.target as HTMLElement | null;
       if (t?.closest('input, textarea, [contenteditable="true"]')) return;
@@ -229,6 +232,18 @@ export function FocusSheet() {
    * die Fokus-Leisten liegen zwar auch „neben" der Karte, sind aber
    * Bedienung — wer dort klickt, will etwas tun, nicht schließen.
    */
+  // M622: die oberste Karte neben der offenen, die an dieser Stelle zu sehen ist (die gedimmten nehmen selbst keine Zeiger an).
+  // Liest den Store statt `siblings`: Der Lauscher unten darf sich nicht mitten im Tipp neu anmelden.
+  const nachbarUnter = useCallback((x: number, y: number): string | null => {
+    const karten = selectActiveBoard(useBoard.getState()).nodes.filter(focusable);
+    let oben: HTMLElement | null = null;
+    for (const k of document.querySelectorAll<HTMLElement>('.board-wrap .react-flow__node:not(.pn-focused, [data-fokus-weg])')) {
+      const r = k.getBoundingClientRect();
+      if (x < r.left || x > r.right || y < r.top || y > r.bottom || !karten.some((n) => n.id === k.dataset.id)) continue;
+      if (!oben || (Number(k.style.zIndex) || 0) >= (Number(oben.style.zIndex) || 0)) oben = k;
+    }
+    return oben?.dataset.id ?? null;
+  }, []);
   // M519: wann der Fokus aufging (von „zu" nach „offen", nicht beim Blättern zur nächsten Karte)
   const offenSeit = useRef(0);
   const fokusOffen = !!focusCard;
@@ -256,12 +271,17 @@ export function FocusSheet() {
       if (performance.now() - s0.t > 450 || Math.hypot(e.clientX - s0.x, e.clientY - s0.y) > 8) return;
       if (document.body.dataset.stiftZug === '1') return;
       if (istRein()) return;   // M426: in „Nur Inhalt" ist neben der Karte nichts zum Wegklicken
+      // M622: Lag unter dem Fingertipp eine (gedimmte) Nachbarkarte, geht es direkt zu ihr — ruhig, ohne erst zu schließen. Der
+      // Rest dieses Tipps und ein zweiter an derselben Stelle gehören niemandem (lib/tippSperre.ts).
+      // Maus und Stift: Ein Klick daneben schließt wie bisher.
+      const ziel = e.pointerType === 'touch' ? nachbarUnter(e.clientX, e.clientY) : null;
+      if (ziel) { offenSeit.current = e.timeStamp; tippSperre(e, true); setFocusCard(ziel); return; }
       close();
     };
     window.addEventListener('pointerdown', onDown, true);
     window.addEventListener('pointerup', onUp, true);
     return () => { window.removeEventListener('pointerdown', onDown, true); window.removeEventListener('pointerup', onUp, true); };
-  }, [focusCard, close]);
+  }, [focusCard, close, nachbarUnter, setFocusCard]);
 
   /**
    * M225: Die fokussierte Karte ist auch die AUSGEWÄHLTE Karte.
@@ -307,6 +327,7 @@ export function FocusSheet() {
   }, [focusCard, node, setFocusCard]);
 
   const dok = useOffeneSeite(focusCard);
+  const offen = useWerkzeuge();   // M622
 
   /**
    * M441: Im Vollbild („Nur Inhalt" oder Browser-Vollbild) wischt man am Telefon zur nächsten Karte — Kopf und Fuß, an
@@ -584,28 +605,43 @@ export function FocusSheet() {
                 title="Kommentar an eine Stelle – danach auf die Stelle tippen" aria-label="Kommentar an eine Stelle" data-taste="fokus-kommentar"><IComment size={18} /></button>
             </>
           )}
+          {/* M622: Zum Lesen reicht eine Zeile. Alles Weitere — die Werkzeuge der Karte, Präsentieren, „+ Ticket" — kommt mit
+              „Bearbeiten" dazu und geht mit „Fertig" wieder. Der Knopf bleibt dabei unter dem Finger (Raster im Stylesheet). */}
           {/* M228: Die Brücke zum Vortrag. Fokus und Präsentation sind bewusst
               NICHT derselbe Modus — der eine ist zum Arbeiten, der andere zum
               Zeigen (feste Folienfolge, keine Werkzeuge, Beamer-tauglich).
               Damit man trotzdem nicht sucht, führt von hier ein Weg dorthin,
               und zwar ab GENAU dieser Karte. */}
+          {offen && (
+            <button
+              className={`focus-act links ${dok || eng ? 'nur-zeichen' : ''}`}
+              aria-label="Ab dieser Karte präsentieren"
+              title="Ab dieser Karte präsentieren – Vollbild, Folienfolge aus den Verbindungen"
+              onClick={() => {
+                const st = useBoard.getState();
+                // M503: die Startkarte geht mit dem Öffnen selbst (setPresenting(true, id)) – eine Absicht, ein Schritt
+                setFocusCard(null);
+                st.setPresenting(true, node.id);
+              }}
+            >
+              <IPlay size={dok || eng ? 16 : 12} /> {dok || eng ? null : 'Präsentieren'}
+            </button>
+          )}
           <button
-            className={`focus-act ${dok ? 'nur-zeichen' : ''}`}
-            aria-label="Ab dieser Karte präsentieren"
-            title="Ab dieser Karte präsentieren – Vollbild, Folienfolge aus den Verbindungen"
-            onClick={() => {
-              const st = useBoard.getState();
-              // M503: die Startkarte geht mit dem Öffnen selbst (setPresenting(true, id)) – eine Absicht, ein Schritt
-              setFocusCard(null);
-              st.setPresenting(true, node.id);
-            }}
+            className={`focus-act focus-bearbeiten ${dok ? 'nur-zeichen' : ''}`}
+            data-taste="fokus-bearbeiten"
+            aria-expanded={offen}
+            aria-label={dok ? 'Bearbeiten' : undefined}
+            title={offen ? 'Fertig (Esc)' : 'Bearbeiten'}
+            onMouseDown={(e) => e.preventDefault()}   // markierter Text bleibt markiert
+            onClick={() => werkzeuge(!offen)}
           >
-            <IPlay size={dok ? 16 : 12} /> {dok ? null : 'Präsentieren'}
+            {offen ? <ICheck size={dok ? 18 : 14} /> : <IMore size={dok ? 18 : 14} />} {dok ? null : offen ? 'Fertig' : board?.geteiltRolle === 'lesen' ? 'Mehr' : 'Bearbeiten'}
           </button>
-          {ACTIONS[node.type ?? '']?.map((a) => (
+          {offen && ACTIONS[node.type ?? '']?.map((a) => (
             <button
               key={a.label}
-              className="focus-act"
+              className="focus-act rechts"
               title={a.hint}
               onClick={() => runAction(node, a.key)}
             >

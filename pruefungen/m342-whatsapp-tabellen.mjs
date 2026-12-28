@@ -16,6 +16,7 @@ const CHROMIUM = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium';
 import { chromium } from 'playwright-core';
 import http from 'node:http';
 import { extname, join } from 'node:path';
+import { werkzeugeHolen } from './werkzeuge.mjs';   // M622
 
 const DIST = path.join(__repo, 'dist');
 const PORT = 4560 + Number(process.env.PN_PORT_VERSATZ || 0);
@@ -73,6 +74,7 @@ const nachricht = async (id) => {
   await P.evaluate(() => document.querySelector('.share-cards-modal .modal-x')?.click());
   await P.mouse.click(1380, 860); await P.waitForTimeout(150);
   await P.locator(`.react-flow__node[data-id="${id}"] .card-grip`).click({ force: true }); await P.waitForTimeout(300);
+  await werkzeugeHolen(P);
   await P.locator('.sel-toolbar [aria-label="Teilen"]').click();
   await P.waitForSelector('.share-cards-modal a.share-ziel'); await P.waitForTimeout(200);
   const h = await P.locator('.share-cards-modal a.share-ziel').getAttribute('href');
