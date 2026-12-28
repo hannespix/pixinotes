@@ -93,8 +93,8 @@
 }
 /* M295: Die Ticket-Aktionen NICHT mehr bei ausgewählter Karte an jedem
    Ticket — vier Knöpfe mal vierzehn Tickets waren die unruhigste Stelle der
-   App. Sie erscheinen beim Zeigen aufs Ticket; Touch-Geräte (unten) zeigen
-   sie weiterhin immer, dort gibt es kein Zeigen. */
+   App. Sie erscheinen beim Zeigen aufs Ticket; am Finger gibt es sie seit
+   M618 nicht mehr — ein Tipp öffnet das Ticket-Fenster. */
 
 /* ---------- Touch-Geräte: größere Ziele, Controls immer sichtbar ---------- */
 @media (pointer: coarse) {
@@ -102,8 +102,7 @@
      wenn die Karte aktiv (selektiert) ist — dauerhaft sichtbare Lösch-Knöpfe
      und Anschluss-Plusse auf jeder Karte wirken unruhig (M112, User-Wunsch).
      Beim Ziehen einer Verbindung leuchten die ＋ aller Karten als Ziele auf. */
-  .color-dot, .kanban-item-actions,
-  .kanban-addcol, .kanban-col-x { opacity: 1 !important; }
+  .color-dot { opacity: 1 !important; }
 
   .color-dot { width: 22px; height: 22px; top: 6px; right: 8px; }
   /* Höhere Spezifität als die Basisregel weiter unten (beide !important) */
@@ -112,7 +111,6 @@
   /* Nur Werkzeugleisten-Buttons — Menü-Einträge behalten ihre Listenform */
   .dock > button, .dock-add-wrap > button { width: 50px; height: 50px; font-size: 22px; }
   .dock-menu button { padding: 10px 12px; font-size: 14px; }
-  .kanban-item-actions button { padding: 5px 9px; font-size: 13px; }
   .chip { padding: 6px 13px; font-size: 12px; }
   .card-actions button { padding: 7px 12px; font-size: 12px; }
   .tab { padding: 8px 12px; font-size: 13.5px; }

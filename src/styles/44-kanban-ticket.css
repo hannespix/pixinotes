@@ -134,6 +134,17 @@
   font-family: inherit; font-size: 11px; font-weight: 600; padding: 5px 9px; cursor: pointer; flex: none;
 }
 .ticket-jump:hover { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+/* M618: Fuß des Ticket-Fensters — eine Spalte zurück, eine weiter, löschen */
+.ticket-tun { display: flex; flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--border-soft); padding-top: 12px; }
+.ticket-tun button {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; max-width: 100%;
+  border: 1px solid var(--border-soft); border-radius: var(--r); background: var(--surface); color: var(--ink);
+  font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.ticket-tun button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ticket-tun button:hover { background: var(--surface-2); }
+.ticket-tun .ticket-weg { margin-left: auto; color: var(--warn-text); }
+@media (pointer: coarse) { .ticket-tun button { min-height: 44px; } }
 .ticket-detail-foot { font-size: 10px; color: var(--muted); text-align: center; }
 .slide-kanban { position: relative; }
 .kanban-addcol.k-auto-on { color: #fff; background: var(--accent-fill); opacity: 1; }

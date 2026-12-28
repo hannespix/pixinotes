@@ -1,4 +1,5 @@
 import { nachLazy } from '../lib/nachLazy';
+import { useDesign } from '../lib/designAttr';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useCreateBlockNote } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/mantine';
@@ -146,6 +147,7 @@ function ShapeSlide({ node }: { node: ShapeNode }) {
 function MermaidSlide({ node }: { node: MermaidNode }) {
   const updateNodeData = useBoard((s) => s.updateNodeData);
   const uiTheme = useBoard((s) => s.ui.theme); // Folie folgt Hell/Dunkel (Audit M97)
+  const optik = `${useDesign()}|${useBoard((s) => s.ui.accent)}`;   // M618: … und Design und Akzent
   const [edit, setEdit] = useState(false);
   const [svg, setSvg] = useState('');
   const [error, setError] = useState('');
@@ -166,7 +168,7 @@ function MermaidSlide({ node }: { node: MermaidNode }) {
         .catch((e) => { if (!cancelled && myKey === renderKey.current) setError(String(e?.message ?? e).split('\n')[0]); });
     }, 250);
     return () => { cancelled = true; clearTimeout(t); };
-  }, [node.data.code, node.id, style, look, uiTheme]);
+  }, [node.data.code, node.id, style, look, uiTheme, optik]);
 
   return (
     <div className="slide-mermaid">

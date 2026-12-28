@@ -2,28 +2,12 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Handle, NodeResizer, Position, type NodeProps } from '@xyflow/react';
 import { runDerived, useBoard } from '../../store';
 import { useKarteFestId } from '../../store/selektoren';   // M531 (direkt: store.ts behält seine Namen, m480)
-import type { NoteNode, ShapeKind, ShapeNode } from '../../types';
-import { IPalette } from '../Icons';
+import type { NoteNode, ShapeNode } from '../../types';
 import { NotizEditor } from './NoteCard';
 import { NotizRuhend } from './NotizRuhend';
 import { hakenUmlegen, notizEinfach, type RuheBlock } from '../../lib/notizRuhend';
 import { warEbenAngelegt, alsEbenAngelegt } from '../../lib/nodes';
 import { formSchrift } from '../../lib/lesbareSchrift';
-
-const SHAPE_COLORS = ['#eef2ff', '#e6f7ec', '#fff4e0', '#ffe9ef', '#eef7ff', '#f3eeff', '#ffffff'];
-
-const NEXT_SHAPE: Record<ShapeKind, ShapeKind> = {
-  process: 'decision',
-  decision: 'terminator',
-  terminator: 'note',
-  note: 'process',
-};
-const SHAPE_LABEL: Record<ShapeKind, string> = {
-  process: 'Schritt (Rechteck)',
-  decision: 'Entscheidung (Raute)',
-  terminator: 'Start/Ende (Stadion)',
-  note: 'Notizfeld',
-};
 
 /** Klartext (ältere Formen, KI, Import) als Absätze — der Editor beginnt damit */
 function textZuBlocks(text: string | undefined): RuheBlock[] {
@@ -40,7 +24,7 @@ const MAX_W = 720;
 /**
  * Prozess-Form für Flussdiagramme: Rechteck (Schritt), Raute (Entscheidung),
  * Stadion (Start/Ende), Notizfeld. Verbindungspunkte an allen 4 Seiten,
- * Form- und Farbwechsel per Klick, resizbar.
+ * resizbar. Form und Farbe wählt man in der Auswahl-Leiste (M618, FormMenue.tsx).
  *
  * M435: Der Text wird bearbeitet wie in einer Notiz — derselbe Editor (fett, Listen, Farben, Größen, „/"-Menü),
  * ruhend als schlichtes HTML. Doppelklick oder ein Klick in die schon gewählte Form weckt ihn, der Cursor landet an
@@ -50,13 +34,7 @@ const MAX_W = 720;
  */
 export function ShapeCard({ id, data, selected }: NodeProps<ShapeNode>) {
   const updateNodeData = useBoard((s) => s.updateNodeData);
-  const fest = useKarteFestId(id);   // M531: Form-Leiste nur, wo ich ändern darf (Stylesheet, data-fest)
-
-  const cycleShape = () => updateNodeData(id, { shape: NEXT_SHAPE[data.shape] });
-  const cycleColor = () => {
-    const i = SHAPE_COLORS.indexOf(data.color);
-    updateNodeData(id, { color: SHAPE_COLORS[(i + 1) % SHAPE_COLORS.length] });
-  };
+  const fest = useKarteFestId(id);   // M531: data-fest – Bearbeiten nur, wo ich ändern darf
 
   const handles = [Position.Top, Position.Right, Position.Bottom, Position.Left];
   const schrift = useMemo(() => formSchrift(data.color), [data.color]);
@@ -166,18 +144,6 @@ export function ShapeCard({ id, data, selected }: NodeProps<ShapeNode>) {
         <Handle key={pos} type="source" position={pos} id={pos} className="pn-handle shape-handle" />
       ))}
       <Handle id="body" type="source" position={Position.Left} className="pn-handle-body" isConnectableStart={false} />
-      <div className="shape-toolbar nodrag">
-        <button title={SHAPE_LABEL[data.shape]} onClick={cycleShape}>◇</button>
-        <button title="Farbe (Palette)" onClick={cycleColor}><IPalette size={13} /></button>
-        <input
-          type="color"
-          className="pn-colorpick nodrag"
-          title="Eigene Füllfarbe"
-          // M519: ohne Farbe (alter Stand) oder mit einer Farbe in anderer Schreibweise verlangt das Farbfeld trotzdem #rrggbb — sonst warnt der Browser bei jedem Zeichnen
-          value={/^#[0-9a-f]{6}$/i.test(data.color ?? '') ? data.color : '#ffffff'}
-          onChange={(e) => updateNodeData(id, { color: e.target.value })}
-        />
-      </div>
       <div
         ref={bodyRef}
         // M515: Schrift nach der gezeichneten Füllung — auf einer dunklen eigenen Farbe hell, sonst wie bisher

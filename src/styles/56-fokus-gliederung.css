@@ -28,6 +28,15 @@
     .react-flow__node-time, .react-flow__node-minutes, .react-flow__node-calendar, .react-flow__node-bubbles, .react-flow__node-mermaid, .react-flow__node-htmlapp) {
     min-width: calc(var(--fokus-platz, calc(100vw / var(--pn-anz, 1))) - var(--fokus-rand, 8px)) !important;
   }
+  /* M618: Drei Spalten nebeneinander waren am Telefon je 120 Punkte schmal. In der offenen Karte sind sie wenigstens
+     200 breit und rollen waagerecht; die angeschnittene nächste zeigt, dass es weitergeht. Das Wischen zur Nachbarkarte
+     (M441) lässt einer Fläche, die in Wischrichtung noch rollen kann, ohnehin den Vortritt. */
+  html:not([data-fokus-ansicht]) .focus-mode .pn-focused .kanban-cols {
+    overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain;
+    margin-inline: -14px; padding-inline: 14px;
+  }
+  html:not([data-fokus-ansicht]) .focus-mode .pn-focused .kanban-col { flex: 1 0 200px; }
+  html:not([data-fokus-ansicht]) .focus-mode .pn-focused .kanban-item { touch-action: pan-x pan-y; }
   /* M519: Am Telefon füllt die offene Karte den Schirm — ihre Größen-Anfasser lagen an den Bildrändern, und ein Wisch
      vom Kartenrand (Blättern, Rollen) zog stattdessen die Karte auf eine feste Höhe. Größe ändert man auf dem Board. */
   .focus-mode .react-flow__node.pn-focused .react-flow__resize-control { display: none; }

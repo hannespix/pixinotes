@@ -89,7 +89,8 @@ console.log('\n════ B: Finger, schmal ════');
   pruefe('B1 keine Leiste ragt aus ihrem Ticket', e.raus.length === 0, e.raus);
   pruefe('B2 Spaltennamen lesbar', e.namen.every((n) => n >= 4.9), e.namen);
   const raster = await P.evaluate(() => getComputedStyle(document.querySelector('.kanban-item-actions')).display);
-  pruefe('B3 im schmalen Ticket als Raster', raster === 'grid', raster);
+  // M618: Am Finger trägt das Ticket keine Leiste mehr (sie machte jedes Ticket dreimal so hoch) — bedient wird im Ticket-Fenster
+  pruefe('B3 am Finger keine Leiste im Ticket', raster === 'none', raster);
   await P.screenshot({ path: `${SD}/m430-finger.png` });
   await ctx.close();
 }

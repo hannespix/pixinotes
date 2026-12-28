@@ -70,6 +70,8 @@ export const IZoomIn = make(<><circle cx="11" cy="11" r="7" /><path d="m21 21-4.
 export const IZoomOut = make(<><circle cx="11" cy="11" r="7" /><path d="m21 21-4.35-4.35" /><path d="M8 11h6" /></>);
 
 // Board-Optionen (M88)
+/** M618: Form und Farbe — Rechteck und Raute ineinander */
+export const IForm = make(<><rect x="3" y="3" width="11" height="11" rx="1.5" /><path d="M15.5 9.5 22 16l-6.5 6.5L9 16Z" /></>);
 export const IPalette = make(<><circle cx="13.5" cy="6.5" r=".8" fill="currentColor" stroke="none" /><circle cx="17.5" cy="10.5" r=".8" fill="currentColor" stroke="none" /><circle cx="8.5" cy="7.5" r=".8" fill="currentColor" stroke="none" /><circle cx="6.5" cy="12.5" r=".8" fill="currentColor" stroke="none" /><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.29-.29-.44-.65-.44-1.12a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.55-2.5 5.55-5.55C21.97 6.01 17.46 2 12 2Z" /></>);
 
 // Archiv (M87)

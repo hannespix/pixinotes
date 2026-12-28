@@ -107,7 +107,7 @@
 .slide-kanban .kanban-col-name { font-size: 13px; }
 .slide-kanban .kanban-item { font-size: 15px; }
 .slide-kanban .kanban-add input { font-size: 15px; }
-.slide-kanban .kanban-addcol, .slide-kanban .kanban-col-x { opacity: 1; }
+.slide-kanban .kanban-addcol { opacity: 1; }
 /* Mermaid: großes Diagramm, Code zuschaltbar */
 .slide-mermaid { width: 100%; height: 100%; display: flex; flex-direction: column; }
 /* M545: Kopfzeile fest hoch — und unten ein gleich hoher, leerer Streifen (::after). So liegt die Mitte der

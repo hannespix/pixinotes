@@ -458,7 +458,7 @@ export function Board() {
   const pinchRef = useRef<{ dist: number; zoom: number; fx: number; fy: number } | null>(null);
   // Ein-Finger-Panning über Modulen (M125): Drag aus „toten" nodrag-Zonen
   // der Karten schwenkt das Board; pending bis der 8-px-Schwellwert fällt
-  const panRef = useRef<{ x: number; y: number; vx: number; vy: number; zoom: number; active: boolean; el: Element; fokus?: boolean; ly?: number; lx?: number; rolle?: HTMLElement; kandidat?: boolean; lt?: number; v?: number; dok?: boolean; wisch?: boolean; t0?: number } | null>(null);
+  const panRef = useRef<{ x: number; y: number; vx: number; vy: number; zoom: number; active: boolean; el: Element; fokus?: boolean; ly?: number; lx?: number; rolle?: HTMLElement; kandidat?: boolean; nativ?: boolean; lt?: number; v?: number; dok?: boolean; wisch?: boolean; t0?: number } | null>(null);
   // M339: Nachlauf beim Finger-Scrollen in einer langen Notiz
   const schwungRef = useRef(0);
   /**
@@ -792,6 +792,10 @@ export function Board() {
       const dx = t.clientX - pan.x;
       const dy = t.clientY - pan.y;
       if (!pan.active) {
+        /* M618: Ob der Browser selbst rollen darf, entscheidet er an den ersten Bewegungen. React Flow hört eine Ebene tiefer mit
+           und lehnte sie ab (preventDefault) — ein seitlich rollender Bereich einer offenen Karte stand deshalb still. */
+        if (pan.fokus) e.stopPropagation();
+        if (pan.nativ) return;
         if (Math.hypot(dx, dy) < 8) return; // Tipp bleibt Tipp
         if (pan.rolle) {
           const max = pan.rolle.scrollHeight - pan.rolle.clientHeight;
@@ -804,7 +808,7 @@ export function Board() {
         }
         // Kann der Modul-Inhalt selbst in diese Richtung scrollen? Dann darf er.
         const node = pan.el.closest('.react-flow__node');
-        if (!pan.rolle && node && canScrollTowards(pan.el, node, dx, dy)) { panRef.current = null; return; }
+        if (!pan.rolle && node && canScrollTowards(pan.el, node, dx, dy)) { if (pan.fokus) pan.nativ = true; else panRef.current = null; return; }
         // Im Fokus nur senkrecht; ein waagerechter Zug im Text bleibt dem Editor.
         // M363: Auf einer Dokument-Seite schiebt er das hineingezoomte Blatt — passt es in die Breite, blättert der Wisch.
         if (pan.fokus && Math.abs(dx) > Math.abs(dy) * 1.5) {

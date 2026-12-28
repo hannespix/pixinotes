@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useDesign } from '../../lib/designAttr';
 import { NodeToolbar, Position, type NodeProps } from '@xyflow/react';
 import { runDerived, useBoard } from '../../store';
 import { useKarteFestId } from '../../store/selektoren';   // M531 (direkt: store.ts behält seine Namen, m480)
@@ -93,6 +94,7 @@ export function MermaidCard({ id, data: roh, selected, width: nodeW, height: nod
   const showToast = useBoard((s) => s.showToast);
   const ai = useBoard((s) => s.ai);
   const uiTheme = useBoard((s) => s.ui.theme); // Diagramm folgt Hell/Dunkel
+  const optik = `${useDesign()}|${useBoard((s) => s.ui.accent)}`;   // M618: … und Design und Akzent
   const [edit, setEdit] = useState(false);
   const [svg, setSvg] = useState('');
   const [error, setError] = useState('');
@@ -167,7 +169,7 @@ export function MermaidCard({ id, data: roh, selected, width: nodeW, height: nod
         });
     }, 250);
     return () => { cancelled = true; clearTimeout(t); };
-  }, [renderCode, id, uiTheme, style, look]);
+  }, [renderCode, id, style, look, uiTheme, optik]);
 
   // Auto-Größe (M92c, „gantt viel zu klein"): Nach jedem erfolgreichen Render
   // Die dauernde Automatik aus M93 sprang bei jedem Render dazwischen und

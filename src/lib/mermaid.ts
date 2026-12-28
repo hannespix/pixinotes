@@ -343,14 +343,13 @@ function reihenVars(reihen: string[], r: Reihenrahmen, ink = r.ink, linie = r.le
   };
   return v;
 }
-/** Diagrammart aus der ersten Zeile mit Inhalt (Kommentare übersprungen) */
-function diagrammArt(code: string): string {
-  for (const z of code.split('\n')) { const t = z.trim(); if (t && !t.startsWith('%%')) return t.split(/\s+/)[0].toLowerCase(); }
-  return '';
+/** M618: Ecken der Kästen wie an den Karten des Designs (Entscheidungen, Kreise und Zylinder haben kein rect), Äste der
+ *  Mindmap als ruhige Linien statt fingerdicker Balken. */
+function ruheCss(): string {
+  const r = Math.min(8, parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--r')) || 0);
+  const css = `.node rect.basic, .mindmap-node rect, rect.actor, rect.task, .cluster rect { rx: ${r}px; ry: ${r}px; } .edge.section-edge-0, [class*=section-edge-] { stroke-width: 2.5px !important; }`;
+  return css;
 }
-// Zeitstrahl und Mindmap bleiben: ihre Kästen tragen Schrift (lesbar), und mermaid zeichnet mit denselben Variablen
-// (cScale…/cScaleLabel…) auch die Linien — die verschwanden im Versuch auf dem Grund.
-const MIT_REIHEN = new Set(['pie', 'xychart-beta', 'xychart']);
 
 /** Vollständiger Variablen-Satz eines Farbschemas für ALLE Diagrammtypen:
  *  flowchart/state/sequence (primary…), Kreis (pie1…), Zeitstrahl/Journey
@@ -411,6 +410,55 @@ function fullVars(base: Record<string, string>, accent: string, dark: boolean): 
   return v;
 }
 
+/**
+ * M618: Ohne Farbschema zeichnet ein Diagramm wie der Rest von PixiNotes. Mermaids „neutral"/„dark" malte graue Kästen in
+ * Arial — auf dem Board sah das nach einem anderen Programm aus. Jetzt kommen Flächen, Linien, Schrift und ein leiser
+ * Akzentton aus den Tokens des Dokuments, also je Design und Hell/Dunkel. Konturen ≥ 3:1 auf jedem Grund, Schrift --ink.
+ */
+function ruheVars(dark: boolean): Record<string, unknown> {
+  const r = reihenrahmen(dark);
+  const papier = farbeZuRgb(tokenFarbe('--surface-card', dark ? '#21252a' : '#ffffff'))!;
+  const mitGrund = (c: Rgb, grenze: number) => {
+    for (let t = 0; t < 1; t += 0.05) { const m = mischen(dark ? [255, 255, 255] : [0, 0, 0], c, t); if (r.gruende.every((g) => kontrast(m, g) >= grenze)) return m; }
+    return c;
+  };
+  const akzent = mitGrund(farbeZuRgb(tokenFarbe('--accent', '#4f7cff'))!, 3.05);
+  const linie = rgbZuHex(mitGrund(farbeZuRgb(r.leise) ?? [90, 97, 109], 3.05));
+  const ton = (c: Rgb, t: number) => rgbZuHex(mischen(c, papier, t));
+  const grau = farbeZuRgb(linie)!;
+  const flaeche = ton(akzent, dark ? 0.2 : 0.1);
+  const base = {
+    primaryColor: flaeche, primaryBorderColor: rgbZuHex(akzent), primaryTextColor: r.ink, lineColor: linie,
+    secondaryColor: ton(grau, dark ? 0.16 : 0.09), tertiaryColor: ton(grau, dark ? 0.08 : 0.04),
+  };
+  const reihen = standardReihen(r);
+  const v: Record<string, unknown> = { ...fullVars(base, base.primaryBorderColor, dark), ...reihenVars(reihen, r) };
+  Object.assign(v, {
+    darkMode: dark, background: rgbZuHex(papier), mainBkg: flaeche, nodeTextColor: r.ink, textColor: r.ink, titleColor: r.ink,
+    secondaryTextColor: r.ink, tertiaryTextColor: r.ink, secondaryBorderColor: linie, tertiaryBorderColor: linie,
+    clusterBkg: base.tertiaryColor, clusterBorder: ton(grau, 0.45), edgeLabelBackground: rgbZuHex(papier),
+    noteBkgColor: base.secondaryColor, noteBorderColor: ton(grau, 0.55), noteTextColor: r.ink,
+    actorLineColor: linie, signalColor: r.ink, signalTextColor: r.ink, labelBoxBkgColor: base.secondaryColor, labelBoxBorderColor: linie,
+    altSectionBkgColor: rgbZuHex(papier), gridColor: ton(grau, 0.35), relationColor: linie, relationLabelBackground: rgbZuHex(papier),
+    critBkgColor: ton(farbeZuRgb(reihen[4])!, 0.3), critBorderColor: reihen[4],
+  });
+  // Äste der Mindmap, Abschnitte des Zeitstrahls: dieselben sechs Farben wie in den Karten, stark verdünnt
+  for (let i = 0; i < 12; i += 1) {
+    v[`cScale${i}`] = ton(farbeZuRgb(reihen[i % 6])!, dark ? 0.26 : 0.14);
+    v[`cScaleLabel${i}`] = r.ink;
+    v[`cScalePeer${i}`] = ton(farbeZuRgb(reihen[i % 6])!, 0.6);
+    v[`cScaleInv${i}`] = reihen[i % 6];
+    if (i < 8) { v[`git${i}`] = reihen[i % 6]; v[`gitBranchLabel${i}`] = rgbZuHex(r.schrift); }
+  }
+  return v;
+}
+/** M618: Schrift der App. Namen mit Bindestrich (system-ui, sans-serif) lässt mermaids Prüfung der Variablen nicht durch */
+const ERSATZ = 'Arial';
+function appSchrift(): string {
+  const n = getComputedStyle(document.body).fontFamily.split(',').map((x) => x.replace(/["']/g, '').trim()).filter((x) => /^[\w ]+$/.test(x));
+  return n.slice(0, 4).concat(ERSATZ).join(', ');
+}
+
 /** Vollständige Render-Quelle: Stil/Look als YAML-Frontmatter + Code.
  *  Frontmatter statt %%{init}%%-Direktive: der Direktiven-Parser stolpert
  *  über Anführungszeichen im JSON und verwirft dann ALLES still (M98). */
@@ -422,18 +470,24 @@ export function buildMermaidSource(code: string, style?: string, look?: string):
     cfg.theme = 'base';
     const base = dark ? s.dark : s.light;
     cfg.themeVariables = fullVars(base, dark ? base.primaryBorderColor : s.dot, dark);
-  } else if (MIT_REIHEN.has(diagrammArt(code))) {
-    // M582: ohne Schema nur die Reihenfarben setzen (Thema bleibt neutral bzw. dunkel); andere Arten unverändert
-    const r = reihenrahmen(dark);
-    cfg.themeVariables = reihenVars(standardReihen(r), r);
+  } else if (!/^\s*%%\{\s*init[\s\S]*?\btheme['"]?\s*:/m.test(code)) {
+    // Wählt der Code selbst ein Thema (`%%{init: {'theme': …}}%%`), gilt nur das — unsere Farben mischten sich sonst hinein
+    cfg.theme = 'base';
+    cfg.themeVariables = ruheVars(dark);
+    cfg.themeCSS = ruheCss();
   }
   if (look === 'hand') {
     cfg.look = 'handDrawn';
     cfg.fontFamily = HAND_FONT;
     if (cfg.themeVariables) (cfg.themeVariables as Record<string, unknown>).fontFamily = HAND_FONT;
+  } else if (cfg.themeVariables) {
+    cfg.fontFamily = appSchrift();
+    (cfg.themeVariables as Record<string, unknown>).fontFamily = cfg.fontFamily;
   }
   if (Object.keys(cfg).length === 0) return code;
-  // Bringt der Code schon eigene Frontmatter mit, nichts voranstellen
+  // Bringt der Code schon eigene Frontmatter mit Einstellungen mit, gelten die; nur mit `title:` kommen unsere dazu
+  const vorspann = /^\s*---\r?\n([\s\S]*?)\r?\n---/.exec(code);
+  if (vorspann && !/^\s*(config|theme)\s*:/m.test(vorspann[1])) return code.replace(/^\s*---\r?\n/, () => `---\nconfig: ${JSON.stringify(cfg)}\n`);
   if (/^\s*---/.test(code)) return code;
   // JSON ist gültiges YAML (Flow-Stil) — robust gegen Sonderzeichen
   return `---\nconfig: ${JSON.stringify(cfg)}\n---\n${code}`;

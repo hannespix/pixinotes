@@ -36,6 +36,9 @@ Reihen im Nachtlauf (Issue #327).
 | m382 E3 | **App.** War eine Tabellen-Zelle ausgewählt, nahm die Tabelle Strg+K und alles Weitere an sich; dazu gingen Zeichen verloren, bis das Suchfeld den Fokus hatte | `SheetCard.tsx` `ablageTaste` lässt Strg+K durch; `lib/suchVorab.ts`; die Reihe tippt jetzt ohne Pause |
 | m373 G1 | **App.** Drei Lücken im Live-Abgleich, siehe unten. Nachgestellt mit einer Schleife (abstimmen, auswerten, zurücksetzen; alter Stand: 5 von rund 40 Runden über 9 s, bis 26 s; jetzt 60 Runden, höchstens 7 s) | `gastSync.ts` `holen` und `kontoAenderungenSenden`; neue Prüfpunkte G6 und G7 in m373 mit steuerbarem Server |
 
+Dazu m494 D (dunkel, Hilfe): Die Aufklapper der Hilfe (M619) hatten nur den Fokusring des Browsers, im Dunkeln 1,16:1 –
+jetzt der eigene Ring wie in den Einstellungen.
+
 ## Wie (Architektur)
 - `Board.tsx` `AnschluesseVermessen`: meldet eine Karte erst nach, wenn React Flow sie einmal vermessen hat. Seit M544 rief jede
   schon geladene Kartenart `updateNodeInternals` *vor* der ersten Messung und verbrauchte damit das wartende `fitView` – mit den

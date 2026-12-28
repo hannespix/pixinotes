@@ -359,7 +359,6 @@ html[data-alles-zeigen] [data-weit] .react-flow__node { outline: none !important
    Skala, Export) bleibt — das geht lokal (M520, lib/kartenAnsicht.ts). Neue Bearbeiten-Leisten hier eintragen. */
 [data-fest] :is(
     .color-dot, .note-farben,
-    .shape-toolbar,
     .kanban-add,
     .gantt-tools > button[aria-label='Vorgang hinzufügen'], .gantt-addzeile,
     .sheet-tools > button[aria-label='Zeile anhängen'],

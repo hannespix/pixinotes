@@ -16,7 +16,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 @media (pointer: coarse) {
   .dock { gap: 8px; padding: 9px; }
   .sel-toolbar { gap: 7px; }
-  .sel-toolbar button { min-width: 44px; min-height: 44px; }
+  .sel-toolbar button { min-width: 44px; min-height: 44px; justify-content: center; }
   .dock-menu button, .sel-ai-menu button { min-height: 44px; }
   .top-actions button { width: 40px; height: 40px; }
   .side-tree button { min-height: 44px; }

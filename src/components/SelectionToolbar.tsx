@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { zugLaeuft } from '../lib/zugAnzeige';
 import { useImZugFest } from '../lib/imZugFest';
 import { createPortal } from 'react-dom';
@@ -14,9 +14,9 @@ const aiCommand: typeof import('../lib/kiAnweisung').aiCommand = (...a) => impor
 /** M521: „Markierungen lösen" (store/stricheLoesen.ts) lädt erst beim Aufruf — hier schon einmal holen, damit es ohne Verzug und offline geht */
 void import('../store/stricheLoesen').catch(() => null);
 import { kiBeispiel, kiBlaettern } from '../lib/kiVerlauf';
-import { KACHEL_TYPEN, STICKY_COLORS, type AppNode } from '../types';
+import { KACHEL_TYPEN, STICKY_COLORS, type AppNode, type ShapeNode } from '../types';
 import { FARB_NAMEN } from '../lib/notiz';
-import { IArchive, IArchiveRestore, IArrange, IArrowUp, IBookmark, IDownload, IComment, ICompact, ICrop, IDuplicate, IFit, IFrame, IFlowH, IFlowV, IGlobe, IGridLayout, IImage, IMore, IMoveTo, INetz, IPalette, IPen, IPerson, IPlay, IShare, ITag, ITrash, IType, IUndo, IWand, IX, IMaximize } from './Icons';
+import { IArchive, IArchiveRestore, IArrange, IArrowUp, IBookmark, IDownload, IComment, ICompact, ICrop, IDuplicate, IFit, IForm, IFrame, IFlowH, IFlowV, IGlobe, IGridLayout, IImage, IMore, IMoveTo, INetz, IPalette, IPen, IPerson, IPlay, IShare, ITag, ITrash, IType, IUndo, IWand, IX, IMaximize } from './Icons';
 import { wurzelZoom } from '../lib/anzeige';
 // M267: Schrift-Stapel, Stufen und Beschriftungen kommen aus lib/typo.ts —
 // dieselbe Quelle wie für den markierten Text. Vorher lag hier eine zweite,
@@ -42,7 +42,12 @@ import { zahlWort } from '../lib/sprache';
 import { aufbauModusSetzen, rahmenReiseStarten } from '../lib/rahmenReise';
 import { richtung } from '../lib/kartenFolge';
 import { taste } from '../lib/tasten';
+import { nachLazy } from '../lib/nachLazy';
+import { useKarteFestId } from '../store/selektoren';
 import { PFEIL_KI_PAARE, QUELLE_NAME, verbundeneQuellArten } from '../lib/pfeilUebernahmeArten';
+
+/** M618: Form und Farbe der Prozess-Formen — nachgeladen (./FormMenue.tsx) */
+const FormMenue = nachLazy(() => import('./FormMenue'));
 
 /**
  * Aktionsleiste, die direkt über der Selektion schwebt (NodeToolbar):
@@ -115,7 +120,7 @@ export function SelectionToolbar() {
   // Karten nahe der Oberkante fingen die Leisten dann die Klicks ab (M151-Muster)
   // M198: 'more' = das ⋯-Menü — bündelt die selteneren Aktionen; 'attr'/'ai'/
   // 'align'/'font' öffnen von dort aus als zweite Ebene am selben Anker
-  type MenuKind = 'ai' | 'attr' | 'align' | 'move' | 'frame' | 'more' | 'font';
+  type MenuKind = 'ai' | 'attr' | 'align' | 'move' | 'frame' | 'more' | 'font' | 'form';
   const [menu, setMenu] = useState<MenuKind | null>(null);
   const [menuPos, setMenuPos] = useState({ x: 0, y: 0, down: false });
   /** M350: per Rechtsklick geöffnet — dann am Zeiger und mit den Knöpfen der Leiste dazu */
@@ -158,6 +163,20 @@ export function SelectionToolbar() {
     // Zu wenig Platz über der Leiste (Kopf-/Tab-Leiste)? Dann nach unten öffnen
     const down = inLayout(top) < 340;
     const breite = inLayout(window.innerWidth);
+    if (kind === 'form') {
+      // M618: Das Menü steht neben der Form, nicht auf ihr — sonst sieht man nicht, was man gerade wählt. Rechts, sonst links,
+      // sonst wie die anderen; bei der Leiste am unteren Rand (Handy) darüber.
+      const finger = window.matchMedia('(pointer: coarse)').matches;
+      const h = finger ? 390 : 260; const w = finger ? 330 : 240;
+      const k = selected.map((n) => document.querySelector(`.react-flow__node[data-id="${CSS.escape(n.id)}"]`)?.getBoundingClientRect()).filter((x): x is DOMRect => !!x);
+      const rechts = inLayout(Math.max(...k.map((x) => x.right))) + 14; const links = inLayout(Math.min(...k.map((x) => x.left))) - w - 14;
+      const x = rechts + w < breite ? rechts : links > 0 ? links : null;
+      if (!barRect && x !== null) {
+        setMenuPos({ x, y: Math.max(8, Math.min(inLayout(bottom) + 10, inLayout(window.innerHeight) - h)), down: true });
+        setMenu(kind);
+        return;
+      }
+    }
     setMenuPos({
       x: Math.min(Math.max(8, inLayout(r.right) - 210), breite - 218),
       y: inLayout(down ? bottom + 10 : top - 10),
@@ -289,6 +308,7 @@ export function SelectionToolbar() {
   // Leiste eine kompakte Variante statt wie früher gar nicht zu erscheinen.
   const selected = board.nodes.filter((n) => n.selected && n.type !== 'frame');
   /** M390: Eine Änderung an mehreren Karten ist EIN Rückgängig-Schritt (vorher: je Karte einer). */
+  const ersteFest = useKarteFestId(selected[0]?.id ?? '');
   const fuerAlle = (fn: (n: AppNode) => void) => {
     useBoard.getState().pushHistory();
     mutedHistory(() => { for (const n of selected) fn(n); });
@@ -480,6 +500,7 @@ export function SelectionToolbar() {
 
   // ---------- Attribute (Trilium-Stil, nur bei EINER Karte) ----------
   const single = selected.length === 1 ? selected[0] : null;
+  const formen = !framesOnly && !ersteFest && board.geteiltRolle !== 'lesen' && selected.every((n) => n.type === 'shape');
   const attrs = (single?.data?.attrs as Record<string, string> | undefined) ?? {};
 
   const addAttr = () => {
@@ -531,7 +552,8 @@ export function SelectionToolbar() {
 
   const bar = (
     <>
-      <span className="sel-count">{selected.length + selFrames.length} ausgewählt{selFrames.length > 0 ? ` (${zahlWort(selFrames.length, 'Rahmen', 'Rahmen')})` : ''}</span>
+      {/* M618: „1 ausgewählt" sagt nichts, was der Rahmen um die Karte nicht zeigt — sichtbar erst ab zwei, hörbar immer */}
+      <span className={`sel-count${selected.length + selFrames.length < 2 ? ' nur-hoeren' : ''}`}>{selected.length + selFrames.length} ausgewählt{selFrames.length > 0 ? ` (${zahlWort(selFrames.length, 'Rahmen', 'Rahmen')})` : ''}</span>
       {selFrames.length > 0 && (
         <span className="sel-ai-wrap">
           {menu === 'frame' && menuPortal('sel-frame-menu', (
@@ -673,6 +695,18 @@ export function SelectionToolbar() {
           Zähler. Verschieben, Schrift & Größe, KI, Ausrichten, Nachschlagen,
           Vorlage, Kommentar, Eigenschaften und Archivieren liegen im ⋯;
           „Formatiert kopieren" lebt nur noch im Teilen-Dialog. */}
+      {formen && (
+        <span className="sel-ai-wrap">
+          {menu === 'form' && menuPortal('sel-form-menu', (
+            <Suspense fallback={null}>
+              <FormMenue karten={selected as ShapeNode[]} setzen={(d) => fuerAlle((n) => updateNodeData(n.id, d))} />
+            </Suspense>
+          ))}
+          <button className={menu === 'form' ? 'ai-on' : ''} data-smbtn data-taste="form-menue" onClick={toggleMenu('form')} aria-haspopup="true" aria-expanded={menu === 'form'} title="Form und Farbe" aria-label="Form und Farbe">
+            <IForm size={15} />
+          </button>
+        </span>
+      )}
       {!framesOnly && <button onClick={duplicate} title="Duplizieren" aria-label="Duplizieren"><IDuplicate size={15} /></button>}
       {single && (
         <span className="sel-ai-wrap">
@@ -900,6 +934,7 @@ export function SelectionToolbar() {
                         <IMaximize size={14} /> Öffnen
                       </button>
                     )}
+                    {formen && <button onClick={() => setMenu('form')}><IForm size={14} /> Form und Farbe …</button>}
                     <button onClick={() => { setMenu(null); duplicate(); }} title="Duplizieren (Strg+D)"><IDuplicate size={14} /> Duplizieren</button>
                     <button onClick={() => { setMenu(null); useBoard.getState().setShareCards([...selected, ...selFrames].map((n) => n.id)); }} title="Teilen und exportieren">
                       <IShare size={14} /> Teilen …

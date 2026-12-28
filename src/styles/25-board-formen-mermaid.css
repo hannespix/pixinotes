@@ -132,7 +132,7 @@ dl.leer-wege dd { margin: 0; }
   /* Heller Chip mit Schatten — bleibt auch im Export auf jeder Fläche lesbar (M140) */
   background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--r-pill);
   box-shadow: var(--chrome-shadow);
-  padding: 2px 4px 2px 8px; font-size: 11px; color: var(--muted);
+  padding: 2px 8px; font-size: 11px; color: var(--muted); text-align: center;
   box-shadow: 0 1px 3px var(--border); max-width: 200px;
 }
 .edge-label.selected { border-color: var(--accent); }
@@ -149,25 +149,25 @@ dl.leer-wege dd { margin: 0; }
 .edge-label.empty .edge-label-text { font-weight: 700; }
 .edge-label-input {
   border: none; outline: none; background: transparent; font-family: inherit;
-  font-size: 11px; width: 90px; color: var(--ink);
+  font-size: 11px; color: var(--ink); text-align: center; padding: 0; max-width: 100%;
 }
+/* M618: Das Feld ist beim Tippen so breit wie sein Text (Browser ohne field-sizing: nach Zeichenzahl, `size`) */
+.edge-label .edge-label-input:focus-visible { outline: none !important; }   /* der Rahmen des Kastens zeigt den Fokus */
+.edge-label:has(.edge-label-input) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+@supports (field-sizing: content) { .edge-label-input { field-sizing: content; min-width: 56px; } }
+/* M618: Bedienung am Kasten — rechts daneben, ohne Platz im Kasten, nur beim Zeigen oder gewählt */
+.edge-label-tun {
+  position: absolute; left: 100%; top: 50%; transform: translateY(-50%); display: none; align-items: center;
+  padding: 1px 3px; background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--r-pill);
+}
+.edge-label:is(:hover, .selected) .edge-label-tun { display: flex; }
 .edge-label-x {
   border: none; background: none; cursor: pointer; color: var(--muted);
   font-size: 9px; padding: 2px 3px; border-radius: 50%; line-height: 1;
-  opacity: 0; transition: opacity 0.15s;
 }
-.edge-label:hover .edge-label-x { opacity: 0.7; }
-.edge-label.selected .edge-label-x { opacity: 0.7; }
 .edge-label-x:hover { background: #ffe3e0; color: #a4231a; opacity: 1; }
 /* Ruhiges Board (M124): Beschriftete Verbindungen zeigen unausgewählt nur
-   ihren Text — Stil-Knopf erst bei Hover (Maus) bzw. Auswahl (Touch) */
-.edge-label:not(.selected):not(:hover) .edge-kind-btn { display: none; }
-
-@media (pointer: coarse) {
-  /* Wie bei den ＋-Verbindungspunkten (M112/M124): Optionen erst, wenn die
-     Verbindung ANGETIPPT (ausgewählt) ist — keine Dauer-Pillen auf dem Board */
-  .edge-label.selected .edge-label-x { opacity: 1; }
-}
+   ihren Text — Stil-Knopf und ✕ erst bei Hover (Maus) bzw. Auswahl (Touch) */
 
 .edge-kind-btn {
   border: none; background: none; cursor: pointer; color: var(--muted);
@@ -235,23 +235,12 @@ dl.leer-wege dd { margin: 0; }
    Themas — im Dunkeln stand sonst helles Grau auf hellem Pastell (2,1:1), auf einer eigenen Farbe bis 1,5:1 */
 .shape-ph { color: color-mix(in srgb, currentColor 72%, transparent); }
 .shape-body.schrift-eigen .shape-ph { color: inherit; }
+.shape-body { hyphens: auto; -webkit-hyphens: auto; hyphenate-limit-chars: 9 3 3; }   /* M618 */
 .shape-input {
   width: 92%; height: 80%; border: none; background: transparent; resize: none;
   outline: none; font-family: inherit; font-size: 12.5px; text-align: center;
   /* M515: Schrift der Form erben — vorher die Thema-Tinte, im Dunkeln also hell auf hellem Pastell (Folie) */
   color: inherit;
-}
-.shape-toolbar {
-  /* UNTER der Form: oben ist bei schmalen Formen kein Platz — dort sitzen
-     schon Verbindungspunkt und ✕ (Überlappung, User-Screenshot) */
-  position: absolute; bottom: -48px; left: 50%; transform: translateX(-50%);
-  display: flex; gap: 4px; opacity: 0; transition: opacity .15s; z-index: 6;
-}
-.shape-wrap:hover .shape-toolbar, .react-flow__node.selected .shape-toolbar { opacity: 1; }
-.shape-toolbar button {
-  border: none; background: var(--surface); border-radius: var(--r-sm); font-size: 11px; cursor: pointer;
-  width: 24px; height: 22px; padding: 0; display: inline-flex; align-items: center;
-  justify-content: center; box-shadow: var(--chrome-shadow);
 }
 .shape-handle { opacity: 0 !important; }
 .shape-wrap:hover .shape-handle { opacity: 1 !important; }
