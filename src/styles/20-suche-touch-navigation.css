@@ -102,9 +102,9 @@
      wenn die Karte aktiv (selektiert) ist — dauerhaft sichtbare Lösch-Knöpfe
      und Anschluss-Plusse auf jeder Karte wirken unruhig (M112, User-Wunsch).
      Beim Ziehen einer Verbindung leuchten die ＋ aller Karten als Ziele auf. */
-  .color-dot { opacity: 1 !important; }
-
-  .color-dot { width: 22px; height: 22px; top: 6px; right: 8px; }
+  /* M620: Der Farbpunkt lag hier dauerhaft auf jeder Notiz und deckte ihren Text zu — am Finger wählt man die Farbe in
+     der Auswahl-Leiste (SelectionToolbar). */
+  .color-dot { display: none; }
   /* Höhere Spezifität als die Basisregel weiter unten (beide !important) */
   .react-flow__handle.pn-handle { width: 28px !important; height: 28px !important; }
   .react-flow__handle.pn-handle::after { inset: 5px; font-size: 13px; }

@@ -14,6 +14,7 @@
 import { useEffect, useRef } from 'react';
 import { useReactFlow } from '@xyflow/react';
 import { selectActiveBoard, useBoard } from '../store';
+import { einpassRand } from '../lib/boardZoom';
 import { uid } from '../types';
 
 /** So kurz, so still ist ein Tipp */
@@ -122,7 +123,7 @@ export function FingerGesten() {
             toast('↩ Zurück zur vorherigen Ansicht');
           } else {
             vorherigeAnsicht.current = pinchAnsicht.current ?? getViewport();
-            void fitView({ padding: 0.15, duration: 300 });
+            void fitView({ padding: einpassRand(0.15), duration: 300 });
             toast('⤢ Alles eingepasst (noch einmal: zurück)');
           }
         }

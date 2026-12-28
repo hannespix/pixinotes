@@ -121,6 +121,15 @@
 .card-grip:active { cursor: grabbing; }
 @media (pointer: coarse) {
   .card-grip { opacity: 1 !important; width: 56px; height: 22px; top: -14px; left: calc(50% - 50px); }
+  /* M620: Ohne Zeigen steht der Griff immer da — er ist der einzige Weg, eine Notiz auf dem Board zu verschieben (ihr Text
+     schwenkt das Board, ein Tipp öffnet sie). Als weiße Pille mit Schatten über JEDER Karte war er lauter als die Karte.
+     Jetzt ein kurzer, leiser Strich, wie man ihn von Tablet-Fenstern kennt; die Greiffläche bleibt gleich groß, und an
+     der gewählten Karte steht die Pille. */
+  .react-flow__node:not(.selected, .dragging) .card-grip { background: none; box-shadow: none; }
+  .react-flow__node:not(.selected, .dragging) .card-grip > svg { display: none; }
+  .react-flow__node:not(.selected, .dragging) .card-grip::after {
+    content: ''; width: 26px; height: 4px; border-radius: 2px; background: var(--muted); opacity: .5; translate: 0 -1px;
+  }
 }
 
 /* ---------- KI-Assistent-Menüs ---------- */

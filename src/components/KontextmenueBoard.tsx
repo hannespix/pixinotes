@@ -8,6 +8,7 @@ import { selectActiveBoard, useBoard } from '../store';
 import { makeNote } from '../lib/nodes';
 import { ablageSetzen, kontextAbo, kontextSetzen, kontextZiel } from '../lib/kontextmenue';
 import { insBild } from './EbenenMenu';
+import { einpassRand } from '../lib/boardZoom';
 import { taste } from '../lib/tasten';
 import { IFit, IGridLayout, IPen, IPlus, ITag, ITrash, INote, IStopSq, IReihenfolge, IPlay } from './Icons';
 import { aufbauModusSetzen, BOARD_RAHMEN, rahmenReiseStarten } from '../lib/rahmenReise';
@@ -56,7 +57,7 @@ export function BoardKontextmenueInhalt() {
           <IPlus size={14} /><span>Modul hier einfügen …</span>
         </button>
         <div className="ebenen-menu-titel">Ansicht</div>
-        <button role="menuitem" onClick={tun(() => { void fitView({ padding: 0.15, duration: 400 }); })}>
+        <button role="menuitem" onClick={tun(() => { void fitView({ padding: einpassRand(0.15), duration: 400 }); })}>
           <IFit size={14} /><span>Alles einpassen</span>{tk('einpassen')}
         </button>
         <button role="menuitem" onClick={tun(() => {

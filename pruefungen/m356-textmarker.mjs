@@ -116,12 +116,17 @@ const bild = (P, wo = '.drawing-layer') => P.evaluate((wo) => {
   return { l: b.left, r: b.right, mitte: (b.top + b.bottom) / 2, sw: Number(p.getAttribute('stroke-width')) * z, cap: p.getAttribute('stroke-linecap'), svg: !!p.closest('.notiz-striche') };
 }, wo);
 
+// M620: Die gewählte Stärke gilt am Schirm (M354, `aufBoard`). Seit M617 geht das Board eingepasst auf (hier 96 statt 100 %),
+// auf dem Board ist derselbe Strich deshalb 14,62 breit — gemessen wird, was man sieht.
+const amSchirm = (b) => P.evaluate((b) => b * new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.react-flow__viewport')).transform).a, b);
+const vierzehn = async (b) => Math.abs((await amSchirm(b)) - 14) < 0.05;
+
 await werkzeug(P, 'Textmarker');
 
 console.log('════ A: freie Fläche ════');
 await zug(P, wackel(200, 480, 640), { id: 11, art: 'mouse' }); await warte(P, 800);
 let s = await letzter(P);
-pruefe('A1 wackelig-waagerecht → gerade (alle Punkte auf einer Höhe), Breite wie gewählt (14), runde Enden', s.tool === 'marker' && s.points.every((p) => Math.abs(p[1] - s.points[0][1]) < 0.01) && s.width === 14 && !s.gerade, JSON.stringify({ w: s.width, g: s.gerade, n: s.points.length }));
+pruefe('A1 wackelig-waagerecht → gerade (alle Punkte auf einer Höhe), Breite wie gewählt (14), runde Enden', s.tool === 'marker' && s.points.every((p) => Math.abs(p[1] - s.points[0][1]) < 0.01) && (await vierzehn(s.width)) && !s.gerade, JSON.stringify({ w: s.width, g: s.gerade, n: s.points.length }));
 pruefe('A2 mit Zwischenpunkten (der Radierer kann den Strich teilen)', s.points.length > 6, String(s.points.length));
 
 console.log('\n════ B: schräg ════');
@@ -147,7 +152,7 @@ const w2 = await woerter(P, 1);
 const u = w2[1];
 await zug(P, wackel(u.l, w2[3].r, u.b + 1, 1.5), { id: 31, art: 'mouse' }); await warte(P, 900);
 s = await letzter(P);
-pruefe('D1 Strich an der Unterkante der Zeile: begradigt, aber nicht eingerastet (Breite bleibt 14)', !s.gerade && s.width === 14 && s.points.every((p) => Math.abs(p[1] - s.points[0][1]) < 0.01), JSON.stringify({ g: s.gerade, w: s.width }));
+pruefe('D1 Strich an der Unterkante der Zeile: begradigt, aber nicht eingerastet (Breite bleibt 14)', !s.gerade && (await vierzehn(s.width)) && s.points.every((p) => Math.abs(p[1] - s.points[0][1]) < 0.01), JSON.stringify({ g: s.gerade, w: s.width }));
 
 console.log('\n════ E: kein Nachdunkeln ════');
 await zug(P, wackel(220, 460, 642), { id: 41, art: 'mouse' }); await warte(P, 800);

@@ -30,6 +30,7 @@ import {
 import { boardPdfOeffnen } from '../lib/boardPdfOffen';
 import { ablageNehmen, ablageVerwerfen } from '../lib/kontextmenue';
 import { t, zahlWort } from '../lib/sprache';
+import { einpassRand } from '../lib/boardZoom';
 import { taste } from '../lib/tasten';
 import { nurBoardSetzen } from '../lib/nurBoard';
 
@@ -164,7 +165,7 @@ export function Dock() {
       } else {
         setArranging(false);
         // M268: Einpass-Obergrenze läuft mit dem Anzeige-Faktor (siehe Board.tsx)
-        fitView({ padding: 0.12, duration: 500, maxZoom: useBoard.getState().anzeige ?? 1 });
+        fitView({ padding: einpassRand(0.12), duration: 500, maxZoom: useBoard.getState().anzeige ?? 1 });
         const msg = {
           flow: 'Fluss von links nach rechts', flowV: 'Fluss von oben nach unten', lanes: 'Schwimmbahnen je Person',
           timeline: 'Zeitstrahl nach Fristen', compact: 'kompakt gepackt', quadrant: 'Quadrant in vier Rahmen',
@@ -599,7 +600,7 @@ export function Dock() {
               <ICircles size={16} /> Punkte vergeben
             </button>
             <button
-              onClick={() => { setMoreMenu(false); void fitView({ padding: 0.2, duration: 350 }); }}
+              onClick={() => { setMoreMenu(false); void fitView({ padding: einpassRand(0.2), duration: 350 }); }}
               title="Alle Karten ins Bild holen"
               aria-label="Alles einpassen"
             >
